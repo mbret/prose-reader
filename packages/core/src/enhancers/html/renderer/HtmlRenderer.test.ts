@@ -34,7 +34,7 @@ const getHappyDOMWindow = () => {
 const SVG_NAMESPACE = `http://www.w3.org/2000/svg`
 const XLINK_NAMESPACE = `http://www.w3.org/1999/xlink`
 
-type Resource = { mediaType: string; body: string }
+type Resource = { mediaType: string; body: string | Uint8Array<ArrayBuffer> }
 
 const ONE_PIXEL_PNG_DATA_URL = `data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=`
 
@@ -566,6 +566,49 @@ describe(`HtmlRenderer`, () => {
         `a text`,
       )
     })
+
+    /** The bytes of a document that says "café", with its é as `eAcute`. */
+    const getBytesOfCafeDocument = (eAcute: number[]) => {
+      const textEncoder = new TextEncoder()
+
+      return new Uint8Array([
+        ...textEncoder.encode(`<html><body><p>caf`),
+        ...eAcute,
+        ...textEncoder.encode(`</p></body></html>`),
+      ])
+    }
+
+    const renderHeadlessParagraph = async (resource: Resource) => {
+      const { renderer } = setup({
+        documentHref,
+        resources: { [documentHref]: resource },
+      })
+      const headlessDocument = await firstValueFrom(renderer.renderHeadless())
+
+      return headlessDocument?.doc.querySelector(`p`)?.textContent
+    }
+
+    it(`reads the text of a document in the charset its content type declares`, async () => {
+      expect(
+        await renderHeadlessParagraph({
+          mediaType: `text/html; charset=windows-1252`,
+          // In windows-1252 an é is one byte, which is not valid UTF-8.
+          body: getBytesOfCafeDocument([0xe9]),
+        }),
+      ).toBe(`café`)
+    })
+
+    it.each([`text/html`, `text/html; charset=not-a-charset`])(
+      `reads as UTF-8 the text of a document served as %s`,
+      async (mediaType) => {
+        expect(
+          await renderHeadlessParagraph({
+            mediaType,
+            body: getBytesOfCafeDocument([0xc3, 0xa9]),
+          }),
+        ).toBe(`café`)
+      },
+    )
 
     it(`gives no document for a resource that is not one`, async () => {
       expect(await renderHeadlessWithMediaType(`image/png`)).toBeUndefined()

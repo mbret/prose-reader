@@ -24,6 +24,21 @@ const HEADLESS_DOCUMENT_MEDIA_TYPES: DOMParserSupportedType[] = [
   `text/xml`,
 ]
 
+/**
+ * The decoder of the charset a content type declares, or of UTF-8 when it
+ * declares none, or one the browser does not know. `Response.text()` reads
+ * every body as UTF-8, whatever its charset.
+ */
+const getTextDecoderOfContentType = (contentType: string) => {
+  const charset = /;\s*charset\s*=\s*"?([^";]+)/i.exec(contentType)?.[1]?.trim()
+
+  try {
+    return new TextDecoder(charset)
+  } catch {
+    return new TextDecoder()
+  }
+}
+
 export class HtmlRenderer extends DocumentRenderer {
   onCreateDocument() {
     return of(createFrameElement(this.context.document))
@@ -191,9 +206,16 @@ export class HtmlRenderer extends DocumentRenderer {
 
         if (!parsableMediaType) return of(undefined)
 
-        return from(resource.text()).pipe(
-          map((text) =>
-            new DOMParser().parseFromString(text, parsableMediaType),
+        const textDecoder = getTextDecoderOfContentType(
+          resource.headers.get("content-type") ?? "",
+        )
+
+        return from(resource.arrayBuffer()).pipe(
+          map((bytes) =>
+            new DOMParser().parseFromString(
+              textDecoder.decode(bytes),
+              parsableMediaType,
+            ),
           ),
         )
       }),
