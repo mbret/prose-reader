@@ -295,7 +295,7 @@ describe("browserVoices, the voices of the browser", () => {
 describe("browserVoices, as the engine of the speech source", () => {
   const mountReaderSpokenByBrowser = () =>
     mountNarrationReader([speech({ engine: browserVoices() })], {
-      headlessDocuments: {
+      htmlDocuments: {
         getBodyHtmlOfSpineItem: () => `<p>First sentence. Second sentence.</p>`,
       },
     })

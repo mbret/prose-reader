@@ -1,3 +1,4 @@
+export { NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME } from "./highlight/paintActiveUnit.ts"
 export { narrationEnhancer } from "./narrationEnhancer.ts"
 export type {
   BrowserVoicesEngine,

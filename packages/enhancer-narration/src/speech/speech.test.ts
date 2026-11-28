@@ -45,7 +45,7 @@ const getLatest = <Entry>(entries: Entry[]) => {
 const mountReaderWithSpeech = async () => {
   const { engine, utterances } = createControlledEngine()
   const reader = await mountNarrationReader([speech({ engine })], {
-    headlessDocuments: {
+    htmlDocuments: {
       getBodyHtmlOfSpineItem: (spineItemIndex) =>
         bodyHtmlOfSpineItems[spineItemIndex],
     },
@@ -232,7 +232,7 @@ describe("speech source", () => {
     const { engine, utterances } = createControlledEngine()
     const reader = await mountNarrationReader([speech({ engine })], {
       numberOfSpineItems: 1,
-      headlessDocuments: {
+      htmlDocuments: {
         getBodyHtmlOfSpineItem: () =>
           `<p>${"One more sentence. ".repeat(3000)}</p>`,
       },
@@ -275,7 +275,7 @@ describe("speech source", () => {
         }),
       ],
       {
-        headlessDocuments: {
+        htmlDocuments: {
           getBodyHtmlOfSpineItem: (spineItemIndex) =>
             bodyHtmlOfSpineItems[spineItemIndex],
         },

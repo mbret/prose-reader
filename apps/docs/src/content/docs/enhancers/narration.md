@@ -147,6 +147,34 @@ reader.narration.state$.subscribe(({ status, activeUnit }) => {
 })
 ```
 
+## The active unit on the page
+
+The enhancer paints the active unit in the book: the sentence being read is marked on the page.
+
+* A unit is painted from the moment its sound is asked for, and it stays painted while the narration is paused. Nothing is painted while the narration is `idle`.
+* The browser paints it, with the CSS Custom Highlight API. Nothing is measured, and the layout of the book does not change. A browser without that API paints nothing, and the narration plays the same.
+* A unit is painted when its cfi is a range, and while the document of its spine item is loaded. It is painted again each time that document loads.
+
+The default style is the colors a browser gives to marked text, `Mark` and `MarkText`. To change it, style the highlight in each document of the book. Its name is `NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME`:
+
+```typescript
+import { upsertCSSToFrame } from "@prose-reader/core"
+import { NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME } from "@prose-reader/enhancer-narration"
+
+reader.hookManager.register("item.onDocumentLoad", ({ itemId }) => {
+  const frame = reader.spineItemsManager.get(itemId)?.renderer.getDocumentFrame()
+
+  upsertCSSToFrame(
+    frame,
+    "my-narration-style",
+    `::highlight(${NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME}) {
+      background-color: rebeccapurple;
+      color: white;
+    }`,
+  )
+})
+```
+
 ## Sources
 
 ### `speech()`
