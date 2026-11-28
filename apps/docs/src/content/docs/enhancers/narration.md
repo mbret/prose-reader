@@ -151,11 +151,11 @@ reader.narration.state$.subscribe(({ status, activeUnit }) => {
 
 The enhancer paints the active unit in the book: the sentence being read is marked on the page.
 
-* A unit is painted from the moment its sound is asked for, and it stays painted while the narration is paused. Nothing is painted while the narration is `idle`.
+* The painted unit is the active unit. The first unit of a playback is painted from the moment its sound is asked for. Each unit after it is painted once it is heard, and it stays painted while the narration is paused. Nothing is painted while the narration is `idle`.
 * The browser paints it, with the CSS Custom Highlight API. Nothing is measured, and the layout of the book does not change. A browser without that API paints nothing, and the narration plays the same.
-* A unit is painted when its cfi is a range, and while the document of its spine item is loaded. It is painted again each time that document loads.
+* A unit is painted when its cfi is a range, and while the document of its spine item is loaded. It is painted again each time that document loads. A unit whose cfi cannot be read is not painted, and its error is [reported](#errors).
 
-The default style is the colors a browser gives to marked text, `Mark` and `MarkText`. To change it, style the highlight in each document of the book. Its name is `NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME`:
+The default style is a yellow background that the text shows through. It sets no text color, so the text keeps its own on any theme, and the text layer of a PDF page stays transparent over the image of the page. To change it, style the highlight in each document of the book. Its name is `NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME`:
 
 ```typescript
 import { upsertCSSToFrame } from "@prose-reader/core"

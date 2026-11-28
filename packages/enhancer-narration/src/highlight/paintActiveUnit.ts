@@ -1,5 +1,18 @@
-import { type Reader, upsertCSSToFrame } from "@prose-reader/core"
-import { distinctUntilChanged, EMPTY, map, Observable, switchMap } from "rxjs"
+import {
+  type Reader,
+  reportRecoveredError,
+  upsertCSSToFrame,
+} from "@prose-reader/core"
+import { isShallowEqual } from "@prose-reader/shared"
+import {
+  catchError,
+  defer,
+  distinctUntilChanged,
+  EMPTY,
+  map,
+  Observable,
+  switchMap,
+} from "rxjs"
 import type { NarrationState } from "../types.ts"
 
 /**
@@ -10,44 +23,44 @@ import type { NarrationState } from "../types.ts"
 export const NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME =
   "prose-reader-narration-active-unit"
 
-const STYLE_ELEMENT_ID = "prose-reader-narration-style"
+const ACTIVE_UNIT_STYLE_ELEMENT_ID = "prose-reader-narration-active-unit-style"
 
 /**
- * The colors a browser gives to marked text. They are set together, so the
- * text stays readable on any theme of the book.
+ * A background that the text shows through, and no text color: the text
+ * keeps its own on any theme of the book, and the text layer of a PDF page,
+ * which is transparent over the image of the page, stays so.
  */
-const DEFAULT_STYLE = `::highlight(${NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME}) { background-color: Mark; color: MarkText; }`
+const DEFAULT_ACTIVE_UNIT_STYLE = `::highlight(${NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME}) { background-color: rgb(255 213 0 / 0.4); }`
 
 /**
  * Paints the range as the active unit, in the document of the frame, for as
  * long as it is subscribed to. The browser paints a custom highlight itself:
  * nothing is measured, and the layout of the document does not change.
- *
- * It does nothing in a browser without the CSS Custom Highlight API.
  */
 const paintRangeAsActiveUnit = (
   range: Range,
-  frame: HTMLIFrameElement | undefined,
+  frame: HTMLIFrameElement,
+  windowOfFrame: Window & typeof globalThis,
 ) =>
   new Observable<never>(() => {
-    // The registry and the constructor of the window of the frame, not of
-    // the window of the reader.
-    const windowOfRange = frame?.contentDocument?.defaultView
-    const highlights = windowOfRange?.CSS?.highlights
-
-    if (!windowOfRange?.Highlight || !highlights) return
-
     // First in the head: a style of the app for the highlight comes after
     // it, and wins.
-    upsertCSSToFrame(frame, STYLE_ELEMENT_ID, DEFAULT_STYLE, true)
+    upsertCSSToFrame(
+      frame,
+      ACTIVE_UNIT_STYLE_ELEMENT_ID,
+      DEFAULT_ACTIVE_UNIT_STYLE,
+      true,
+    )
 
-    highlights.set(
+    // The registry and the constructor of the window of the frame, not of
+    // the window of the reader.
+    windowOfFrame.CSS.highlights.set(
       NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME,
-      new windowOfRange.Highlight(range),
+      new windowOfFrame.Highlight(range),
     )
 
     return () => {
-      highlights.delete(NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME)
+      windowOfFrame.CSS.highlights.delete(NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME)
     }
   })
 
@@ -55,6 +68,8 @@ const paintRangeAsActiveUnit = (
  * Paints the active unit of the narration in the book, while its spine item
  * has a loaded document: when the unit changes, and again each time the
  * document loads. The unit stays painted while the narration is paused.
+ *
+ * It paints nothing in a browser without the CSS Custom Highlight API.
  */
 export const paintActiveUnitOfNarration = (
   reader: Reader,
@@ -62,11 +77,7 @@ export const paintActiveUnitOfNarration = (
 ) =>
   state$.pipe(
     map(({ activeUnit }) => activeUnit),
-    distinctUntilChanged(
-      (previous, current) =>
-        previous?.cfi === current?.cfi &&
-        previous?.spineItemIndex === current?.spineItemIndex,
-    ),
+    distinctUntilChanged(isShallowEqual),
     switchMap((activeUnit) => {
       const spineItem =
         activeUnit && reader.spineItemsManager.get(activeUnit.spineItemIndex)
@@ -76,19 +87,35 @@ export const paintActiveUnitOfNarration = (
       return spineItem.watch("loadStatus").pipe(
         map(() => spineItem.loadedDocument),
         distinctUntilChanged(),
-        switchMap((loadedDocument) => {
-          // A cfi resolves in a loaded document only.
-          const range = loadedDocument
-            ? reader.cfi.resolveCfi({ cfi: activeUnit.cfi }).range
-            : undefined
+        switchMap((loadedDocument) =>
+          defer(() => {
+            const frame = spineItem.renderer.getDocumentFrame()
+            const windowOfFrame = loadedDocument?.defaultView
 
-          return range
-            ? paintRangeAsActiveUnit(
-                range,
-                spineItem.renderer.getDocumentFrame(),
-              )
-            : EMPTY
-        }),
+            if (
+              !frame ||
+              !windowOfFrame?.Highlight ||
+              !windowOfFrame.CSS?.highlights
+            ) {
+              return EMPTY
+            }
+
+            // A cfi resolves in a loaded document only.
+            const { range } = reader.cfi.resolveCfi({ cfi: activeUnit.cfi })
+
+            return range
+              ? paintRangeAsActiveUnit(range, frame, windowOfFrame)
+              : EMPTY
+          }).pipe(
+            // A unit whose cfi cannot be read is not painted. The narration
+            // goes on, and the units after it are painted.
+            catchError((error: unknown) => {
+              reportRecoveredError(error)
+
+              return EMPTY
+            }),
+          ),
+        ),
       )
     }),
   )

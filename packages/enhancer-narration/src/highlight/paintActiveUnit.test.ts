@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest"
+import { collapse } from "@prose-reader/cfi"
+import { config } from "rxjs"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { speech } from "../speech/speech.ts"
 import {
   createControlledEngine,
+  createControlledSource,
   installNarrationReaderTestEnvironment,
   mountNarrationReader,
   type NarrationReader,
@@ -10,6 +13,20 @@ import {
 import { NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME } from "./paintActiveUnit.ts"
 
 installNarrationReaderTestEnvironment()
+
+/** The errors the enhancer recovered from and reported to the app. */
+const reportedErrors: unknown[] = []
+
+beforeEach(() => {
+  config.onUnhandledError = (error) => {
+    reportedErrors.push(error)
+  }
+})
+
+afterEach(() => {
+  config.onUnhandledError = null
+  reportedErrors.length = 0
+})
 
 /** What a browser keeps of a custom highlight: its ranges. */
 class FakeHighlight {
@@ -20,6 +37,17 @@ class FakeHighlight {
   }
 }
 
+/** The registry of a window, which counts the highlights it was given. */
+class FakeHighlightRegistry extends Map<string, FakeHighlight> {
+  numberOfHighlightsSet = 0
+
+  set(name: string, highlight: FakeHighlight) {
+    this.numberOfHighlightsSet++
+
+    return super.set(name, highlight)
+  }
+}
+
 /**
  * jsdom has no CSS Custom Highlight API. This gives the window of a frame the
  * registry and the constructor of one.
@@ -27,7 +55,7 @@ class FakeHighlight {
 const giveWindowCustomHighlights = (frameWindow: Window) => {
   Object.defineProperty(frameWindow, "CSS", {
     configurable: true,
-    value: { highlights: new Map<string, FakeHighlight>() },
+    value: { highlights: new FakeHighlightRegistry() },
   })
   Object.defineProperty(frameWindow, "Highlight", {
     configurable: true,
@@ -58,17 +86,19 @@ const getFrameWindowOfSpineItem = (
   return frameWindow
 }
 
+const getHighlightsOfSpineItem = (
+  reader: NarrationReader,
+  spineItemIndex: number,
+): FakeHighlightRegistry | undefined =>
+  Reflect.get(getFrameWindowOfSpineItem(reader, spineItemIndex), "CSS")
+    ?.highlights
+
 /** The text painted as the active unit in the document of a spine item. */
 const getPaintedTextOfSpineItem = (
   reader: NarrationReader,
   spineItemIndex: number,
 ) => {
-  const highlights: Map<string, FakeHighlight> | undefined = Reflect.get(
-    getFrameWindowOfSpineItem(reader, spineItemIndex),
-    "CSS",
-  )?.highlights
-
-  return highlights
+  return getHighlightsOfSpineItem(reader, spineItemIndex)
     ?.get(NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME)
     ?.ranges.map((range) => range.toString())
 }
@@ -110,7 +140,7 @@ const mountReaderWithSpeech = async ({
 }
 
 describe("the active unit in the book", () => {
-  it("is painted from the moment its voice is asked for, with the range of its text", async () => {
+  it("is painted from the moment its voice is asked for, when it starts a playback, with the range of its text", async () => {
     const { reader, utterances } = await mountReaderWithSpeech()
 
     expect(getPaintedTextOfSpineItem(reader, 0)).toBeUndefined()
@@ -127,6 +157,8 @@ describe("the active unit in the book", () => {
     expect(getPaintedTextOfSpineItem(reader, 0)).toEqual([
       "First sentence of chapter 0.",
     ])
+    // The unit is the same, loading then playing: it is painted once.
+    expect(getHighlightsOfSpineItem(reader, 0)?.numberOfHighlightsSet).toBe(1)
   })
 
   it("follows the narration to the next unit, once that unit is heard", async () => {
@@ -237,19 +269,106 @@ describe("the active unit in the book", () => {
     expect(getHighlightStyleElements(reader, 0)).toHaveLength(0)
   })
 
+  describe("with units of a source of the app", () => {
+    /**
+     * A reader of one chapter, narrated by a controlled source, and the cfi
+     * of each of the two sentences of the chapter.
+     */
+    const mountReaderWithControlledSource = async () => {
+      const { source, narrationRequests, playbacks } = createControlledSource()
+      const reader = await mountNarrationReader([source], {
+        numberOfSpineItems: 1,
+        htmlDocuments: {
+          getBodyHtmlOfSpineItem: () => `<p>First sentence. Second one.</p>`,
+          onFrameWindowCreated: giveWindowCustomHighlights,
+        },
+      })
+      const spineItem = reader.spineItemsManager.get(0)
+      const chapterDocument = spineItem?.loadedDocument
+      const text = chapterDocument?.querySelector("p")?.firstChild
+
+      if (!spineItem || !chapterDocument || !text) {
+        throw new Error("the chapter has no text")
+      }
+
+      const getCfiOfCharacters = (start: number, end: number) => {
+        const range = chapterDocument.createRange()
+
+        range.setStart(text, start)
+        range.setEnd(text, end)
+
+        return reader.cfi.generateCfiFromRange(range, spineItem.item)
+      }
+
+      return {
+        reader,
+        narrationRequests,
+        playbacks,
+        cfiOfFirstSentence: getCfiOfCharacters(0, 15),
+        cfiOfSecondSentence: getCfiOfCharacters(16, 27),
+      }
+    }
+
+    it("goes on painting the units after one whose cfi cannot be read, and reports that one", async () => {
+      const {
+        reader,
+        narrationRequests,
+        playbacks,
+        cfiOfFirstSentence,
+        cfiOfSecondSentence,
+      } = await mountReaderWithControlledSource()
+
+      reader.narration.play()
+      getLatest(narrationRequests).answerWithUnits([
+        cfiOfFirstSentence,
+        cfiOfSecondSentence,
+        "not a cfi",
+      ])
+      getLatest(playbacks).reportUnitHeard(0)
+
+      expect(getPaintedTextOfSpineItem(reader, 0)).toEqual(["First sentence."])
+
+      getLatest(playbacks).reportUnitHeard(2)
+
+      expect(reader.narration.state.status).toBe("playing")
+      expect(getPaintedTextOfSpineItem(reader, 0)).toBeUndefined()
+
+      getLatest(playbacks).reportUnitHeard(1)
+
+      expect(getPaintedTextOfSpineItem(reader, 0)).toEqual(["Second one."])
+
+      vi.runAllTimers()
+      expect(reportedErrors).toHaveLength(1)
+    })
+
+    it("paints nothing for a unit whose cfi is not a range", async () => {
+      const { reader, narrationRequests, playbacks, cfiOfFirstSentence } =
+        await mountReaderWithControlledSource()
+
+      reader.narration.play()
+      getLatest(narrationRequests).answerWithUnits([
+        collapse(cfiOfFirstSentence),
+      ])
+      getLatest(playbacks).reportUnitHeard(0)
+
+      expect(reader.narration.state.status).toBe("playing")
+      expect(getPaintedTextOfSpineItem(reader, 0)).toBeUndefined()
+
+      vi.runAllTimers()
+      expect(reportedErrors).toHaveLength(0)
+    })
+  })
+
   it("is painted no more once the reader is destroyed", async () => {
     const { reader, utterances } = await mountReaderWithSpeech()
 
     reader.narration.play()
     getLatest(utterances).start()
 
-    const highlights: Map<string, FakeHighlight> = Reflect.get(
-      getFrameWindowOfSpineItem(reader, 0),
-      "CSS",
-    ).highlights
+    const highlights = getHighlightsOfSpineItem(reader, 0)
 
     reader.destroy()
 
-    expect(highlights.has(NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME)).toBe(false)
+    expect(highlights?.has(NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME)).toBe(false)
   })
 })
