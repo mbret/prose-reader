@@ -7,29 +7,26 @@ export type SpeakableSentence = {
   /** What a voice says: the text of the sentence, on one line. */
   text: string
   /**
-   * The language of the sentence, from the closest `lang` or `xml:lang`
-   * attribute. `undefined` when the document names none.
+   * The language of the sentence: the closest `lang` or `xml:lang` attribute
+   * of the text it starts in. `undefined` when the document names none.
    */
   language: string | undefined
+}
+
+/**
+ * `textNode` is `undefined` for white space the document does not hold as
+ * text: a line break, or an element that is left out between two words.
+ */
+type TextRunPiece = {
+  textNode: Text | undefined
+  text: string
 }
 
 /**
  * A stretch of text with no block boundary in it: the text a reader sees as
  * one line or one paragraph, wherever its inline elements start and end.
  */
-type TextRun = {
-  pieces: TextRunPiece[]
-  language: string | undefined
-}
-
-/**
- * `textNode` is `undefined` for white space the document does not hold as
- * text: a line break element.
- */
-type TextRunPiece = {
-  textNode: Text | undefined
-  text: string
-}
+type TextRun = TextRunPiece[]
 
 /**
  * Elements whose start and end separate two paragraphs of text. A headless
@@ -81,21 +78,35 @@ const blockElementNames = new Set([
 ])
 
 /**
- * Elements whose text is not part of what the book says: code, the reading of
- * a ruby annotation, which doubles its base text, formulas, whose text nodes
- * are symbols without the words between them, and the title of an inline
- * image, which the page does not show.
+ * Elements whose text is not part of what the book says: scripts and style
+ * sheets, formulas, whose text nodes are symbols without the words between
+ * them, the title and the description of an inline image, which the page
+ * does not show, the text a media element or an embedded one falls back to,
+ * and form controls.
  */
 const unspokenElementNames = new Set([
+  "audio",
+  "button",
+  "canvas",
+  "desc",
+  "iframe",
   "math",
   "noscript",
-  "rp",
-  "rt",
+  "object",
   "script",
+  "select",
   "style",
   "template",
+  "textarea",
   "title",
+  "video",
 ])
+
+/**
+ * The reading of a ruby annotation, which doubles its base text. It is left
+ * out with nothing in its place: it is inside a word.
+ */
+const rubyReadingElementNames = new Set(["rp", "rt"])
 
 /**
  * The EPUB structural semantics, and their ARIA roles, of content that
@@ -145,56 +156,58 @@ const getLanguageOfElement = (element: Element | null): string | undefined => {
   return undefined
 }
 
-/**
- * Appends the text runs of the subtree to `textRuns`, in document order. The
- * last one is the run that the next text continues, until a block boundary
- * ends it.
- */
-const collectTextRunsOfNode = (node: Node, textRuns: TextRun[]) => {
+/** White space the document does not hold as text. */
+const separatorPiece: TextRunPiece = { textNode: undefined, text: " " }
+
+/** The text runs of the subtree of `root`, in document order. */
+const getTextRunsOfNode = (root: Node): TextRun[] => {
+  const textRuns: TextRun[] = []
+  let currentTextRun: TextRun = []
+
   const endCurrentTextRun = () => {
-    if (textRuns.at(-1)?.pieces.length !== 0) {
-      textRuns.push({ pieces: [], language: undefined })
+    if (currentTextRun.length === 0) return
+
+    textRuns.push(currentTextRun)
+    currentTextRun = []
+  }
+
+  const collectTextOfNode = (node: Node) => {
+    for (const childNode of node.childNodes) {
+      if (isTextNode(childNode)) {
+        currentTextRun.push({ textNode: childNode, text: childNode.data })
+
+        continue
+      }
+
+      if (
+        !isElementNode(childNode) ||
+        rubyReadingElementNames.has(childNode.localName)
+      ) {
+        continue
+      }
+
+      const isBlockElement = blockElementNames.has(childNode.localName)
+
+      if (isBlockElement) endCurrentTextRun()
+
+      if (isUnspokenElement(childNode) || childNode.localName === "br") {
+        // What is left out between two words separates them, as a line
+        // break does.
+        if (!isBlockElement) currentTextRun.push(separatorPiece)
+
+        continue
+      }
+
+      collectTextOfNode(childNode)
+
+      if (isBlockElement) endCurrentTextRun()
     }
   }
 
-  for (const childNode of node.childNodes) {
-    const currentTextRun = textRuns.at(-1)
+  collectTextOfNode(root)
+  endCurrentTextRun()
 
-    if (!currentTextRun) return
-
-    if (isTextNode(childNode)) {
-      if (currentTextRun.pieces.length === 0) {
-        currentTextRun.language = getLanguageOfElement(childNode.parentElement)
-      }
-
-      currentTextRun.pieces.push({
-        textNode: childNode,
-        text: childNode.data,
-      })
-
-      continue
-    }
-
-    if (!isElementNode(childNode) || isUnspokenElement(childNode)) continue
-
-    if (childNode.localName === "br") {
-      // A line break is white space between two words. At the start of a
-      // run it separates nothing.
-      if (currentTextRun.pieces.length > 0) {
-        currentTextRun.pieces.push({ textNode: undefined, text: " " })
-      }
-
-      continue
-    }
-
-    const isBlockElement = blockElementNames.has(childNode.localName)
-
-    if (isBlockElement) endCurrentTextRun()
-
-    collectTextRunsOfNode(childNode, textRuns)
-
-    if (isBlockElement) endCurrentTextRun()
-  }
+  return textRuns
 }
 
 const sentenceSegmenterByLanguage = new Map<
@@ -227,7 +240,8 @@ const getSentenceSegmenter = (language: string | undefined) => {
 
 /**
  * A segmenter ends a sentence after a title such as "Mr." and after an
- * initial, such as the "J." of "J. R. R. Tolkien".
+ * initial, such as the "J." of "J. R. R. Tolkien". The titles are those of
+ * English and of French, in any language.
  */
 const endsWithAbbreviation = (sentence: string) =>
   /(?:^|[^\p{L}\p{N}])(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|Mt|vs|Mme|Mlle|Mgr|\p{Lu})\.\s*$/u.test(
@@ -235,11 +249,11 @@ const endsWithAbbreviation = (sentence: string) =>
   )
 
 /**
- * A segmenter ends a sentence on the "!" or "?" of a quotation, and gives its
- * closing mark to the next sentence.
+ * French puts a space before a closing guillemet. A segmenter then ends a
+ * sentence on the "!" or "?" of a quotation, and gives the guillemet to the
+ * next sentence.
  */
-const startsWithClosingMark = (sentence: string) =>
-  /^\s*[»”)\]]/u.test(sentence)
+const startsWithClosingMark = (sentence: string) => sentence.startsWith("»")
 
 const hasWordCharacter = (text: string) => /[\p{L}\p{N}]/u.test(text)
 
@@ -293,32 +307,49 @@ const getSentenceOffsetsOfText = (
  * and the offset of that character in the node. With `isEndOffset`, the
  * offset is the end of a sentence: it belongs to the node the sentence ends
  * in, not to the node that starts there.
+ *
+ * `pieceEndOffsets` holds where each piece ends in the text of the run. The
+ * piece is found by binary search: a run can have as many pieces as words,
+ * and each of its sentences looks two offsets up.
  */
 const getTextNodePositionAtOffset = (
-  pieces: TextRunPiece[],
+  pieces: TextRun,
+  pieceEndOffsets: number[],
   offset: number,
   { isEndOffset }: { isEndOffset: boolean },
 ) => {
-  let pieceStart = 0
+  // The first piece that ends after the offset, or at it for an end offset.
+  let lowestCandidateIndex = 0
+  let indexAfterCandidates = pieces.length
 
-  for (const { textNode, text } of pieces) {
-    const pieceEnd = pieceStart + text.length
-    const isOffsetInPiece = isEndOffset
-      ? offset > pieceStart && offset <= pieceEnd
-      : offset >= pieceStart && offset < pieceEnd
+  while (lowestCandidateIndex < indexAfterCandidates) {
+    const middleIndex = Math.floor(
+      (lowestCandidateIndex + indexAfterCandidates) / 2,
+    )
+    const middlePieceEnd = pieceEndOffsets[middleIndex] ?? 0
 
-    if (isOffsetInPiece && textNode) {
-      return { textNode, offsetInTextNode: offset - pieceStart }
+    if (isEndOffset ? middlePieceEnd >= offset : middlePieceEnd > offset) {
+      indexAfterCandidates = middleIndex
+    } else {
+      lowestCandidateIndex = middleIndex + 1
     }
-
-    pieceStart = pieceEnd
   }
 
-  return undefined
+  const piece = pieces[lowestCandidateIndex]
+
+  // A sentence starts and ends on a word character, which a text node holds.
+  if (!piece?.textNode) return undefined
+
+  return {
+    textNode: piece.textNode,
+    offsetInTextNode:
+      offset -
+      ((pieceEndOffsets[lowestCandidateIndex] ?? 0) - piece.text.length),
+  }
 }
 
 const getSpeakableSentencesOfTextRun = (
-  { pieces, language }: TextRun,
+  pieces: TextRun,
   document: Document,
 ): SpeakableSentence[] => {
   // A segmenter ends a sentence at a line feed, and the line feeds of a
@@ -328,14 +359,37 @@ const getSpeakableSentencesOfTextRun = (
     .map((piece) => piece.text)
     .join("")
     .replace(/\s/gu, " ")
+  const firstTextWithWords = pieces.find(
+    (piece) => piece.textNode && hasWordCharacter(piece.text),
+  )?.textNode
 
-  return getSentenceOffsetsOfText(text, language).flatMap(({ start, end }) => {
-    const startPosition = getTextNodePositionAtOffset(pieces, start, {
-      isEndOffset: false,
-    })
-    const endPosition = getTextNodePositionAtOffset(pieces, end, {
-      isEndOffset: true,
-    })
+  // A run of white space and marks has nothing to say.
+  if (!firstTextWithWords) return []
+
+  let pieceEndOffset = 0
+  const pieceEndOffsets = pieces.map((piece) => {
+    pieceEndOffset += piece.text.length
+
+    return pieceEndOffset
+  })
+
+  return getSentenceOffsetsOfText(
+    text,
+    // The sentences of a run are cut in the language its words start in.
+    getLanguageOfElement(firstTextWithWords.parentElement),
+  ).flatMap(({ start, end }) => {
+    const startPosition = getTextNodePositionAtOffset(
+      pieces,
+      pieceEndOffsets,
+      start,
+      { isEndOffset: false },
+    )
+    const endPosition = getTextNodePositionAtOffset(
+      pieces,
+      pieceEndOffsets,
+      end,
+      { isEndOffset: true },
+    )
 
     if (!startPosition || !endPosition) return []
 
@@ -348,7 +402,7 @@ const getSpeakableSentencesOfTextRun = (
       {
         range,
         text: text.slice(start, end).replace(/ {2,}/gu, " "),
-        language,
+        language: getLanguageOfElement(startPosition.textNode.parentElement),
       },
     ]
   })
@@ -362,12 +416,9 @@ const getSpeakableSentencesOfTextRun = (
  */
 export const getSpeakableSentencesOfDocument = (
   document: Document,
-): SpeakableSentence[] => {
-  const textRuns: TextRun[] = [{ pieces: [], language: undefined }]
-
-  collectTextRunsOfNode(document.body ?? document.documentElement, textRuns)
-
-  return textRuns.flatMap((textRun) =>
+): SpeakableSentence[] =>
+  // From the root: a document that is not HTML has no body, and the head of
+  // one that is has nothing that is spoken.
+  getTextRunsOfNode(document.documentElement).flatMap((textRun) =>
     getSpeakableSentencesOfTextRun(textRun, document),
   )
-}
