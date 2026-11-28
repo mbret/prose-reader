@@ -401,6 +401,26 @@ describe("getSpeakableSentencesOfDocument", () => {
     ).toEqual(["The only sentence."])
   })
 
+  it.each([
+    { title: "lang", attribute: "lang" },
+    { title: "xml:lang", attribute: "xml:lang" },
+  ])(
+    "gives no language to a sentence whose closest $title is empty, which says that the language is unknown",
+    ({ attribute }) => {
+      const sentences = getSpeakableSentencesOfDocument(
+        createHtmlDocument(
+          `<div lang="fr"><p ${attribute}="">Unknown language.</p><p>Une phrase.</p></div>`,
+          "en",
+        ),
+      )
+
+      expect(sentences.map(({ language }) => language)).toEqual([
+        undefined,
+        "fr",
+      ])
+    },
+  )
+
   it("gives no language when the document names none", () => {
     const [sentence] = getSpeakableSentencesOfDocument(
       createHtmlDocument(`<p>No language is named.</p>`),
