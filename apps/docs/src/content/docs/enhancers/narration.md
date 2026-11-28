@@ -171,12 +171,13 @@ What it narrates:
 * It reads a spine item through `reader.renderHeadless()`, so the spine item does not have to be loaded. It narrates an HTML or XHTML document, and the text layer of a PDF page. It has nothing for a spine item with no text, such as an image: the narration goes on with the next one.
 * A sentence is cut with `Intl.Segmenter`, in the language of its block of text. It can go through inline elements, and it ends where a block element starts or ends: a paragraph, a heading, a list item, a table cell.
   * A sentence does not end after a title such as "Mr." or "Mme.", nor after an initial. The titles are those of English and of French.
+  * An acronym at the end of a sentence, such as "U.S.", reads as an initial: that sentence and the next one are one unit.
 * It leaves out what is not part of the text when read aloud:
   * the mark of a note and a page number of the print edition (`epub:type` `noteref` and `pagebreak`, or the `doc-noteref` and `doc-pagebreak` roles)
   * the reading of a ruby annotation (`rt`, `rp`), and formulas (`math`)
   * scripts, style sheets, form controls, and the text a media or an embedded element falls back to
   * elements with `hidden` or `aria-hidden="true"`
-* The engine receives each sentence on one line, with its language: the closest `lang` or `xml:lang` attribute of the text the sentence starts in, or `undefined` when the document names none.
+* The engine receives each sentence on one line, with its language: the closest `lang` or `xml:lang` attribute of the text the sentence starts in. The language is `undefined` when the document names none, and when that attribute is empty, which says that the language is unknown.
 
 #### `browserVoices()`
 

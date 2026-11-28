@@ -41,7 +41,9 @@ export function collapse(
   cfi: string,
   { to = "start" }: { to?: "start" | "end" } = {},
 ): string {
-  const cfiText = unwrapCfi(cfi)
+  // As `parse` does: the white space around a CFI is not part of it.
+  const trimmedCfi = cfi.trim()
+  const cfiText = unwrapCfi(trimmedCfi).trim()
   const [startSeparatorIndex, endSeparatorIndex, ...otherSeparatorIndexes] =
     getIndexesOfRangeSeparators(cfiText)
 
@@ -61,5 +63,5 @@ export function collapse(
   const point = `${parentPath}${boundary}`
 
   // A CFI can come without its `epubcfi()`: the point comes back the same way.
-  return cfiText === cfi ? point : `epubcfi(${point})`
+  return cfiText === trimmedCfi ? point : `epubcfi(${point})`
 }
