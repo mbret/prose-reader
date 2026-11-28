@@ -92,3 +92,62 @@ export const isNumberedSentenceOnScreen = async (
       id: NUMBERED_SENTENCES_ELEMENT_ID,
     },
   )
+
+/**
+ * What the chapter shown paints as the active unit of the narration: the
+ * text of its custom highlight, on one line, and whether any of it is on
+ * screen. `undefined` when the chapter paints none.
+ */
+export const readPaintedActiveUnit = async (page: Page) =>
+  (await getReader(page)).evaluate((reader) => {
+    // The page's window is untyped: the scenario's index.tsx sets the name
+    // of the highlight, which a spec cannot import outside a browser.
+    const { activeUnitHighlightName } = window as unknown as {
+      activeUnitHighlightName: string
+    }
+    const chapterDocument = reader.spineItemsManager.get(
+      reader.pagination.state.begin.spineItemIndex,
+    )?.loadedDocument
+    const frameWindow = chapterDocument?.defaultView
+    const frame = frameWindow?.frameElement
+
+    if (!frameWindow || !frame) {
+      throw new Error("the chapter shown has no document")
+    }
+
+    const highlight = frameWindow.CSS.highlights.get(activeUnitHighlightName)
+
+    if (!highlight) return undefined
+
+    // The frame can be scaled: its box in the window, over its own size.
+    const frameBox = frame.getBoundingClientRect()
+    const scale = {
+      x: frameBox.width / frame.clientWidth,
+      y: frameBox.height / frame.clientHeight,
+    }
+    const ranges = Array.from(highlight).filter(
+      (range): range is Range => range instanceof frameWindow.Range,
+    )
+
+    return {
+      text: ranges
+        .map((range) => range.toString())
+        .join("")
+        .replace(/\s+/g, " "),
+      isOnScreen: ranges
+        .flatMap((range) => Array.from(range.getClientRects()))
+        .some((lineBox) => {
+          const left = frameBox.left + lineBox.left * scale.x
+          const right = frameBox.left + lineBox.right * scale.x
+          const top = frameBox.top + lineBox.top * scale.y
+          const bottom = frameBox.top + lineBox.bottom * scale.y
+
+          return (
+            right > 0 &&
+            left < window.innerWidth &&
+            bottom > 0 &&
+            top < window.innerHeight
+          )
+        }),
+    }
+  })
