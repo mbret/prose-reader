@@ -145,6 +145,7 @@ const createHarness = ({
   holdsImages = false,
   servesAtUrls = false,
   fontFamilies = [],
+  spineItem = {},
 }: {
   documentHref: string
   resources: Record<string, Resource>
@@ -153,6 +154,8 @@ const createHarness = ({
   servesAtUrls?: boolean
   /** The fonts the document's text uses, each held once requested. */
   fontFamilies?: string[]
+  /** What the manifest says of the document's item, over the defaults. */
+  spineItem?: Partial<Manifest[`spineItems`][number]>
 }) => {
   const happyDOMWindow = getHappyDOMWindow()
   const stylesheetRequests: HeldRequest[] = []
@@ -211,7 +214,10 @@ const createHarness = ({
     href: documentHref,
     containerUri: `EPUB/Content/page.xhtml`,
     mediaType: `application/xhtml+xml`,
+    ...spineItem,
   }
+  /** The href of each resource the reader asked `getResource` for. */
+  const requestedResourceHrefs: string[] = []
   const context = new Context(
     createTestManifest({
       spineItems: [item],
@@ -232,6 +238,8 @@ const createHarness = ({
   const settings = new ReaderSettingsManager(
     {
       getResource: (resourceItem) => {
+        requestedResourceHrefs.push(resourceItem.href)
+
         if (failingResources.includes(resourceItem.href)) {
           throw new Error(`the archive could not read ${resourceItem.href}`)
         }
@@ -381,6 +389,7 @@ const createHarness = ({
     })
 
   return {
+    requestedResourceHrefs,
     renderer,
     getDocument,
     waitForFrameLoaded: () =>
@@ -615,6 +624,31 @@ describe(`HtmlRenderer`, () => {
       `gives no document for a resource served as %s, which is not one`,
       async (mediaType) => {
         expect(await renderHeadlessWithMediaType(mediaType)).toBeUndefined()
+      },
+    )
+
+    it.each([
+      {
+        name: `the media type of its item`,
+        href: `file://EPUB/page`,
+        spineItem: { mediaType: `image/png` },
+      },
+      {
+        name: `the extension of its item`,
+        href: `file://EPUB/page.png`,
+        spineItem: { mediaType: undefined },
+      },
+    ])(
+      `does not request the resource of an image, known by $name: a comic has one for each page`,
+      async ({ href, spineItem }) => {
+        const { renderer, requestedResourceHrefs } = setup({
+          documentHref: href,
+          spineItem,
+          resources: { [href]: { mediaType: `image/png`, body: `a` } },
+        })
+
+        expect(await firstValueFrom(renderer.renderHeadless())).toBeUndefined()
+        expect(requestedResourceHrefs).toEqual([])
       },
     )
 

@@ -184,6 +184,10 @@ export class HtmlRenderer extends DocumentRenderer {
   }
 
   onRenderHeadless() {
+    // An image has no text, so its resource is not fetched: a book of
+    // images, such as a comic, has one for each page.
+    if (this.isImageType()) return of(undefined)
+
     return from(this.resourcesHandler.fetchResource()).pipe(
       switchMap(async (resource) => {
         const mediaTypeOfResource = getMediaTypeOfItemResource(
@@ -191,7 +195,8 @@ export class HtmlRenderer extends DocumentRenderer {
           this.item,
         )
 
-        // The page of an image has no text, and building it decodes the image.
+        // An item can be an image without a manifest or an extension that
+        // says so. Its page is not built, which would decode the image.
         if (
           IMAGE_MEDIA_TYPES_REQUIRING_TRANSFORM.some(
             (mediaType) => mediaType === mediaTypeOfResource,
