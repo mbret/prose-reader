@@ -115,7 +115,7 @@ describe("speech source", () => {
   it("plays from the sentence that holds a cfi", async () => {
     const { reader, utterances } = await mountReaderWithSpeech()
 
-    // The cfi of the second sentence, as the narration gives it.
+    // The cfi of the second unit, which is the first sentence after the title.
     reader.narration.play()
     getLatest(utterances).end()
     getLatest(utterances).start()

@@ -28,8 +28,8 @@ export type SpeechUnit = NarrationUnit & {
   /** What the voice says: the sentence on one line. */
   text: string
   /**
-   * The language of the sentence, from the closest `lang` or `xml:lang`
-   * attribute of its document. `undefined` when the document names none.
+   * The language of the sentence: the closest `lang` or `xml:lang` attribute
+   * of the text it starts in. `undefined` when the document names none.
    */
   language: string | undefined
 }

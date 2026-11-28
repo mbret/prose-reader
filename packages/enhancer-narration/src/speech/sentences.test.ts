@@ -23,6 +23,83 @@ const getSpokenTexts = (bodyHtml: string, language = "en") =>
     ({ text }) => text,
   )
 
+/**
+ * What is spoken of `before <element>inside</element> after`. The element is
+ * made with the DOM, so that a parser does not move it or its text.
+ */
+const getSpokenTextsAroundElement = (elementName: string) => {
+  const htmlDocument = createHtmlDocument(`<div></div>`, "en")
+  const element = htmlDocument.createElement(elementName)
+
+  element.textContent = "inside"
+  htmlDocument.querySelector("div")?.append("before ", element, " after")
+
+  return getSpeakableSentencesOfDocument(htmlDocument).map(({ text }) => text)
+}
+
+const blockElementNames = [
+  "address",
+  "article",
+  "aside",
+  "blockquote",
+  "body",
+  "caption",
+  "dd",
+  "details",
+  "dialog",
+  "div",
+  "dl",
+  "dt",
+  "fieldset",
+  "figcaption",
+  "figure",
+  "footer",
+  "form",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "header",
+  "hgroup",
+  "hr",
+  "li",
+  "main",
+  "nav",
+  "ol",
+  "p",
+  "pre",
+  "section",
+  "summary",
+  "table",
+  "tbody",
+  "td",
+  "tfoot",
+  "th",
+  "thead",
+  "tr",
+  "ul",
+]
+
+const unspokenElementNames = [
+  "audio",
+  "button",
+  "canvas",
+  "desc",
+  "iframe",
+  "math",
+  "noscript",
+  "object",
+  "script",
+  "select",
+  "style",
+  "template",
+  "textarea",
+  "title",
+  "video",
+]
+
 describe("getSpeakableSentencesOfDocument", () => {
   it("cuts a paragraph into its sentences, each with the range of its text", () => {
     const sentences = getSpeakableSentencesOfDocument(
@@ -70,6 +147,44 @@ describe("getSpeakableSentencesOfDocument", () => {
     ])
   })
 
+  it.each(blockElementNames)(
+    "ends a sentence where a %s element starts, and where it ends",
+    (elementName) => {
+      expect(getSpokenTextsAroundElement(elementName)).toEqual([
+        "before",
+        "inside",
+        "after",
+      ])
+    },
+  )
+
+  it.each(unspokenElementNames)(
+    "does not speak the text of a %s element, and keeps the words around it apart",
+    (elementName) => {
+      expect(getSpokenTextsAroundElement(elementName)).toEqual(["before after"])
+    },
+  )
+
+  it.each([
+    {
+      title: "a formula between two words",
+      bodyHtml: `<p>Value<math><mi>x</mi></math>is two.</p>`,
+      expected: ["Value is two."],
+    },
+    {
+      title: "a block that is left out",
+      bodyHtml: `<div>Line one<hr epub:type="pagebreak">Line two</div>`,
+      expected: ["Line one", "Line two"],
+    },
+    {
+      title: "a line break at the start of a paragraph",
+      bodyHtml: `<p><br>After a line break.</p>`,
+      expected: ["After a line break."],
+    },
+  ])("separates the words around $title", ({ bodyHtml, expected }) => {
+    expect(getSpokenTexts(bodyHtml)).toEqual(expected)
+  })
+
   it("reads the line feeds of the source and a line break as white space, not as the end of a sentence", () => {
     const [sentence, ...otherSentences] = getSpeakableSentencesOfDocument(
       createHtmlDocument(
@@ -104,6 +219,43 @@ describe("getSpeakableSentencesOfDocument", () => {
     },
   ])("does not end a sentence after $title", ({ bodyHtml, expected }) => {
     expect(getSpokenTexts(bodyHtml)).toEqual(expected)
+  })
+
+  it.each([
+    "Mr",
+    "Mrs",
+    "Ms",
+    "Dr",
+    "Prof",
+    "Sr",
+    "Jr",
+    "St",
+    "Mt",
+    "vs",
+    "Mme",
+    "Mlle",
+    "Mgr",
+  ])("does not end a sentence after the title %s.", (title) => {
+    expect(
+      getSpokenTexts(`<p>He met ${title}. Smith there. Next.</p>`),
+    ).toEqual([`He met ${title}. Smith there.`, "Next."])
+  })
+
+  it("cuts the sentences by the rules of their language", () => {
+    // A semicolon ends a question in Greek, and no sentence in English.
+    expect(getSpokenTexts(`<p>Τι κάνεις; Καλά.</p>`, "el")).toEqual([
+      "Τι κάνεις;",
+      "Καλά.",
+    ])
+    expect(getSpokenTexts(`<p>Τι κάνεις; Καλά.</p>`, "en")).toEqual([
+      "Τι κάνεις; Καλά.",
+    ])
+  })
+
+  it("speaks a text that is only a number", () => {
+    expect(
+      getSpokenTexts(`<table><tr><td>12</td><td>—</td></tr></table>`),
+    ).toEqual(["12"])
   })
 
   it("keeps the closing mark of a quotation with the sentence it closes", () => {
@@ -188,6 +340,65 @@ describe("getSpeakableSentencesOfDocument", () => {
       "fr",
       "de",
     ])
+  })
+
+  it("gives a sentence the language of the text it starts in, whatever the language of its block", () => {
+    const sentences = getSpeakableSentencesOfDocument(
+      createHtmlDocument(
+        `<p>An English one. <span lang="fr">Une phrase française.</span> English again.</p><p>
+          <i lang="fr">Bonjour.</i></p>`,
+        "en",
+      ),
+    )
+
+    expect(sentences.map(({ text, language }) => [text, language])).toEqual([
+      ["An English one.", "en"],
+      ["Une phrase française.", "fr"],
+      ["English again.", "en"],
+      ["Bonjour.", "fr"],
+    ])
+  })
+
+  it("reads lang before xml:lang on an element that has both", () => {
+    const [sentence] = getSpeakableSentencesOfDocument(
+      createHtmlDocument(`<p lang="fr" xml:lang="de">Une phrase.</p>`, "en"),
+    )
+
+    expect(sentence?.language).toBe("fr")
+  })
+
+  it.each([
+    {
+      title: "an element that is not hidden from assistive technology",
+      spokenHtml: `<span aria-hidden="false">spoken</span>`,
+    },
+    {
+      title: "an element whose epub:type only has noteref in a longer word",
+      spokenHtml: `<span epub:type="noterefs">spoken</span>`,
+    },
+  ])("speaks $title", ({ spokenHtml }) => {
+    expect(
+      getSpokenTexts(`<p>The start ${spokenHtml} and the end.</p>`),
+    ).toEqual(["The start spoken and the end."])
+  })
+
+  it("does not speak an element that has noteref among its epub:type values", () => {
+    expect(
+      getSpokenTexts(
+        `<p>The start<a epub:type="biblioref noteref" href="#n">1</a> and the end.</p>`,
+      ),
+    ).toEqual(["The start and the end."])
+  })
+
+  it("reads a document that has no body from its root", () => {
+    const xmlDocument = new DOMParser().parseFromString(
+      `<root><p>The only sentence.</p></root>`,
+      "application/xml",
+    )
+
+    expect(
+      getSpeakableSentencesOfDocument(xmlDocument).map(({ text }) => text),
+    ).toEqual(["The only sentence."])
   })
 
   it("gives no language when the document names none", () => {
