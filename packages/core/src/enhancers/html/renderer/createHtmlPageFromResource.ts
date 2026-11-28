@@ -16,6 +16,54 @@ export const IMAGE_MEDIA_TYPES_REQUIRING_TRANSFORM = [
 ]
 
 /**
+ * The media type of the resource of an item: the one its response declares,
+ * else the one the extension of the item registers.
+ */
+export const getMediaTypeOfItemResource = (
+  resourceResponse: Response,
+  item: Manifest[`spineItems`][number],
+) =>
+  parseContentType(resourceResponse.headers.get(`Content-Type`) ?? ``) ??
+  detectMimeTypeFromUrl(item.href)
+
+/**
+ * The text of a resource, read in the charset its content type declares, or
+ * as UTF-8 when it declares none, or one the browser does not know.
+ * `Response.text()` reads every body as UTF-8, whatever its charset.
+ */
+export const readTextOfResource = async (resourceResponse: Response) => {
+  const charset = /;\s*charset\s*=\s*"?([^";]+)/i
+    .exec(resourceResponse.headers.get(`Content-Type`) ?? ``)?.[1]
+    ?.trim()
+  const bytes = await resourceResponse.arrayBuffer()
+
+  try {
+    return new TextDecoder(charset).decode(bytes)
+  } catch {
+    return new TextDecoder().decode(bytes)
+  }
+}
+
+/** The HTML page that a text file is shown as. */
+export const createHtmlPageOfPlainText = (text: string) => `
+        <!DOCTYPE html>
+        <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="en" lang="en">
+          <head>
+            <style>
+              pre {
+                white-space: pre;
+                white-space: pre-wrap;
+                word-wrap: break-word;
+              }
+            </style>
+          </head>
+          <body>
+            <pre>${text}</pre>
+          </body>
+        </html>
+      `
+
+/**
  * Document is application/xhtml+xml
  * @todo move this into a enhancer
  * @todo only keep a very basic default one which just put the resource as <media> inside html page
@@ -29,9 +77,7 @@ export const createHtmlPageFromResource = async (
     return new Blob([resourceResponse], { type: "text/html" })
   }
 
-  const contentType =
-    parseContentType(resourceResponse.headers.get(`Content-Type`) || ``) ||
-    detectMimeTypeFromUrl(item.href)
+  const contentType = getMediaTypeOfItemResource(resourceResponse, item)
 
   if (
     IMAGE_MEDIA_TYPES_REQUIRING_TRANSFORM.some((mime) => mime === contentType)
@@ -62,29 +108,9 @@ export const createHtmlPageFromResource = async (
     )
   }
 
-  if ([`text/plain`].some((mime) => mime === contentType)) {
-    const data = await resourceResponse.text()
-
+  if (contentType === `text/plain`) {
     return new Blob(
-      [
-        `
-        <!DOCTYPE html>
-        <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="en" lang="en">
-          <head>
-            <style>
-              pre {
-                white-space: pre;
-                white-space: pre-wrap;
-                word-wrap: break-word;
-              }
-            </style>
-          </head>
-          <body>
-            <pre>${data}</pre>
-          </body>
-        </html>
-      `,
-      ],
+      [createHtmlPageOfPlainText(await readTextOfResource(resourceResponse))],
       { type: "text/html" },
     )
   }

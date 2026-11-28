@@ -1,4 +1,4 @@
-import { detectMimeTypeFromUrl, parseContentType } from "@prose-reader/shared"
+import { detectMimeTypeFromUrl } from "@prose-reader/shared"
 import { filter, from, map, of, switchMap, tap } from "rxjs"
 import { DocumentRenderer } from "../../../spineItem/renderer/DocumentRenderer.ts"
 import { isHtmlTagElement, setAttributeIfChanged } from "../../../utils/dom.ts"
@@ -11,6 +11,11 @@ import { waitForSwitch } from "../../../utils/rxjs.ts"
 import { loadAssets, unloadAssets } from "./assets.ts"
 import { attachFrameSrc, revokeFrameObjectUrl } from "./attachFrameSrc.ts"
 import { createFrameElement } from "./createFrameElement.ts"
+import {
+  createHtmlPageOfPlainText,
+  getMediaTypeOfItemResource,
+  readTextOfResource,
+} from "./createHtmlPageFromResource.ts"
 import prePaginatedStyle from "./prePaginated/pre-paginated.css?inline"
 import { renderPrePaginated } from "./prePaginated/renderPrePaginated.ts"
 // import reflowableImageStyle from "./reflowable/reflowable-image.css?inline"
@@ -23,21 +28,6 @@ const HEADLESS_DOCUMENT_MEDIA_TYPES: DOMParserSupportedType[] = [
   `text/html`,
   `text/xml`,
 ]
-
-/**
- * The decoder of the charset a content type declares, or of UTF-8 when it
- * declares none, or one the browser does not know. `Response.text()` reads
- * every body as UTF-8, whatever its charset.
- */
-const getTextDecoderOfContentType = (contentType: string) => {
-  const charset = /;\s*charset\s*=\s*"?([^";]+)/i.exec(contentType)?.[1]?.trim()
-
-  try {
-    return new TextDecoder(charset)
-  } catch {
-    return new TextDecoder()
-  }
-}
 
 export class HtmlRenderer extends DocumentRenderer {
   onCreateDocument() {
@@ -195,22 +185,34 @@ export class HtmlRenderer extends DocumentRenderer {
   onRenderHeadless() {
     return from(this.resourcesHandler.fetchResource()).pipe(
       switchMap((resource) => {
-        const contentType = resource.headers.get("content-type") ?? ""
-        const mediaTypeOfResource = parseContentType(contentType)
+        const mediaTypeOfResource = getMediaTypeOfItemResource(
+          resource,
+          this.item,
+        )
+
+        // The frame shows a text file as a page built around its text. The
+        // headless document is that page: a cfi made in one resolves in the
+        // other.
+        if (mediaTypeOfResource === `text/plain`) {
+          return from(readTextOfResource(resource)).pipe(
+            map((text) =>
+              new DOMParser().parseFromString(
+                createHtmlPageOfPlainText(text),
+                `text/html`,
+              ),
+            ),
+          )
+        }
+
         const parsableMediaType = HEADLESS_DOCUMENT_MEDIA_TYPES.find(
           (mediaType) => mediaType === mediaTypeOfResource,
         )
 
         if (!parsableMediaType) return of(undefined)
 
-        const textDecoder = getTextDecoderOfContentType(contentType)
-
-        return from(resource.arrayBuffer()).pipe(
-          map((bytes) =>
-            new DOMParser().parseFromString(
-              textDecoder.decode(bytes),
-              parsableMediaType,
-            ),
+        return from(readTextOfResource(resource)).pipe(
+          map((text) =>
+            new DOMParser().parseFromString(text, parsableMediaType),
           ),
         )
       }),

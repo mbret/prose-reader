@@ -20,6 +20,7 @@ import { ReaderSettingsManager } from "../../../settings/ReaderSettingsManager.t
 import { ResourceHandler } from "../../../spineItem/resources/ResourceHandler.ts"
 import { createTestManifest } from "../../../tests/utils.ts"
 import { Viewport } from "../../../viewport/Viewport.ts"
+import { createHtmlPageFromResource } from "./createHtmlPageFromResource.ts"
 import { HtmlRenderer } from "./HtmlRenderer.ts"
 
 const isHappyDOMWindow = (value: object): value is HappyDOMWindow =>
@@ -613,6 +614,108 @@ describe(`HtmlRenderer`, () => {
     it(`gives no document for a resource that is not one`, async () => {
       expect(await renderHeadlessWithMediaType(`image/png`)).toBeUndefined()
     })
+
+    describe(`of a text file`, () => {
+      const textFileHref = `file://EPUB/chapter.txt`
+      const textFile: Resource = {
+        mediaType: `text/plain; charset=utf-8`,
+        body: `Call me Ishmael.\nSome years ago.`,
+      }
+
+      const renderTextFileHeadless = async (resource: Resource) => {
+        const { renderer } = setup({
+          documentHref: textFileHref,
+          resources: { [textFileHref]: resource },
+        })
+
+        return (await firstValueFrom(renderer.renderHeadless()))?.doc
+      }
+
+      it(`gives the page the file is shown as, with its text`, async () => {
+        const headlessDocument = await renderTextFileHeadless(textFile)
+
+        expect(headlessDocument?.querySelector(`pre`)?.textContent).toBe(
+          `Call me Ishmael.\nSome years ago.`,
+        )
+      })
+
+      const textFileInWindows1252: Resource = {
+        mediaType: `text/plain; charset=windows-1252`,
+        // "café", with its é as the one byte of windows-1252.
+        body: new Uint8Array([0x63, 0x61, 0x66, 0xe9]),
+      }
+
+      it(`reads its text in the charset its content type declares`, async () => {
+        const headlessDocument = await renderTextFileHeadless(
+          textFileInWindows1252,
+        )
+
+        expect(headlessDocument?.querySelector(`pre`)?.textContent).toBe(`café`)
+      })
+
+      it.each([
+        { name: `in UTF-8`, resource: textFile, textOfFile: `Ishmael` },
+        {
+          name: `in another charset`,
+          resource: textFileInWindows1252,
+          textOfFile: `café`,
+        },
+      ])(
+        `gives the same document as the frame loads for a file $name, so that a cfi made in one resolves in the other`,
+        async ({ resource, textOfFile }) => {
+          const headlessDocument = await renderTextFileHeadless(resource)
+          const pageOfFrame = await createHtmlPageFromResource(
+            new Response(resource.body, {
+              headers: { "content-type": resource.mediaType },
+            }),
+            {
+              id: `document`,
+              index: 0,
+              href: textFileHref,
+              containerUri: `EPUB/chapter.txt`,
+            },
+          )
+          const documentOfFrame = new DOMParser().parseFromString(
+            await pageOfFrame.text(),
+            `text/html`,
+          )
+
+          expect(headlessDocument?.documentElement.outerHTML).toBe(
+            documentOfFrame.documentElement.outerHTML,
+          )
+          // Two documents that read the text wrong the same way are the same.
+          expect(headlessDocument?.querySelector(`pre`)?.textContent).toContain(
+            textOfFile,
+          )
+        },
+      )
+    })
+
+    it.each([
+      { href: `file://EPUB/chapter.txt`, selector: `pre` },
+      { href: `file://EPUB/chapter.xhtml`, selector: `p` },
+    ])(
+      `reads the media type of a resource that declares none from the extension of $href`,
+      async ({ href, selector }) => {
+        const { renderer } = setup({
+          documentHref: href,
+          resources: {
+            [href]: {
+              mediaType: ``,
+              body:
+                selector === `pre`
+                  ? `a text`
+                  : documentWith(``, `<p>a text</p>`),
+            },
+          },
+        })
+        const headlessDocument = await firstValueFrom(renderer.renderHeadless())
+
+        expect(headlessDocument?.doc.querySelector(selector)?.textContent).toBe(
+          `a text`,
+        )
+      },
+    )
   })
 
   /**

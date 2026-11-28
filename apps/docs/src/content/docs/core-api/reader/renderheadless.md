@@ -37,10 +37,10 @@ Observable<{
 
 An observable that emits once, then completes:
 
-* `doc`: the item's content as a document of its own, built by the item's renderer and never attached to the reader. For an HTML item it is the parsed resource; for a PDF page, the page's text layer.
+* `doc`: the item's content as a document of its own, built by the item's renderer and never attached to the reader. For an HTML item it is the parsed resource; for a text file, the page the reader shows the file as; for a PDF page, the page's text layer.
 * `release`: call it once you are done with `doc`. It tells the item's renderer it can free what it holds for the headless document. The built-in renderers hold nothing, but a [custom renderer](/learn/renderers) may.
 
-It emits `undefined` when the spine item does not exist, when its renderer cannot render it headless (an audio item, or an HTML item whose resource is not an HTML or XML document), or when rendering fails.
+It emits `undefined` when the spine item does not exist, when its renderer cannot render it headless (an audio item, or an item whose resource is not an HTML document, an XML document or a text file, such as an image), or when rendering fails.
 
 ```typescript
 reader.renderHeadless(3).subscribe((result) => {
