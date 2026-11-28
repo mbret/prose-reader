@@ -19,6 +19,10 @@ type NarrationControlsDisplay = {
   isPlaybackUnderWay: boolean
   /** Whether a source paused the narration by failing. */
   hasError: boolean
+  /** Whether a playback is asked and no unit is heard yet. */
+  isPreparing: boolean
+  /** Whether there is a narration to stop. */
+  canStop: boolean
 }
 
 const getDisplayOfNarrationState = (
@@ -31,6 +35,8 @@ const getDisplayOfNarrationState = (
         playbackButtonLabel: "Read aloud",
         isPlaybackUnderWay: false,
         hasError: false,
+        isPreparing: false,
+        canStop: false,
       }
     case "loading":
       return {
@@ -38,6 +44,8 @@ const getDisplayOfNarrationState = (
         playbackButtonLabel: "Pause reading aloud",
         isPlaybackUnderWay: true,
         hasError: false,
+        isPreparing: true,
+        canStop: true,
       }
     case "playing":
       return {
@@ -45,6 +53,8 @@ const getDisplayOfNarrationState = (
         playbackButtonLabel: "Pause reading aloud",
         isPlaybackUnderWay: true,
         hasError: false,
+        isPreparing: false,
+        canStop: true,
       }
     case "paused":
       return narrationState.hasError
@@ -53,12 +63,16 @@ const getDisplayOfNarrationState = (
             playbackButtonLabel: "Try reading aloud again",
             isPlaybackUnderWay: false,
             hasError: true,
+            isPreparing: false,
+            canStop: true,
           }
         : {
             statusText: "Reading paused",
             playbackButtonLabel: "Resume reading aloud",
             isPlaybackUnderWay: false,
             hasError: false,
+            isPreparing: false,
+            canStop: true,
           }
   }
 }
@@ -74,8 +88,14 @@ export const NarrationControlsSection = ({
     { defaultValue: narration.state },
     [narration],
   )
-  const { statusText, playbackButtonLabel, isPlaybackUnderWay, hasError } =
-    getDisplayOfNarrationState(narrationState)
+  const {
+    statusText,
+    playbackButtonLabel,
+    isPlaybackUnderWay,
+    hasError,
+    isPreparing,
+    canStop,
+  } = getDisplayOfNarrationState(narrationState)
 
   return (
     <BottomBarPlayerCard>
@@ -94,7 +114,7 @@ export const NarrationControlsSection = ({
         {isPlaybackUnderWay ? <LuPause /> : <LuPlay />}
       </IconButton>
       <HStack flex={1} minW={0} gap={2}>
-        {narrationState.status === "loading" && <Spinner size="xs" />}
+        {isPreparing && <Spinner size="xs" />}
         <Text
           role="status"
           fontSize="sm"
@@ -111,7 +131,7 @@ export const NarrationControlsSection = ({
         onClick={() => {
           narration.stop()
         }}
-        disabled={narrationState.status === "idle"}
+        disabled={!canStop}
       >
         <LuSquare />
       </IconButton>

@@ -215,6 +215,26 @@ describe(`NarrationControlsSection`, () => {
     },
   )
 
+  it(`gives the text of a failure another style than the text of a pause`, async () => {
+    const { narration, setNarrationState } =
+      createControlledNarration(pausedState)
+    const getStyleOfStatus = () =>
+      container.querySelector(`[role="status"]`)?.className
+
+    await render(narration)
+    const styleWhilePaused = getStyleOfStatus()
+    await act(async () => {
+      setNarrationState(failedState)
+    })
+    const styleOnceFailed = getStyleOfStatus()
+    await act(async () => {
+      setNarrationState(playingState)
+    })
+
+    expect(styleOnceFailed).not.toBe(styleWhilePaused)
+    expect(getStyleOfStatus(), `the style while playing`).toBe(styleWhilePaused)
+  })
+
   it(`follows the states of the narration`, async () => {
     const { narration, setNarrationState } =
       createControlledNarration(idleState)
@@ -237,7 +257,7 @@ describe(`NarrationControlsSection`, () => {
     ])
   })
 
-  it(`shows the state of the narration from its first render, as when the quick menu opens while the book is read`, () => {
+  it(`shows the state of the narration from its first render, as for a narration that plays before the view mounts`, () => {
     const { narration } = createControlledNarration(playingState)
 
     // A render with no effect: what the section shows before it listens to

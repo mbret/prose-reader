@@ -27,11 +27,12 @@ type EnhancerGuard<EnhancerAPI> = (
 /**
  * A guard that tells whether a reader has an enhancer, by the marker the
  * enhancer puts on its reader. The marker is a key of the API of the
- * enhancer, so a marker that the API does not have is a type error.
+ * enhancer, which the type of the guard names: a marker that the API does
+ * not have is a type error.
  */
 const createEnhancerGuard =
   <EnhancerAPI>(
-    marker: keyof EnhancerAPI & `__PROSE_READER_ENHANCER_${string}`,
+    marker: NoInfer<keyof EnhancerAPI & `__PROSE_READER_ENHANCER_${string}`>,
   ): EnhancerGuard<EnhancerAPI> =>
   (reader): reader is Reader & EnhancerAPI =>
     !!reader && marker in reader

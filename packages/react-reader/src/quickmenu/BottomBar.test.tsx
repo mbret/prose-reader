@@ -41,7 +41,9 @@ const createReaderWithNarration = () =>
   narrationEnhancer(gesturesEnhancer(createReader))({
     manifest: ONE_PAGE_MANIFEST,
     getResource: () => NEVER,
-    // A source that never answers keeps the narration loading after a play.
+    // A first play waits for a settled pagination, which this environment
+    // never gives: the narration stays loading. With one, this source would
+    // keep it loading too.
     narration: { sources: [{ getNarrationOfSpineItem: () => NEVER }] },
   })
 
