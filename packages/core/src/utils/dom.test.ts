@@ -122,13 +122,31 @@ describe("getFirstNodeInBox, the order of the nodes of an element", () => {
     expect(getFirstNodeInBox(document, box)?.node).toBe(getTextOf("em"))
   })
 
-  it("finds the text of an element that has no box of its own", () => {
-    // An element with `display: contents` measures an empty rect.
-    layOutBody(`<p><span>One</span> two</p>`, (node) =>
-      node === document.querySelector("span") ? undefined : rectInBox,
+  it("finds the text of an element with display contents, which has no box of its own", () => {
+    layOutBody(
+      `<p><span style="display: contents">One</span> two</p>`,
+      (node) =>
+        node === document.querySelector("span") ? undefined : rectInBox,
     )
 
     expect(getFirstNodeInBox(document, box)?.node).toBe(getTextOf("span"))
+  })
+
+  it("does not measure the text of an element that is not laid out", () => {
+    const getClientRects = layOutBody(
+      `<p id="not-laid-out">One</p><p id="laid-out">Two</p>`,
+      (node) => {
+        const element =
+          node.nodeType === Node.TEXT_NODE ? node.parentNode : node
+
+        return element === document.querySelector("#not-laid-out")
+          ? undefined
+          : rectInBox
+      },
+    )
+
+    expect(getFirstNodeInBox(document, box)?.node).toBe(getTextOf("#laid-out"))
+    expect(getClientRects).toHaveBeenCalledTimes(1)
   })
 
   it("skips a blank text, which a page never starts with", () => {

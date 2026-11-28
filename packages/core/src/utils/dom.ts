@@ -107,6 +107,16 @@ const isTextNode = (node: Node): node is Text =>
   node.nodeType === Node.TEXT_NODE
 
 /**
+ * Whether the element has `display: contents`. Its rect is then empty, which
+ * is read first: the style is asked for the few elements with no box only.
+ */
+const hasDisplayContents = (element: Element, elementRect: DOMRect) =>
+  elementRect.width === 0 &&
+  elementRect.height === 0 &&
+  element.ownerDocument.defaultView?.getComputedStyle(element).display ===
+    `contents`
+
+/**
  * Where the text of `text` starts in `box`: the offset of its first character
  * there, `undefined` when none of its text is in `box`. `range` is one the
  * lookup uses again for each text it measures.
@@ -176,12 +186,12 @@ export const getFirstNodeInBox = (documentToSearch: Document, box: Box) => {
     /**
      * A text is laid out in the box of its parent, so the texts of an
      * element that is out of the box are not measured: that is one layout
-     * read less for each text before the box. An element with no box of its
-     * own, such as one with `display: contents`, has its text in the box of
+     * read less for each text before the box. An element with
+     * `display: contents` has no box of its own: its text is in the box of
      * an ancestor.
      */
     const canHaveTextInBox =
-      isElementInBox || (elementRect.width === 0 && elementRect.height === 0)
+      isElementInBox || hasDisplayContents(element, elementRect)
 
     for (const childNode of element.childNodes) {
       if (isElementNode(childNode)) {
