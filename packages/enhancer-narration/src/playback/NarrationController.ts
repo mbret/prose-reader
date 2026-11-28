@@ -167,6 +167,13 @@ const playbackStateToNarrationState = (
   }
 }
 
+/** rxjs wraps what the teardowns of a subscription throw. */
+const reportErrorsOfTeardown = (error: unknown) => {
+  const errors = error instanceof UnsubscriptionError ? error.errors : [error]
+
+  errors.forEach(reportRecoveredError)
+}
+
 /**
  * A source can throw while it is unsubscribed from. The error would leave
  * through the command that replaces its playback, end the state for good,
@@ -177,25 +184,29 @@ const reportErrorOfTeardown =
   <Value>() =>
   (source$: Observable<Value>) =>
     new Observable<Value>((subscriber) => {
-      // An observer of its own: given the subscriber itself, the source
-      // would add its teardown to it, and that teardown would run outside
-      // the `try` below.
-      const subscription = source$.subscribe({
-        next: (value) => subscriber.next(value),
-        error: (error: unknown) => subscriber.error(error),
-        complete: () => subscriber.complete(),
-      })
+      try {
+        // An observer of its own: given the subscriber itself, the source
+        // would add its teardown to it, and that teardown would run outside
+        // the `try` below.
+        const subscription = source$.subscribe({
+          next: (value) => subscriber.next(value),
+          error: (error: unknown) => subscriber.error(error),
+          complete: () => subscriber.complete(),
+        })
 
-      return () => {
-        try {
-          subscription.unsubscribe()
-        } catch (error) {
-          // rxjs wraps what the teardowns of a subscription throw.
-          const errors =
-            error instanceof UnsubscriptionError ? error.errors : [error]
-
-          errors.forEach(reportRecoveredError)
+        return () => {
+          try {
+            subscription.unsubscribe()
+          } catch (error) {
+            reportErrorsOfTeardown(error)
+          }
         }
+      } catch (error) {
+        // A source that ends as it is subscribed to has its teardown run at
+        // once, inside `subscribe`, which then throws what the teardown does.
+        reportErrorsOfTeardown(error)
+
+        return undefined
       }
     })
 

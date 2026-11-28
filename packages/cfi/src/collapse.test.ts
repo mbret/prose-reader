@@ -78,6 +78,29 @@ describe("collapse", () => {
     },
   )
 
+  it.each([
+    {
+      title: "around the CFI",
+      cfi: " epubcfi(/6/4,:1,:2)\n",
+      expected: "epubcfi(/6/4:1)",
+    },
+    {
+      title: "inside its epubcfi()",
+      cfi: "epubcfi( /6/4,:1,:2 )",
+      expected: "epubcfi(/6/4:1)",
+    },
+    {
+      title: "around a CFI without its epubcfi()",
+      cfi: " /6/4,:1,:2 ",
+      expected: "/6/4:1",
+    },
+  ])(
+    "leaves out the white space $title, which is not part of the CFI",
+    ({ cfi, expected }) => {
+      expect(collapse(cfi)).toBe(expected)
+    },
+  )
+
   it("gives a point as it is", () => {
     const point = "epubcfi(/6/4[chap01ref]!/4/2/1:100[one,two])"
 
