@@ -1,5 +1,6 @@
 import { createReader } from "@prose-reader/core"
 import {
+  NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME,
   narrationEnhancer,
   type SpeechEngine,
   type SpeechEvent,
@@ -39,6 +40,8 @@ async function run() {
   window.reader = reader
   // @ts-expect-error export for the specs
   window.spokenTexts = spokenTexts
+  // @ts-expect-error export for the specs
+  window.activeUnitHighlightName = NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME
 }
 
 run()

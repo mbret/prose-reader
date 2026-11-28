@@ -2,11 +2,14 @@ import { expect } from "@playwright/test"
 import { getNumberOfSentence } from "../../server/numberedSentences"
 import { goToLongChapter, navigateToPageOfSpineItem } from "../utils"
 import { readSettledPagination } from "../utils/pagination"
+import { getReader } from "../utils/reader"
 import { test } from "../utils/test"
 import { openScenarioInWindow, SINGLE_PAGE_WINDOW } from "../utils/windows"
 import {
   isNumberedSentenceOnScreen,
+  type NarrationReader,
   playAndReadFirstSpokenText,
+  readPaintedActiveUnit,
 } from "./narration"
 
 test.describe("Given a reader that speaks its book, on a later page of a chapter", () => {
@@ -53,5 +56,46 @@ test.describe("Given a reader that speaks its book, on a later page of a chapter
       await isNumberedSentenceOnScreen(page, sentenceNumber - 1),
       "whether the sentence before it has text on the page",
     ).toBe(false)
+  })
+
+  test("paints the sentence it speaks on the page, until the narration stops", async ({
+    page,
+  }) => {
+    await openScenarioInWindow(
+      page,
+      "http://localhost:3333/tests/narration/index.html",
+      SINGLE_PAGE_WINDOW,
+    )
+    const { chapterIndex } = await goToLongChapter(page)
+
+    await navigateToPageOfSpineItem({
+      page,
+      spineItemIndex: chapterIndex,
+      pageIndex: 2,
+    })
+    await expect
+      .poll(() => readSettledPagination(page))
+      .toMatchObject({ spineItemIndex: chapterIndex, beginPageIndex: 2 })
+
+    expect(
+      await readPaintedActiveUnit(page),
+      "what the chapter paints before the narration starts",
+    ).toBeUndefined()
+
+    const { firstSpokenText } = await playAndReadFirstSpokenText(page)
+
+    expect(await readPaintedActiveUnit(page)).toEqual({
+      text: firstSpokenText,
+      isOnScreen: true,
+    })
+
+    await (await getReader<NarrationReader>(page)).evaluate((reader) => {
+      reader.narration.stop()
+    })
+
+    expect(
+      await readPaintedActiveUnit(page),
+      "what the chapter paints once the narration stopped",
+    ).toBeUndefined()
   })
 })
