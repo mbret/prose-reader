@@ -180,7 +180,7 @@ What it narrates:
 
 #### `browserVoices()`
 
-A speech engine that speaks with the voices of the browser, through the Web Speech API. It needs no network and no key: the voices are those of the device.
+A speech engine that speaks with the voices of the browser, through the Web Speech API. It needs no key. Most voices are those of the device. Chrome and Edge also list voices that a server makes: they need the network, and their `localService` is `false`.
 
 ```typescript
 import { browserVoices, speech } from "@prose-reader/enhancer-narration"
@@ -189,7 +189,7 @@ const engine = browserVoices()
 const source = speech({ engine })
 ```
 
-* **`getVoice`** (option) picks the voice of a text among the voices of the browser. It is called for each text, so the voice can change while the narration plays. Without it, or when it gives `undefined`, the browser picks a voice for the language of the text.
+* **`getVoice`** (option) picks the voice of a text among the voices of the browser. It is called for each text, so the voice can change while the narration plays. Without it, or when it gives `undefined`, the browser picks a voice for the language of the text. `voices` can be empty for the first texts, until the browser has loaded its voices.
 * **`.voices$`** emits the voices of the browser, and each change of them. A browser can load its voices after the page: the list is then empty at first.
 
 A voice that the user picks:
@@ -212,7 +212,9 @@ The voices of a browser have limits that the engine cannot remove:
 
 * A page has one speech synthesis. What stops the narration stops any other speech of the page.
 * Some browsers have no speech synthesis, such as an Android WebView. The engine then fails each text, and the narration pauses with `hasError`. Check `"speechSynthesis" in window` before you offer read aloud, or give the source another engine.
-* Some browsers speak only after the user acted on the page. Call `play()` from a click or a tap.
+* Some browsers speak only after the user acted on the page. Call `play()` from a click or a tap. On iOS this may not be enough: the narration reads the chapter before it asks for the first text, which can be after the tap is over. Speaking an empty `SpeechSynthesisUtterance` in the tap handler, before `play()`, is the usual way to open the speech of a page.
+* A text the browser never starts, or never ends, leaves the narration `loading` or `playing`. Chrome can stop a voice that a server makes after about 15 seconds without an event: prefer the voices whose `localService` is `true` in `getVoice`.
+* Other code that calls `speechSynthesis.cancel()` stops the text being spoken, and the narration pauses with `hasError`.
 * The voices, their languages and their quality depend on the device.
 :::
 

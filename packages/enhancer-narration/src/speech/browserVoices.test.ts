@@ -281,6 +281,20 @@ describe("browserVoices, the voices of the browser", () => {
     expect(voicesReceived).toHaveLength(2)
   })
 
+  it("gives the voices once where the speech synthesis has no events, as in an older Safari", () => {
+    const voicesReceived: string[][] = []
+
+    speechSynthesis.voices = [createVoice("Samantha", "en-US")]
+    Object.defineProperty(speechSynthesis, "addEventListener", {
+      value: undefined,
+    })
+    browserVoices().voices$.subscribe((voices) =>
+      voicesReceived.push(voices.map(({ name }) => name)),
+    )
+
+    expect(voicesReceived).toEqual([["Samantha"]])
+  })
+
   it("gives no voice where the browser has no speech synthesis", () => {
     removeSpeechSynthesisOfPage()
 

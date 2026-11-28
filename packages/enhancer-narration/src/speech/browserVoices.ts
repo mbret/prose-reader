@@ -43,8 +43,8 @@ const getSpeechSynthesisOfPage = (): SpeechSynthesis | undefined =>
 
 /**
  * A speech engine that speaks with the voices of the browser: the Web Speech
- * API. It needs no network and no key, and its voices are those of the
- * device.
+ * API. It needs no key. Most voices are those of the device. Some browsers
+ * also list voices that a server makes, which need the network.
  *
  * The page has one speech synthesis: one engine speaks at a time, and what
  * stops its voice stops any other speech of the page.
@@ -55,12 +55,17 @@ export const browserVoices = ({
   voices$: defer(() => {
     const speechSynthesis = getSpeechSynthesisOfPage()
 
-    return speechSynthesis
-      ? fromEvent(speechSynthesis, "voiceschanged").pipe(
-          startWith(undefined),
-          map(() => speechSynthesis.getVoices()),
-        )
-      : of<SpeechSynthesisVoice[]>([])
+    if (!speechSynthesis) return of<SpeechSynthesisVoice[]>([])
+
+    // The speech synthesis of an older Safari has voices, and no events.
+    if (typeof speechSynthesis.addEventListener !== "function") {
+      return of(speechSynthesis.getVoices())
+    }
+
+    return fromEvent(speechSynthesis, "voiceschanged").pipe(
+      startWith(undefined),
+      map(() => speechSynthesis.getVoices()),
+    )
   }),
   speak: ({ text, language }) =>
     defer(() => {
@@ -97,6 +102,8 @@ export const browserVoices = ({
 
         speechSynthesis.speak(utterance)
 
+        // The handlers also keep the utterance from being collected while it
+        // is spoken: a browser can drop the events of one that is.
         return () => {
           // A browser reports the text it is told to stop as an error.
           utterance.onstart = null
