@@ -62,6 +62,7 @@
     "@prose-reader/enhancer-audio": "workspace:^",
     "@prose-reader/enhancer-gallery": "workspace:^",
     "@prose-reader/enhancer-gestures": "workspace:^",
+    "@prose-reader/enhancer-narration": "workspace:^",
     "@prose-reader/enhancer-refit": "workspace:^",
     "@prose-reader/enhancer-search": "workspace:^",
     "@prose-reader/shared": "workspace:^",
