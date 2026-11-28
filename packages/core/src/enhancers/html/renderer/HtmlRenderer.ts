@@ -1,4 +1,4 @@
-import { detectMimeTypeFromUrl } from "@prose-reader/shared"
+import { detectMimeTypeFromUrl, parseContentType } from "@prose-reader/shared"
 import { filter, from, map, of, switchMap, tap } from "rxjs"
 import { DocumentRenderer } from "../../../spineItem/renderer/DocumentRenderer.ts"
 import { isHtmlTagElement, setAttributeIfChanged } from "../../../utils/dom.ts"
@@ -195,20 +195,15 @@ export class HtmlRenderer extends DocumentRenderer {
   onRenderHeadless() {
     return from(this.resourcesHandler.fetchResource()).pipe(
       switchMap((resource) => {
-        // A content type can carry parameters, such as a charset.
-        const mediaTypeOfResource = (resource.headers.get("content-type") ?? "")
-          .split(";")[0]
-          ?.trim()
-          .toLowerCase()
+        const contentType = resource.headers.get("content-type") ?? ""
+        const mediaTypeOfResource = parseContentType(contentType)
         const parsableMediaType = HEADLESS_DOCUMENT_MEDIA_TYPES.find(
           (mediaType) => mediaType === mediaTypeOfResource,
         )
 
         if (!parsableMediaType) return of(undefined)
 
-        const textDecoder = getTextDecoderOfContentType(
-          resource.headers.get("content-type") ?? "",
-        )
+        const textDecoder = getTextDecoderOfContentType(contentType)
 
         return from(resource.arrayBuffer()).pipe(
           map((bytes) =>
