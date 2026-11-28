@@ -385,6 +385,36 @@ describe("narration start", () => {
     expect(getSpineItemIndexes(narrationRequests)).toEqual([1])
   })
 
+  it("a first start does not start again when the reader shows another page", async () => {
+    const { reader, narrationRequests, playbacks } =
+      await mountReaderPlayingFirstUnit()
+
+    reader.navigation.goToSpineItem({ indexOrId: 2 })
+    await vi.runAllTimersAsync()
+
+    expect(reader.pagination.state.begin.spineItemIndex).toBe(2)
+    expect(getLatest(playbacks).isSubscribed).toBe(true)
+    expect(narrationRequests).toHaveLength(1)
+  })
+
+  it("a resume of a first start that was paused before its units were known begins on the same page", async () => {
+    const { source, narrationRequests, playbacks } = createControlledSource()
+    const reader = await mountNarrationReader([source])
+
+    // The page starts in the middle of the second unit.
+    showPageStartingAt(reader, cfiOfCharacter(0, 25))
+    reader.narration.play()
+    reader.narration.pause()
+    reader.narration.play()
+    getLatest(narrationRequests).answerWithUnits([
+      cfiOfUnit(0, 0),
+      cfiOfUnit(0, 1),
+      cfiOfUnit(0, 2),
+    ])
+
+    expect(getLatest(playbacks).startUnitIndex).toBe(1)
+  })
+
   it("a resume begins with the active unit, not with the visible page", async () => {
     const { reader, narrationRequests, playbacks } =
       await mountReaderPlayingFirstUnit()
@@ -433,6 +463,46 @@ describe("narration start", () => {
     expect(playbacks.map(({ startUnitIndex }) => startUnitIndex)).toEqual([
       0, 2,
     ])
+  })
+
+  it("goes from the unit that plays to the unit of a cfi, with no state without a unit between them", async () => {
+    const { reader } = await mountReaderPlayingFirstUnit()
+    const states = recordNarrationStates(reader)
+
+    reader.narration.playFromCfi(cfiOfCharacter(0, 45))
+
+    expect(
+      states.map(({ status, activeUnit }) => [status, activeUnit?.unitIndex]),
+    ).toEqual([
+      ["playing", 0],
+      ["loading", 2],
+    ])
+  })
+
+  it("plays from a cfi of the spine item it is paused on without asking its source again", async () => {
+    const { reader, narrationRequests, playbacks } =
+      await mountReaderPlayingFirstUnit()
+
+    reader.narration.pause()
+    reader.narration.playFromCfi(cfiOfCharacter(0, 45))
+
+    expect(narrationRequests).toHaveLength(1)
+    expect(getLatest(playbacks).startUnitIndex).toBe(2)
+  })
+
+  it("plays from a cfi of the spine item it is paused on by an error, without asking its source again", async () => {
+    const { reader, narrationRequests, playbacks } =
+      await mountReaderPlayingFirstUnit()
+
+    getLatest(playbacks).fail(new Error("the voice failed"))
+    reader.narration.playFromCfi(cfiOfCharacter(0, 45))
+
+    expect(narrationRequests).toHaveLength(1)
+    expect(getLatest(playbacks).startUnitIndex).toBe(2)
+    expect(reader.narration.state).toEqual({
+      status: "loading",
+      activeUnit: { cfi: cfiOfUnit(0, 2), spineItemIndex: 0, unitIndex: 2 },
+    })
   })
 
   it("plays from the next unit for a cfi between two units", async () => {
@@ -486,6 +556,10 @@ describe("narration start", () => {
       cfi: "epubcfi(/6/40!/4/2/1:0)",
     },
     { title: "a text that is not a cfi", cfi: "not a cfi" },
+    {
+      title: "a range with no end",
+      cfi: "epubcfi(/6/2[0]!/4/2,/1:0)",
+    },
   ])("keeps playing when asked to play from $title", async ({ cfi }) => {
     const { reader, narrationRequests, playbacks } =
       await mountReaderPlayingFirstUnit()

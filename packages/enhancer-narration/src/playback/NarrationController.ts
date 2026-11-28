@@ -1,3 +1,4 @@
+import { collapse } from "@prose-reader/cfi"
 import {
   type Reader,
   reportRecoveredError,
@@ -42,7 +43,7 @@ import { getIndexOfStartUnit } from "./startUnit.ts"
 
 type NarrationCommand =
   | { type: "play" }
-  | { type: "playFromCfi"; cfi: string; spineItemIndex: number }
+  | { type: "playFromPoint"; pointCfi: string; spineItemIndex: number }
   | { type: "pause" }
   | { type: "stop" }
 
@@ -54,12 +55,12 @@ type NarrationPlaceOnUnit = {
 
 /**
  * A spine item whose unit to start with is not known yet. It is the first
- * unit that ends after `startCfi`, or the first unit of the spine item when
- * there is no `startCfi`.
+ * unit that ends after `startPointCfi`, the cfi of a point, or the first unit
+ * of the spine item when there is no `startPointCfi`.
  */
 type NarrationPlaceInSpineItem = {
   spineItemIndex: number
-  startCfi: string | undefined
+  startPointCfi: string | undefined
   /**
    * What a source narrates of the spine item, when the playback that this
    * one replaces was on it: the sources are not asked again.
@@ -113,9 +114,9 @@ const getActiveUnitOfPlace = (place: NarrationPlace) =>
  */
 const getPlaceOnStartUnit = (
   spineItemNarration: SpineItemNarration,
-  { spineItemIndex, startCfi }: NarrationPlaceInSpineItem,
+  { spineItemIndex, startPointCfi }: NarrationPlaceInSpineItem,
 ): NarrationPlaceOnUnit | undefined => {
-  const unitIndex = getIndexOfStartUnit(spineItemNarration.units, startCfi)
+  const unitIndex = getIndexOfStartUnit(spineItemNarration.units, startPointCfi)
   const unit =
     unitIndex === undefined ? undefined : spineItemNarration.units[unitIndex]
 
@@ -125,6 +126,18 @@ const getPlaceOnStartUnit = (
         activeUnit: { cfi: unit.cfi, spineItemIndex, unitIndex },
       }
     : undefined
+}
+
+/**
+ * The point a cfi starts at, as a cfi: a range starts the narration where
+ * the range starts. `undefined` for a cfi that cannot be read.
+ */
+const getStartPointOfCfi = (cfi: string) => {
+  try {
+    return collapse(cfi)
+  } catch {
+    return undefined
+  }
 }
 
 const isPlaybackUnderWay = (
@@ -261,14 +274,16 @@ export class NarrationController {
 
   public playFromCfi(cfi: string) {
     const spineItem = this.reader.cfi.getSpineItemFromCfi(cfi)
+    const pointCfi = getStartPointOfCfi(cfi)
 
-    // A cfi of no spine item of the book: there is nothing to play, and the
-    // command would only stop the playback under way.
-    if (!spineItem) return
+    // A cfi of no spine item of the book, or one that cannot be read: there
+    // is nothing to play, and the command would only stop the playback under
+    // way.
+    if (!spineItem || pointCfi === undefined) return
 
     this.commandSubject.next({
-      type: "playFromCfi",
-      cfi,
+      type: "playFromPoint",
+      pointCfi,
       spineItemIndex: spineItem.index,
     })
   }
@@ -307,10 +322,10 @@ export class NarrationController {
             ? "firstVisiblePage"
             : playbackState.place,
         )
-      case "playFromCfi":
+      case "playFromPoint":
         return this.narrateFromPlace$({
           spineItemIndex: command.spineItemIndex,
-          startCfi: command.cfi,
+          startPointCfi: command.pointCfi,
           knownSpineItemNarration:
             playbackState.status !== "idle" &&
             isPlaceOnUnit(playbackState.place) &&
@@ -337,7 +352,8 @@ export class NarrationController {
       switchMap(({ begin }) =>
         this.narrateFromPlace$({
           spineItemIndex: begin.spineItemIndex ?? 0,
-          startCfi: begin.cfi,
+          // The cfi of a page is the cfi of its first visible character.
+          startPointCfi: begin.cfi,
           knownSpineItemNarration: undefined,
         }),
       ),
@@ -368,7 +384,7 @@ export class NarrationController {
             this.narrateSpineItemFromPlace$(place)
           : this.narrateSpineItemFromPlace$({
               spineItemIndex: indexOfSpineItemToNarrate,
-              startCfi: undefined,
+              startPointCfi: undefined,
               knownSpineItemNarration: undefined,
             }).pipe(
               // A spine item with nothing to narrate can end as soon as it
@@ -418,19 +434,27 @@ export class NarrationController {
 
     if (!spineItem) return EMPTY
 
-    const spineItemNarration$ = place.knownSpineItemNarration
-      ? of(place.knownSpineItemNarration)
-      : this.askSourcesForNarrationOfSpineItem$(spineItem)
-
-    return spineItemNarration$.pipe(
-      switchMap((spineItemNarration) => {
+    const playFromStartUnitOfNarration$ = (
+      spineItemNarration: SpineItemNarration | undefined,
+    ) =>
+      // The start unit is looked up when the playback is subscribed to: a
+      // cfi that cannot be read is then an error of the playback.
+      defer(() => {
         const placeOnStartUnit =
           spineItemNarration && getPlaceOnStartUnit(spineItemNarration, place)
 
         return placeOnStartUnit
           ? this.playSpineItemNarrationFromUnit$(placeOnStartUnit)
           : EMPTY
-      }),
+      })
+
+    // The units are known: there is no answer of a source to wait for.
+    if (place.knownSpineItemNarration) {
+      return playFromStartUnitOfNarration$(place.knownSpineItemNarration)
+    }
+
+    return this.askSourcesForNarrationOfSpineItem$(spineItem).pipe(
+      switchMap(playFromStartUnitOfNarration$),
       startWith<PlaybackUnderWay>({ status: "loading", place }),
     )
   }

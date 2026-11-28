@@ -82,7 +82,7 @@ reader.narration.playFromCfi(cfi)
 * The narration begins with the unit the cfi is in. A cfi between two units begins with the next unit.
 * A cfi after the last unit of its spine item begins with the next spine item.
 * The cfi can be a range: its start counts. The cfi of a unit plays that unit.
-* A cfi that the reader finds no spine item for does nothing.
+* A cfi that cannot be read, or that the reader finds no spine item for, does nothing.
 
 ### `.pause()`
 
@@ -131,7 +131,7 @@ type NarrationActiveUnit = {
 
 * **`activeUnit`**: the unit the narration is on. `cfi` is where it is in the book, `spineItemIndex` the spine item it belongs to, and `unitIndex` its index in the units of that spine item.
   * While `loading`, it is the unit that is about to be heard.
-  * While `loading` or `paused`, it is `undefined` when the narration is at a place whose units are not known yet: at a first start, and between two spine items. `play()` then resumes with that place.
+  * While `loading` or `paused`, it is `undefined` when the narration does not know the unit to start with yet: at a first start, between two spine items, and at a `playFromCfi()` of another spine item. After a pause, `play()` then starts where the narration was about to start.
 * **`hasError`**: only a `paused` state has it. It tells whether a source paused the narration by failing, see [Errors](#errors). `play()` tries again, and `stop()` forgets the error with the place of the narration.
 
 A subscriber can send a command while it receives a state. The command applies at once, and the state it leads to is delivered after the current one, so every subscriber receives the states in the same order. Until then `reader.narration.state` is the state being delivered.
@@ -171,7 +171,8 @@ type NarrationProgress = {
 * **`getNarrationOfSpineItem()`** emits once. `undefined`, or a narration with no unit, means that the source has nothing for the spine item: the enhancer asks the next source.
 * **`units`** are the units of the spine item, in reading order, which is the order of their cfis. The enhancer finds the unit at a place of the book by where each unit starts and ends.
   * `cfi` is a cfi of the book, as `reader.cfi` makes them: `reader.cfi.generateCfiFromRange(range, spineItem.item)` gives the cfi of a unit from the DOM range of its text.
-  * Give a range, from the start of the unit to its end. A cfi that is not a range is a unit with no length: the narration starts with it only for a place at it or before it.
+  * Give the range of the text of the unit, from its first character to its last. Both ends have to be in a text node: an end on an element, as `range.selectNodeContents(element)` makes, is not ordered with the text inside that element.
+  * A cfi that is not a range is a unit with no length: the narration starts with it only for a place at it or before it.
   * `cfi` can be a getter that works the cfi out when it is read. The enhancer reads the cfi of the units it needs, not of all of them: a spine item can have tens of thousands of units.
 * The enhancer keeps the narration of a spine item while it is on that spine item. It calls `play()` again to resume after a pause, and for a `playFromCfi()` in that spine item.
 * **`play()`** makes the units heard in order, from the one at `startUnitIndex` to the last one.

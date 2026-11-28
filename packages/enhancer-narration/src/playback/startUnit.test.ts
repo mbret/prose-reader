@@ -7,8 +7,9 @@ const paragraph = (index: number) => `epubcfi(/6/4[chapter]!/4/${index * 2}`
 const units = [
   { cfi: `${paragraph(1)}/1,:0,:10)` },
   { cfi: `${paragraph(1)}/1,:11,:20)` },
-  // From the text of the paragraph into the text after an inline element.
-  { cfi: `${paragraph(1)},/1:21,/3:5)` },
+  // From the text of the paragraph into the text after an inline element,
+  // from where the unit before ends.
+  { cfi: `${paragraph(1)},/1:20,/3:5)` },
   { cfi: `${paragraph(2)}/1,:0,:30)` },
 ]
 
@@ -62,16 +63,6 @@ describe("getIndexOfStartUnit", () => {
       title: "the middle of the last unit",
       cfi: `${paragraph(2)}/1:5)`,
       expected: 3,
-    },
-    {
-      title: "a range, by its start",
-      cfi: `${paragraph(1)}/1,:12,:40)`,
-      expected: 1,
-    },
-    {
-      title: "the cfi of a unit",
-      cfi: `${paragraph(1)},/1:21,/3:5)`,
-      expected: 2,
     },
   ])("gives unit $expected for $title", ({ cfi, expected }) => {
     expect(getIndexOfStartUnit(units, cfi)).toBe(expected)

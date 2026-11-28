@@ -10,9 +10,12 @@ export type NarrationUnit = {
    * Where the unit is in the book: a cfi of the book, as `reader.cfi` makes
    * them.
    *
-   * Give a range, from the start of the unit to its end: the enhancer finds
-   * the unit at a place of the book by where each unit starts and ends. A
-   * cfi that is not a range is a unit with no length.
+   * Give the range of the text of the unit, from its first character to its
+   * last: the enhancer finds the unit at a place of the book by where each
+   * unit starts and ends. Both ends have to be in a text node. An end on an
+   * element is not ordered with the text inside that element.
+   *
+   * A cfi that is not a range is a unit with no length.
    */
   cfi: string
 }
@@ -97,8 +100,8 @@ export type NarrationState =
       status: "loading"
       /**
        * The unit that is about to be heard. `undefined` while the units of
-       * the spine item are not known: at a first start, and between two
-       * spine items.
+       * the spine item are not known: at a first start, between two spine
+       * items, and at a `playFromCfi()` of another spine item.
        */
       activeUnit: NarrationActiveUnit | undefined
     }
@@ -111,14 +114,15 @@ export type NarrationState =
       /** The sound is stopped, and `play()` resumes from the active unit. */
       status: "paused"
       /**
-       * The unit the narration was on. `undefined` when it was at a spine
-       * item whose units were not known yet: `play()` resumes with that
-       * spine item.
+       * The unit the narration was on. `undefined` when the narration did
+       * not know the unit to start with yet: `play()` starts where it was
+       * about to start.
        */
       activeUnit: NarrationActiveUnit | undefined
       /**
-       * Whether a source paused the narration by failing: to play, or to
-       * say what it narrates of the spine item. `play()` tries again.
+       * Whether a source paused the narration by failing: to play, to say
+       * what it narrates of the spine item, or with a unit whose cfi cannot
+       * be read. `play()` tries again.
        */
       hasError: boolean
     }
@@ -154,7 +158,8 @@ export type NarrationEnhancerAPI = {
      * when the cfi is between two units. After the last unit of its spine
      * item, it begins with the next spine item.
      *
-     * It does nothing for a cfi that the reader finds no spine item for.
+     * It does nothing for a cfi that cannot be read, or that the reader
+     * finds no spine item for.
      */
     playFromCfi: (cfi: string) => void
     /**
