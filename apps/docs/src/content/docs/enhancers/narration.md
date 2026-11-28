@@ -36,7 +36,7 @@ const reader = createAppReader({
 reader.narration.play()
 ```
 
-`sources` is required, and its order is a priority. For each spine item, the narration comes from the first source that has something for it.
+`sources` is required, and its order is a priority. For each spine item, the narration comes from the first source that has something for it. A source is one of the [sources of the package](#sources), or [one you write](#writing-a-source).
 
 ## How It Works
 
@@ -140,6 +140,81 @@ A subscriber can send a command while it receives a state. The command applies a
 reader.narration.state$.subscribe(({ status, activeUnit }) => {
   console.log(status, activeUnit?.cfi)
 })
+```
+
+## Sources
+
+### `speech()`
+
+Speaks the text of the book with a voice: text-to-speech. A unit is a sentence.
+
+```typescript
+import { narrationEnhancer, speech } from "@prose-reader/enhancer-narration"
+
+const reader = narrationEnhancer(createReader)({
+  manifest,
+  narration: {
+    sources: [speech({ engine })],
+  },
+})
+```
+
+* **`engine`** makes a text heard: see [Writing a speech engine](#writing-a-speech-engine). It is required.
+
+What it narrates:
+
+* It reads a spine item through `reader.renderHeadless()`, so the spine item does not have to be loaded. It narrates an HTML or XHTML document, and the text layer of a PDF page. It has nothing for a spine item with no text, such as an image: the narration goes on with the next one.
+* A sentence is cut with `Intl.Segmenter`, in the language of its block of text. It can go through inline elements, and it ends where a block element starts or ends: a paragraph, a heading, a list item, a table cell.
+  * A sentence does not end after a title such as "Mr." or "Mme.", nor after an initial. The titles are those of English and of French.
+  * An acronym at the end of a sentence, such as "U.S.", reads as an initial: that sentence and the next one are one unit.
+* It leaves out what is not part of the text when read aloud:
+  * the mark of a note and a page number of the print edition (`epub:type` `noteref` and `pagebreak`, or the `doc-noteref` and `doc-pagebreak` roles)
+  * the reading of a ruby annotation (`rt`, `rp`), and formulas (`math`)
+  * scripts, style sheets, form controls, and the text a media or an embedded element falls back to
+  * elements with `hidden` or `aria-hidden="true"`
+* The engine receives each sentence on one line, with its language: the closest `lang` or `xml:lang` attribute of the text the sentence starts in. The language is `undefined` when the document names none, and when that attribute is empty, which says that the language is unknown.
+
+#### Writing a speech engine
+
+An engine is an object with one method. The source calls it for one sentence at a time.
+
+```typescript
+type SpeechEngine = {
+  speak: (params: {
+    text: string
+    language: string | undefined
+  }) => Observable<SpeechEvent>
+}
+
+type SpeechEvent = { type: "start" }
+```
+
+* It emits `start` once the voice is **heard**, not when the sound is asked for or fetched. The sentence becomes the active unit then.
+* It completes once the text was spoken. The source then asks for the next sentence.
+* Unsubscribing stops the voice.
+* An error pauses the narration, see [Errors](#errors).
+
+An engine that plays the audio a voice service makes for a text:
+
+```typescript
+import type { SpeechEngine } from "@prose-reader/enhancer-narration"
+import { Observable } from "rxjs"
+
+const voiceServiceEngine: SpeechEngine = {
+  speak: ({ text, language }) =>
+    new Observable((subscriber) => {
+      const query = new URLSearchParams({ text, language: language ?? "" })
+      // Your own endpoint, which answers with the audio of the text.
+      const audio = new Audio(`/voice?${query}`)
+
+      audio.onplaying = () => subscriber.next({ type: "start" })
+      audio.onended = () => subscriber.complete()
+      audio.onerror = () => subscriber.error(audio.error)
+      audio.play().catch((error) => subscriber.error(error))
+
+      return () => audio.pause()
+    }),
+}
 ```
 
 ## Writing a source

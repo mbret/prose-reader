@@ -443,6 +443,9 @@ importers:
       '@prose-reader/enhancer-koreader':
         specifier: workspace:*
         version: link:../../packages/enhancer-koreader
+      '@prose-reader/enhancer-narration':
+        specifier: workspace:*
+        version: link:../../packages/enhancer-narration
       '@prose-reader/enhancer-pdf':
         specifier: workspace:*
         version: link:../../packages/enhancer-pdf

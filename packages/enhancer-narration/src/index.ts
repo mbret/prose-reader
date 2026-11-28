@@ -1,4 +1,10 @@
 export { narrationEnhancer } from "./narrationEnhancer.ts"
+export { speech } from "./speech/speech.ts"
+export type {
+  SpeechEngine,
+  SpeechEvent,
+  SpeechSourceOptions,
+} from "./speech/types.ts"
 export type {
   NarrationActiveUnit,
   NarrationEnhancerAPI,
