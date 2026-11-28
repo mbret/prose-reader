@@ -1,5 +1,5 @@
-import { detectMimeTypeFromUrl } from "@prose-reader/shared"
-import { filter, from, map, of, switchMap, tap } from "rxjs"
+import { detectMimeTypeFromUrl, parseContentType } from "@prose-reader/shared"
+import { filter, from, of, switchMap, tap } from "rxjs"
 import { DocumentRenderer } from "../../../spineItem/renderer/DocumentRenderer.ts"
 import { isHtmlTagElement, setAttributeIfChanged } from "../../../utils/dom.ts"
 import {
@@ -12,17 +12,18 @@ import { loadAssets, unloadAssets } from "./assets.ts"
 import { attachFrameSrc, revokeFrameObjectUrl } from "./attachFrameSrc.ts"
 import { createFrameElement } from "./createFrameElement.ts"
 import {
-  createHtmlPageOfPlainText,
+  createHtmlPageFromResource,
+  decodeBytesOfContentType,
   getMediaTypeOfItemResource,
-  readTextOfResource,
+  IMAGE_MEDIA_TYPES_REQUIRING_TRANSFORM,
 } from "./createHtmlPageFromResource.ts"
 import prePaginatedStyle from "./prePaginated/pre-paginated.css?inline"
 import { renderPrePaginated } from "./prePaginated/renderPrePaginated.ts"
 // import reflowableImageStyle from "./reflowable/reflowable-image.css?inline"
 import { renderReflowable } from "./reflowable/renderReflowable.ts"
 
-/** The media types of a resource that a headless document is parsed from. */
-const HEADLESS_DOCUMENT_MEDIA_TYPES: DOMParserSupportedType[] = [
+/** The media types of a page that is parsed into a headless document. */
+const MEDIA_TYPES_OF_PARSABLE_PAGE: DOMParserSupportedType[] = [
   `application/xhtml+xml`,
   `application/xml`,
   `text/html`,
@@ -184,36 +185,34 @@ export class HtmlRenderer extends DocumentRenderer {
 
   onRenderHeadless() {
     return from(this.resourcesHandler.fetchResource()).pipe(
-      switchMap((resource) => {
+      switchMap(async (resource) => {
         const mediaTypeOfResource = getMediaTypeOfItemResource(
           resource,
           this.item,
         )
 
-        // The frame shows a text file as a page built around its text. The
-        // headless document is that page: a cfi made in one resolves in the
-        // other.
-        if (mediaTypeOfResource === `text/plain`) {
-          return from(readTextOfResource(resource)).pipe(
-            map((text) =>
-              new DOMParser().parseFromString(
-                createHtmlPageOfPlainText(text),
-                `text/html`,
-              ),
-            ),
+        // The page of an image has no text, and building it decodes the image.
+        if (
+          IMAGE_MEDIA_TYPES_REQUIRING_TRANSFORM.some(
+            (mediaType) => mediaType === mediaTypeOfResource,
           )
+        ) {
+          return undefined
         }
 
-        const parsableMediaType = HEADLESS_DOCUMENT_MEDIA_TYPES.find(
-          (mediaType) => mediaType === mediaTypeOfResource,
+        // The headless document is the page the frame loads, parsed: a cfi
+        // made in one resolves in the other.
+        const page = await createHtmlPageFromResource(resource, this.item)
+        const mediaTypeOfPage = parseContentType(page.type)
+        const parsableMediaType = MEDIA_TYPES_OF_PARSABLE_PAGE.find(
+          (mediaType) => mediaType === mediaTypeOfPage,
         )
 
-        if (!parsableMediaType) return of(undefined)
+        if (!parsableMediaType) return undefined
 
-        return from(readTextOfResource(resource)).pipe(
-          map((text) =>
-            new DOMParser().parseFromString(text, parsableMediaType),
-          ),
+        return new DOMParser().parseFromString(
+          decodeBytesOfContentType(await page.arrayBuffer(), page.type),
+          parsableMediaType,
         )
       }),
     )

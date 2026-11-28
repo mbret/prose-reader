@@ -12,6 +12,7 @@ import {
   describe,
   expect,
   it,
+  onTestFinished,
   vi,
 } from "vitest"
 import { Context } from "../../../context/Context.ts"
@@ -20,7 +21,6 @@ import { ReaderSettingsManager } from "../../../settings/ReaderSettingsManager.t
 import { ResourceHandler } from "../../../spineItem/resources/ResourceHandler.ts"
 import { createTestManifest } from "../../../tests/utils.ts"
 import { Viewport } from "../../../viewport/Viewport.ts"
-import { createHtmlPageFromResource } from "./createHtmlPageFromResource.ts"
 import { HtmlRenderer } from "./HtmlRenderer.ts"
 
 const isHappyDOMWindow = (value: object): value is HappyDOMWindow =>
@@ -611,8 +611,27 @@ describe(`HtmlRenderer`, () => {
       },
     )
 
-    it(`gives no document for a resource that is not one`, async () => {
-      expect(await renderHeadlessWithMediaType(`image/png`)).toBeUndefined()
+    it.each([`image/png`, `application/octet-stream`])(
+      `gives no document for a resource served as %s, which is not one`,
+      async (mediaType) => {
+        expect(await renderHeadlessWithMediaType(mediaType)).toBeUndefined()
+      },
+    )
+
+    it(`does not build the page of an image, which decodes the image`, async () => {
+      const createImageBitmapOfTest = vi.fn()
+      const createImageBitmapOfEnvironment = globalThis.createImageBitmap
+
+      Object.assign(globalThis, { createImageBitmap: createImageBitmapOfTest })
+      onTestFinished(() => {
+        Object.assign(globalThis, {
+          createImageBitmap: createImageBitmapOfEnvironment,
+        })
+      })
+
+      await renderHeadlessWithMediaType(`image/png`)
+
+      expect(createImageBitmapOfTest).not.toHaveBeenCalled()
     })
 
     describe(`of a text file`, () => {
@@ -653,67 +672,60 @@ describe(`HtmlRenderer`, () => {
         expect(headlessDocument?.querySelector(`pre`)?.textContent).toBe(`café`)
       })
 
-      it.each([
-        { name: `in UTF-8`, resource: textFile, textOfFile: `Ishmael` },
-        {
-          name: `in another charset`,
-          resource: textFileInWindows1252,
-          textOfFile: `café`,
-        },
-      ])(
-        `gives the same document as the frame loads for a file $name, so that a cfi made in one resolves in the other`,
-        async ({ resource, textOfFile }) => {
-          const headlessDocument = await renderTextFileHeadless(resource)
-          const pageOfFrame = await createHtmlPageFromResource(
-            new Response(resource.body, {
-              headers: { "content-type": resource.mediaType },
-            }),
-            {
-              id: `document`,
-              index: 0,
-              href: textFileHref,
-              containerUri: `EPUB/chapter.txt`,
-            },
-          )
-          const documentOfFrame = new DOMParser().parseFromString(
-            await pageOfFrame.text(),
-            `text/html`,
-          )
-
-          expect(headlessDocument?.documentElement.outerHTML).toBe(
-            documentOfFrame.documentElement.outerHTML,
-          )
-          // Two documents that read the text wrong the same way are the same.
-          expect(headlessDocument?.querySelector(`pre`)?.textContent).toContain(
-            textOfFile,
-          )
-        },
-      )
-    })
-
-    it.each([
-      { href: `file://EPUB/chapter.txt`, selector: `pre` },
-      { href: `file://EPUB/chapter.xhtml`, selector: `p` },
-    ])(
-      `reads the media type of a resource that declares none from the extension of $href`,
-      async ({ href, selector }) => {
-        const { renderer } = setup({
-          documentHref: href,
-          resources: {
-            [href]: {
-              mediaType: ``,
-              body:
-                selector === `pre`
-                  ? `a text`
-                  : documentWith(``, `<p>a text</p>`),
-            },
-          },
+      it(`is found by the extension of its item when its resource declares no media type`, async () => {
+        const headlessDocument = await renderTextFileHeadless({
+          mediaType: ``,
+          body: `a text`,
         })
-        const headlessDocument = await firstValueFrom(renderer.renderHeadless())
 
-        expect(headlessDocument?.doc.querySelector(selector)?.textContent).toBe(
+        expect(headlessDocument?.querySelector(`pre`)?.textContent).toBe(
           `a text`,
         )
+      })
+    })
+
+    it(`gives no document for a document whose resource declares no media type, which the frame cannot show either`, async () => {
+      expect(await renderHeadlessWithMediaType(``)).toBeUndefined()
+    })
+
+    /** The bytes of a document that says "café", in UTF-16. */
+    const getBytesOfCafeDocumentInUtf16 = (isLittleEndian: boolean) => {
+      const textOfDocument = `<html><body><p>café</p></body></html>`
+      const bytes = new Uint8Array(textOfDocument.length * 2)
+      const view = new DataView(bytes.buffer)
+
+      for (const [index, character] of [...textOfDocument].entries()) {
+        view.setUint16(index * 2, character.charCodeAt(0), isLittleEndian)
+      }
+
+      return [...bytes]
+    }
+
+    it.each([
+      {
+        name: `UTF-8`,
+        byteOrderMark: [0xef, 0xbb, 0xbf],
+        bytesOfDocument: [...getBytesOfCafeDocument([0xc3, 0xa9])],
+      },
+      {
+        name: `UTF-16 in big endian`,
+        byteOrderMark: [0xfe, 0xff],
+        bytesOfDocument: getBytesOfCafeDocumentInUtf16(false),
+      },
+      {
+        name: `UTF-16 in little endian`,
+        byteOrderMark: [0xff, 0xfe],
+        bytesOfDocument: getBytesOfCafeDocumentInUtf16(true),
+      },
+    ])(
+      `reads the text of a document in $name by its byte order mark, over the charset its content type declares`,
+      async ({ byteOrderMark, bytesOfDocument }) => {
+        expect(
+          await renderHeadlessParagraph({
+            mediaType: `text/html; charset=windows-1252`,
+            body: new Uint8Array([...byteOrderMark, ...bytesOfDocument]),
+          }),
+        ).toBe(`café`)
       },
     )
   })
