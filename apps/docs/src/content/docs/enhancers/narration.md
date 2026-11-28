@@ -22,14 +22,19 @@ Connect the enhancer to your reader, with the sources it may use:
 
 ```typescript
 import { createReader } from "@prose-reader/core"
-import { narrationEnhancer } from "@prose-reader/enhancer-narration"
+import {
+  browserVoices,
+  narrationEnhancer,
+  speech,
+} from "@prose-reader/enhancer-narration"
 
 const createAppReader = narrationEnhancer(createReader)
 
 const reader = createAppReader({
   manifest,
   narration: {
-    sources: [mySource],
+    // Speaks the text of the book with the voices of the browser.
+    sources: [speech({ engine: browserVoices() })],
   },
 })
 
@@ -159,7 +164,7 @@ const reader = narrationEnhancer(createReader)({
 })
 ```
 
-* **`engine`** makes a text heard: see [Writing a speech engine](#writing-a-speech-engine). It is required.
+* **`engine`** makes a text heard: [`browserVoices()`](#browservoices), or [an engine you write](#writing-a-speech-engine). It is required.
 
 What it narrates:
 
@@ -170,6 +175,44 @@ What it narrates:
   * the reading of a ruby annotation (`rt`, `rp`), and formulas (`math`)
   * elements with `hidden` or `aria-hidden="true"`
 * The engine receives each sentence on one line, with its language: the closest `lang` or `xml:lang` attribute, or `undefined` when the document names none.
+
+#### `browserVoices()`
+
+A speech engine that speaks with the voices of the browser, through the Web Speech API. It needs no network and no key: the voices are those of the device.
+
+```typescript
+import { browserVoices, speech } from "@prose-reader/enhancer-narration"
+
+const engine = browserVoices()
+const source = speech({ engine })
+```
+
+* **`getVoice`** (option) picks the voice of a text among the voices of the browser. It is called for each text, so the voice can change while the narration plays. Without it, or when it gives `undefined`, the browser picks a voice for the language of the text.
+* **`.voices$`** emits the voices of the browser, and each change of them. A browser can load its voices after the page: the list is then empty at first.
+
+A voice that the user picks:
+
+```typescript
+let pickedVoiceURI: string | undefined
+
+const engine = browserVoices({
+  getVoice: ({ voices }) =>
+    voices.find(({ voiceURI }) => voiceURI === pickedVoiceURI),
+})
+
+engine.voices$.subscribe((voices) => {
+  // Show the voices, and set `pickedVoiceURI` when the user picks one.
+})
+```
+
+:::caution
+The voices of a browser have limits that the engine cannot remove:
+
+* A page has one speech synthesis. What stops the narration stops any other speech of the page.
+* Some browsers have no speech synthesis, such as an Android WebView. The engine then fails each text, and the narration pauses with `hasError`. Check `"speechSynthesis" in window` before you offer read aloud, or give the source another engine.
+* Some browsers speak only after the user acted on the page. Call `play()` from a click or a tap.
+* The voices, their languages and their quality depend on the device.
+:::
 
 #### Writing a speech engine
 
