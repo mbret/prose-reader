@@ -117,6 +117,17 @@ const hasDisplayContents = (element: Element, elementRect: DOMRect) =>
     `contents`
 
 /**
+ * Whether the element lays out a text of white space only: its `white-space`
+ * keeps white space or line feeds, as that of a `pre` does. A value this
+ * does not know reads as one that collapses white space.
+ */
+const keepsWhiteSpace = (element: Element) =>
+  /^(?:pre|break-spaces)|preserve/.test(
+    element.ownerDocument.defaultView?.getComputedStyle(element).whiteSpace ??
+      ``,
+  )
+
+/**
  * Where the text of `text` starts in `box`: the offset of its first character
  * there, `undefined` when none of its text is in `box`. `range` is one the
  * lookup uses again for each text it measures.
@@ -192,6 +203,8 @@ export const getFirstNodeInBox = (documentToSearch: Document, box: Box) => {
      */
     const canHaveTextInBox =
       isElementInBox || hasDisplayContents(element, elementRect)
+    // Worked out once, when the element has a blank text.
+    let keepsWhiteSpaceOfElement: boolean | undefined
 
     for (const childNode of element.childNodes) {
       if (isElementNode(childNode)) {
@@ -203,22 +216,29 @@ export const getFirstNodeInBox = (documentToSearch: Document, box: Box) => {
         const nodeInBox = getFirstNodeInBoxOfElement(childNode)
 
         if (nodeInBox) return nodeInBox
-      } else if (
-        canHaveTextInBox &&
-        isTextNode(childNode) &&
-        // Blank text between two elements is most of the texts of a document,
-        // and is never what a page starts with.
-        /\S/.test(childNode.data)
-      ) {
-        const offset = getOffsetOfFirstCharacterInBox(
-          childNode,
-          element,
-          box,
-          range,
-        )
 
-        if (offset !== undefined) return { node: childNode, offset }
+        continue
       }
+
+      if (!canHaveTextInBox || !isTextNode(childNode)) continue
+
+      // Blank text between two elements is most of the texts of a document.
+      // It has no box, unless its element keeps white space: a run of blank
+      // lines in a `pre` can fill pages.
+      if (!/\S/.test(childNode.data)) {
+        keepsWhiteSpaceOfElement ??= keepsWhiteSpace(element)
+
+        if (!keepsWhiteSpaceOfElement) continue
+      }
+
+      const offset = getOffsetOfFirstCharacterInBox(
+        childNode,
+        element,
+        box,
+        range,
+      )
+
+      if (offset !== undefined) return { node: childNode, offset }
     }
 
     return isElementInBox ? { node: element, offset: 0 } : undefined

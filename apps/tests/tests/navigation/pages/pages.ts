@@ -189,6 +189,32 @@ export const startShownChapterWithTextBeforeInlineElement = async (
   }, text)
 
 /**
+ * Puts a block of preformatted text at the start of the chapter shown: one
+ * line of text, then a text of blank lines only, long enough to fill several
+ * pages, then one more line of text.
+ */
+export const startShownChapterWithBlankLinesOfPreformattedText = async (
+  page: Page,
+) =>
+  (await getReader(page)).evaluate((reader) => {
+    const chapterDocument = reader.spineItemsManager.get(
+      reader.pagination.state.begin.spineItemIndex,
+    )?.loadedDocument
+
+    if (!chapterDocument) throw new Error("the chapter shown has no document")
+
+    const preformattedBlock = chapterDocument.createElement("pre")
+
+    // Each blank line holds spaces, so that it has a box in every browser.
+    preformattedBlock.append(
+      "The first line of the block.\n",
+      chapterDocument.createTextNode("    \n".repeat(200)),
+      "The last line of the block.",
+    )
+    chapterDocument.body.prepend(preformattedBlock)
+  })
+
+/**
  * The text of the node the first page shown starts in, which is the node its
  * cfi names, read with the settled result.
  */

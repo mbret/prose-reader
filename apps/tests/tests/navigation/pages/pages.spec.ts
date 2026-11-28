@@ -21,6 +21,7 @@ import {
   readFirstShownNode,
   readPagesOfShownSpineItem,
   readTextOfFirstNodeOfFirstShownPage,
+  startShownChapterWithBlankLinesOfPreformattedText,
   startShownChapterWithTextBeforeInlineElement,
   tapAndReadTappedPage,
   turnScreensOfChapter,
@@ -139,6 +140,37 @@ for (const {
       expect(await readTextOfFirstNodeOfFirstShownPage(page)).toBe(
         textBeforeInlineElement,
       )
+    })
+
+    /**
+     * Blank lines of preformatted text have boxes, and can fill pages. Each
+     * of those pages starts in the text of blank lines, not in the block
+     * that holds it, which would give them all the same cfi.
+     */
+    test("starts a page of blank lines of preformatted text in those lines", async ({
+      page,
+    }) => {
+      await openBook(page, book, SINGLE_PAGE_WINDOW)
+      const { chapterIndex } = await goToLongChapterOfTextDirectionBook(
+        page,
+        book,
+      )
+
+      await startShownChapterWithBlankLinesOfPreformattedText(page)
+      await layOutAndSettle(page)
+      await navigateToPageOfSpineItem({
+        page,
+        spineItemIndex: chapterIndex,
+        pageIndex: 1,
+      })
+      await expect
+        .poll(() => readSettledPagination(page))
+        .toMatchObject({ spineItemIndex: chapterIndex, beginPageIndex: 1 })
+
+      expect(
+        await readTextOfFirstNodeOfFirstShownPage(page),
+        "the text of the node the second page starts in",
+      ).toMatch(/^\s+$/)
     })
 
     test("gives a tap on its first page, and where in it, to the beforeTapGesture hooks", async ({

@@ -149,6 +149,15 @@ describe("getFirstNodeInBox, the order of the nodes of an element", () => {
     expect(getClientRects).toHaveBeenCalledTimes(1)
   })
 
+  it("finds a blank text of an element that keeps white space, as blank lines of a pre fill pages", () => {
+    layOutBody(
+      `<div style="white-space: pre">   <span>One</span></div>`,
+      () => rectInBox,
+    )
+
+    expect(getFirstNodeInBox(document, box)?.node).toBe(getTextOf("div"))
+  })
+
   it("skips a blank text, which a page never starts with", () => {
     layOutBody(`<div> <p>One</p></div>`, () => rectInBox)
 
