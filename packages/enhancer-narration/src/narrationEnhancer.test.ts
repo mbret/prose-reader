@@ -665,6 +665,31 @@ describe("narration sources that misbehave", () => {
       }),
   })
 
+  it("reports what a source throws as it is unsubscribed from, when the source ended as it was subscribed to", async () => {
+    const error = new Error("the source cannot be left")
+    const reader = await mountNarrationReader([
+      {
+        getNarrationOfSpineItem: () =>
+          new Observable((subscriber) => {
+            subscriber.next(undefined)
+            subscriber.complete()
+
+            return () => {
+              throw error
+            }
+          }),
+      },
+    ])
+
+    reader.narration.play()
+
+    // The three spine items were asked for, and each time the source threw.
+    expect(reader.narration.state.status).toBe("idle")
+
+    vi.runAllTimers()
+    expect(reportedErrors).toEqual([error, error, error])
+  })
+
   it("pauses, and goes on answering, when its source throws as its sound is stopped", async () => {
     const error = new Error("the sound cannot be stopped")
     const reader = await mountNarrationReader([
