@@ -147,10 +147,12 @@ const getLanguageOfElement = (element: Element | null): string | undefined => {
     ancestor !== null;
     ancestor = ancestor.parentElement
   ) {
+    // The closest element that has the attribute names the language. An
+    // empty value says that the language is unknown.
     const language =
-      ancestor.getAttribute("lang") || ancestor.getAttribute("xml:lang")
+      ancestor.getAttribute("lang") ?? ancestor.getAttribute("xml:lang")
 
-    if (language) return language
+    if (language !== null) return language || undefined
   }
 
   return undefined
