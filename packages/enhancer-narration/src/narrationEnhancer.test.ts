@@ -37,15 +37,19 @@ const getLatest = <Entry>(entries: Entry[]) => {
   return latestEntry
 }
 
-/** The number of calls on the stack of the caller. */
+/**
+ * The number of calls on the stack of the caller. V8 keeps ten of them in a
+ * stack trace unless `Error.stackTraceLimit` says otherwise, and the types of
+ * the DOM do not have that property.
+ */
 const getStackDepth = () => {
-  const stackTraceLimit = Error.stackTraceLimit
+  const stackTraceLimit: unknown = Reflect.get(Error, "stackTraceLimit")
 
-  Error.stackTraceLimit = Number.POSITIVE_INFINITY
+  Reflect.set(Error, "stackTraceLimit", Number.POSITIVE_INFINITY)
 
   const stackDepth = new Error().stack?.split("\n").length ?? 0
 
-  Error.stackTraceLimit = stackTraceLimit
+  Reflect.set(Error, "stackTraceLimit", stackTraceLimit)
 
   return stackDepth
 }
