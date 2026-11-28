@@ -1,4 +1,9 @@
 export { narrationEnhancer } from "./narrationEnhancer.ts"
+export type {
+  BrowserVoicesEngine,
+  BrowserVoicesOptions,
+} from "./speech/browserVoices.ts"
+export { browserVoices } from "./speech/browserVoices.ts"
 export { speech } from "./speech/speech.ts"
 export type {
   SpeechEngine,
