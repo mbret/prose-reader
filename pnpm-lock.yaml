@@ -806,6 +806,9 @@ importers:
       '@prose-reader/enhancer-gestures':
         specifier: workspace:^
         version: link:../enhancer-gestures
+      '@prose-reader/enhancer-narration':
+        specifier: workspace:^
+        version: link:../enhancer-narration
       '@prose-reader/enhancer-refit':
         specifier: workspace:^
         version: link:../enhancer-refit

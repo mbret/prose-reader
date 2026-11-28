@@ -3,6 +3,7 @@ import type { Reader } from "@prose-reader/core"
 import type { AnnotationsEnhancerAPI } from "@prose-reader/enhancer-annotations"
 import type { AudioEnhancerAPI } from "@prose-reader/enhancer-audio"
 import type { GalleryEnhancerAPI } from "@prose-reader/enhancer-gallery"
+import type { NarrationEnhancerAPI } from "@prose-reader/enhancer-narration"
 import type { RefitEnhancerAPI } from "@prose-reader/enhancer-refit"
 import type { SearchEnhancerAPI } from "@prose-reader/enhancer-search"
 import type { ReactReaderReader } from "./context.ts"
@@ -19,38 +20,39 @@ export const useReader = (): ReactReaderReader | undefined => {
   return reader
 }
 
-export const hasSearchEnhancer = (
+type EnhancerGuard<EnhancerAPI> = (
   reader?: Reader,
-): reader is Reader & SearchEnhancerAPI => {
-  return !!reader && "__PROSE_READER_ENHANCER_SEARCH" in reader
-}
+) => reader is Reader & EnhancerAPI
 
-export const hasAudioEnhancer = (
-  reader?: Reader,
-): reader is Reader & AudioEnhancerAPI => {
-  return !!reader && "__PROSE_READER_ENHANCER_AUDIO" in reader
-}
+/**
+ * A guard that tells whether a reader has an enhancer, by the marker the
+ * enhancer puts on its reader. The marker is a key of the API of the
+ * enhancer, so a marker that the API does not have is a type error.
+ */
+const createEnhancerGuard =
+  <EnhancerAPI>(
+    marker: keyof EnhancerAPI & `__PROSE_READER_ENHANCER_${string}`,
+  ): EnhancerGuard<EnhancerAPI> =>
+  (reader): reader is Reader & EnhancerAPI =>
+    !!reader && marker in reader
 
-export const hasAnnotationsEnhancer = (
-  reader?: Reader,
-): reader is Reader & AnnotationsEnhancerAPI => {
-  return !!reader && "__PROSE_READER_ENHANCER_ANNOTATIONS" in reader
-}
+export const hasSearchEnhancer: EnhancerGuard<SearchEnhancerAPI> =
+  createEnhancerGuard("__PROSE_READER_ENHANCER_SEARCH")
 
-export const hasGalleryEnhancer = (
-  reader?: Reader,
-): reader is Reader & GalleryEnhancerAPI => {
-  return !!reader && "__PROSE_READER_ENHANCER_GALLERY" in reader
-}
+export const hasAudioEnhancer: EnhancerGuard<AudioEnhancerAPI> =
+  createEnhancerGuard("__PROSE_READER_ENHANCER_AUDIO")
 
-export const hasRefitEnhancer = (
-  reader?: Reader,
-): reader is Reader & RefitEnhancerAPI => {
-  return !!reader && "__PROSE_READER_ENHANCER_REFIT" in reader
-}
+export const hasAnnotationsEnhancer: EnhancerGuard<AnnotationsEnhancerAPI> =
+  createEnhancerGuard("__PROSE_READER_ENHANCER_ANNOTATIONS")
 
-export const hasCbzEnhancer = (
-  reader?: Reader,
-): reader is Reader & CbzEnhancerAPI => {
-  return !!reader && "__PROSE_READER_ENHANCER_CBZ" in reader
-}
+export const hasGalleryEnhancer: EnhancerGuard<GalleryEnhancerAPI> =
+  createEnhancerGuard("__PROSE_READER_ENHANCER_GALLERY")
+
+export const hasNarrationEnhancer: EnhancerGuard<NarrationEnhancerAPI> =
+  createEnhancerGuard("__PROSE_READER_ENHANCER_NARRATION")
+
+export const hasRefitEnhancer: EnhancerGuard<RefitEnhancerAPI> =
+  createEnhancerGuard("__PROSE_READER_ENHANCER_REFIT")
+
+export const hasCbzEnhancer: EnhancerGuard<CbzEnhancerAPI> =
+  createEnhancerGuard("__PROSE_READER_ENHANCER_CBZ")

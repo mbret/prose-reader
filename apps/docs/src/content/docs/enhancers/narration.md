@@ -175,6 +175,44 @@ reader.hookManager.register("item.onDocumentLoad", ({ itemId }) => {
 })
 ```
 
+## React Integration
+
+[React Reader](/react-reader/getting-started#read-aloud) shows play, pause and stop for the narration in its quick menu when the reader has this enhancer.
+
+For controls of your own, a component under `ReactReaderProvider` gets the reader from `useReader()`. Once you [declare the type of your reader](/react-reader/getting-started#using-the-reader), `reader.narration` is typed:
+
+```tsx
+import { useReader } from "@prose-reader/react-reader"
+import { useObserve } from "reactjrx"
+
+const MyNarrationButton = () => {
+  const reader = useReader()
+  const { data: narrationState } = useObserve(
+    () => reader?.narration.state$,
+    [reader],
+  )
+
+  if (!reader || !narrationState) return null
+
+  const isPlaybackUnderWay =
+    narrationState.status === "playing" || narrationState.status === "loading"
+
+  return (
+    <button
+      onClick={() => {
+        if (isPlaybackUnderWay) {
+          reader.narration.pause()
+        } else {
+          reader.narration.play()
+        }
+      }}
+    >
+      {isPlaybackUnderWay ? "Pause" : "Read aloud"}
+    </button>
+  )
+}
+```
+
 ## Sources
 
 ### `speech()`

@@ -33,11 +33,13 @@ import {
 import {
   hasAnnotationsEnhancer,
   hasGalleryEnhancer,
+  hasNarrationEnhancer,
   hasRefitEnhancer,
   hasSearchEnhancer,
   useReader,
 } from "../context/useReader.ts"
 import { useReaderContextValue } from "../context/useReaderContext.ts"
+import { NarrationControlsSection } from "../narration/NarrationControlsSection.tsx"
 import { PaginationInfoSection } from "./PaginationInfoSection.tsx"
 import { QuickBar } from "./QuickBar.tsx"
 import { Scrubber } from "./Scrubber.tsx"
@@ -114,10 +116,9 @@ export const BottomBar = memo(
         ref={boxRef}
         gap={4}
       >
-        {hasAudioControls && (
-          <HStack px={4} justifyContent="center" width="100%">
-            <AudioControlsSection maxW={400} />
-          </HStack>
+        {hasAudioControls && <AudioControlsSection />}
+        {hasNarrationEnhancer(reader) && (
+          <NarrationControlsSection narration={reader.narration} />
         )}
         <HStack
           flex={1}
