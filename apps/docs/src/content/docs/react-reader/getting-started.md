@@ -220,6 +220,8 @@ See [Audio](/enhancers/audio) to install enhancer
 
 ### Read aloud
 
+<figure><img src="/images/react-reader-read-aloud.webp" alt="The controls of the narration in the quick menu of React Reader, while a book is read aloud: a pause button, the text Reading aloud, and a stop button" width="400" height="52"></figure>
+
 See [Narration](/enhancers/narration) to install enhancer
 
 * The quick menu shows the controls of the narration: one button that plays, pauses and resumes, a button to stop, and a text that says what the narration is doing.
