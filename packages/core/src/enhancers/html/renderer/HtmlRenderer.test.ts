@@ -536,6 +536,42 @@ const setup = (params: Parameters<typeof createHarness>[0]) => {
 }
 
 describe(`HtmlRenderer`, () => {
+  describe(`given a headless render`, () => {
+    const documentHref = `file://EPUB/chapter.xhtml`
+    const renderHeadlessWithMediaType = (mediaType: string) => {
+      const { renderer } = setup({
+        documentHref,
+        resources: {
+          [documentHref]: {
+            mediaType,
+            body: documentWith(``, `<p>a text</p>`),
+          },
+        },
+      })
+
+      return firstValueFrom(renderer.renderHeadless())
+    }
+
+    it.each([
+      `application/xhtml+xml`,
+      `text/html`,
+      // A server can add parameters to the media type, and write it in any case.
+      `application/xhtml+xml; charset=utf-8`,
+      `text/html;charset=UTF-8`,
+      `Text/HTML`,
+    ])(`gives the document of a resource served as %s`, async (mediaType) => {
+      const headlessDocument = await renderHeadlessWithMediaType(mediaType)
+
+      expect(headlessDocument?.doc.querySelector(`p`)?.textContent).toBe(
+        `a text`,
+      )
+    })
+
+    it(`gives no document for a resource that is not one`, async () => {
+      expect(await renderHeadlessWithMediaType(`image/png`)).toBeUndefined()
+    })
+  })
+
   /**
    * Hidden under `display: none`, the viewport measures 0 by 0, and so does
    * the frame: the browser requests none of its fonts, which then read as

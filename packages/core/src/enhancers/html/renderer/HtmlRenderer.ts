@@ -16,6 +16,14 @@ import { renderPrePaginated } from "./prePaginated/renderPrePaginated.ts"
 // import reflowableImageStyle from "./reflowable/reflowable-image.css?inline"
 import { renderReflowable } from "./reflowable/renderReflowable.ts"
 
+/** The media types of a resource that a headless document is parsed from. */
+const HEADLESS_DOCUMENT_MEDIA_TYPES: DOMParserSupportedType[] = [
+  `application/xhtml+xml`,
+  `application/xml`,
+  `text/html`,
+  `text/xml`,
+]
+
 export class HtmlRenderer extends DocumentRenderer {
   onCreateDocument() {
     return of(createFrameElement(this.context.document))
@@ -172,31 +180,22 @@ export class HtmlRenderer extends DocumentRenderer {
   onRenderHeadless() {
     return from(this.resourcesHandler.fetchResource()).pipe(
       switchMap((resource) => {
-        const contentType = resource.headers.get("content-type") ?? ""
-        const parsableContentTypes: DOMParserSupportedType[] = [
-          `application/xhtml+xml`,
-          `application/xml`,
-          `text/html`,
-          `text/xml`,
-        ]
+        // A content type can carry parameters, such as a charset.
+        const mediaTypeOfResource = (resource.headers.get("content-type") ?? "")
+          .split(";")[0]
+          ?.trim()
+          .toLowerCase()
+        const parsableMediaType = HEADLESS_DOCUMENT_MEDIA_TYPES.find(
+          (mediaType) => mediaType === mediaTypeOfResource,
+        )
 
-        if (
-          parsableContentTypes.includes(contentType as DOMParserSupportedType)
-        ) {
-          return from(resource.text()).pipe(
-            map((text) => {
-              const domParser = new DOMParser()
-              const doc = domParser.parseFromString(
-                text,
-                contentType as DOMParserSupportedType,
-              )
+        if (!parsableMediaType) return of(undefined)
 
-              return doc
-            }),
-          )
-        }
-
-        return of(undefined)
+        return from(resource.text()).pipe(
+          map((text) =>
+            new DOMParser().parseFromString(text, parsableMediaType),
+          ),
+        )
       }),
     )
   }
