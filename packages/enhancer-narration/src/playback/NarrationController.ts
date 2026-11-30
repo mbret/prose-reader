@@ -35,6 +35,7 @@ import {
 } from "rxjs"
 import type {
   NarrationActiveUnit,
+  NarrationEndOfPlayback,
   NarrationSource,
   NarrationState,
   SpineItemNarration,
@@ -87,11 +88,15 @@ type PlaybackUnderWay =
   | { status: "playing"; place: NarrationPlaceOnUnit }
 
 type PlaybackState =
-  | { status: "idle" }
+  | { status: "idle"; endOfPlayback: NarrationEndOfPlayback | undefined }
   | PlaybackUnderWay
   | { status: "paused"; hasError: boolean; place: NarrationPlace }
 
-const idlePlaybackState: PlaybackState = { status: "idle" }
+/** The state before a first playback, and the one `stop()` leads to. */
+const idlePlaybackState: PlaybackState = {
+  status: "idle",
+  endOfPlayback: undefined,
+}
 
 const isPlaceOnUnit = (place: NarrationPlace): place is NarrationPlaceOnUnit =>
   typeof place === "object" && "activeUnit" in place
@@ -150,7 +155,11 @@ const playbackStateToNarrationState = (
 ): NarrationState => {
   switch (playbackState.status) {
     case "idle":
-      return { status: "idle", activeUnit: undefined }
+      return {
+        status: "idle",
+        activeUnit: undefined,
+        endOfPlayback: playbackState.endOfPlayback,
+      }
     case "loading":
       return {
         status: "loading",
@@ -217,7 +226,9 @@ const isSameNarrationState = (
   previous.status === current.status &&
   isShallowEqual(previous.activeUnit, current.activeUnit) &&
   (previous.status === "paused" && previous.hasError) ===
-    (current.status === "paused" && current.hasError)
+    (current.status === "paused" && current.hasError) &&
+  (previous.status === "idle" && previous.endOfPlayback) ===
+    (current.status === "idle" && current.endOfPlayback)
 
 export class NarrationController {
   private readonly commandSubject = new Subject<NarrationCommand>()
@@ -396,8 +407,8 @@ export class NarrationController {
 
   /**
    * The states of a playback that starts at `place` and goes on through the
-   * following spine items. It ends `idle` after the last one, or paused at
-   * the latest place when a source fails.
+   * following spine items. It ends `idle` after the last one, with how it
+   * ended, or paused at the latest place when a source fails.
    */
   private narrateFromPlace$(place: NarrationPlace): Observable<PlaybackState> {
     if (place === "firstVisiblePage") return this.narrateFromFirstVisiblePage$()
@@ -432,22 +443,46 @@ export class NarrationController {
       // A spine item starts with a `loading` state, so an error always finds
       // a playback under way to pause.
       materialize(),
-      scan<ObservableNotification<PlaybackUnderWay>, PlaybackState>(
-        (latestPlaybackState, notification) => {
-          if (notification.kind === "N") return notification.value
+      scan<
+        ObservableNotification<PlaybackUnderWay>,
+        { playbackState: PlaybackState; hasPlayedUnit: boolean }
+      >(
+        (
+          { playbackState: latestPlaybackState, hasPlayedUnit },
+          notification,
+        ) => {
+          if (notification.kind === "N") {
+            return {
+              playbackState: notification.value,
+              hasPlayedUnit:
+                hasPlayedUnit || notification.value.status === "playing",
+            }
+          }
 
-          if (notification.kind === "C") return idlePlaybackState
+          if (notification.kind === "C") {
+            return {
+              playbackState: {
+                status: "idle",
+                endOfPlayback: hasPlayedUnit ? "endOfBook" : "nothingToNarrate",
+              },
+              hasPlayedUnit,
+            }
+          }
 
-          return isPlaybackUnderWay(latestPlaybackState)
-            ? {
-                status: "paused",
-                hasError: true,
-                place: latestPlaybackState.place,
-              }
-            : latestPlaybackState
+          return {
+            playbackState: isPlaybackUnderWay(latestPlaybackState)
+              ? {
+                  status: "paused",
+                  hasError: true,
+                  place: latestPlaybackState.place,
+                }
+              : latestPlaybackState,
+            hasPlayedUnit,
+          }
         },
-        { status: "loading", place },
+        { playbackState: { status: "loading", place }, hasPlayedUnit: false },
       ),
+      map(({ playbackState }) => playbackState),
     )
   }
 

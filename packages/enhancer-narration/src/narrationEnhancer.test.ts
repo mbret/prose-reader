@@ -167,7 +167,7 @@ describe("narration playback", () => {
     },
   )
 
-  it("returns to idle after the last spine item", async () => {
+  it("returns to idle after the last spine item, at the end of the book", async () => {
     const { source, narrationRequests, playbacks } = createControlledSource()
     const reader = await mountNarrationReader([source])
 
@@ -181,6 +181,7 @@ describe("narration playback", () => {
     expect(reader.narration.state).toEqual({
       status: "idle",
       activeUnit: undefined,
+      endOfPlayback: "endOfBook",
     })
     expect(getSpineItemIndexes(narrationRequests)).toEqual([2])
   })
@@ -206,7 +207,7 @@ describe("narration playback", () => {
     title: string
     sources: NarrationSource[]
   }[])(
-    "goes through a book with $title, and ends idle",
+    "goes through a book with $title, and ends idle with nothing to narrate",
     async ({ sources }) => {
       const reader = await mountNarrationReader(sources)
       const states = recordNarrationStates(reader)
@@ -216,7 +217,11 @@ describe("narration playback", () => {
       expect(states).toEqual([
         { status: "idle", activeUnit: undefined },
         { status: "loading", activeUnit: undefined },
-        { status: "idle", activeUnit: undefined },
+        {
+          status: "idle",
+          activeUnit: undefined,
+          endOfPlayback: "nothingToNarrate",
+        },
       ])
     },
   )
@@ -249,9 +254,11 @@ describe("narration playback", () => {
     getLatest(playbacks).reportUnitHeard(0)
     getLatest(playbacks).complete()
 
+    // A unit was heard before the spine items with nothing to narrate.
     expect(reader.narration.state).toEqual({
       status: "idle",
       activeUnit: undefined,
+      endOfPlayback: "endOfBook",
     })
     expect(stackDepthOfRequests).toHaveLength(29)
     // The spine item after the one that was heard starts the queue. Every
@@ -1342,5 +1349,134 @@ describe("a requested playback", () => {
 
     vi.runAllTimers()
     expect(reportedErrors).toEqual([error])
+  })
+})
+
+describe("the end of a playback", () => {
+  /** A reader whose narration played the one unit of its last spine item. */
+  const mountReaderAtEndOfBook = async () => {
+    const controlledSource = createControlledSource()
+    const reader = await mountNarrationReader([controlledSource.source])
+
+    reader.navigation.goToSpineItem({ indexOrId: 2 })
+    await vi.runAllTimersAsync()
+    reader.narration.play()
+    getLatest(controlledSource.narrationRequests).answerWithUnits([
+      cfiOfUnit(2, 0),
+    ])
+    getLatest(controlledSource.playbacks).reportUnitHeard(0)
+    getLatest(controlledSource.playbacks).complete()
+
+    return { reader, ...controlledSource }
+  }
+
+  it("is not known before a first playback", async () => {
+    const reader = await mountNarrationReader([createControlledSource().source])
+
+    expect(reader.narration.state).toStrictEqual({
+      status: "idle",
+      activeUnit: undefined,
+      endOfPlayback: undefined,
+    })
+  })
+
+  it("is nothing to narrate when a source plays its units and none is heard", async () => {
+    const { source, narrationRequests, playbacks } = createControlledSource()
+    const reader = await mountNarrationReader([source], {
+      numberOfSpineItems: 1,
+    })
+
+    reader.narration.play()
+    getLatest(narrationRequests).answerWithUnits([cfiOfUnit(0, 0)])
+    getLatest(playbacks).complete()
+
+    expect(reader.narration.state).toEqual({
+      status: "idle",
+      activeUnit: undefined,
+      endOfPlayback: "nothingToNarrate",
+    })
+  })
+
+  it("is the end of the book for a playback that resumed, then made a unit heard", async () => {
+    const { source, narrationRequests, playbacks } = createControlledSource()
+    const reader = await mountNarrationReader([source], {
+      numberOfSpineItems: 1,
+    })
+
+    reader.narration.play()
+    getLatest(narrationRequests).answerWithUnits([cfiOfUnit(0, 0)])
+    reader.narration.pause()
+    reader.narration.play()
+    getLatest(playbacks).reportUnitHeard(0)
+    getLatest(playbacks).complete()
+
+    expect(reader.narration.state).toEqual({
+      status: "idle",
+      activeUnit: undefined,
+      endOfPlayback: "endOfBook",
+    })
+  })
+
+  it("is forgotten by stop()", async () => {
+    const { reader } = await mountReaderAtEndOfBook()
+    const endOfPlaybackBeforeStop =
+      reader.narration.state.status === "idle"
+        ? reader.narration.state.endOfPlayback
+        : undefined
+
+    reader.narration.stop()
+
+    expect(endOfPlaybackBeforeStop).toBe("endOfBook")
+    expect(reader.narration.state).toStrictEqual({
+      status: "idle",
+      activeUnit: undefined,
+      endOfPlayback: undefined,
+    })
+  })
+
+  it("is kept by a pause(), which does nothing while idle", async () => {
+    const { reader } = await mountReaderAtEndOfBook()
+
+    reader.narration.pause()
+
+    expect(reader.narration.state).toEqual({
+      status: "idle",
+      activeUnit: undefined,
+      endOfPlayback: "endOfBook",
+    })
+  })
+
+  it("is replaced by the playback that the next play() starts, from the visible page", async () => {
+    const { reader, narrationRequests } = await mountReaderAtEndOfBook()
+    const states = recordNarrationStates(reader)
+
+    reader.narration.play()
+
+    expect(states).toEqual([
+      { status: "idle", activeUnit: undefined, endOfPlayback: "endOfBook" },
+      { status: "loading", activeUnit: undefined },
+    ])
+    expect(getSpineItemIndexes(narrationRequests)).toEqual([2, 2])
+  })
+
+  it("is told to subscribers once, as one state", async () => {
+    const { source } = createControlledSource()
+    const reader = await mountNarrationReader(
+      [{ ...source, getNarrationOfSpineItem: () => of(undefined) }],
+      { numberOfSpineItems: 2 },
+    )
+    const states = recordNarrationStates(reader)
+
+    reader.narration.play()
+    // A second playback that ends the same way is a new state each time.
+    reader.narration.play()
+
+    expect(states.map((state) => state.status)).toEqual([
+      "idle",
+      "loading",
+      "idle",
+      "loading",
+      "idle",
+    ])
   })
 })

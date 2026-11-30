@@ -99,11 +99,26 @@ export type NarrationActiveUnit = {
   unitIndex: number
 }
 
+/**
+ * How a playback ended by itself, once the narration went through the last
+ * spine item of the book.
+ *
+ * - `endOfBook`: the narration made at least one unit heard on its way.
+ * - `nothingToNarrate`: no source had a unit, from the place of the playback
+ *   to the end of the book.
+ */
+export type NarrationEndOfPlayback = "endOfBook" | "nothingToNarrate"
+
 export type NarrationState =
   | {
       /** Nothing is narrated. */
       status: "idle"
       activeUnit: undefined
+      /**
+       * How the latest playback ended, when it ended by itself. `undefined`
+       * before a first playback, and after `stop()`.
+       */
+      endOfPlayback: NarrationEndOfPlayback | undefined
     }
   | {
       /**
