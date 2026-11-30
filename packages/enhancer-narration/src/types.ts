@@ -74,6 +74,19 @@ export type NarrationSource = {
     reader: Reader
     spineItem: SpineItem
   }) => Observable<SpineItemNarration | undefined>
+  /**
+   * Called at each `play()` and `playFromCfi()` that starts a playback, in
+   * the same call, before the narration does anything else.
+   *
+   * A browser lets a page make sound only from a click or a tap. The
+   * narration asks for its first sound later than that: it waits for the
+   * pagination and for the units of the spine item. A source does here what
+   * has to happen in the click itself, such as opening the speech of the
+   * page.
+   *
+   * An error thrown here is reported, and the playback goes on.
+   */
+  onPlaybackRequested?: () => void
 }
 
 /** The unit the narration is on. */

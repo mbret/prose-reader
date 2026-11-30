@@ -56,6 +56,7 @@ const createSpeechUnit = ({
  * of a PDF page. It has nothing for the rest, such as an image.
  */
 export const speech = ({ engine }: SpeechSourceOptions): NarrationSource => ({
+  onPlaybackRequested: () => engine.onPlaybackRequested?.(),
   getNarrationOfSpineItem: ({ reader, spineItem }) =>
     reader.renderHeadless(spineItem.index).pipe(
       map((headlessDocument): SpineItemNarration | undefined => {

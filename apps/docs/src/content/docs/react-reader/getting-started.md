@@ -228,7 +228,6 @@ See [Narration](/enhancers/narration) to install enhancer
 * The controls show for every book, also for one that no source can narrate, such as a comic. Play then returns to its first state with nothing read.
 * When a source of the narration fails, the quick menu says that the reading failed. The same button tries again.
 * The reader stays on the page it shows. The narration goes on past that page, and the reader does not turn it.
-* The button calls `play()` from the tap, and nothing else. On iOS, the voices of the browser can need more than that to speak: see [`browserVoices()`](/enhancers/narration#browservoices). With these controls, an app has no place to add it.
 
 ### Gallery
 

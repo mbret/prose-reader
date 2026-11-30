@@ -248,6 +248,20 @@ describe("browserVoices", () => {
     ).toEqual(["Samantha", "Alex"])
   })
 
+  it("opens the speech of the page with an empty text when a playback is requested", () => {
+    browserVoices().onPlaybackRequested?.()
+
+    expect(speechSynthesis.spokenUtterances.map(({ text }) => text)).toEqual([
+      "",
+    ])
+  })
+
+  it("does nothing at a requested playback where the browser has no speech synthesis", () => {
+    removeSpeechSynthesisOfPage()
+
+    expect(() => browserVoices().onPlaybackRequested?.()).not.toThrow()
+  })
+
   it("fails where the browser has no speech synthesis", () => {
     removeSpeechSynthesisOfPage()
 
@@ -319,7 +333,9 @@ describe("browserVoices, as the engine of the speech source", () => {
 
     reader.narration.play()
 
+    // The empty text opens the speech of the page, in the call of `play()`.
     expect(speechSynthesis.spokenUtterances.map(({ text }) => text)).toEqual([
+      "",
       "First sentence.",
     ])
     expect(reader.narration.state.status).toBe("loading")
@@ -350,7 +366,9 @@ describe("browserVoices, as the engine of the speech source", () => {
     reader.narration.play()
 
     expect(speechSynthesis.spokenUtterances.map(({ text }) => text)).toEqual([
+      "",
       "First sentence.",
+      "",
       "First sentence.",
     ])
   })

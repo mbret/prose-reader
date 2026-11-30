@@ -252,6 +252,14 @@ export class NarrationController {
             isPlaybackUnderWay(this.playbackStateSubject.value)
           ),
       ),
+      // Still in the call of `play()` or `playFromCfi()`, which an app makes
+      // from a click or a tap: the sources hear of the playback before the
+      // narration does anything that outlasts that click.
+      tap((command) => {
+        if (command.type === "play" || command.type === "playFromPoint") {
+          this.tellSourcesOfRequestedPlayback()
+        }
+      }),
       switchScan(
         (playbackState, command) =>
           this.getPlaybackStatesAfterCommand$(playbackState, command),
@@ -312,6 +320,17 @@ export class NarrationController {
     this.commandSubject.complete()
     this.playbackStateSubject.complete()
     this.stateSubject.complete()
+  }
+
+  private tellSourcesOfRequestedPlayback() {
+    for (const source of this.sources) {
+      try {
+        source.onPlaybackRequested?.()
+      } catch (error) {
+        // A source that fails here may still be able to narrate.
+        reportRecoveredError(error)
+      }
+    }
   }
 
   private getPlaybackStatesAfterCommand$(

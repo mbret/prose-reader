@@ -67,6 +67,12 @@ export const browserVoices = ({
       map(() => speechSynthesis.getVoices()),
     )
   }),
+  onPlaybackRequested: () => {
+    // Some browsers let a page speak only once it spoke in a click or a tap,
+    // and the first text of a narration comes after that click. An empty
+    // text spoken now opens the speech of the page for the texts to come.
+    getSpeechSynthesisOfPage()?.speak(new SpeechSynthesisUtterance(""))
+  },
   speak: ({ text, language }) =>
     defer(() => {
       const speechSynthesis = getSpeechSynthesisOfPage()
