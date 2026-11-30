@@ -706,6 +706,18 @@ describe(`HtmlRenderer`, () => {
         expect(headlessDocument?.querySelector(`pre`)?.textContent).toBe(`café`)
       })
 
+      it(`shows the characters of the file as text, not as markup`, async () => {
+        const textOfFile = `if (a<b && c>d) return "<b>bold</b>" &amp; more`
+        const headlessDocument = await renderTextFileHeadless({
+          mediaType: `text/plain`,
+          body: textOfFile,
+        })
+        const pre = headlessDocument?.querySelector(`pre`)
+
+        expect(pre?.textContent).toBe(textOfFile)
+        expect(pre?.children).toHaveLength(0)
+      })
+
       it(`is found by the extension of its item when its resource declares no media type`, async () => {
         const headlessDocument = await renderTextFileHeadless({
           mediaType: ``,

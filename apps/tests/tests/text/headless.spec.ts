@@ -3,9 +3,10 @@ import { waitForSpineItemReady } from "../utils"
 import { getReader } from "../utils/reader"
 import { test } from "../utils/test"
 
-// The phrase comes after a character that is not ASCII: a document read in
-// another charset has it at another offset.
-const TEXT_OF_BOOK = `Call me Ishmaël. Some years ago, never mind how long, I went to sea.`
+// The phrase comes after a character that is not ASCII, and after characters
+// that are markup in HTML: a document that reads them another way has the
+// phrase at another offset.
+const TEXT_OF_BOOK = `Call me Ishmaël. If a<b && c>d, never mind how long, I went to sea.`
 const PHRASE = `never mind how long`
 
 test.describe("Given a text file", () => {
@@ -64,6 +65,9 @@ test.describe("Given a text file", () => {
           isRangeInDocumentOnScreen:
             rangeOnScreen?.startContainer.ownerDocument ===
             spineItem.renderer.getDocumentFrame()?.contentDocument,
+          textOfBookOnScreen: spineItem.renderer
+            .getDocumentFrame()
+            ?.contentDocument?.querySelector("pre")?.textContent,
         }
       },
       PHRASE,
@@ -74,6 +78,7 @@ test.describe("Given a text file", () => {
       textInHeadlessDocument: PHRASE,
       textOnScreen: PHRASE,
       isRangeInDocumentOnScreen: true,
+      textOfBookOnScreen: TEXT_OF_BOOK,
     })
   })
 })

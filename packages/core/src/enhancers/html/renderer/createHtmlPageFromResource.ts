@@ -1,5 +1,9 @@
 import type { Manifest } from "@prose-reader/shared"
-import { detectMimeTypeFromUrl, parseContentType } from "@prose-reader/shared"
+import {
+  detectMimeTypeFromUrl,
+  escapeXmlText,
+  parseContentType,
+} from "@prose-reader/shared"
 
 /**
  * Raster images we wrap into a generated html page (viewport metadata,
@@ -71,7 +75,7 @@ const createHtmlPageOfPlainText = (text: string) => `
             </style>
           </head>
           <body>
-            <pre>${text}</pre>
+            <pre>${escapeXmlText(text)}</pre>
           </body>
         </html>
       `
