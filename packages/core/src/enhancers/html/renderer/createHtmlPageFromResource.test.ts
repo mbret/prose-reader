@@ -81,3 +81,22 @@ test(`wraps avif images into a generated html page`, async () => {
     `<meta name="viewport" content="width=800, height=1200">`,
   )
 })
+
+test(`builds the page of a text file from its text, read in the charset its content type declares, as a page in UTF-8`, async () => {
+  const item: Manifest[`spineItems`][number] = {
+    id: `chapter`,
+    index: 0,
+    href: `chapter.txt`,
+    containerUri: `chapter.txt`,
+  }
+  // "café", with its é as the one byte of windows-1252.
+  const response = new Response(new Uint8Array([0x63, 0x61, 0x66, 0xe9]), {
+    headers: { "Content-Type": `text/plain; charset=windows-1252` },
+  })
+
+  const page = await createHtmlPageFromResource(response, item)
+
+  expect(await page.text()).toContain(`<pre>café</pre>`)
+  // A page with no charset is read in the charset of the page of the app.
+  expect(page.type).toBe(`text/html;charset=utf-8`)
+})
