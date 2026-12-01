@@ -76,17 +76,20 @@ export type NarrationSource = {
   }) => Observable<SpineItemNarration | undefined>
   /**
    * Called at each `play()` and `playFromCfi()` that starts a playback, in
-   * the same call, before the narration does anything else.
+   * the same call, once the sound of the playback it replaces is stopped
+   * and before anything else.
    *
-   * A browser lets a page make sound only from a click or a tap. The
-   * narration asks for its first sound later than that: it waits for the
+   * Some browsers let a page make sound only from a click or a tap. The
+   * narration can ask for its first sound later than that: it waits for the
    * pagination and for the units of the spine item. A source does here what
-   * has to happen in the click itself, such as opening the speech of the
-   * page.
+   * has to happen in the click itself, as `browserVoices()` does for the
+   * speech of the page.
    *
-   * An error thrown here is reported, and the playback goes on.
+   * An error thrown in the call is reported, and the playback goes on. A
+   * promise that rejects is not caught. Do not send a command of the
+   * narration from it.
    */
-  onPlaybackRequested?: () => void
+  onPlaybackRequest?: () => void
 }
 
 /** The unit the narration is on. */
@@ -159,6 +162,9 @@ export type NarrationEnhancerAPI = {
      * Starts the narration, or resumes it from the active unit. It does
      * nothing while the narration is `playing` or `loading`.
      *
+     * Call it from a click or a tap: some browsers let a page make sound
+     * only from one.
+     *
      * A first start begins at the start of the first visible page, as
      * `playFromCfi()` does for a cfi, once the pagination is settled. From
      * there the narration goes through the book, one spine item after the
@@ -173,6 +179,8 @@ export type NarrationEnhancerAPI = {
      *
      * It does nothing for a cfi that cannot be read, or that the reader
      * finds no spine item for.
+     *
+     * Call it from a click or a tap, as `play()`.
      */
     playFromCfi: (cfi: string) => void
     /**

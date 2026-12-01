@@ -38,7 +38,10 @@ const reader = createAppReader({
   },
 })
 
-reader.narration.play()
+// From a click or a tap: some browsers let a page make sound only from one.
+playButton.addEventListener("click", () => {
+  reader.narration.play()
+})
 ```
 
 `sources` is required, and its order is a priority. For each spine item, the narration comes from the first source that has something for it. A source is one of the [sources of the package](#sources), or [one you write](#writing-a-source).
@@ -76,7 +79,7 @@ A first start begins at the start of the first visible page, as `playFromCfi()` 
 * When the page starts after the last unit of its spine item, the narration begins with the next spine item.
 * While the reader moves or lays out, the pagination still names the page shown before. A first start waits for the pagination to settle, with the narration `loading`, and begins on the page the reader lands on.
 
-Call `play()` and `playFromCfi()` from a click or a tap. A browser lets a page make sound only from one, and the first sound of a narration comes later than the call. The enhancer tells its sources of the playback in the call itself, so that a source can [open its sound there](#writing-a-source).
+Call `play()` and `playFromCfi()` from a click or a tap. Some browsers let a page make sound only from one, and the first sound of a narration can come later than the call. The enhancer tells its sources of the playback in the call itself, so that a source can [do there what the browser asks for](#writing-a-source).
 
 ### `.playFromCfi()`
 
@@ -281,7 +284,7 @@ The voices of a browser have limits that the engine cannot remove:
 
 * A page has one speech synthesis. What stops the narration stops any other speech of the page.
 * Some browsers have no speech synthesis, such as an Android WebView. The engine then fails each text, and the narration pauses with `hasError`. Check `"speechSynthesis" in window` before you offer read aloud, or give the source another engine.
-* Some browsers speak only once the page spoke in a click or a tap. Call `play()` from one: the engine speaks an empty text in that call, which opens the speech of the page for the sentences to come.
+* Some browsers speak only once the page asked to in a click or a tap. Call `play()` and `playFromCfi()` from one: the engine asks for an empty text in that call, which opens the speech of the page for the sentences to come. It does so at each playback until the browser has started a text.
 * A text the browser never starts, or never ends, leaves the narration `loading` or `playing`. Chrome can stop a voice that a server makes after about 15 seconds without an event: prefer the voices whose `localService` is `true` in `getVoice`.
 * Other code that calls `speechSynthesis.cancel()` stops the text being spoken, and the narration pauses with `hasError`.
 * The voices, their languages and their quality depend on the device.
@@ -289,7 +292,7 @@ The voices of a browser have limits that the engine cannot remove:
 
 #### Writing a speech engine
 
-An engine is an object with one method, `speak()`. The source calls it for one sentence at a time.
+An engine is an object with one required method, `speak()`. The source calls it for one sentence at a time.
 
 ```typescript
 type SpeechEngine = {
@@ -297,17 +300,17 @@ type SpeechEngine = {
     text: string
     language: string | undefined
   }) => Observable<SpeechEvent>
-  onPlaybackRequested?: () => void
+  onPlaybackRequest?: () => void
 }
 
 type SpeechEvent = { type: "start" }
 ```
 
-* It emits `start` once the voice is **heard**, not when the sound is asked for or fetched. The sentence becomes the active unit then.
-* It completes once the text was spoken. The source then asks for the next sentence.
-* Unsubscribing stops the voice.
-* An error pauses the narration, see [Errors](#errors).
-* **`onPlaybackRequested()`** is optional. The source calls it in the same call as the `play()` or the `playFromCfi()` of the narration, which an app makes from a click or a tap. The first text comes later. An engine does there what a browser allows only in the click itself: one that plays an `Audio` element can start that element there.
+* **`speak()`** emits `start` once the voice is **heard**, not when the sound is asked for or fetched. The sentence becomes the active unit then.
+  * It completes once the text was spoken. The source then asks for the next sentence.
+  * Unsubscribing stops the voice.
+  * An error pauses the narration, see [Errors](#errors).
+* **`onPlaybackRequest()`** is optional. The source calls it in the same call as the `play()` or the `playFromCfi()` of the narration, which an app makes from a click or a tap. The first text can come later. An engine does there what a browser allows only in the click itself, as `browserVoices()` does for the speech of the page. An error thrown in the call is reported, and the playback goes on.
 
 An engine that plays the audio a voice service makes for a text:
 
@@ -334,7 +337,7 @@ const voiceServiceEngine: SpeechEngine = {
 
 ## Writing a source
 
-A source is an object with one method, `getNarrationOfSpineItem()`. The enhancer calls it each time the narration reaches a spine item.
+A source is an object with one required method, `getNarrationOfSpineItem()`. The enhancer calls it each time the narration reaches a spine item.
 
 ```typescript
 type NarrationSource = {
@@ -342,7 +345,7 @@ type NarrationSource = {
     reader: Reader
     spineItem: SpineItem
   }) => Observable<SpineItemNarration | undefined>
-  onPlaybackRequested?: () => void
+  onPlaybackRequest?: () => void
 }
 
 type SpineItemNarration = {
@@ -370,9 +373,10 @@ type NarrationProgress = {
   * It emits the index of a unit when that unit starts to be **heard**, not when its sound is requested or fetched. The active unit follows what it emits. An index that `units` does not have is ignored.
   * It completes once the last unit was heard. The narration then continues with the next spine item.
   * Unsubscribing stops the sound. The enhancer unsubscribes on `pause()`, on `stop()`, and when the reader is destroyed.
-* **`onPlaybackRequested()`** is optional. The enhancer calls it on every source at each `play()` and `playFromCfi()` that starts a playback, in the same call, before anything else. A `play()` that does nothing, because a playback is under way, calls none.
-  * The narration asks for its first sound later than the click: it waits for the pagination and for the units of the spine item. Do here what a browser allows only in the click itself, such as starting an audio element.
-  * An error thrown here is [reported](#errors), and the playback goes on.
+* **`onPlaybackRequest()`** is optional. The enhancer calls it on every source at each `play()` and `playFromCfi()` that starts a playback, in the same call: once the sound of the playback it replaces is stopped, and before anything else. A `play()` that does nothing, because a playback is under way, calls none.
+  * The narration can ask for its first sound later than the click: it waits for the pagination and for the units of the spine item. Do here what a browser allows only in the click itself. The speech source passes the call to its engine, and `browserVoices()` opens the speech of the page there.
+  * An error thrown in the call is [reported](#errors), and the playback goes on. A promise that rejects is not caught.
+  * Do not send a command of the narration from it.
 
 A source that plays one audio clip for each unit:
 
@@ -422,6 +426,6 @@ A source that fails pauses the narration, with `hasError` set. `play()` tries ag
 
 A source that throws while its sound is stopped does not stop the command: the narration pauses, stops or is destroyed all the same.
 
-A source that throws in `onPlaybackRequested()` does not pause the narration: the playback goes on with every source.
+A source that throws in `onPlaybackRequest()` does not pause the narration: the playback goes on with every source.
 
 These errors are reported the way rxjs reports an error that no subscriber handles: `config.onUnhandledError` receives them. [Error handling](/learn/error-handling) says how to send them to an error tracker.

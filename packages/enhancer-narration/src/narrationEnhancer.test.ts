@@ -1252,22 +1252,35 @@ describe("narration states", () => {
 
 describe("a requested playback", () => {
   /**
-   * A source that records each playback it is told of, with the number of
-   * narrations it had been asked for by then.
+   * A source that records, at each playback it is told of, the number of
+   * narrations it had been asked for by then, and whether its latest
+   * playback was still listened to.
    */
   const createSourceToldOfPlaybacks = () => {
     const controlledSource = createControlledSource()
-    const numbersOfNarrationRequestsWhenTold: number[] = []
+    const numberOfNarrationRequestsAtEachPlaybackRequest: number[] = []
+    const isLatestPlaybackSubscribedAtEachPlaybackRequest: (
+      | boolean
+      | undefined
+    )[] = []
     const source: NarrationSource = {
       ...controlledSource.source,
-      onPlaybackRequested: () => {
-        numbersOfNarrationRequestsWhenTold.push(
+      onPlaybackRequest: () => {
+        numberOfNarrationRequestsAtEachPlaybackRequest.push(
           controlledSource.narrationRequests.length,
+        )
+        isLatestPlaybackSubscribedAtEachPlaybackRequest.push(
+          controlledSource.playbacks.at(-1)?.isSubscribed,
         )
       },
     }
 
-    return { ...controlledSource, source, numbersOfNarrationRequestsWhenTold }
+    return {
+      ...controlledSource,
+      source,
+      numberOfNarrationRequestsAtEachPlaybackRequest,
+      isLatestPlaybackSubscribedAtEachPlaybackRequest,
+    }
   }
 
   it("is told to each source in the call of play(), before a source is asked for its narration", async () => {
@@ -1277,24 +1290,55 @@ describe("a requested playback", () => {
 
     reader.narration.play()
 
-    expect(first.numbersOfNarrationRequestsWhenTold).toEqual([0])
-    expect(second.numbersOfNarrationRequestsWhenTold).toEqual([0])
+    expect(first.numberOfNarrationRequestsAtEachPlaybackRequest).toEqual([0])
+    expect(second.numberOfNarrationRequestsAtEachPlaybackRequest).toEqual([0])
     expect(first.narrationRequests).toHaveLength(1)
   })
 
   it("is told in the call of playFromCfi()", async () => {
-    const { source, numbersOfNarrationRequestsWhenTold } =
+    const { source, numberOfNarrationRequestsAtEachPlaybackRequest } =
       createSourceToldOfPlaybacks()
     const reader = await mountNarrationReader([source])
 
     reader.narration.playFromCfi(cfiOfUnit(1, 0))
 
-    expect(numbersOfNarrationRequestsWhenTold).toEqual([0])
+    expect(numberOfNarrationRequestsAtEachPlaybackRequest).toEqual([0])
+  })
+
+  it("is told once the sound of the playback it replaces is stopped", async () => {
+    const {
+      source,
+      narrationRequests,
+      playbacks,
+      isLatestPlaybackSubscribedAtEachPlaybackRequest,
+    } = createSourceToldOfPlaybacks()
+    const reader = await mountNarrationReader([source])
+
+    reader.narration.play()
+    getLatest(narrationRequests).answerWithUnits([
+      cfiOfUnit(0, 0),
+      cfiOfUnit(0, 1),
+    ])
+    getLatest(playbacks).reportUnitHeard(0)
+    const isPlaybackSubscribedBeforePlayFromCfi =
+      getLatest(playbacks).isSubscribed
+
+    reader.narration.playFromCfi(cfiOfUnit(0, 1))
+
+    expect(isPlaybackSubscribedBeforePlayFromCfi).toBe(true)
+    // No playback at the first request, then the one that is replaced.
+    expect(isLatestPlaybackSubscribedAtEachPlaybackRequest).toEqual([
+      undefined,
+      false,
+    ])
   })
 
   it("is told again when a play resumes the narration", async () => {
-    const { source, narrationRequests, numbersOfNarrationRequestsWhenTold } =
-      createSourceToldOfPlaybacks()
+    const {
+      source,
+      narrationRequests,
+      numberOfNarrationRequestsAtEachPlaybackRequest,
+    } = createSourceToldOfPlaybacks()
     const reader = await mountNarrationReader([source])
 
     reader.narration.play()
@@ -1302,11 +1346,11 @@ describe("a requested playback", () => {
     reader.narration.pause()
     reader.narration.play()
 
-    expect(numbersOfNarrationRequestsWhenTold).toEqual([0, 1])
+    expect(numberOfNarrationRequestsAtEachPlaybackRequest).toEqual([0, 1])
   })
 
   it("is not told for a command that starts no playback", async () => {
-    const { source, numbersOfNarrationRequestsWhenTold } =
+    const { source, numberOfNarrationRequestsAtEachPlaybackRequest } =
       createSourceToldOfPlaybacks()
     const reader = await mountNarrationReader([source])
 
@@ -1317,7 +1361,7 @@ describe("a requested playback", () => {
     reader.narration.stop()
     reader.narration.playFromCfi("not a cfi")
 
-    expect(numbersOfNarrationRequestsWhenTold).toEqual([0])
+    expect(numberOfNarrationRequestsAtEachPlaybackRequest).toEqual([0])
   })
 
   it("goes on when a source fails there, with the error reported", async () => {
@@ -1327,7 +1371,7 @@ describe("a requested playback", () => {
     const reader = await mountNarrationReader([
       {
         ...failing.source,
-        onPlaybackRequested: () => {
+        onPlaybackRequest: () => {
           throw error
         },
       },
@@ -1336,7 +1380,7 @@ describe("a requested playback", () => {
 
     reader.narration.play()
 
-    expect(next.numbersOfNarrationRequestsWhenTold).toEqual([0])
+    expect(next.numberOfNarrationRequestsAtEachPlaybackRequest).toEqual([0])
     expect(failing.narrationRequests).toHaveLength(1)
     expect(reader.narration.state.status).toBe("loading")
 
