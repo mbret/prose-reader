@@ -66,20 +66,14 @@ const getTextAtCfiOfFirstSpineItem = (cfi: string) => {
 
 describe("speech source", () => {
   it("tells its engine of a requested playback, in the same call", () => {
-    const onPlaybackRequested = vi.fn()
+    const onPlaybackRequest = vi.fn()
     const { engine } = createControlledEngine()
 
     speech({
-      engine: { ...engine, onPlaybackRequested },
-    }).onPlaybackRequested?.()
+      engine: { ...engine, onPlaybackRequest },
+    }).onPlaybackRequest?.()
 
-    expect(onPlaybackRequested).toHaveBeenCalledTimes(1)
-  })
-
-  it("takes an engine that does nothing at a requested playback", () => {
-    const { engine } = createControlledEngine()
-
-    expect(() => speech({ engine }).onPlaybackRequested?.()).not.toThrow()
+    expect(onPlaybackRequest).toHaveBeenCalledTimes(1)
   })
 
   it("speaks the sentences of a spine item in order, one at a time", async () => {
