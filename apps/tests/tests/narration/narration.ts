@@ -191,7 +191,8 @@ export const speakNextText = async (page: Page) => {
 
 /**
  * The page of its spine item that the active unit of the narration starts
- * on, as the reader locates it.
+ * on, as its document is laid out now. The spine item of that unit has to be
+ * loaded: the reader shows it.
  */
 export const readPageOfActiveUnit = async (page: Page) =>
   (await getReader<NarrationReader>(page)).evaluate((reader) => {
@@ -199,9 +200,80 @@ export const readPageOfActiveUnit = async (page: Page) =>
 
     if (!activeUnit) throw new Error("the narration has no active unit")
 
-    return new Promise<number>((resolve) => {
-      reader.locateResource({ cfi: activeUnit.cfi }).subscribe(({ meta }) => {
-        if (meta.itemPageIndex !== undefined) resolve(meta.itemPageIndex)
-      })
-    })
+    const { range, spineItem } = reader.cfi.resolveCfi({ cfi: activeUnit.cfi })
+
+    if (!range || !spineItem) {
+      throw new Error("the active unit is not in a loaded document")
+    }
+
+    return reader.spine.locator.getSpineItemPageIndexFromNode(
+      range.startContainer,
+      range.startOffset,
+      spineItem,
+    )
   })
+
+/**
+ * Starts to record the navigation requests the reader is told of, and gives
+ * a function that reads the type of the target of each one so far.
+ */
+export const recordTargetTypesOfNavigationRequests = async (page: Page) => {
+  const targetTypes = await (
+    await getReader<NarrationReader>(page)
+  ).evaluateHandle((reader) => {
+    const targetTypes: string[] = []
+
+    reader.navigation.navigationRequest$.subscribe(({ target }) => {
+      targetTypes.push(target.type)
+    })
+
+    return targetTypes
+  })
+
+  return () => targetTypes.jsonValue()
+}
+
+/**
+ * Starts the narration at the last text of a spine item, and gives the text
+ * its voice speaks, read once the narration plays it.
+ */
+export const playFromLastTextOfSpineItem = async (
+  page: Page,
+  spineItemIndex: number,
+) => {
+  const reader = await getReader<NarrationReader>(page)
+
+  await reader.evaluate((reader, spineItemIndex) => {
+    const spineItem = reader.spineItemsManager.get(spineItemIndex)
+    const spineItemDocument = spineItem?.loadedDocument
+
+    if (!spineItem || !spineItemDocument) {
+      throw new Error(`spine item ${spineItemIndex} has no loaded document`)
+    }
+
+    const texts = spineItemDocument.createTreeWalker(
+      spineItemDocument.body,
+      NodeFilter.SHOW_TEXT,
+    )
+    let lastText: Node | undefined
+
+    while (texts.nextNode()) {
+      if (texts.currentNode.textContent?.trim()) lastText = texts.currentNode
+    }
+
+    if (!lastText) throw new Error(`spine item ${spineItemIndex} has no text`)
+
+    const range = spineItemDocument.createRange()
+
+    range.setStart(lastText, 0)
+    range.collapse(true)
+    reader.narration.playFromCfi(
+      reader.cfi.generateCfiFromRange(range, spineItem.item),
+    )
+  }, spineItemIndex)
+
+  await page.waitForFunction(
+    (reader) => reader.narration.state.status === "playing",
+    reader,
+  )
+}

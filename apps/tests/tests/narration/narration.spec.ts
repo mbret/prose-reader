@@ -1,7 +1,11 @@
 import { expect } from "@playwright/test"
 import { getNumberOfSentence } from "../../server/numberedSentences"
 import { goToLongChapter, navigateToPageOfSpineItem } from "../utils"
-import { layOutAndSettle, readSettledPagination } from "../utils/pagination"
+import {
+  layOutAndSettle,
+  readSettledPagination,
+  waitForSettled,
+} from "../utils/pagination"
 import { getReader } from "../utils/reader"
 import { test } from "../utils/test"
 import { openScenarioInWindow, SINGLE_PAGE_WINDOW } from "../utils/windows"
@@ -9,8 +13,10 @@ import {
   isNumberedSentenceOnScreen,
   type NarrationReader,
   playAndReadFirstSpokenText,
+  playFromLastTextOfSpineItem,
   readPageOfActiveUnit,
   readPaintedActiveUnit,
+  recordTargetTypesOfNavigationRequests,
   speakNextText,
 } from "./narration"
 
@@ -264,5 +270,162 @@ test.describe("Given a reader that speaks its book, from the first page of a cha
         message: `whether sentence ${sentenceNumber}, which is spoken, has text on the page`,
       })
       .toBe(true)
+  })
+
+  test("the reader is asked nothing when a layout leaves the sentence spoken on the page", async ({
+    page,
+  }) => {
+    const { chapterIndex } = await openChapterAndPlay(page)
+
+    // The narration takes the reader to the third page: the sentence spoken
+    // is the one that page starts with, which a layout keeps on the page.
+    let textSpoken = ""
+
+    for (
+      let numberOfSentences = 0;
+      numberOfSentences < MAX_NUMBER_OF_SENTENCES &&
+      (await readSettledPagination(page)).beginPageIndex !== 2;
+      numberOfSentences++
+    ) {
+      textSpoken = await speakNextText(page)
+      await waitForSettled(page)
+    }
+
+    const sentenceNumber = getNumberOfSentence(textSpoken)
+
+    if (sentenceNumber === undefined) {
+      throw new Error("the voice spoke a text that is not a numbered sentence")
+    }
+
+    expect(
+      await readSettledPagination(page),
+      "the page the reader shows, where the narration took it",
+    ).toMatchObject({ spineItemIndex: chapterIndex, beginPageIndex: 2 })
+
+    const readTargetTypesOfNavigationRequests =
+      await recordTargetTypesOfNavigationRequests(page)
+
+    // A font that changes the pages of the chapters before this one too:
+    // the page of the sentence gets another place in the book.
+    await layOutAndSettle(page, { settings: { fontScale: 1.15 } })
+
+    expect(
+      await isNumberedSentenceOnScreen(page, sentenceNumber),
+      `whether sentence ${sentenceNumber}, which is spoken, has text on the page`,
+    ).toBe(true)
+    expect(
+      await readTargetTypesOfNavigationRequests(),
+      "the navigation requests made over the layout",
+    ).toEqual([])
+  })
+})
+
+test.describe("Given a reader that speaks a book that scrolls", () => {
+  /** More sentences than a screen of the chapter holds. */
+  const MAX_NUMBER_OF_SENTENCES_ON_SCREEN = 150
+  /** More sentences than there are from the last text of a chapter on. */
+  const MAX_NUMBER_OF_SENTENCES_TO_END_OF_CHAPTER = 10
+
+  test("the reader goes to the start of the spine item the narration reaches, and is not moved inside one", async ({
+    page,
+  }) => {
+    await openScenarioInWindow(
+      page,
+      "http://localhost:3333/tests/narration/index.html",
+      SINGLE_PAGE_WINDOW,
+    )
+    const { chapterIndex } = await goToLongChapter(page)
+
+    await layOutAndSettle(page, { settings: { pageTurnMode: "scrollable" } })
+
+    const reader = await getReader<NarrationReader>(page)
+    const readTopOfScreenInBook = () =>
+      reader.evaluate((reader) => reader.navigation.getNavigation().position.y)
+    const readTopOfSpineItemInBook = (spineItemIndex: number) =>
+      reader.evaluate(
+        (reader, spineItemIndex) =>
+          reader.spine.getSpineItemSpineLayoutInfo(spineItemIndex).top,
+        spineItemIndex,
+      )
+    const topOfChapterInBook = await readTopOfSpineItemInBook(chapterIndex)
+
+    expect(
+      await readTopOfScreenInBook(),
+      "the top of the screen, at the start of the chapter",
+    ).toBe(topOfChapterInBook)
+
+    const readTargetTypesOfNavigationRequests =
+      await recordTargetTypesOfNavigationRequests(page)
+
+    await playAndReadFirstSpokenText(page)
+
+    // A spine item of a book that scrolls is one page, and the reader is
+    // taken to a page: the narration goes on below the screen.
+    let isSentenceSpokenOnScreen = true
+
+    for (
+      let numberOfSentences = 0;
+      numberOfSentences < MAX_NUMBER_OF_SENTENCES_ON_SCREEN &&
+      isSentenceSpokenOnScreen;
+      numberOfSentences++
+    ) {
+      const sentenceNumber = getNumberOfSentence(await speakNextText(page))
+
+      if (sentenceNumber === undefined) {
+        throw new Error(
+          "the voice spoke a text that is not a numbered sentence",
+        )
+      }
+
+      await waitForSettled(page)
+      isSentenceSpokenOnScreen = await isNumberedSentenceOnScreen(
+        page,
+        sentenceNumber,
+      )
+    }
+
+    expect(
+      isSentenceSpokenOnScreen,
+      "whether the sentence spoken is on screen",
+    ).toBe(false)
+    expect(
+      await readTargetTypesOfNavigationRequests(),
+      "the navigation requests made inside the chapter",
+    ).toEqual([])
+    expect(
+      await readTopOfScreenInBook(),
+      "the top of the screen, still at the start of the chapter",
+    ).toBe(topOfChapterInBook)
+
+    // The narration reaches the chapter after this one.
+    await playFromLastTextOfSpineItem(page, chapterIndex)
+
+    const readSpineItemIndexOfSentenceSpoken = () =>
+      reader.evaluate(
+        (reader) => reader.narration.state.activeUnit?.spineItemIndex,
+      )
+
+    for (
+      let numberOfSentences = 0;
+      numberOfSentences < MAX_NUMBER_OF_SENTENCES_TO_END_OF_CHAPTER &&
+      (await readSpineItemIndexOfSentenceSpoken()) === chapterIndex;
+      numberOfSentences++
+    ) {
+      await speakNextText(page)
+    }
+
+    expect(
+      await readSpineItemIndexOfSentenceSpoken(),
+      "the spine item of the sentence spoken",
+    ).toBe(chapterIndex + 1)
+    await expect
+      .poll(readTopOfScreenInBook, {
+        message: "the top of the screen, at the start of the next chapter",
+      })
+      .toBe(await readTopOfSpineItemInBook(chapterIndex + 1))
+    expect(
+      await readTargetTypesOfNavigationRequests(),
+      "the navigation requests made: the one to the next chapter",
+    ).toEqual(["cfi"])
   })
 })

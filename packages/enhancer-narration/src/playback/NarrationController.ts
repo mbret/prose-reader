@@ -116,6 +116,27 @@ const idlePlaybackStateWithoutEnd: PlaybackState = {
   endOfPlayback: undefined,
 }
 
+/** The state of the playback, with the count of the playbacks so far. */
+type CountedPlaybackState = {
+  playbackState: PlaybackState
+  /**
+   * How many playbacks the commands started. Each `play()` and
+   * `playFromCfi()` that is not dropped starts one.
+   */
+  numberOfPlaybacksStarted: number
+}
+
+/**
+ * The unit that is heard or about to be, and the playback that plays it. A
+ * command that starts a playback on the unit that was active gives the same
+ * unit with another `playbackNumber`.
+ */
+export type UnitOfPlaybackUnderWay = {
+  unit: NarrationActiveUnit
+  /** The count of the playbacks started, this one included. */
+  playbackNumber: number
+}
+
 const isPlaceOnUnit = (place: NarrationPlace): place is NarrationPlaceOnUnit =>
   typeof place === "object" && "activeUnit" in place
 
@@ -237,30 +258,55 @@ const reportErrorOfTeardown =
       }
     })
 
-/** Whether two states have the same members, and the same active unit. */
-const isSameNarrationState = (
-  previous: NarrationState,
-  current: NarrationState,
-) => isShallowEqual(previous, current, { customEqual: isShallowEqual })
+/**
+ * Whether two values have the same members, and each of those members the
+ * same members: two states with the same active unit, or the same unit of
+ * the same playback.
+ */
+const hasSameMembersAndUnit = <Value>(previous: Value, current: Value) =>
+  isShallowEqual(previous, current, { customEqual: isShallowEqual })
 
 export class NarrationController {
   private readonly commandSubject = new Subject<NarrationCommand>()
-  private readonly playbackStateSubject = new BehaviorSubject<PlaybackState>(
-    idlePlaybackStateWithoutEnd,
-  )
+  private readonly countedPlaybackStateSubject =
+    new BehaviorSubject<CountedPlaybackState>({
+      playbackState: idlePlaybackStateWithoutEnd,
+      numberOfPlaybacksStarted: 0,
+    })
   private readonly stateSubject = new BehaviorSubject<NarrationState>(
     playbackStateToNarrationState(idlePlaybackStateWithoutEnd),
   )
-  private readonly playbackRequestSubject = new Subject<void>()
   private readonly subscriptions = new Subscription()
+
+  /**
+   * A subscriber may send a command while it receives a value. The command
+   * applies at once, and what it leads to waits in the queue for the end of
+   * that delivery: every subscriber receives the values in the order they
+   * were made.
+   */
+  private readonly countedPlaybackState$ =
+    this.countedPlaybackStateSubject.pipe(observeOn(queueScheduler))
 
   public readonly state$ = this.stateSubject.asObservable()
 
   /**
-   * Each command that starts a playback, told in the call of `play()` or
-   * `playFromCfi()`, before the first state of that playback.
+   * The unit of the playback under way, `undefined` while the narration is
+   * `paused` or `idle`, and while the playback has no unit yet. It tells a
+   * unit that a command starts a playback on from a unit that the narration
+   * reaches, which the state does not.
    */
-  public readonly playbackRequest$ = this.playbackRequestSubject.asObservable()
+  public readonly unitOfPlaybackUnderWay$: Observable<
+    UnitOfPlaybackUnderWay | undefined
+  > = this.countedPlaybackState$.pipe(
+    map(({ playbackState, numberOfPlaybacksStarted }) => {
+      const unit = isPlaybackUnderWay(playbackState)
+        ? getActiveUnitOfPlace(playbackState.place)
+        : undefined
+
+      return unit && { unit, playbackNumber: numberOfPlaybacksStarted }
+    }),
+    distinctUntilChanged(hasSameMembersAndUnit),
+  )
 
   constructor(
     private readonly reader: Reader,
@@ -271,7 +317,7 @@ export class NarrationController {
      * previous one started: `switchScan` unsubscribes from it, which stops the
      * sound of its source, and a late answer of that source changes nothing.
      */
-    const playbackState$ = this.commandSubject.pipe(
+    const countedPlaybackStateOfCommands$ = this.commandSubject.pipe(
       filter(
         (command) =>
           // A `play` would start the sound of the playback under way again.
@@ -280,27 +326,33 @@ export class NarrationController {
           // one the previous command led to, delivered or not yet.
           !(
             command.type === "play" &&
-            isPlaybackUnderWay(this.playbackStateSubject.value)
+            isPlaybackUnderWay(
+              this.countedPlaybackStateSubject.value.playbackState,
+            )
           ),
       ),
       switchScan(
-        (playbackState, command) =>
-          this.getPlaybackStatesAfterCommand$(playbackState, command),
-        idlePlaybackStateWithoutEnd,
+        (countedPlaybackState, command) =>
+          this.getCountedPlaybackStatesAfterCommand$(
+            countedPlaybackState,
+            command,
+          ),
+        this.countedPlaybackStateSubject.value,
       ),
     )
 
-    this.subscriptions.add(playbackState$.subscribe(this.playbackStateSubject))
     this.subscriptions.add(
-      this.playbackStateSubject
+      countedPlaybackStateOfCommands$.subscribe(
+        this.countedPlaybackStateSubject,
+      ),
+    )
+    this.subscriptions.add(
+      this.countedPlaybackState$
         .pipe(
-          // A subscriber may send a command while it receives a state. The
-          // command applies at once, and the state it leads to waits in the
-          // queue for the end of that delivery: every subscriber receives
-          // the states in the order they were made.
-          observeOn(queueScheduler),
-          map(playbackStateToNarrationState),
-          distinctUntilChanged(isSameNarrationState),
+          map(({ playbackState }) =>
+            playbackStateToNarrationState(playbackState),
+          ),
+          distinctUntilChanged(hasSameMembersAndUnit),
         )
         .subscribe(this.stateSubject),
     )
@@ -341,13 +393,13 @@ export class NarrationController {
   public destroy() {
     this.subscriptions.unsubscribe()
     this.commandSubject.complete()
-    this.playbackRequestSubject.complete()
-    this.playbackStateSubject.complete()
+    this.countedPlaybackStateSubject.complete()
     this.stateSubject.complete()
   }
 
   /**
-   * The states of the playback that a command starts at `place`.
+   * The states of the playback that a command starts at `place`, counted
+   * after the playbacks before it.
    *
    * It runs in the call of `play()` or `playFromCfi()`, which an app makes
    * from a click or a tap, once the sound of the playback it replaces is
@@ -356,8 +408,8 @@ export class NarrationController {
    */
   private startPlaybackFromPlace$(
     place: NarrationPlace,
-    narrationUnderWay: NarrationUnderWay,
-  ) {
+    { playbackState, numberOfPlaybacksStarted }: CountedPlaybackState,
+  ): Observable<CountedPlaybackState> {
     for (const source of this.sources) {
       try {
         source.onPlaybackRequest?.()
@@ -367,42 +419,51 @@ export class NarrationController {
       }
     }
 
-    this.playbackRequestSubject.next()
-
-    return this.narrateFromPlace$(place, narrationUnderWay)
-  }
-
-  private getPlaybackStatesAfterCommand$(
-    playbackState: PlaybackState,
-    command: NarrationCommand,
-  ): Observable<PlaybackState> {
-    // A command that starts a playback while the narration is not idle goes
-    // on with that narration.
-    const narrationUnderWay: NarrationUnderWay = {
+    return this.narrateFromPlace$(place, {
+      // A playback that starts while the narration is not idle goes on with
+      // that narration.
       hasMadeUnitHeard:
         playbackState.status !== "idle" && playbackState.hasMadeUnitHeard,
-    }
+    }).pipe(
+      map((playbackStateOfPlayback) => ({
+        playbackState: playbackStateOfPlayback,
+        numberOfPlaybacksStarted: numberOfPlaybacksStarted + 1,
+      })),
+    )
+  }
+
+  private getCountedPlaybackStatesAfterCommand$(
+    countedPlaybackState: CountedPlaybackState,
+    command: NarrationCommand,
+  ): Observable<CountedPlaybackState> {
+    const { playbackState } = countedPlaybackState
 
     switch (command.type) {
       case "stop":
-        return of(idlePlaybackStateWithoutEnd)
+        return of({
+          ...countedPlaybackState,
+          playbackState: idlePlaybackStateWithoutEnd,
+        })
       case "pause":
         return of(
           isPlaybackUnderWay(playbackState)
             ? {
-                status: "paused",
-                hasError: false,
-                place: playbackState.place,
-                hasMadeUnitHeard: playbackState.hasMadeUnitHeard,
+                ...countedPlaybackState,
+                playbackState: {
+                  status: "paused",
+                  hasError: false,
+                  place: playbackState.place,
+                  hasMadeUnitHeard: playbackState.hasMadeUnitHeard,
+                },
               }
-            : playbackState,
+            : countedPlaybackState,
         )
       case "play":
         return this.startPlaybackFromPlace$(
           playbackState.status === "idle"
             ? "firstVisiblePage"
             : playbackState.place,
-          narrationUnderWay,
+          countedPlaybackState,
         )
       case "playFromPoint":
         return this.startPlaybackFromPlace$(
@@ -417,7 +478,7 @@ export class NarrationController {
                 ? playbackState.place.spineItemNarration
                 : undefined,
           },
-          narrationUnderWay,
+          countedPlaybackState,
         )
     }
   }

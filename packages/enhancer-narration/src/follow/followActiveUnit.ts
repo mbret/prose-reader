@@ -1,21 +1,20 @@
 import { collapse } from "@prose-reader/cfi"
 import type { Reader } from "@prose-reader/core"
 import {
-  catchError,
-  combineLatest,
-  defer,
-  distinctUntilChanged,
   EMPTY,
   filter,
   map,
   merge,
   type Observable,
+  of,
   scan,
+  shareReplay,
   startWith,
   switchMap,
   tap,
 } from "rxjs"
-import type { NarrationActiveUnit, NarrationState } from "../types.ts"
+import type { UnitOfPlaybackUnderWay } from "../playback/NarrationController.ts"
+import type { NarrationActiveUnit } from "../types.ts"
 
 /**
  * Whether the reader is with the narration.
@@ -30,145 +29,238 @@ import type { NarrationActiveUnit, NarrationState } from "../types.ts"
 type FollowState = "following" | "goingToUnit" | "notFollowing"
 
 type FollowEvent =
-  | { type: "playbackRequested" }
-  | { type: "unitChanged" }
+  | { type: "unitChanged"; playbackNumber: number }
   | { type: "readerAskedToGoElsewhere" }
   | { type: "unitShown" }
   | { type: "unitNotShown"; startOfUnitCfi: string }
 
-/** The state an event leads to, and where the reader has to go for it. */
-type FollowStep = {
+type Follow = {
   followState: FollowState
-  /** The cfi the reader is asked to go to: the start of the active unit. */
+  /** The playback of the latest active unit. */
+  playbackNumber: number | undefined
+  /**
+   * The cfi the reader is asked to go to as it enters this state: the start
+   * of the active unit.
+   */
   cfiToGoTo: string | undefined
 }
 
-const getFollowStateAfterEvent = (
-  followState: FollowState,
+const getFollowAfterEvent = (
+  { followState, playbackNumber }: Follow,
   event: FollowEvent,
-): FollowState => {
+): Follow => {
   switch (event.type) {
-    // A playback that a command starts brings the reader to the narration.
-    case "playbackRequested":
-      return "following"
-    // The reader was on its way to the unit before: it goes to this one.
     case "unitChanged":
-      return followState === "goingToUnit" ? "following" : followState
+      // A command started the playback of this unit: it brings the reader
+      // to the narration.
+      if (event.playbackNumber !== playbackNumber) {
+        return {
+          followState: "following",
+          playbackNumber: event.playbackNumber,
+          cfiToGoTo: undefined,
+        }
+      }
+
+      return {
+        // The reader was on its way to the unit before: it goes to this one.
+        followState: followState === "goingToUnit" ? "following" : followState,
+        playbackNumber,
+        cfiToGoTo: undefined,
+      }
     case "readerAskedToGoElsewhere":
-      return "notFollowing"
+      return {
+        followState: "notFollowing",
+        playbackNumber,
+        cfiToGoTo: undefined,
+      }
     case "unitShown":
-      return "following"
-    // A reader that was asked to go to the unit and does not show it could
-    // not be taken there. Asking again would not end.
+      return { followState: "following", playbackNumber, cfiToGoTo: undefined }
     case "unitNotShown":
-      return followState === "following" ? "goingToUnit" : "notFollowing"
+      return followState === "following"
+        ? {
+            followState: "goingToUnit",
+            playbackNumber,
+            cfiToGoTo: event.startOfUnitCfi,
+          }
+        : // A reader that was asked to go to the unit and does not show it
+          // could not be taken there. Asking again would not end.
+          { followState: "notFollowing", playbackNumber, cfiToGoTo: undefined }
+  }
+}
+
+type SettledPagination = Extract<
+  Reader["pagination"]["state"],
+  { isSettled: true }
+>
+
+/** The cfis of the points a unit starts and ends at. */
+type PointsOfUnit = { startOfUnitCfi: string; endOfUnitCfi: string }
+
+/** `undefined` for a unit whose cfi cannot be read. */
+const getPointsOfUnit = (
+  reader: Reader,
+  { cfi }: NarrationActiveUnit,
+): PointsOfUnit | undefined => {
+  try {
+    // `collapse` gives a cfi that is not a range back as it is, readable or
+    // not: this throws for one that is not.
+    reader.cfi.parseCfi(cfi)
+
+    return {
+      startOfUnitCfi: collapse(cfi),
+      endOfUnitCfi: collapse(cfi, { to: "end" }),
+    }
+  } catch {
+    return undefined
   }
 }
 
 /**
- * Whether the reader shows a page that the unit has text on, each time the
- * pagination settles and each time the pages of the unit are known anew. A
- * unit that starts on the page before the first one shown is shown: a reader
- * that opens on the end of a sentence stays there. It emits nothing while
- * that is not known: while the reader moves or lays out, and until the spine
- * item of the unit is laid out.
+ * The page of its spine item that a point of a unit is on, as the document
+ * of that spine item is laid out now. `undefined` when the point is not found
+ * in a document: the spine item has none, or the cfi leads to nothing in it.
+ */
+const getPageIndexInSpineItemOfPoint = (reader: Reader, pointCfi: string) => {
+  const { node, offset, spineItem } = reader.cfi.resolveCfi({ cfi: pointCfi })
+
+  return node && spineItem
+    ? reader.spine.locator.getSpineItemPageIndexFromNode(
+        node,
+        offset,
+        spineItem,
+      )
+    : undefined
+}
+
+/**
+ * Whether the pages that a settled pagination shows have text of the unit.
+ * A unit that starts on the page before the first one shown is shown: a
+ * reader that opens on the end of a sentence stays there.
  *
- * The pagination is not settled from the moment the reader is asked to move,
- * so a reading made after such a request describes where the reader landed.
+ * It reads where the unit is in its document, so it is called while that
+ * pagination is the current one: the document is then laid out as the
+ * pagination describes it. A unit that is not found in its document is on
+ * every page of its spine item.
+ */
+const isUnitOnShownPages = (
+  reader: Reader,
+  { begin, end }: SettledPagination,
+  { spineItemIndex }: NarrationActiveUnit,
+  { startOfUnitCfi, endOfUnitCfi }: PointsOfUnit,
+) => {
+  if (
+    begin.spineItemIndex === undefined ||
+    end.spineItemIndex === undefined ||
+    spineItemIndex < begin.spineItemIndex ||
+    spineItemIndex > end.spineItemIndex
+  ) {
+    return false
+  }
+
+  // The shown pages of the spine item of the unit: from its first page when
+  // the reader shows the spine item before it too, to its last one when the
+  // reader shows the one after.
+  const firstPageShown =
+    spineItemIndex === begin.spineItemIndex
+      ? (begin.pageIndexInSpineItem ?? 0)
+      : 0
+  const lastPageShown =
+    spineItemIndex === end.spineItemIndex
+      ? (end.pageIndexInSpineItem ?? Number.POSITIVE_INFINITY)
+      : Number.POSITIVE_INFINITY
+  const firstPageOfUnit =
+    getPageIndexInSpineItemOfPoint(reader, startOfUnitCfi) ?? 0
+  const lastPageOfUnit =
+    getPageIndexInSpineItemOfPoint(reader, endOfUnitCfi) ??
+    Number.POSITIVE_INFINITY
+
+  return lastPageOfUnit >= firstPageShown && firstPageOfUnit <= lastPageShown
+}
+
+/**
+ * The pagination of the reader, `undefined` while the reader has no size,
+ * its container hidden. A reader without a size makes a navigation once it
+ * has one: its pagination does not say where a request takes it.
+ */
+const watchPaginationOfSizedReader = (reader: Reader) =>
+  reader.viewport.isSized$.pipe(
+    switchMap((isSized) =>
+      isSized ? reader.pagination.state$ : of(undefined),
+    ),
+    // One subscription for all the units of the narration: each one to
+    // `isSized$` makes an observer and measures the viewport.
+    shareReplay({ bufferSize: 1, refCount: false }),
+  )
+
+type PaginationOfSizedReader = ReturnType<typeof watchPaginationOfSizedReader>
+
+/**
+ * Whether the reader shows the unit, read each time the pagination settles:
+ * as the narration reaches the unit, then after each move and each layout of
+ * the reader.
+ *
+ * A reader that has a size makes a navigation in the call that asks for it,
+ * and its pagination is not settled from that moment. So a reading made
+ * after the follow asks the reader to go to the unit describes where the
+ * reader landed.
  */
 const watchIsUnitShown = (
   reader: Reader,
-  { cfi, spineItemIndex }: NarrationActiveUnit,
+  paginationOfSizedReader$: PaginationOfSizedReader,
+  unit: NarrationActiveUnit,
+  pointsOfUnit: PointsOfUnit,
 ) =>
-  combineLatest([
-    // Locating a cfi keeps its spine item loaded, so a unit that the
-    // narration reaches far from the reader gets its pages too.
-    reader
-      .locateResource([
-        { cfi: collapse(cfi) },
-        { cfi: collapse(cfi, { to: "end" }) },
-      ])
-      .pipe(
-        map(([startOfUnit, endOfUnit]) => ({
-          firstPageOfUnit: startOfUnit?.meta.absolutePageIndex,
-          lastPageOfUnit: endOfUnit?.meta.absolutePageIndex,
-        })),
-        startWith({ firstPageOfUnit: undefined, lastPageOfUnit: undefined }),
-      ),
-    reader.pagination.state$,
-  ]).pipe(
-    map(([{ firstPageOfUnit, lastPageOfUnit }, pagination]) => {
-      if (!pagination.isSettled) return undefined
-
-      const { begin, end } = pagination
-
-      if (
-        begin.spineItemIndex === undefined ||
-        end.spineItemIndex === undefined
-      ) {
-        return undefined
-      }
-
-      // A unit of a spine item that the reader does not show is not shown,
-      // whatever its pages: the reader goes to it without waiting for that
-      // spine item to be laid out.
-      if (
-        spineItemIndex < begin.spineItemIndex ||
-        spineItemIndex > end.spineItemIndex
-      ) {
-        return false
-      }
-
-      if (
-        firstPageOfUnit === undefined ||
-        lastPageOfUnit === undefined ||
-        begin.absolutePageIndex === undefined ||
-        end.absolutePageIndex === undefined
-      ) {
-        return undefined
-      }
-
-      return (
-        lastPageOfUnit >= begin.absolutePageIndex &&
-        firstPageOfUnit <= end.absolutePageIndex
-      )
-    }),
-    filter((isUnitShown) => isUnitShown !== undefined),
+  paginationOfSizedReader$.pipe(
+    filter(
+      (pagination): pagination is SettledPagination => !!pagination?.isSettled,
+    ),
+    map((pagination) =>
+      isUnitOnShownPages(reader, pagination, unit, pointsOfUnit),
+    ),
   )
 
-/** What happens to the follow while the narration is on one unit. */
 const watchFollowEventsOfUnit = (
   reader: Reader,
-  unit: NarrationActiveUnit,
-): Observable<FollowEvent> =>
-  defer(() => {
-    const startOfUnitCfi = collapse(unit.cfi)
+  paginationOfSizedReader$: PaginationOfSizedReader,
+  { unit, playbackNumber }: UnitOfPlaybackUnderWay,
+): Observable<FollowEvent> => {
+  const pointsOfUnit = getPointsOfUnit(reader, unit)
 
-    return merge(
-      reader.navigation.navigationRequest$.pipe(
-        // The request of the follow itself, or one that goes where the
-        // follow would take the reader.
-        filter(
-          ({ target }) =>
-            !(target.type === "cfi" && target.value === startOfUnitCfi),
-        ),
-        map((): FollowEvent => ({ type: "readerAskedToGoElsewhere" })),
+  return merge(
+    reader.navigation.navigationRequest$.pipe(
+      // The request of the follow itself, or one that goes where the
+      // follow would take the reader.
+      filter(
+        ({ target }) =>
+          !(
+            target.type === "cfi" &&
+            target.value === pointsOfUnit?.startOfUnitCfi
+          ),
       ),
-      watchIsUnitShown(reader, unit).pipe(
-        map(
-          (isUnitShown): FollowEvent =>
-            isUnitShown
-              ? { type: "unitShown" }
-              : { type: "unitNotShown", startOfUnitCfi },
+      map((): FollowEvent => ({ type: "readerAskedToGoElsewhere" })),
+    ),
+    // A unit whose cfi cannot be read is not followed: the reader is not
+    // taken to it, and the narration plays on.
+    pointsOfUnit === undefined
+      ? EMPTY
+      : watchIsUnitShown(
+          reader,
+          paginationOfSizedReader$,
+          unit,
+          pointsOfUnit,
+        ).pipe(
+          map(
+            (isUnitShown): FollowEvent =>
+              isUnitShown
+                ? { type: "unitShown" }
+                : {
+                    type: "unitNotShown",
+                    startOfUnitCfi: pointsOfUnit.startOfUnitCfi,
+                  },
+          ),
         ),
-      ),
-    ).pipe(startWith<FollowEvent>({ type: "unitChanged" }))
-  }).pipe(
-    // A unit whose cfi cannot be read is not followed, and the narration
-    // plays on. The cfi is not reported here: the painter of the active unit
-    // reports it when it paints that unit.
-    catchError(() => EMPTY),
-  )
+  ).pipe(startWith<FollowEvent>({ type: "unitChanged", playbackNumber }))
+}
 
 /**
  * Makes the reader follow the narration: when the narration reaches a unit
@@ -180,48 +272,34 @@ const watchFollowEventsOfUnit = (
  * unit, or once a command starts a playback. A layout that moves the active
  * unit to another page is not a request to go elsewhere: the reader is taken
  * to that page.
+ *
+ * It follows by the page, as `goToCfi` goes to a page. In scrollable mode,
+ * a spine item is one page: the reader goes to the start of the spine item
+ * that the narration reaches, and is not moved inside it.
  */
 export const followActiveUnitOfNarration = (
   reader: Reader,
-  {
-    state$,
-    playbackRequest$,
-  }: {
-    state$: Observable<NarrationState>
-    /** Each command that starts a playback, before the playback starts. */
-    playbackRequest$: Observable<unknown>
-  },
-) =>
-  merge(
-    playbackRequest$.pipe(
-      map((): FollowEvent => ({ type: "playbackRequested" })),
+  unitOfPlaybackUnderWay$: Observable<UnitOfPlaybackUnderWay | undefined>,
+) => {
+  const paginationOfSizedReader$ = watchPaginationOfSizedReader(reader)
+
+  return unitOfPlaybackUnderWay$.pipe(
+    switchMap((unitOfPlaybackUnderWay) =>
+      unitOfPlaybackUnderWay
+        ? watchFollowEventsOfUnit(
+            reader,
+            paginationOfSizedReader$,
+            unitOfPlaybackUnderWay,
+          )
+        : EMPTY,
     ),
-    state$.pipe(
-      // The reader follows a narration that is heard, or about to be.
-      map((state) =>
-        state.status === "playing" || state.status === "loading"
-          ? state.activeUnit
-          : undefined,
-      ),
-      distinctUntilChanged(
-        (previous, current) => previous?.cfi === current?.cfi,
-      ),
-      switchMap((unit) =>
-        unit ? watchFollowEventsOfUnit(reader, unit) : EMPTY,
-      ),
-    ),
-  ).pipe(
-    scan<FollowEvent, FollowStep>(
-      ({ followState }, event) => ({
-        followState: getFollowStateAfterEvent(followState, event),
-        cfiToGoTo:
-          event.type === "unitNotShown" && followState === "following"
-            ? event.startOfUnitCfi
-            : undefined,
-      }),
-      { followState: "following", cfiToGoTo: undefined },
-    ),
+    scan(getFollowAfterEvent, {
+      followState: "following",
+      playbackNumber: undefined,
+      cfiToGoTo: undefined,
+    }),
     tap(({ cfiToGoTo }) => {
       if (cfiToGoTo !== undefined) reader.navigation.goToCfi(cfiToGoTo)
     }),
   )
+}

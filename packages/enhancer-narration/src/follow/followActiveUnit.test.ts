@@ -8,6 +8,7 @@ import {
   installNarrationReaderTestEnvironment,
   mountNarrationReader,
   type NarrationReader,
+  setAreReadersHidden,
 } from "../tests/narrationReader.ts"
 
 installNarrationReaderTestEnvironment()
@@ -173,12 +174,20 @@ describe("the reader follows the narration", () => {
   })
 
   it("does not move the reader while the narration is paused", async () => {
-    const { reader } = await mountReaderWithNarrationOnFirstSpineItem()
+    const { reader, ...source } =
+      await mountReaderWithNarrationOnFirstSpineItem()
+    const navigationRequests = recordNavigationRequests(reader)
 
+    // The narration reaches a unit that the reader does not show, and that
+    // the reader, hidden, is not taken to.
+    setAreReadersHidden(true)
+    await narrateNextSpineItem(source, [cfiOfUnit(1, 0)])
     reader.narration.pause()
-    await goToSpineItemAsUser(reader, 3)
+    setAreReadersHidden(false)
+    await vi.runAllTimersAsync()
 
-    expect(getShownSpineItemIndex(reader)).toBe(3)
+    expect(navigationRequests).toEqual([])
+    expect(getShownSpineItemIndex(reader)).toBe(0)
   })
 
   it("brings the reader to the narration at a play() that resumes it", async () => {
@@ -197,12 +206,44 @@ describe("the reader follows the narration", () => {
   it("brings the reader to the place of a playFromCfi(), also after it was taken elsewhere", async () => {
     const { reader, narrationRequests } =
       await mountReaderWithNarrationOnFirstSpineItem()
+    const navigationRequests = recordNavigationRequests(reader)
 
     await goToSpineItemAsUser(reader, 3)
     reader.narration.playFromCfi(cfiOfUnit(2, 0))
     getLatest(narrationRequests).answerWithUnits([cfiOfUnit(2, 0)])
     await vi.runAllTimersAsync()
 
+    expect(getShownSpineItemIndex(reader)).toBe(2)
+    // The request of the user, then one request of the follow: the reader
+    // is not taken to the unit that was active before the command.
+    expect(navigationRequests).toHaveLength(2)
+  })
+
+  it("brings the reader to the active unit at a playFromCfi() that starts that unit again", async () => {
+    const { reader } = await mountReaderWithNarrationOnFirstSpineItem()
+
+    await goToSpineItemAsUser(reader, 3)
+    reader.narration.playFromCfi(cfiOfUnit(0, 0))
+    await vi.runAllTimersAsync()
+
+    expect(reader.narration.state.activeUnit?.cfi).toBe(cfiOfUnit(0, 0))
+    expect(getShownSpineItemIndex(reader)).toBe(0)
+  })
+
+  it("asks nothing of a reader that has no size, and takes it to the active unit once it has one", async () => {
+    const { reader, ...source } =
+      await mountReaderWithNarrationOnFirstSpineItem()
+    const navigationRequests = recordNavigationRequests(reader)
+
+    setAreReadersHidden(true)
+    await narrateNextSpineItem(source, [cfiOfUnit(1, 0)])
+    await narrateNextSpineItem(source, [cfiOfUnit(2, 0)])
+    const numberOfRequestsWhileHidden = navigationRequests.length
+    setAreReadersHidden(false)
+    await vi.runAllTimersAsync()
+
+    expect(numberOfRequestsWhileHidden).toBe(0)
+    expect(navigationRequests).toHaveLength(1)
     expect(getShownSpineItemIndex(reader)).toBe(2)
   })
 
@@ -211,9 +252,15 @@ describe("the reader follows the narration", () => {
       await mountReaderWithNarrationOnFirstSpineItem()
     const navigationRequests = recordNavigationRequests(reader)
 
+    getLatest(source.playbacks).complete()
+    await vi.runAllTimersAsync()
     // A source that gives, for spine item 1, a unit of spine item 2: the
     // reader that goes to its cfi does not show spine item 1.
-    await narrateNextSpineItem(source, [cfiOfUnit(2, 0)])
+    getLatest(source.narrationRequests).answerWithUnits([cfiOfUnit(2, 0)])
+    // The unit starts to be heard while the reader is on its way to it: it
+    // is the same unit, and the reader is not asked again for it.
+    getLatest(source.playbacks).reportUnitHeard(0)
+    await vi.runAllTimersAsync()
     const shownSpineItemIndexAfterUnitOfOtherSpineItem =
       getShownSpineItemIndex(reader)
     await narrateNextSpineItem(source, [cfiOfUnit(4, 0)])
@@ -236,20 +283,23 @@ describe("the reader follows the narration", () => {
 
     expect(shownSpineItemIndexOnUnreadableUnit).toBe(1)
     expect(getShownSpineItemIndex(reader)).toBe(2)
-    // The follow does not report the cfi: the painter of the active unit
-    // does, when it paints that unit.
+    // The follow reports nothing for the cfi. The painter of the active
+    // unit reports it when it paints, and it paints only in a document
+    // frame, which the spine items of this book do not have.
     expect(reportedErrors).toEqual([])
   })
 
-  it("stops with the reader", async () => {
+  it("leaves a reader that is taken elsewhere while the narration is on a unit whose cfi cannot be read", async () => {
     const { reader, ...source } =
       await mountReaderWithNarrationOnFirstSpineItem()
-    const navigationRequests = recordNavigationRequests(reader)
 
-    reader.destroy()
-    getLatest(source.playbacks).complete()
+    await narrateNextSpineItem(source, [cfiOfUnit(1, 0), "not a cfi"])
+    getLatest(source.playbacks).reportUnitHeard(1)
     await vi.runAllTimersAsync()
+    await goToSpineItemAsUser(reader, 3)
+    await narrateNextSpineItem(source, [cfiOfUnit(2, 0)])
 
-    expect(navigationRequests).toEqual([])
+    expect(reader.narration.state.activeUnit?.spineItemIndex).toBe(2)
+    expect(getShownSpineItemIndex(reader)).toBe(3)
   })
 })
