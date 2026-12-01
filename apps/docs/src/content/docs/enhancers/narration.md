@@ -203,8 +203,8 @@ The reader turns the page with the narration. When the narration reaches a unit 
 * A layout that moves the active unit to another page, such as a larger font, is not a request to go elsewhere: the reader is taken to that page.
 * The reader does not move while the narration is `paused` or `idle`.
 * A reader that is asked to go to a unit and then does not show it is not asked again: it is left where it is, until it shows the active unit or a playback starts.
-* A reader whose container is hidden is not asked to move. Once it is shown again, it goes to the active unit.
-* In [scrollable mode](/learn/page-turn-mode#scrollable-mode), a spine item is one page. The reader goes to the start of the spine item that the narration reaches, and does not scroll inside it.
+* A reader whose container is hidden is not asked to move. If it still follows a narration that plays when it is shown again, it goes to the active unit.
+* In [scrollable mode](/learn/page-turn-mode#scrollable-mode), a spine item is one page. The reader goes to the start of the spine item that the narration reaches, when it does not show that spine item yet, and does not scroll inside it.
 
 ## React Integration
 

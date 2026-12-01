@@ -8,7 +8,11 @@ import {
 } from "../utils/pagination"
 import { getReader } from "../utils/reader"
 import { test } from "../utils/test"
-import { openScenarioInWindow, SINGLE_PAGE_WINDOW } from "../utils/windows"
+import {
+  openScenarioInWindow,
+  SINGLE_PAGE_WINDOW,
+  SPREAD_WINDOW,
+} from "../utils/windows"
 import {
   isNumberedSentenceOnScreen,
   type NarrationReader,
@@ -317,6 +321,100 @@ test.describe("Given a reader that speaks its book, from the first page of a cha
       await readTargetTypesOfNavigationRequests(),
       "the navigation requests made over the layout",
     ).toEqual([])
+  })
+})
+
+test.describe("Given a reader that speaks its book, in a spread of two pages", () => {
+  /** More sentences than the pages the test goes through hold. */
+  const MAX_NUMBER_OF_SENTENCES = 150
+
+  test("the reader stays while the sentence spoken is on the right page, and goes to the next spread with one request", async ({
+    page,
+  }) => {
+    await openScenarioInWindow(
+      page,
+      "http://localhost:3333/tests/narration/index.html",
+      SPREAD_WINDOW,
+    )
+    const { chapterIndex } = await goToLongChapter(page)
+    const { beginPageIndex: leftPage, endPageIndex: rightPage } =
+      await readSettledPagination(page)
+
+    if (leftPage === undefined || rightPage === undefined) {
+      throw new Error("the reader shows no page of the chapter")
+    }
+
+    expect(rightPage, "the right page of the spread shown").toBe(leftPage + 1)
+
+    const readTargetTypesOfNavigationRequests =
+      await recordTargetTypesOfNavigationRequests(page)
+
+    await playAndReadFirstSpokenText(page)
+
+    // The narration goes on to the right page.
+    let pageOfSentenceSpoken = await readPageOfActiveUnit(page)
+
+    for (
+      let numberOfSentences = 0;
+      numberOfSentences < MAX_NUMBER_OF_SENTENCES &&
+      pageOfSentenceSpoken < rightPage;
+      numberOfSentences++
+    ) {
+      await speakNextText(page)
+      pageOfSentenceSpoken = await readPageOfActiveUnit(page)
+    }
+
+    expect(pageOfSentenceSpoken, "the page of the sentence spoken").toBe(
+      rightPage,
+    )
+    expect(
+      await readTargetTypesOfNavigationRequests(),
+      "the navigation requests made while the spread shows the sentence",
+    ).toEqual([])
+    expect(
+      await readSettledPagination(page),
+      "the spread the reader shows",
+    ).toMatchObject({
+      spineItemIndex: chapterIndex,
+      beginPageIndex: leftPage,
+      endPageIndex: rightPage,
+    })
+
+    // The narration goes on to the page after the spread.
+    let textSpoken = ""
+
+    for (
+      let numberOfSentences = 0;
+      numberOfSentences < MAX_NUMBER_OF_SENTENCES &&
+      pageOfSentenceSpoken <= rightPage;
+      numberOfSentences++
+    ) {
+      textSpoken = await speakNextText(page)
+      pageOfSentenceSpoken = await readPageOfActiveUnit(page)
+    }
+
+    const sentenceNumber = getNumberOfSentence(textSpoken)
+
+    if (sentenceNumber === undefined) {
+      throw new Error("the voice spoke a text that is not a numbered sentence")
+    }
+
+    await expect
+      .poll(() => readSettledPagination(page), {
+        message: "the spread the reader shows, with the narration",
+      })
+      .toMatchObject({
+        spineItemIndex: chapterIndex,
+        beginPageIndex: rightPage + 1,
+      })
+    expect(
+      await isNumberedSentenceOnScreen(page, sentenceNumber),
+      `whether sentence ${sentenceNumber}, which is spoken, has text on the spread`,
+    ).toBe(true)
+    expect(
+      await readTargetTypesOfNavigationRequests(),
+      "the navigation requests made: the one to the next spread",
+    ).toEqual(["cfi"])
   })
 })
 
