@@ -13,7 +13,7 @@ import {
   switchMap,
   tap,
 } from "rxjs"
-import type { UnitOfPlaybackUnderWay } from "../playback/NarrationController.ts"
+import type { PlaceOfPlaybackUnderWay } from "../playback/NarrationController.ts"
 import type { NarrationActiveUnit } from "../types.ts"
 
 /**
@@ -29,14 +29,14 @@ import type { NarrationActiveUnit } from "../types.ts"
 type FollowState = "following" | "goingToUnit" | "notFollowing"
 
 type FollowEvent =
-  | { type: "unitChanged"; playbackNumber: number }
+  | { type: "placeChanged"; playbackNumber: number }
   | { type: "readerAskedToGoElsewhere" }
   | { type: "unitShown" }
   | { type: "unitNotShown"; startOfUnitCfi: string }
 
 type Follow = {
   followState: FollowState
-  /** The playback of the latest active unit. */
+  /** The playback of the latest place of the narration. */
   playbackNumber: number | undefined
   /**
    * The cfi the reader is asked to go to as it enters this state: the start
@@ -50,9 +50,9 @@ const getFollowAfterEvent = (
   event: FollowEvent,
 ): Follow => {
   switch (event.type) {
-    case "unitChanged":
-      // A command started the playback of this unit: it brings the reader
-      // to the narration.
+    case "placeChanged":
+      // A command started the playback that is at this place: it brings
+      // the reader to the narration.
       if (event.playbackNumber !== playbackNumber) {
         return {
           followState: "following",
@@ -62,7 +62,8 @@ const getFollowAfterEvent = (
       }
 
       return {
-        // The reader was on its way to the unit before: it goes to this one.
+        // The reader was on its way to the unit before: it goes to the one
+        // the narration is on now.
         followState: followState === "goingToUnit" ? "following" : followState,
         playbackNumber,
         cfiToGoTo: undefined,
@@ -219,12 +220,18 @@ const watchIsUnitShown = (
     ),
   )
 
-const watchFollowEventsOfUnit = (
+/**
+ * What happens to the follow while the playback is at one place. A request
+ * to go elsewhere counts at every place, also while the playback has no unit
+ * yet: a reader that is taken elsewhere then is not brought back by the unit
+ * that comes.
+ */
+const watchFollowEventsAtPlace = (
   reader: Reader,
   paginationOfSizedReader$: PaginationOfSizedReader,
-  { unit, playbackNumber }: UnitOfPlaybackUnderWay,
+  { unit, playbackNumber }: PlaceOfPlaybackUnderWay,
 ): Observable<FollowEvent> => {
-  const pointsOfUnit = getPointsOfUnit(reader, unit)
+  const pointsOfUnit = unit && getPointsOfUnit(reader, unit)
 
   return merge(
     reader.navigation.navigationRequest$.pipe(
@@ -241,9 +248,8 @@ const watchFollowEventsOfUnit = (
     ),
     // A unit whose cfi cannot be read is not followed: the reader is not
     // taken to it, and the narration plays on.
-    pointsOfUnit === undefined
-      ? EMPTY
-      : watchIsUnitShown(
+    unit && pointsOfUnit
+      ? watchIsUnitShown(
           reader,
           paginationOfSizedReader$,
           unit,
@@ -258,8 +264,9 @@ const watchFollowEventsOfUnit = (
                     startOfUnitCfi: pointsOfUnit.startOfUnitCfi,
                   },
           ),
-        ),
-  ).pipe(startWith<FollowEvent>({ type: "unitChanged", playbackNumber }))
+        )
+      : EMPTY,
+  ).pipe(startWith<FollowEvent>({ type: "placeChanged", playbackNumber }))
 }
 
 /**
@@ -279,17 +286,17 @@ const watchFollowEventsOfUnit = (
  */
 export const followActiveUnitOfNarration = (
   reader: Reader,
-  unitOfPlaybackUnderWay$: Observable<UnitOfPlaybackUnderWay | undefined>,
+  placeOfPlaybackUnderWay$: Observable<PlaceOfPlaybackUnderWay | undefined>,
 ) => {
   const paginationOfSizedReader$ = watchPaginationOfSizedReader(reader)
 
-  return unitOfPlaybackUnderWay$.pipe(
-    switchMap((unitOfPlaybackUnderWay) =>
-      unitOfPlaybackUnderWay
-        ? watchFollowEventsOfUnit(
+  return placeOfPlaybackUnderWay$.pipe(
+    switchMap((placeOfPlaybackUnderWay) =>
+      placeOfPlaybackUnderWay
+        ? watchFollowEventsAtPlace(
             reader,
             paginationOfSizedReader$,
-            unitOfPlaybackUnderWay,
+            placeOfPlaybackUnderWay,
           )
         : EMPTY,
     ),

@@ -24,7 +24,7 @@ export const narrationEnhancer =
 
     const activeUnitFollowSubscription = followActiveUnitOfNarration(
       reader,
-      controller.unitOfPlaybackUnderWay$,
+      controller.placeOfPlaybackUnderWay$,
     ).subscribe()
 
     const destroy = () => {

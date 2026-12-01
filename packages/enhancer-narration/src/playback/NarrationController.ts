@@ -127,12 +127,15 @@ type CountedPlaybackState = {
 }
 
 /**
- * The unit that is heard or about to be, and the playback that plays it. A
- * command that starts a playback on the unit that was active gives the same
- * unit with another `playbackNumber`.
+ * Where the playback under way is. A command that starts a playback on the
+ * unit that was active gives the same unit with another `playbackNumber`.
  */
-export type UnitOfPlaybackUnderWay = {
-  unit: NarrationActiveUnit
+export type PlaceOfPlaybackUnderWay = {
+  /**
+   * The unit that is heard or about to be. `undefined` while the playback
+   * has no unit yet: a source is asked for the units of a spine item.
+   */
+  unit: NarrationActiveUnit | undefined
   /** The count of the playbacks started, this one included. */
   playbackNumber: number
 }
@@ -260,8 +263,8 @@ const reportErrorOfTeardown =
 
 /**
  * Whether two values have the same members, and each of those members the
- * same members: two states with the same active unit, or the same unit of
- * the same playback.
+ * same members: two states with the same active unit, or two places on the
+ * same unit of the same playback.
  */
 const hasSameMembersAndUnit = <Value>(previous: Value, current: Value) =>
   isShallowEqual(previous, current, { customEqual: isShallowEqual })
@@ -290,21 +293,21 @@ export class NarrationController {
   public readonly state$ = this.stateSubject.asObservable()
 
   /**
-   * The unit of the playback under way, `undefined` while the narration is
-   * `paused` or `idle`, and while the playback has no unit yet. It tells a
-   * unit that a command starts a playback on from a unit that the narration
-   * reaches, which the state does not.
+   * Where the playback under way is, `undefined` while the narration is
+   * `paused` or `idle`. It tells a place that a command starts a playback at
+   * from a place that the narration reaches, which the state does not.
    */
-  public readonly unitOfPlaybackUnderWay$: Observable<
-    UnitOfPlaybackUnderWay | undefined
+  public readonly placeOfPlaybackUnderWay$: Observable<
+    PlaceOfPlaybackUnderWay | undefined
   > = this.countedPlaybackState$.pipe(
-    map(({ playbackState, numberOfPlaybacksStarted }) => {
-      const unit = isPlaybackUnderWay(playbackState)
-        ? getActiveUnitOfPlace(playbackState.place)
-        : undefined
-
-      return unit && { unit, playbackNumber: numberOfPlaybacksStarted }
-    }),
+    map(({ playbackState, numberOfPlaybacksStarted }) =>
+      isPlaybackUnderWay(playbackState)
+        ? {
+            unit: getActiveUnitOfPlace(playbackState.place),
+            playbackNumber: numberOfPlaybacksStarted,
+          }
+        : undefined,
+    ),
     distinctUntilChanged(hasSameMembersAndUnit),
   )
 

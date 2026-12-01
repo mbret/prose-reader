@@ -149,6 +149,36 @@ describe("the reader follows the narration", () => {
     expect(getShownSpineItemIndex(reader)).toBe(3)
   })
 
+  it("leaves a reader that is taken elsewhere while the narration waits for the units of the next spine item", async () => {
+    const { reader, narrationRequests, playbacks } =
+      await mountReaderWithNarrationOnFirstSpineItem()
+
+    // The narration asks its source for spine item 1, and has no answer yet.
+    getLatest(playbacks).complete()
+    await vi.runAllTimersAsync()
+    await goToSpineItemAsUser(reader, 3)
+    getLatest(narrationRequests).answerWithUnits([cfiOfUnit(1, 0)])
+    await vi.runAllTimersAsync()
+
+    expect(reader.narration.state.activeUnit?.spineItemIndex).toBe(1)
+    expect(getShownSpineItemIndex(reader)).toBe(3)
+  })
+
+  it("leaves a reader that is taken elsewhere after a play(), before the first unit of that playback", async () => {
+    const { source, narrationRequests } = createControlledSource()
+    const reader = await mountNarrationReader([source], {
+      numberOfSpineItems: 5,
+    })
+
+    reader.narration.play()
+    await goToSpineItemAsUser(reader, 3)
+    getLatest(narrationRequests).answerWithUnits([cfiOfUnit(0, 0)])
+    await vi.runAllTimersAsync()
+
+    expect(reader.narration.state.activeUnit?.spineItemIndex).toBe(0)
+    expect(getShownSpineItemIndex(reader)).toBe(3)
+  })
+
   it("follows again once the reader shows the active unit", async () => {
     const { reader, ...source } =
       await mountReaderWithNarrationOnFirstSpineItem()
