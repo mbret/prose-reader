@@ -157,6 +157,13 @@ describe("speech source", () => {
 
     if (!frenchSpineItem) throw new Error("the book has three spine items")
 
+    reader.narration.play()
+
+    expect(getLatest(utterances)).toMatchObject({
+      text: "Chapter one",
+      language: undefined,
+    })
+
     reader.narration.playFromCfi(
       reader.cfi.generateRootCfi(frenchSpineItem.item),
     )
@@ -164,14 +171,6 @@ describe("speech source", () => {
     expect(getLatest(utterances)).toMatchObject({
       text: "Une phrase française.",
       language: "fr",
-    })
-
-    reader.narration.stop()
-    reader.narration.play()
-
-    expect(getLatest(utterances)).toMatchObject({
-      text: "Chapter one",
-      language: undefined,
     })
   })
 
