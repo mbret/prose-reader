@@ -26,6 +26,8 @@ class FakeSpeechSynthesis extends EventTarget {
   voices: SpeechSynthesisVoice[] = []
   spokenUtterances: FakeUtterance[] = []
   numberOfCancels = 0
+  /** What the page asked of it, in order: `speak:<text>` or `cancel`. */
+  calls: string[] = []
 
   getVoices() {
     return this.voices
@@ -33,10 +35,12 @@ class FakeSpeechSynthesis extends EventTarget {
 
   speak(utterance: FakeUtterance) {
     this.spokenUtterances.push(utterance)
+    this.calls.push(`speak:${utterance.text}`)
   }
 
   cancel() {
     this.numberOfCancels++
+    this.calls.push("cancel")
   }
 }
 
@@ -248,6 +252,38 @@ describe("browserVoices", () => {
     ).toEqual(["Samantha", "Alex"])
   })
 
+  it("opens the speech of the page when a playback is requested: it asks for an empty text, and takes it out of the queue at once", () => {
+    browserVoices().onPlaybackRequest?.()
+
+    expect(speechSynthesis.calls).toEqual(["speak:", "cancel"])
+  })
+
+  it("opens the speech of the page at each requested playback, until the browser started a text", () => {
+    const engine = browserVoices()
+
+    engine.onPlaybackRequest?.()
+    speakAndRecord(engine, { text: "Hello.", language: "en" })
+    const utteranceOfText = getLatestUtterance()
+    // The browser did not start the text yet: the page may not speak.
+    engine.onPlaybackRequest?.()
+    utteranceOfText.onstart?.()
+    engine.onPlaybackRequest?.()
+
+    expect(speechSynthesis.calls).toEqual([
+      "speak:",
+      "cancel",
+      "speak:Hello.",
+      "speak:",
+      "cancel",
+    ])
+  })
+
+  it("does nothing at a requested playback where the browser has no speech synthesis", () => {
+    removeSpeechSynthesisOfPage()
+
+    expect(() => browserVoices().onPlaybackRequest?.()).not.toThrow()
+  })
+
   it("fails where the browser has no speech synthesis", () => {
     removeSpeechSynthesisOfPage()
 
@@ -319,8 +355,12 @@ describe("browserVoices, as the engine of the speech source", () => {
 
     reader.narration.play()
 
-    expect(speechSynthesis.spokenUtterances.map(({ text }) => text)).toEqual([
-      "First sentence.",
+    // The speech of the page is opened in the call of `play()`, before the
+    // first sentence, which does not wait behind the empty text.
+    expect(speechSynthesis.calls).toEqual([
+      "speak:",
+      "cancel",
+      "speak:First sentence.",
     ])
     expect(reader.narration.state.status).toBe("loading")
 
@@ -333,9 +373,13 @@ describe("browserVoices, as the engine of the speech source", () => {
 
     getLatestUtterance().onend?.()
 
-    expect(getLatestUtterance().text).toBe("Second sentence.")
-    // The browser ended the first sentence itself.
-    expect(speechSynthesis.numberOfCancels).toBe(0)
+    // The browser ended the first sentence itself: nothing stopped it.
+    expect(speechSynthesis.calls).toEqual([
+      "speak:",
+      "cancel",
+      "speak:First sentence.",
+      "speak:Second sentence.",
+    ])
   })
 
   it("stops the voice of the browser on pause, and speaks the sentence again on play", async () => {
@@ -344,14 +388,15 @@ describe("browserVoices, as the engine of the speech source", () => {
     reader.narration.play()
     getLatestUtterance().onstart?.()
     reader.narration.pause()
-
-    expect(speechSynthesis.numberOfCancels).toBe(1)
-
     reader.narration.play()
 
-    expect(speechSynthesis.spokenUtterances.map(({ text }) => text)).toEqual([
-      "First sentence.",
-      "First sentence.",
+    // The browser started a text: the speech of the page is not opened again.
+    expect(speechSynthesis.calls).toEqual([
+      "speak:",
+      "cancel",
+      "speak:First sentence.",
+      "cancel",
+      "speak:First sentence.",
     ])
   })
 })
