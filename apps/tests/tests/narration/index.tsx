@@ -6,7 +6,7 @@ import {
   type SpeechEvent,
   speech,
 } from "@prose-reader/enhancer-narration"
-import { concat, NEVER, of } from "rxjs"
+import { Observable } from "rxjs"
 import { NUMBERED_SENTENCES_BOOK } from "../../server/numberedSentences"
 import { openFixtureBook } from "../fixtureBook"
 
@@ -14,13 +14,16 @@ async function run() {
   const spokenTexts: string[] = []
   const voiceStarted: SpeechEvent = { type: "start" }
 
-  /** A voice that starts each text at once and never ends it. */
-  const engine: SpeechEngine = {
-    speak: ({ text }) => {
-      spokenTexts.push(text)
+  let endTextBeingSpoken = () => {}
 
-      return concat(of(voiceStarted), NEVER)
-    },
+  /** A voice that starts each text at once, and ends it when a spec says so. */
+  const engine: SpeechEngine = {
+    speak: ({ text }) =>
+      new Observable<SpeechEvent>((subscriber) => {
+        spokenTexts.push(text)
+        subscriber.next(voiceStarted)
+        endTextBeingSpoken = () => subscriber.complete()
+      }),
   }
 
   const reader = narrationEnhancer(createReader)({
@@ -40,6 +43,8 @@ async function run() {
   window.reader = reader
   // @ts-expect-error export for the specs
   window.spokenTexts = spokenTexts
+  // @ts-expect-error export for the specs
+  window.endTextBeingSpoken = () => endTextBeingSpoken()
   // @ts-expect-error export for the specs
   window.activeUnitHighlightName = NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME
 }

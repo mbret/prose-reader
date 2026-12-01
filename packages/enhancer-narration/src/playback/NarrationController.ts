@@ -251,9 +251,16 @@ export class NarrationController {
   private readonly stateSubject = new BehaviorSubject<NarrationState>(
     playbackStateToNarrationState(idlePlaybackStateWithoutEnd),
   )
+  private readonly playbackRequestSubject = new Subject<void>()
   private readonly subscriptions = new Subscription()
 
   public readonly state$ = this.stateSubject.asObservable()
+
+  /**
+   * Each command that starts a playback, told in the call of `play()` or
+   * `playFromCfi()`, before the first state of that playback.
+   */
+  public readonly playbackRequest$ = this.playbackRequestSubject.asObservable()
 
   constructor(
     private readonly reader: Reader,
@@ -334,6 +341,7 @@ export class NarrationController {
   public destroy() {
     this.subscriptions.unsubscribe()
     this.commandSubject.complete()
+    this.playbackRequestSubject.complete()
     this.playbackStateSubject.complete()
     this.stateSubject.complete()
   }
@@ -358,6 +366,8 @@ export class NarrationController {
         reportRecoveredError(error)
       }
     }
+
+    this.playbackRequestSubject.next()
 
     return this.narrateFromPlace$(place, narrationUnderWay)
   }

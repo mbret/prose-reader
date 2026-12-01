@@ -151,3 +151,57 @@ export const readPaintedActiveUnit = async (page: Page) =>
         }),
     }
   })
+
+/**
+ * Ends the text the voice speaks, and gives the next one, read once the
+ * narration plays it.
+ */
+export const speakNextText = async (page: Page) => {
+  const reader = await getReader<NarrationReader>(page)
+  // The page's window is untyped: the scenario's index.tsx sets the texts
+  // its engine was asked to speak, and what ends the one it speaks.
+  const numberOfSpokenTexts = await page.evaluate(() => {
+    const { spokenTexts, endTextBeingSpoken } = window as unknown as {
+      spokenTexts: string[]
+      endTextBeingSpoken: () => void
+    }
+    const numberOfSpokenTexts = spokenTexts.length
+
+    endTextBeingSpoken()
+
+    return numberOfSpokenTexts
+  })
+  const handle = await page.waitForFunction(
+    ({ reader, numberOfSpokenTexts }) => {
+      const { spokenTexts } = window as unknown as { spokenTexts: string[] }
+
+      return reader.narration.state.status === "playing" &&
+        spokenTexts.length > numberOfSpokenTexts
+        ? spokenTexts[spokenTexts.length - 1]
+        : undefined
+    },
+    { reader, numberOfSpokenTexts },
+  )
+  const nextText = await handle.jsonValue()
+
+  if (nextText === undefined) throw new Error("the narration does not go on")
+
+  return nextText
+}
+
+/**
+ * The page of its spine item that the active unit of the narration starts
+ * on, as the reader locates it.
+ */
+export const readPageOfActiveUnit = async (page: Page) =>
+  (await getReader<NarrationReader>(page)).evaluate((reader) => {
+    const { activeUnit } = reader.narration.state
+
+    if (!activeUnit) throw new Error("the narration has no active unit")
+
+    return new Promise<number>((resolve) => {
+      reader.locateResource({ cfi: activeUnit.cfi }).subscribe(({ meta }) => {
+        if (meta.itemPageIndex !== undefined) resolve(meta.itemPageIndex)
+      })
+    })
+  })

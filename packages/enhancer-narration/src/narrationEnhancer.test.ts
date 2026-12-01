@@ -747,19 +747,22 @@ describe("narration commands", () => {
       await mountReaderPlayingFirstUnit()
 
     // The narration is on the second unit of spine item 1, and the reader
-    // shows spine item 0.
+    // was taken to spine item 2.
     getLatest(playbacks).complete()
     getLatest(narrationRequests).answerWithUnits([
       cfiOfUnit(1, 0),
       cfiOfUnit(1, 1),
     ])
     getLatest(playbacks).reportUnitHeard(1)
+    await vi.runAllTimersAsync()
+    reader.navigation.goToSpineItem({ indexOrId: 2 })
+    await vi.runAllTimersAsync()
     expect(reader.narration.state.activeUnit).toEqual({
       cfi: cfiOfUnit(1, 1),
       spineItemIndex: 1,
       unitIndex: 1,
     })
-    expect(reader.pagination.state.begin.spineItemIndex).toBe(0)
+    expect(reader.pagination.state.begin.spineItemIndex).toBe(2)
     const stoppedPlayback = getLatest(playbacks)
 
     reader.narration.stop()
@@ -772,7 +775,8 @@ describe("narration commands", () => {
 
     reader.narration.play()
 
-    expect(getSpineItemIndexes(narrationRequests)).toEqual([0, 1, 0])
+    // From the page the reader shows, not from where the narration was.
+    expect(getSpineItemIndexes(narrationRequests)).toEqual([0, 1, 2])
 
     getLatest(narrationRequests).answerWithUnits([
       cfiOfUnit(0, 0),
@@ -1146,18 +1150,21 @@ describe("narration states", () => {
     getLatest(narrationRequests).answerWithUnits([cfiOfUnit(1, 0)])
     reader.narration.stop()
     play()
+    // The reader followed the narration to spine item 1: the first start
+    // is there, once the reader has arrived.
+    await vi.runAllTimersAsync()
     getLatest(narrationRequests).answerWithUnits([
-      cfiOfUnit(0, 0),
-      cfiOfUnit(0, 1),
+      cfiOfUnit(1, 0),
+      cfiOfUnit(1, 1),
     ])
-    hearUnit(0, 0)
+    hearUnit(1, 0)
 
     expect(unitsReportedPlayingBeforeHeard).toEqual([])
     expect(unitsReportedPlaying).toEqual([
       cfiOfUnit(0, 0),
       cfiOfUnit(0, 0),
       cfiOfUnit(0, 1),
-      cfiOfUnit(0, 0),
+      cfiOfUnit(1, 0),
     ])
   })
 
