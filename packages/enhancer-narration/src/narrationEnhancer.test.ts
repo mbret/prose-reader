@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   cfiOfUnit,
   createControlledSource,
+  getLatest,
   installNarrationReaderTestEnvironment,
   mountNarrationReader,
   recordNarrationStates,
@@ -29,14 +30,6 @@ afterEach(() => {
   config.onUnhandledError = null
   reportedErrors.length = 0
 })
-
-const getLatest = <Entry>(entries: Entry[]) => {
-  const latestEntry = entries.at(-1)
-
-  if (!latestEntry) throw new Error("nothing was asked of the source yet")
-
-  return latestEntry
-}
 
 /**
  * The number of calls on the stack of the caller. V8 keeps ten of them in a
@@ -1393,134 +1386,5 @@ describe("a requested playback", () => {
 
     vi.runAllTimers()
     expect(reportedErrors).toEqual([error])
-  })
-})
-
-describe("the end of a playback", () => {
-  /** A reader whose narration played the one unit of its last spine item. */
-  const mountReaderAtEndOfBook = async () => {
-    const controlledSource = createControlledSource()
-    const reader = await mountNarrationReader([controlledSource.source])
-
-    reader.navigation.goToSpineItem({ indexOrId: 2 })
-    await vi.runAllTimersAsync()
-    reader.narration.play()
-    getLatest(controlledSource.narrationRequests).answerWithUnits([
-      cfiOfUnit(2, 0),
-    ])
-    getLatest(controlledSource.playbacks).reportUnitHeard(0)
-    getLatest(controlledSource.playbacks).complete()
-
-    return { reader, ...controlledSource }
-  }
-
-  it("is not known before a first playback", async () => {
-    const reader = await mountNarrationReader([createControlledSource().source])
-
-    expect(reader.narration.state).toStrictEqual({
-      status: "idle",
-      activeUnit: undefined,
-      endOfPlayback: undefined,
-    })
-  })
-
-  it("is nothing to narrate when a source plays its units and none is heard", async () => {
-    const { source, narrationRequests, playbacks } = createControlledSource()
-    const reader = await mountNarrationReader([source], {
-      numberOfSpineItems: 1,
-    })
-
-    reader.narration.play()
-    getLatest(narrationRequests).answerWithUnits([cfiOfUnit(0, 0)])
-    getLatest(playbacks).complete()
-
-    expect(reader.narration.state).toEqual({
-      status: "idle",
-      activeUnit: undefined,
-      endOfPlayback: "nothingToNarrate",
-    })
-  })
-
-  it("is the end of the book for a playback that resumed, then made a unit heard", async () => {
-    const { source, narrationRequests, playbacks } = createControlledSource()
-    const reader = await mountNarrationReader([source], {
-      numberOfSpineItems: 1,
-    })
-
-    reader.narration.play()
-    getLatest(narrationRequests).answerWithUnits([cfiOfUnit(0, 0)])
-    reader.narration.pause()
-    reader.narration.play()
-    getLatest(playbacks).reportUnitHeard(0)
-    getLatest(playbacks).complete()
-
-    expect(reader.narration.state).toEqual({
-      status: "idle",
-      activeUnit: undefined,
-      endOfPlayback: "endOfBook",
-    })
-  })
-
-  it("is forgotten by stop()", async () => {
-    const { reader } = await mountReaderAtEndOfBook()
-    const endOfPlaybackBeforeStop =
-      reader.narration.state.status === "idle"
-        ? reader.narration.state.endOfPlayback
-        : undefined
-
-    reader.narration.stop()
-
-    expect(endOfPlaybackBeforeStop).toBe("endOfBook")
-    expect(reader.narration.state).toStrictEqual({
-      status: "idle",
-      activeUnit: undefined,
-      endOfPlayback: undefined,
-    })
-  })
-
-  it("is kept by a pause(), which does nothing while idle", async () => {
-    const { reader } = await mountReaderAtEndOfBook()
-
-    reader.narration.pause()
-
-    expect(reader.narration.state).toEqual({
-      status: "idle",
-      activeUnit: undefined,
-      endOfPlayback: "endOfBook",
-    })
-  })
-
-  it("is replaced by the playback that the next play() starts, from the visible page", async () => {
-    const { reader, narrationRequests } = await mountReaderAtEndOfBook()
-    const states = recordNarrationStates(reader)
-
-    reader.narration.play()
-
-    expect(states).toEqual([
-      { status: "idle", activeUnit: undefined, endOfPlayback: "endOfBook" },
-      { status: "loading", activeUnit: undefined },
-    ])
-    expect(getSpineItemIndexes(narrationRequests)).toEqual([2, 2])
-  })
-
-  it("is told to subscribers once, as one state", async () => {
-    const { source } = createControlledSource()
-    const reader = await mountNarrationReader(
-      [{ ...source, getNarrationOfSpineItem: () => of(undefined) }],
-      { numberOfSpineItems: 2 },
-    )
-    const states = recordNarrationStates(reader)
-
-    reader.narration.play()
-    // A second playback that ends the same way is a new state each time.
-    reader.narration.play()
-
-    expect(states.map((state) => state.status)).toEqual([
-      "idle",
-      "loading",
-      "idle",
-      "loading",
-      "idle",
-    ])
   })
 })

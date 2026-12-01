@@ -83,17 +83,35 @@ type SettledPagination = Extract<
   { isSettled: true }
 >
 
-type PlaybackUnderWay =
+/** A step of a playback under way, as the playback of a spine item gives it. */
+type PlaybackStep =
   | { status: "loading"; place: NarrationPlace }
   | { status: "playing"; place: NarrationPlaceOnUnit }
+
+/**
+ * What a narration keeps from the moment it leaves `idle` to the moment it
+ * returns to it, through its pauses and the commands that move it.
+ */
+type NarrationUnderWay = {
+  /**
+   * Whether the narration made a unit heard. It tells how the narration
+   * ended once it went through the last spine item.
+   */
+  hasMadeUnitHeard: boolean
+}
+
+type PlaybackUnderWay = PlaybackStep & NarrationUnderWay
 
 type PlaybackState =
   | { status: "idle"; endOfPlayback: NarrationEndOfPlayback | undefined }
   | PlaybackUnderWay
-  | { status: "paused"; hasError: boolean; place: NarrationPlace }
+  | ({
+      status: "paused"
+      hasError: boolean
+      place: NarrationPlace
+    } & NarrationUnderWay)
 
-/** The state before a first playback, and the one `stop()` leads to. */
-const idlePlaybackState: PlaybackState = {
+const idlePlaybackStateWithoutEnd: PlaybackState = {
   status: "idle",
   endOfPlayback: undefined,
 }
@@ -219,24 +237,19 @@ const reportErrorOfTeardown =
       }
     })
 
+/** Whether two states have the same members, and the same active unit. */
 const isSameNarrationState = (
   previous: NarrationState,
   current: NarrationState,
-) =>
-  previous.status === current.status &&
-  isShallowEqual(previous.activeUnit, current.activeUnit) &&
-  (previous.status === "paused" && previous.hasError) ===
-    (current.status === "paused" && current.hasError) &&
-  (previous.status === "idle" && previous.endOfPlayback) ===
-    (current.status === "idle" && current.endOfPlayback)
+) => isShallowEqual(previous, current, { customEqual: isShallowEqual })
 
 export class NarrationController {
   private readonly commandSubject = new Subject<NarrationCommand>()
   private readonly playbackStateSubject = new BehaviorSubject<PlaybackState>(
-    idlePlaybackState,
+    idlePlaybackStateWithoutEnd,
   )
   private readonly stateSubject = new BehaviorSubject<NarrationState>(
-    playbackStateToNarrationState(idlePlaybackState),
+    playbackStateToNarrationState(idlePlaybackStateWithoutEnd),
   )
   private readonly subscriptions = new Subscription()
 
@@ -266,7 +279,7 @@ export class NarrationController {
       switchScan(
         (playbackState, command) =>
           this.getPlaybackStatesAfterCommand$(playbackState, command),
-        idlePlaybackState,
+        idlePlaybackStateWithoutEnd,
       ),
     )
 
@@ -333,7 +346,10 @@ export class NarrationController {
    * stopped: the sources hear of the playback before the narration does
    * anything that outlasts that click.
    */
-  private startPlaybackFromPlace$(place: NarrationPlace) {
+  private startPlaybackFromPlace$(
+    place: NarrationPlace,
+    narrationUnderWay: NarrationUnderWay,
+  ) {
     for (const source of this.sources) {
       try {
         source.onPlaybackRequest?.()
@@ -343,20 +359,32 @@ export class NarrationController {
       }
     }
 
-    return this.narrateFromPlace$(place)
+    return this.narrateFromPlace$(place, narrationUnderWay)
   }
 
   private getPlaybackStatesAfterCommand$(
     playbackState: PlaybackState,
     command: NarrationCommand,
   ): Observable<PlaybackState> {
+    // A command that starts a playback while the narration is not idle goes
+    // on with that narration.
+    const narrationUnderWay: NarrationUnderWay = {
+      hasMadeUnitHeard:
+        playbackState.status !== "idle" && playbackState.hasMadeUnitHeard,
+    }
+
     switch (command.type) {
       case "stop":
-        return of(idlePlaybackState)
+        return of(idlePlaybackStateWithoutEnd)
       case "pause":
         return of(
           isPlaybackUnderWay(playbackState)
-            ? { status: "paused", hasError: false, place: playbackState.place }
+            ? {
+                status: "paused",
+                hasError: false,
+                place: playbackState.place,
+                hasMadeUnitHeard: playbackState.hasMadeUnitHeard,
+              }
             : playbackState,
         )
       case "play":
@@ -364,19 +392,23 @@ export class NarrationController {
           playbackState.status === "idle"
             ? "firstVisiblePage"
             : playbackState.place,
+          narrationUnderWay,
         )
       case "playFromPoint":
-        return this.startPlaybackFromPlace$({
-          spineItemIndex: command.spineItemIndex,
-          startPointCfi: command.pointCfi,
-          knownSpineItemNarration:
-            playbackState.status !== "idle" &&
-            isPlaceOnUnit(playbackState.place) &&
-            playbackState.place.activeUnit.spineItemIndex ===
-              command.spineItemIndex
-              ? playbackState.place.spineItemNarration
-              : undefined,
-        })
+        return this.startPlaybackFromPlace$(
+          {
+            spineItemIndex: command.spineItemIndex,
+            startPointCfi: command.pointCfi,
+            knownSpineItemNarration:
+              playbackState.status !== "idle" &&
+              isPlaceOnUnit(playbackState.place) &&
+              playbackState.place.activeUnit.spineItemIndex ===
+                command.spineItemIndex
+                ? playbackState.place.spineItemNarration
+                : undefined,
+          },
+          narrationUnderWay,
+        )
     }
   }
 
@@ -387,22 +419,28 @@ export class NarrationController {
    * While the reader moves or lays out, the pagination still names the page
    * shown before: a start made then would narrate the place the reader left.
    */
-  private narrateFromFirstVisiblePage$(): Observable<PlaybackState> {
+  private narrateFromFirstVisiblePage$(
+    narrationUnderWay: NarrationUnderWay,
+  ): Observable<PlaybackState> {
     return this.reader.pagination.state$.pipe(
       first(
         (pagination): pagination is SettledPagination => pagination.isSettled,
       ),
       switchMap(({ begin }) =>
-        this.narrateFromPlace$({
-          spineItemIndex: begin.spineItemIndex ?? 0,
-          // The cfi of a page is the cfi of its first visible character.
-          startPointCfi: begin.cfi,
-          knownSpineItemNarration: undefined,
-        }),
+        this.narrateFromPlace$(
+          {
+            spineItemIndex: begin.spineItemIndex ?? 0,
+            // The cfi of a page is the cfi of its first visible character.
+            startPointCfi: begin.cfi,
+            knownSpineItemNarration: undefined,
+          },
+          narrationUnderWay,
+        ),
       ),
       startWith<PlaybackState>({
         status: "loading",
         place: "firstVisiblePage",
+        ...narrationUnderWay,
       }),
     )
   }
@@ -412,8 +450,13 @@ export class NarrationController {
    * following spine items. It ends `idle` after the last one, with how it
    * ended, or paused at the latest place when a source fails.
    */
-  private narrateFromPlace$(place: NarrationPlace): Observable<PlaybackState> {
-    if (place === "firstVisiblePage") return this.narrateFromFirstVisiblePage$()
+  private narrateFromPlace$(
+    place: NarrationPlace,
+    narrationUnderWay: NarrationUnderWay,
+  ): Observable<PlaybackState> {
+    if (place === "firstVisiblePage") {
+      return this.narrateFromFirstVisiblePage$(narrationUnderWay)
+    }
 
     const spineItemIndex = getSpineItemIndexOfPlace(place)
 
@@ -445,46 +488,40 @@ export class NarrationController {
       // A spine item starts with a `loading` state, so an error always finds
       // a playback under way to pause.
       materialize(),
-      scan<
-        ObservableNotification<PlaybackUnderWay>,
-        { playbackState: PlaybackState; hasPlayedUnit: boolean }
-      >(
-        (
-          { playbackState: latestPlaybackState, hasPlayedUnit },
-          notification,
-        ) => {
-          if (notification.kind === "N") {
-            return {
-              playbackState: notification.value,
-              hasPlayedUnit:
-                hasPlayedUnit || notification.value.status === "playing",
-            }
+      scan<ObservableNotification<PlaybackStep>, PlaybackState>(
+        (latestPlaybackState, notification) => {
+          // The playback is under way from its first state to its end.
+          if (!isPlaybackUnderWay(latestPlaybackState)) {
+            return latestPlaybackState
           }
 
-          if (notification.kind === "C") {
-            return {
-              playbackState: {
+          const { hasMadeUnitHeard } = latestPlaybackState
+
+          switch (notification.kind) {
+            case "N":
+              return {
+                ...notification.value,
+                hasMadeUnitHeard:
+                  hasMadeUnitHeard || notification.value.status === "playing",
+              }
+            case "C":
+              return {
                 status: "idle",
-                endOfPlayback: hasPlayedUnit ? "endOfBook" : "nothingToNarrate",
-              },
-              hasPlayedUnit,
-            }
-          }
-
-          return {
-            playbackState: isPlaybackUnderWay(latestPlaybackState)
-              ? {
-                  status: "paused",
-                  hasError: true,
-                  place: latestPlaybackState.place,
-                }
-              : latestPlaybackState,
-            hasPlayedUnit,
+                endOfPlayback: hasMadeUnitHeard
+                  ? "endOfBook"
+                  : "nothingToNarrate",
+              }
+            case "E":
+              return {
+                status: "paused",
+                hasError: true,
+                place: latestPlaybackState.place,
+                hasMadeUnitHeard,
+              }
           }
         },
-        { playbackState: { status: "loading", place }, hasPlayedUnit: false },
+        { status: "loading", place, ...narrationUnderWay },
       ),
-      map(({ playbackState }) => playbackState),
     )
   }
 
@@ -494,7 +531,7 @@ export class NarrationController {
    */
   private narrateSpineItemFromPlace$(
     place: NarrationPlaceOnUnit | NarrationPlaceInSpineItem,
-  ): Observable<PlaybackUnderWay> {
+  ): Observable<PlaybackStep> {
     if (isPlaceOnUnit(place)) return this.playSpineItemNarrationFromUnit$(place)
 
     const spineItem = this.reader.spineItemsManager.get(place.spineItemIndex)
@@ -522,7 +559,7 @@ export class NarrationController {
 
     return this.askSourcesForNarrationOfSpineItem$(spineItem).pipe(
       switchMap(playFromStartUnitOfNarration$),
-      startWith<PlaybackUnderWay>({ status: "loading", place }),
+      startWith<PlaybackStep>({ status: "loading", place }),
     )
   }
 
@@ -556,7 +593,7 @@ export class NarrationController {
   private playSpineItemNarrationFromUnit$({
     spineItemNarration,
     activeUnit: firstUnitToHear,
-  }: NarrationPlaceOnUnit): Observable<PlaybackUnderWay> {
+  }: NarrationPlaceOnUnit): Observable<PlaybackStep> {
     const { spineItemIndex } = firstUnitToHear
 
     return defer(() =>
@@ -567,7 +604,7 @@ export class NarrationController {
         const unit = spineItemNarration.units[unitIndex]
 
         return unit
-          ? of<PlaybackUnderWay>({
+          ? of<PlaybackStep>({
               status: "playing",
               place: {
                 spineItemNarration,
@@ -576,7 +613,7 @@ export class NarrationController {
             })
           : EMPTY
       }),
-      startWith<PlaybackUnderWay>({
+      startWith<PlaybackStep>({
         status: "loading",
         place: { spineItemNarration, activeUnit: firstUnitToHear },
       }),

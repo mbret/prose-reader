@@ -148,10 +148,10 @@ type NarrationEndOfPlayback = "endOfBook" | "nothingToNarrate"
 * **`activeUnit`**: the unit the narration is on. `cfi` is where it is in the book, `spineItemIndex` the spine item it belongs to, and `unitIndex` its index in the units of that spine item.
   * While `loading`, it is the unit that is about to be heard.
   * While `loading` or `paused`, it is `undefined` when the narration does not know the unit to start with yet: at a first start, between two spine items, and at a `playFromCfi()` of another spine item. After a pause, `play()` then starts where the narration was about to start.
-* **`endOfPlayback`**: only an `idle` state has it. It says how the latest playback ended, when it ended by itself: the narration went through the last spine item of the book.
-  * `endOfBook`: the playback made at least one unit heard on its way.
-  * `nothingToNarrate`: the playback made no unit heard. No source had a unit from the place it started at to the end of the book, as in a comic.
-  * `undefined`: before a first playback, and after `stop()`. The next `play()` or `playFromCfi()` replaces it.
+* **`endOfPlayback`**: only an `idle` state has it. The state has none while a playback is under way or paused. It says how the narration ended, when it ended by itself: it went through the last spine item of the book.
+  * `endOfBook`: the narration made at least one unit heard since it left `idle`. Its pauses and its `playFromCfi()` are part of it.
+  * `nothingToNarrate`: the narration made no unit heard, as when no source has a unit from the place it started at to the end of the book. A comic ends this way.
+  * `undefined`: before a first playback, and after `stop()`.
 * **`hasError`**: only a `paused` state has it. It tells whether a source paused the narration by failing, see [Errors](#errors). `play()` tries again, and `stop()` forgets the error with the place of the narration.
 
 A subscriber can send a command while it receives a state. The command applies at once, and the state it leads to is delivered after the current one, so every subscriber receives the states in the same order. Until then `reader.narration.state` is the state being delivered.

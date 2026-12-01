@@ -26,7 +26,6 @@ type NarrationControlsDisplay = {
   canStop: boolean
 }
 
-/** What an idle narration says: how its latest playback ended, if it did. */
 const getStatusTextOfIdleNarration = (
   endOfPlayback: NarrationEndOfPlayback | undefined,
 ): string => {
