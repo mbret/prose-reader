@@ -13,6 +13,7 @@ export type {
 } from "./speech/types.ts"
 export type {
   NarrationActiveUnit,
+  NarrationEndOfPlayback,
   NarrationEnhancerAPI,
   NarrationEnhancerOptions,
   NarrationProgress,

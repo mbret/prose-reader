@@ -102,11 +102,27 @@ export type NarrationActiveUnit = {
   unitIndex: number
 }
 
+/**
+ * How a playback ended by itself, once the narration went through the last
+ * spine item of the book.
+ *
+ * - `endOfBook`: the narration made at least one unit heard since it left
+ *   `idle`, through its pauses and its `playFromCfi()`.
+ * - `nothingToNarrate`: it made none, as when no source has a unit from the
+ *   place it started at to the end of the book.
+ */
+export type NarrationEndOfPlayback = "endOfBook" | "nothingToNarrate"
+
 export type NarrationState =
   | {
       /** Nothing is narrated. */
       status: "idle"
       activeUnit: undefined
+      /**
+       * How the latest playback ended, when it ended by itself. `undefined`
+       * before a first playback, and after `stop()`.
+       */
+      endOfPlayback: NarrationEndOfPlayback | undefined
     }
   | {
       /**
@@ -189,8 +205,8 @@ export type NarrationEnhancerAPI = {
      */
     pause: () => void
     /**
-     * Stops the sound and forgets the place of the narration. The next
-     * `play()` is a first start.
+     * Stops the sound and forgets the place of the narration, and how its
+     * latest playback ended. The next `play()` is a first start.
      */
     stop: () => void
   }

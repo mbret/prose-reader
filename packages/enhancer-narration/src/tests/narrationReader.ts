@@ -214,6 +214,15 @@ export const recordNarrationStates = (reader: NarrationReader) => {
   return states
 }
 
+/** The latest thing a test asked of a controlled source, or of its engine. */
+export const getLatest = <Entry>(entries: Entry[]) => {
+  const latestEntry = entries.at(-1)
+
+  if (!latestEntry) throw new Error("nothing was asked of the source yet")
+
+  return latestEntry
+}
+
 /** One call of `play()` on the narration of a spine item. */
 type ControlledPlayback = {
   startUnitIndex: number
