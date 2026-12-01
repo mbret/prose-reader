@@ -779,8 +779,8 @@ describe("narration commands", () => {
     expect(getSpineItemIndexes(narrationRequests)).toEqual([0, 1, 2])
 
     getLatest(narrationRequests).answerWithUnits([
-      cfiOfUnit(0, 0),
-      cfiOfUnit(0, 1),
+      cfiOfUnit(2, 0),
+      cfiOfUnit(2, 1),
     ])
 
     expect(getLatest(playbacks).startUnitIndex).toBe(0)
