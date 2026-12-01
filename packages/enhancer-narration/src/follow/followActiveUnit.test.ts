@@ -220,6 +220,25 @@ describe("the reader follows the narration", () => {
     expect(getShownSpineItemIndex(reader)).toBe(0)
   })
 
+  it("does not move the reader for a narration that a subscriber stops as it receives a state", async () => {
+    const { reader, ...source } =
+      await mountReaderWithNarrationOnFirstSpineItem()
+    const navigationRequests = recordNavigationRequests(reader)
+
+    reader.narration.state$.subscribe(({ activeUnit }) => {
+      if (activeUnit?.spineItemIndex === 1) reader.narration.stop()
+    })
+    // The reader, hidden, is not taken to the unit before the stop.
+    setAreReadersHidden(true)
+    await narrateNextSpineItem(source, [cfiOfUnit(1, 0)])
+    setAreReadersHidden(false)
+    await vi.runAllTimersAsync()
+
+    expect(reader.narration.state.status).toBe("idle")
+    expect(navigationRequests).toEqual([])
+    expect(getShownSpineItemIndex(reader)).toBe(0)
+  })
+
   it("brings the reader to the narration at a play() that resumes it", async () => {
     const { reader, ...source } =
       await mountReaderWithNarrationOnFirstSpineItem()

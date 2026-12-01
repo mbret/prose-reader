@@ -25,6 +25,7 @@ import {
   Subject,
   Subscription,
   scan,
+  shareReplay,
   startWith,
   subscribeOn,
   switchMap,
@@ -263,10 +264,10 @@ const reportErrorOfTeardown =
 
 /**
  * Whether two values have the same members, and each of those members the
- * same members: two states with the same active unit, or two places on the
- * same unit of the same playback.
+ * same members. Two states with the same active unit are the same, and so
+ * are two places on the same unit of the same playback.
  */
-const hasSameMembersAndUnit = <Value>(previous: Value, current: Value) =>
+const hasSameMembersTwoLevelsDeep = <Value>(previous: Value, current: Value) =>
   isShallowEqual(previous, current, { customEqual: isShallowEqual })
 
 export class NarrationController {
@@ -282,13 +283,19 @@ export class NarrationController {
   private readonly subscriptions = new Subscription()
 
   /**
-   * A subscriber may send a command while it receives a value. The command
-   * applies at once, and what it leads to waits in the queue for the end of
-   * that delivery: every subscriber receives the values in the order they
-   * were made.
+   * The values as the subscribers receive them. A subscriber may send a
+   * command while it receives a value. The command applies at once, and what
+   * it leads to waits in the queue for the end of that delivery.
+   *
+   * One subscription goes through the queue, and the state and the place
+   * below share it: a value reaches every subscriber of both before the
+   * next value reaches any of them.
    */
   private readonly countedPlaybackState$ =
-    this.countedPlaybackStateSubject.pipe(observeOn(queueScheduler))
+    this.countedPlaybackStateSubject.pipe(
+      observeOn(queueScheduler),
+      shareReplay({ bufferSize: 1, refCount: true }),
+    )
 
   public readonly state$ = this.stateSubject.asObservable()
 
@@ -308,7 +315,7 @@ export class NarrationController {
           }
         : undefined,
     ),
-    distinctUntilChanged(hasSameMembersAndUnit),
+    distinctUntilChanged(hasSameMembersTwoLevelsDeep),
   )
 
   constructor(
@@ -355,7 +362,7 @@ export class NarrationController {
           map(({ playbackState }) =>
             playbackStateToNarrationState(playbackState),
           ),
-          distinctUntilChanged(hasSameMembersAndUnit),
+          distinctUntilChanged(hasSameMembersTwoLevelsDeep),
         )
         .subscribe(this.stateSubject),
     )
