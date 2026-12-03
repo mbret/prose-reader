@@ -430,7 +430,7 @@ describe("CFI Generation", () => {
       expect(collapse(parse(cfi)).at(-1)?.at(-1)?.text).toEqual(["Hello worl"])
     })
 
-    it("should write no assertion on the parent path of a range in one text node", () => {
+    it("should write the text assertions of a range in one text node after its offsets", () => {
       const doc = parseBody(`<p id="para01">Hello world</p>`)
       const textNode = doc.getElementById("para01")?.firstChild
 
@@ -442,7 +442,34 @@ describe("CFI Generation", () => {
           },
           { includeTextAssertions: true },
         ),
-      ).toBe("epubcfi(/4/2[para01]/1,:2,:5)")
+      ).toBe("epubcfi(/4/2[para01]/1,:2[Hello w],:5[Hello worl])")
+    })
+
+    it("should write no empty end of a range that starts and ends at one element", () => {
+      const doc = parseBody(`<p id="para01">Hello world</p>`)
+      const paragraph = doc.getElementById("para01")
+
+      const cfi = generate({
+        start: { node: paragraph },
+        end: { node: paragraph },
+      })
+
+      expect(cfi).toBe("epubcfi(/4,/2[para01],/2[para01])")
+      expect(() => parse(cfi)).not.toThrow()
+    })
+
+    it("should write an empty start for a range that starts at an element and ends in it", () => {
+      const doc = parseBody(`<div id="div01"><p id="para01">Hello</p></div>`)
+      const division = doc.getElementById("div01")
+      const textNode = doc.getElementById("para01")?.firstChild
+
+      const cfi = generate({
+        start: { node: division },
+        end: { node: textNode, offset: 3 },
+      })
+
+      expect(cfi).toBe("epubcfi(/4/2[div01],,/2[para01]/1:3)")
+      expect(() => parse(cfi)).not.toThrow()
     })
 
     it("should point the start of a range at its text node, when it is not the first of its chunk", () => {
