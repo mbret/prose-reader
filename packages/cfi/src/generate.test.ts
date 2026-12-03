@@ -164,6 +164,41 @@ describe("CFI Generation", () => {
       ).toBe("epubcfi(/6/4[chap01ref]!)")
     })
 
+    it("should write no side bias at the root element of a spine item", () => {
+      const doc = new DOMParser().parseFromString(
+        `<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Text</p></body></html>`,
+        "application/xhtml+xml",
+      )
+
+      expect(
+        generate(
+          { node: doc.documentElement, spineIndex: 1, spineId: "chap01ref" },
+          { sideBias: "after" },
+        ),
+      ).toBe("epubcfi(/6/4[chap01ref]!)")
+    })
+
+    it("should write no side bias with a spatial offset", () => {
+      const doc = new DOMParser().parseFromString(
+        `<html xmlns="http://www.w3.org/1999/xhtml"><body><img id="img01"/></body></html>`,
+        "application/xhtml+xml",
+      )
+      const image = doc.getElementById("img01")
+
+      expect(
+        generate({ node: image, spatial: [10, 20] }, { sideBias: "after" }),
+      ).toBe("epubcfi(/2/2[img01]@10:20)")
+      expect(
+        generate(
+          { node: image, temporal: 3, spatial: [10, 20] },
+          { sideBias: "before" },
+        ),
+      ).toBe("epubcfi(/2/2[img01]~3@10:20)")
+      expect(
+        generate({ node: image, temporal: 3 }, { sideBias: "before" }),
+      ).toBe("epubcfi(/2/2[img01]~3[;s=b])")
+    })
+
     it("should write the side bias of an element with an ID in its ID assertion", () => {
       const doc = new DOMParser().parseFromString(
         `<html xmlns="http://www.w3.org/1999/xhtml">
@@ -394,6 +429,18 @@ describe("CFI Generation", () => {
       expect(collapse(parse(cfi)).offset?.text).toEqual(["Hello", " worl"])
     })
 
+    it("should write a run of white space around the point once, before it, in a text assertion", () => {
+      const doc = parseBody(`<p id="para01">a  <em>b</em>   c</p>`)
+      const textNode = doc.getElementById("para01")?.lastChild
+
+      const cfi = generate(
+        { node: textNode, offset: 2 },
+        { includeTextAssertions: true },
+      )
+
+      expect(collapse(parse(cfi)).offset?.text).toEqual([" ", "c"])
+    })
+
     it("should cut no character in two in a text assertion", () => {
       const doc = parseBody(`<p id="para01">a😀😀b</p>`)
       const textNode = doc.getElementById("para01")?.firstChild
@@ -429,6 +476,47 @@ describe("CFI Generation", () => {
       )
     })
 
+    it("should end the parent path at the spine step of a range in two children of the root element", () => {
+      const doc = new DOMParser().parseFromString(
+        `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Title</title></head><body><p>Text</p></body></html>`,
+        "application/xhtml+xml",
+      )
+      const titleText = doc.querySelector("title")?.firstChild
+      const paragraphText = doc.querySelector("p")?.firstChild
+
+      const cfi = generate({
+        start: { node: titleText, offset: 0, spineIndex: 1 },
+        end: { node: paragraphText, offset: 2 },
+      })
+      const resolved = resolve(cfi, doc)
+
+      expect(cfi).toBe("epubcfi(/6/4,!/2/2/1:0,!/4/2/1:2)")
+      expect(resolved.isRange && resolved.node?.toString()).toBe("TitleTe")
+    })
+
+    it("should throw for an offset in the root element, where a CFI points at no node", () => {
+      const doc = new DOMParser().parseFromString(
+        `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Title</title></head><body><p>Text</p></body></html>`,
+        "application/xhtml+xml",
+      )
+      const range = doc.createRange()
+      range.selectNode(doc.querySelector("body") ?? doc)
+
+      expect(() =>
+        generate({
+          start: {
+            node: range.startContainer,
+            offset: range.startOffset,
+            spineIndex: 1,
+          },
+          end: { node: range.endContainer, offset: range.endOffset },
+        }),
+      ).toThrow("below the root element")
+      expect(() =>
+        generate({ node: doc.documentElement, offset: 1, spineIndex: 1 }),
+      ).toThrow("below the root element")
+    })
+
     it("should throw for a range whose parent path would have no step", () => {
       const doc = new DOMParser().parseFromString(
         `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Title</title></head><body><p>Text</p></body></html>`,
@@ -439,10 +527,10 @@ describe("CFI Generation", () => {
 
       expect(() =>
         generate({
-          start: { node: titleText, offset: 0, spineIndex: 1 },
+          start: { node: titleText, offset: 0 },
           end: { node: paragraphText, offset: 2 },
         }),
-      ).toThrow("share an element below the root element")
+      ).toThrow("a spine index")
     })
 
     it("should write no side bias in a range", () => {
@@ -484,6 +572,20 @@ describe("CFI Generation", () => {
       const resolved = resolve(cfi, doc)
 
       expect(cfi).toBe("epubcfi(/4,,)")
+      expect(resolved.isRange && resolved.node?.startContainer).toBe(body)
+    })
+
+    it("should write no empty end of a range from the body element to itself, with a spine step", () => {
+      const doc = parseBody(`<p id="para01">Hello world</p>`)
+      const body = doc.querySelector("body")
+
+      const cfi = generate({
+        start: { node: body, spineIndex: 1 },
+        end: { node: body },
+      })
+      const resolved = resolve(cfi, doc)
+
+      expect(cfi).toBe("epubcfi(/6/4,!/4,!/4)")
       expect(resolved.isRange && resolved.node?.startContainer).toBe(body)
     })
 

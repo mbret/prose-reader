@@ -217,6 +217,12 @@ describe("collapse", () => {
       ["from an element to its text", "epubcfi(/4/2[div01],,/2[para01]/1:3)"],
       ["from an element to itself", "epubcfi(/4,/2[para01],/2[para01])"],
       ["from the body element to itself", "epubcfi(/4,,)"],
+      [
+        "from the body element to itself, after a spine step",
+        "epubcfi(/6/4,!/4,!/4)",
+      ],
+      ["between offsets in the root element", "epubcfi(/6/4,!:1,!:2)"],
+      ["across two spine items", "epubcfi(/6,/4!/4/1:0,/6!/4/1:0)"],
     ])("gives back the range %s from its two points", (_, cfi) => {
       const range = parse(cfi)
 

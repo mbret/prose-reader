@@ -53,59 +53,91 @@ export function collapse(
   return isCFI.test(cfi.trim()) ? point : unwrapCfi(point)
 }
 
-const isSameStep = (a: CfiStep | undefined, b: CfiStep | undefined) =>
-  a !== undefined && a.index === b?.index && a.id === b.id
+/** An indirection (`!`) between the steps of a path */
+const INDIRECTION = "!"
+
+type PathToken = CfiStep | typeof INDIRECTION
+
+/** The steps of a path in one list, with an indirection between documents */
+const toPathTokens = (steps: CfiStep[][]): PathToken[] =>
+  steps.flatMap((stepsInDocument, index) =>
+    index === 0 ? stepsInDocument : [INDIRECTION, ...stepsInDocument],
+  )
+
+/** The steps of a path, split at each indirection: the reverse of `toPathTokens` */
+function toSteps(tokens: PathToken[]): CfiStep[][] {
+  const steps: CfiStep[][] = [[]]
+
+  for (const token of tokens) {
+    if (token === INDIRECTION) {
+      steps.push([])
+    } else {
+      steps.at(-1)?.push(token)
+    }
+  }
+
+  return steps
+}
+
+const isSameToken = (a: PathToken | undefined, b: PathToken | undefined) =>
+  a === INDIRECTION || b === INDIRECTION
+    ? a === b
+    : a !== undefined && a.index === b?.index && a.id === b.id
 
 /**
- * The range from one point to another, the reverse of `collapse`: the steps
- * the points share are its parent path, and the rest of each point is its
- * start or end path (EPUB CFI 3.4). Only the start of a range can be empty,
- * so when the end would be, the parent path ends one step earlier. It keeps a
- * step, because a path starts with one and an indirection leads to one: a
- * range from the body element to itself keeps an empty end.
+ * The range from one point to another, the reverse of `collapse` (EPUB CFI
+ * 3.4): the steps the points share are its parent path, and the rest of each
+ * point is its start or its end. The parent path ends at a step, not at an
+ * indirection, so the start and the end can begin with one, as in
+ * `epubcfi(/6/4,!:1,!:2)`. Only the start can be empty, so when the end would
+ * be, the parent path ends earlier. It keeps a step, so a range from the body
+ * element to itself, with no spine step, keeps an empty end: `epubcfi(/4,,)`.
  */
 export function rangeBetweenPoints(start: CfiPath, end: CfiPath): CfiRange {
-  let sharedSegments = 0
+  const startTokens = toPathTokens(start.steps)
+  const endTokens = toPathTokens(end.steps)
+  let sharedTokens = 0
 
   while (
-    sharedSegments < Math.min(start.steps.length, end.steps.length) - 1 &&
-    start.steps[sharedSegments]?.length === end.steps[sharedSegments]?.length &&
-    start.steps[sharedSegments]?.every((step, index) =>
-      isSameStep(step, end.steps[sharedSegments]?.[index]),
-    )
+    sharedTokens < Math.min(startTokens.length, endTokens.length) &&
+    isSameToken(startTokens[sharedTokens], endTokens[sharedTokens])
   ) {
-    sharedSegments++
+    sharedTokens++
   }
 
-  const startSegment = start.steps[sharedSegments] ?? []
-  const endSegment = end.steps[sharedSegments] ?? []
-  let sharedSteps = 0
+  /** The length of the longest parent path of at most `length` tokens */
+  const getParentPathLength = (length: number) => {
+    let pathLength = Math.max(length, 0)
 
-  while (isSameStep(startSegment[sharedSteps], endSegment[sharedSteps])) {
-    sharedSteps++
+    while (pathLength > 0 && startTokens[pathLength - 1] === INDIRECTION) {
+      pathLength--
+    }
+
+    return pathLength
   }
 
+  const longestParentPathLength = getParentPathLength(sharedTokens)
   const isEndEmpty =
-    sharedSteps === endSegment.length &&
-    end.steps.length === sharedSegments + 1 &&
-    end.offset === undefined
+    longestParentPathLength === endTokens.length && end.offset === undefined
+  const shorterParentPathLength = isEndEmpty
+    ? getParentPathLength(longestParentPathLength - 1)
+    : longestParentPathLength
+  const parentPathLength =
+    shorterParentPathLength > 0
+      ? shorterParentPathLength
+      : longestParentPathLength
 
-  if (isEndEmpty && sharedSteps > 1) sharedSteps--
-
-  const toPathAfterParent = ({ steps, offset }: CfiPath): CfiPath => ({
-    steps: [
-      (steps[sharedSegments] ?? []).slice(sharedSteps),
-      ...steps.slice(sharedSegments + 1),
-    ],
+  const toPathAfterParent = (
+    tokens: PathToken[],
+    { offset }: CfiPath,
+  ): CfiPath => ({
+    steps: toSteps(tokens.slice(parentPathLength)),
     ...(offset && { offset }),
   })
 
   return {
-    parent: [
-      ...start.steps.slice(0, sharedSegments),
-      startSegment.slice(0, sharedSteps),
-    ],
-    start: toPathAfterParent(start),
-    end: toPathAfterParent(end),
+    parent: toSteps(startTokens.slice(0, parentPathLength)),
+    start: toPathAfterParent(startTokens, start),
+    end: toPathAfterParent(endTokens, end),
   }
 }

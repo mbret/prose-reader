@@ -154,12 +154,15 @@ describe("EPUB CFI Serializer", () => {
       ["an empty value", { "vnd.x": ["a", ""] }],
       ["the name of the side bias", { s: ["a"] }],
       ["an empty name", { "": ["a"] }],
+      ["a space in its name", { "vnd.a b": ["a"] }],
+      // The type refuses an empty list, but JavaScript can give one
+      ["no value", JSON.parse('{ "vnd.x": [] }')],
     ] satisfies [string, CfiExtensions][])(
-      "should throw for a parameter with %s, which parse would not read back",
+      "should throw for a parameter with %s, which parse or the grammar refuses",
       (_, extensions) => {
         expect(() =>
           serialize({ steps: [[{ index: 4, extensions }]] }),
-        ).toThrow("a name other than")
+        ).toThrow("a name without a space other than")
       },
     )
   })

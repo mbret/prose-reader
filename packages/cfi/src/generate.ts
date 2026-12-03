@@ -111,8 +111,8 @@ const WHITE_SPACE = /[ \t\n\r]+/g
 /**
  * The text assertion of a point in character data (EPUB CFI 3.1.8): the text
  * of its node before the point, and the text after it, with each run of white
- * space collapsed to one space. It counts characters, not UTF-16 units, so
- * that it never cuts one in two.
+ * space collapsed to one space. A point inside a run is after its space. It
+ * counts characters, not UTF-16 units, so that it never cuts one in two.
  */
 function getTextAssertion(
   node: CharacterData,
@@ -122,11 +122,13 @@ function getTextAssertion(
   if (node.data.trim() === "") return undefined
 
   const point = Math.min(Math.max(offset, 0), node.data.length)
-  const charactersBefore = Array.from(
-    node.data.slice(0, point).replace(WHITE_SPACE, " "),
-  )
+  const textBefore = node.data.slice(0, point).replace(WHITE_SPACE, " ")
+  const textAfter = node.data.slice(point).replace(WHITE_SPACE, " ")
+  const charactersBefore = Array.from(textBefore)
   const charactersAfter = Array.from(
-    node.data.slice(point).replace(WHITE_SPACE, " "),
+    textBefore.endsWith(" ") && textAfter.startsWith(" ")
+      ? textAfter.slice(1)
+      : textAfter,
   )
   const lengthBefore = Math.floor(length / 2)
   const before = charactersBefore
@@ -216,7 +218,9 @@ function getStepsToNode(node: Node): CfiStep[] {
 
 /**
  * The path to a position: the steps to its spine item, if it has one, then
- * the steps to its node and the offset in it
+ * the steps to its node and the offset in it. It throws for an offset in the
+ * root element: a path with no step in its document points at the resource
+ * itself, and `resolve` finds no node there.
  */
 function positionToCfiPath(
   position: CfiPosition,
@@ -228,10 +232,17 @@ function positionToCfiPath(
     return { steps: [...stepsToSpineItemref, []] }
   }
 
+  const stepsToNode = getStepsToNode(position.node)
   const offset = positionToCfiOffset(position, options)
 
+  if (stepsToNode.length === 0 && offset) {
+    throw new Error(
+      "Expected a position with an offset to be in a node below the root element",
+    )
+  }
+
   return {
-    steps: [...stepsToSpineItemref, getStepsToNode(position.node)],
+    steps: [...stepsToSpineItemref, stepsToNode],
     ...(offset && { offset }),
   }
 }
@@ -267,8 +278,16 @@ function withEndAssertion(
 }
 
 /**
- * The point of a position. A point at a spine item, without a node, has no
- * side bias: it points at a resource, not between two pieces of content.
+ * Whether a point can have a side bias (EPUB CFI 3.1.9): it is in a
+ * document, at a step or a character or temporal offset after its last
+ * indirection. A point at a resource, such as a spine item, is not between
+ * two pieces of content, and a spatial offset has no side.
+ */
+const canHaveSideBias = ({ steps, offset }: CfiPath) =>
+  offset ? offset.spatial === undefined : (steps.at(-1)?.length ?? 0) > 0
+
+/**
+ * The point of a position
  */
 function positionToCfiPoint(
   position: CfiPosition,
@@ -284,7 +303,7 @@ function positionToCfiPoint(
 
   return withEndAssertion(point, {
     side:
-      isPositionInNode(position) && options.sideBias
+      options.sideBias && canHaveSideBias(point)
         ? options.sideBias === "before"
           ? "b"
           : "a"
@@ -316,7 +335,7 @@ function positionsToCfiRange(
 
   if (range.parent.at(-1)?.length === 0) {
     throw new Error(
-      "Expected the start and the end of a range to share an element below the root element",
+      "Expected a range to have a spine index, or a start and an end that share an element below the root element",
     )
   }
 

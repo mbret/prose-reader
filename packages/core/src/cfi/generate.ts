@@ -10,6 +10,11 @@ export const generateRootCfi = (item: Manifest["spineItems"][number]) => {
   })
 }
 
+/**
+ * The CFI of a node or a range in a spine item. A node outside a document,
+ * the root element, and a range with a boundary in the root element get the
+ * CFI of the spine item: a CFI has no offset in the root element.
+ */
 const generateCfi = ({
   nodeOrRange,
   offset,
@@ -19,16 +24,12 @@ const generateCfi = ({
   offset?: number
   item: Manifest["spineItems"][number]
 }) => {
-  const nodeOrRangeOwnerDocument =
-    "ownerDocument" in nodeOrRange
-      ? nodeOrRange.ownerDocument
-      : nodeOrRange.startContainer.ownerDocument
+  const nodes = isHtmlRange(nodeOrRange)
+    ? [nodeOrRange.startContainer, nodeOrRange.endContainer]
+    : [nodeOrRange]
+  const rootElement = nodes[0]?.ownerDocument?.documentElement
 
-  if (
-    !nodeOrRangeOwnerDocument?.documentElement ||
-    nodeOrRange === nodeOrRangeOwnerDocument
-  )
-    return generateRootCfi(item)
+  if (!rootElement || nodes.includes(rootElement)) return generateRootCfi(item)
 
   if (isHtmlRange(nodeOrRange)) {
     return generate({

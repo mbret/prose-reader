@@ -254,14 +254,18 @@ Generates a CFI from a DOM node or position. Options include:
 
 * `includeTextAssertions`: Whether to write the text assertion of a position in a text node: the text of the node before the point, and the text after it, with each run of white space as one space (EPUB CFI 3.1.8)
 * `textAssertionLength`: The most characters a text assertion holds, half of them before the point and the rest after it. 10 by default
-* `sideBias`: The side bias of a point at a node, `before` or `after` the position (EPUB CFI 3.1.9). None by default, and never in a range (EPUB CFI 3.4)
-* `extensions`: Extension parameters, as `CfiExtensions`. No name is `s`, the side bias, and no value is empty. A point has them on its offset, or else on its last step. A range has them at its start and at its end, unless one of them is empty
+* `sideBias`: The side bias of a point in a document, `before` or `after` the position (EPUB CFI 3.1.9). None by default. It is never in a range (EPUB CFI 3.4), at a spine item or its root element, or with a spatial offset
+* `extensions`: Extension parameters, as `CfiExtensions`. No name is `s`, the side bias, or has a space, and each has values that are not empty. A point has them on its offset, or else on its last step. A range has them at its start and at its end, unless one of them is empty
 
 A path ends at one offset (EPUB CFI 2.2). A position in a text node, or with an `offset`, gets a character offset, and no temporal or spatial offset. In a text node, the character offset counts from the start of the chunk of character data the node is in, so a position without an `offset` gets the place the node starts at.
 
-`generate` writes the CFI with [`serialize`](#serialize-1), so it escapes the same characters. A range from one position to another is the steps the two points share, as its parent path, then the rest of each point (EPUB CFI 3.4). The end of a range is not empty, unless the range ends at the body element itself, without an offset.
+`generate` writes the CFI with [`serialize`](#serialize-1), so it escapes the same characters. A range from one position to another is the steps the two points share, as its parent path, then the rest of each point (EPUB CFI 3.4). The parent path ends at a step, so the start and the end can begin with an indirection: `epubcfi(/6/4,!/2/2/1:0,!/4/2/1:2)`. The end is not empty, unless the range ends at a child of the root element, without an offset or a spine index.
 
-`generate` throws for a point that would have no step, such as the root element without a spine index, and for a range whose start and end share no element below the root element.
+`generate` throws for:
+
+* a point that would have no step, such as the root element without a spine index
+* an offset in the root element, where a CFI points at the resource and at no node, such as the boundaries of a DOM range around the body element
+* a range without a spine index whose start and end share no element below the root element, or a range from one document to another
 
 ### Compare
 
@@ -298,4 +302,4 @@ It reads no document. Given the text of a CFI, it throws what [`parse`](#parse-1
 function serialize(parsed: ParsedCfi): string
 ```
 
-Converts a parsed CFI back to a string representation. In an ID, a text assertion and a parameter, it escapes each of `[ ] ^ , ( ) ; =` with `^` (EPUB CFI 2.2). It throws for an extension parameter that [`parse`](#parse-1) would not read back: an empty name or value, or the name `s` of the side bias.
+Converts a parsed CFI back to a string representation. In an ID, a text assertion and a parameter, it escapes each of `[ ] ^ , ( ) ; =` with `^` (EPUB CFI 2.2). It throws for an extension parameter that [`parse`](#parse-1) would not read back, or that the grammar does not allow: a name that is empty, is `s` (the side bias) or has a space, no value, or an empty value.
