@@ -36,8 +36,10 @@ interface ResolveRangeResult extends ResolveResultBase {
 
 interface ResolveResultBase {
   /**
-   * The DOM offset in the node the CFI resolves to, if applicable. For a
-   * range, the offset it starts at.
+   * The offset of the point in `node`. In a text node, it counts the
+   * characters before the point in that node. In an element, it is the child
+   * index of an empty chunk of character data, or else the character offset of
+   * the CFI. For a range, the offset it starts at.
    */
   offset?: number
 }
