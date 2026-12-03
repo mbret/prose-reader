@@ -373,7 +373,9 @@ function generateRange(
 
   // Only the start of a range can be empty (EPUB CFI 3.4). An end at the
   // common ancestor itself, without an offset, would be, so the parent path
-  // then ends one step higher and the end keeps the step to its node.
+  // then ends one step higher and the end keeps the step to its node. The
+  // parent path cannot be empty either, so it never goes up to the root
+  // element: a range that ends at the body element itself keeps an empty end.
   const isEndAtCommonAncestor =
     endNode === commonAncestor &&
     generateOffset(
@@ -387,7 +389,9 @@ function generateRange(
   const ancestor =
     isEndAtCommonAncestor &&
     parentOfCommonAncestor &&
-    isElement(parentOfCommonAncestor)
+    isElement(parentOfCommonAncestor) &&
+    parentOfCommonAncestor !==
+      parentOfCommonAncestor.ownerDocument.documentElement
       ? parentOfCommonAncestor
       : commonAncestor
 

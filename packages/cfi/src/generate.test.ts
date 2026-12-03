@@ -409,6 +409,17 @@ describe("CFI Generation", () => {
       expect(() => parse(cfi)).not.toThrow()
     })
 
+    it("should keep the parent path of a range below the root element", () => {
+      const doc = parseBody(`<p id="para01">Hello world</p>`)
+      const body = doc.querySelector("body")
+
+      const cfi = generate({ start: { node: body }, end: { node: body } })
+      const resolved = resolve(cfi, doc)
+
+      expect(cfi).toBe("epubcfi(/4,,)")
+      expect(resolved.isRange && resolved.node?.startContainer).toBe(body)
+    })
+
     it("should write an empty start for a range that starts at an element and ends in it", () => {
       const doc = parseBody(`<div id="div01"><p id="para01">Hello</p></div>`)
       const division = doc.getElementById("div01")
