@@ -167,9 +167,8 @@ function tokenize(cfi: string): CfiToken[] {
         pushNumberToken(state)
       } else if (state === ";" || state?.startsWith(";")) {
         push([state, value])
-      } else if (state === "!") {
-        // Make sure to push the '!' token at the end of the string
-        push(["!", 0])
+      } else if (state === "!" || state === ",") {
+        push([state, 0])
       }
       break
     }
