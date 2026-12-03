@@ -221,11 +221,5 @@ export function isIndirectionOnly(parsed: ParsedCfi): boolean {
  * Check if a parsed CFI is a range
  */
 export function isParsedCfiRange(parsed: ParsedCfi): parsed is CfiRange {
-  return (
-    parsed !== null &&
-    typeof parsed === "object" &&
-    "parent" in parsed &&
-    "start" in parsed &&
-    "end" in parsed
-  )
+  return "parent" in parsed
 }

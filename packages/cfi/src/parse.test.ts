@@ -112,10 +112,7 @@ describe("EPUB CFI Parser", () => {
       })
     })
 
-    /**
-     * EPUB CFI 2.2 tells an ID assertion from a text assertion by where it is:
-     * after a step, or after an offset. What the assertion holds says nothing.
-     */
+    /** An assertion after a step is its ID (EPUB CFI 3.1.2), even when it looks like text. */
     it.each([
       ["with a space", "epubcfi(/6/4[chap 01]!/4)", "chap 01"],
       [
@@ -441,11 +438,6 @@ describe("EPUB CFI Parser", () => {
         "to have one start and one end",
       ],
       [
-        "a range whose parent path ends at an indirection",
-        "epubcfi(/6/4!,:1,:2)",
-        "parent path of the range",
-      ],
-      [
         "a range whose parent path ends at an offset",
         "epubcfi(/6/4!/4/2:3,/1:0,/1:5)",
         "parent path of the range",
@@ -502,6 +494,27 @@ describe("EPUB CFI Parser", () => {
         "epubcfi(/4/2/1:3[a,b,c])",
         "text before the point and the text after it",
       ],
+      [
+        "an escape outside an assertion",
+        "epubcfi(/4^2)",
+        'Unexpected character "^"',
+      ],
+      [
+        "a parameter after the closing bracket of its assertion",
+        "epubcfi(/2[p];vnd.x=y/1:3)",
+        'Unexpected character ";"',
+      ],
+      [
+        "a parameter without its value",
+        "epubcfi(/4[;vnd.a])",
+        "a name and a value",
+      ],
+      [
+        "a parameter without its name",
+        "epubcfi(/4[;=b])",
+        "a name and a value",
+      ],
+      ["an empty parameter", "epubcfi(/4[x;vnd.a=b;])", "a name and a value"],
     ])("should throw for %s", (_, cfi, reason) => {
       expect(() => parse(cfi)).toThrow(reason)
     })

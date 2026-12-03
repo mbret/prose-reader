@@ -23,14 +23,10 @@ export const spineIndexToEpubCfiItemrefStepIndex = (spineIndex: number) =>
 export const epubCfiItemrefStepIndexToSpineIndex = (stepIndex: number) =>
   stepIndex / 2 - 1
 
-/**
- * The spine itemref step among the steps in the package document, the steps
- * before the first indirection
- */
 const findSpineItemrefStep = (
-  packageDocumentSteps: CfiStep[] | undefined,
+  packageDocumentSteps: CfiStep[] = [],
 ): CfiStep | undefined => {
-  if (packageDocumentSteps?.[0]?.index !== EPUB_CFI_PACKAGE_SPINE_STEP_INDEX) {
+  if (packageDocumentSteps[0]?.index !== EPUB_CFI_PACKAGE_SPINE_STEP_INDEX) {
     return undefined
   }
 
@@ -78,14 +74,18 @@ export const getEpubCfiSpineItemref = (
   }
 }
 
+/**
+ * The CFI with its spine itemref step updated. `undefined` for a CFI without
+ * one, and for a range whose parent path ends before that step, such as
+ * `epubcfi(/6,/4!/4/1:0,/6!/4/1:0)`: its start and its end each have one, and
+ * they can differ.
+ */
 export const updateEpubCfiSpineItemref = (
   cfi: string,
   update: EpubCfiSpineItemrefUpdate,
 ) => {
   try {
     const parsed = parse(cfi)
-    // A range whose parent path ends before the spine itemref step has one in
-    // its start and one in its end, which can differ. It is not updated.
     const spineItemrefStep = findSpineItemrefStep(
       isParsedCfiRange(parsed) ? parsed.parent[0] : parsed.steps[0],
     )

@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { parse } from "./parse.ts"
 import { resolve } from "./resolve.ts"
-import { isIndirectionOnly } from "./utils.ts"
 
 describe("EPUB CFI Resolve", () => {
   let _document: Document
@@ -95,9 +94,9 @@ describe("EPUB CFI Resolve", () => {
     })
 
     /**
-     * `generate` writes a text assertion right after the step of a text node
-     * when it has no offset, which parses as the ID of that step. Only an
-     * element has an ID.
+     * An assertion right after the step of a text node parses as the ID of that
+     * step, and some tools write a text assertion there. Only an element has an
+     * ID.
      */
     it("should not look up the ID of a character data step", () => {
       const chap01ref = _document.getElementById("chap01ref")
@@ -176,7 +175,7 @@ describe("EPUB CFI Resolve", () => {
 
       // CFI with extension parameters
       const cfi =
-        "epubcfi(/4[body01]/2[para01];vnd.test.timestamp=2023-05-01;vnd.test.user=test_user)"
+        "epubcfi(/4[body01]/2[para01;vnd.test.timestamp=2023-05-01;vnd.test.user=test_user])"
       const result = resolve(cfi, doc)
 
       expect(result.node).toBe(doc.getElementById("para01"))
@@ -210,8 +209,16 @@ describe("EPUB CFI Resolve", () => {
       "should resolve %s to no node",
       (cfi) => {
         expect(resolve(cfi, _document)).toEqual({ node: null, isRange: false })
-        expect(isIndirectionOnly(parse(cfi))).toBe(false)
       },
     )
+
+    it("should not resolve a range that ends at the resource of an indirection", () => {
+      const cfi = "epubcfi(/4,/2[chap01ref]/1:0,/2!)"
+
+      expect(resolve(cfi, _document)).toEqual({ node: null, isRange: false })
+      expect(() => resolve(cfi, _document, { throwOnError: true })).toThrow(
+        /start or end of the CFI range/,
+      )
+    })
   })
 })

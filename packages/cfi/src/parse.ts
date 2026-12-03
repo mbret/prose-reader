@@ -7,7 +7,7 @@ import { isCFI } from "./utils.ts"
 
 /**
  * A step of a path (`/`), and the assertion after it (EPUB CFI 2.2, `step`):
- * the ID of the element, its side bias and its extension parameters.
+ * its ID assertion, its side bias and its extension parameters.
  */
 export interface CfiStep {
   index: number
@@ -56,7 +56,7 @@ export interface CfiPath {
 }
 
 /**
- * A parsed CFI range (EPUB CFI 3.4): its parent path, which ends at a step,
+ * A parsed CFI range (EPUB CFI 3.4): its parent path, which has no offset,
  * and the start and end paths that continue it. The first steps of the start
  * and of the end continue the last steps of the parent, so `,:3` is
  * `{ steps: [[]], offset: { character: 3 } }`. `collapse` gives the point a
@@ -167,8 +167,6 @@ function tokenize(cfi: string): CfiToken[] {
       // End of string, push any pending token
       if (state === "/" || state === ":" || state === "~" || state === "@") {
         pushNumberToken(state)
-      } else if (state === ";" || state?.startsWith(";")) {
-        push([state, value])
       } else if (state === "!") {
         // Make sure to push the '!' token at the end of the string
         push(["!", 0])
@@ -176,8 +174,8 @@ function tokenize(cfi: string): CfiToken[] {
       break
     }
 
-    // Handle escape characters
-    if (char === "^" && !isEscaped) {
+    // A value of an assertion is the one place a character can be escaped
+    if (char === "^" && !isEscaped && isInAssertion) {
       isEscaped = true
       continue
     }
@@ -224,14 +222,13 @@ function tokenize(cfi: string): CfiToken[] {
       continue
     } else if (state === ";") {
       // Handle extension parameter key
-      if (char === "=" && !isEscaped) {
+      if (char === "=" && !isEscaped && value) {
         state = `;${value}`
         value = ""
-      } else if (char === ";" && !isEscaped) {
-        push([state, value])
-        state = ";"
-      } else if (char === "]" && !isEscaped) {
-        closeAssertion([state, value])
+      } else if ((char === "=" || char === ";" || char === "]") && !isEscaped) {
+        throw new Error(
+          `Expected a parameter to have a name and a value, such as ";s=b", in CFI "${cfi}"`,
+        )
       } else {
         cat(char)
       }
@@ -246,10 +243,6 @@ function tokenize(cfi: string): CfiToken[] {
       } else {
         cat(char)
       }
-      continue
-    } else if (state === null && char === ";") {
-      // Handle standalone extension parameters (not inside brackets)
-      state = ";"
       continue
     }
 
@@ -298,17 +291,12 @@ function splitAt<T>(arr: T[], indices: number[]): T[][] {
 
 const OFFSET_TOKEN_TYPES = [":", "~", "@"]
 
-/** The values of an assertion, and the parameters after them. */
 type CfiAssertion = {
   values?: string[]
   side?: string
   extensions?: Record<string, string>
 }
 
-/**
- * Reads the tokens of a path, one by one. Each method takes the tokens of one
- * part of the path, or throws when they are not that part.
- */
 class CfiPathReader {
   private position = 0
 
@@ -349,8 +337,7 @@ class CfiPathReader {
 
   /**
    * The assertion after a step or an offset: the token of its values, then
-   * its parameters. A parameter written after the closing bracket, as in
-   * `/2[para01];vnd.x=y`, belongs to it too.
+   * its parameters
    */
   takeAssertion(): CfiAssertion | undefined {
     const assertion: CfiAssertion = {}
@@ -390,7 +377,8 @@ class CfiPathReader {
     if (index === undefined) return undefined
 
     const assertion = this.takeAssertion()
-    // An ID holds no comma, so a comma that is not escaped is part of the ID.
+    // An ID assertion has one value, so a comma that is not escaped is part
+    // of the ID.
     const id = assertion?.values?.join(",")
 
     return {
@@ -505,13 +493,24 @@ function parsePath(
  * Parse a CFI string into a structured representation
  *
  * A string that is only partly a CFI is not one, so every character has to be
- * read as part of it, in an order the specification allows (EPUB CFI 2.2). It
- * throws for a character that cannot be, such as text after the closing
- * parenthesis, for an `epubcfi(` or an assertion never closed, for a step or an
- * offset without its number, for a path that does not start with a step, for a
- * step, an offset or an indirection after the offset that ends a path, for two
- * assertions in a row, and for a range without one start and one end, or whose
- * parent path does not end at a step.
+ * read as part of it, in the order of the grammar (EPUB CFI 2.2). A path can
+ * also end at an indirection, such as `epubcfi(/6/4!)`, which points at the
+ * resource the indirection leads to. Whitespace around the CFI is ignored, inside
+ * or outside its `epubcfi()`. It throws for:
+ * - an empty CFI, or a character that cannot be part of one, such as text after
+ *   the closing parenthesis or a `^` outside an assertion
+ * - an `epubcfi(` or an assertion that is not closed
+ * - a step or an offset without its number, or a spatial offset without its two
+ *   coordinates
+ * - a path that does not start with a step, or an indirection without a step
+ *   before it
+ * - a step, an offset or an indirection after the offset that ends a path
+ * - two assertions in a row, or an assertion without a step or an offset before
+ *   it
+ * - a parameter outside the brackets of an assertion, or without its name or
+ *   its value
+ * - a text assertion with more than two values
+ * - a range without one start and one end, or whose parent path has an offset
  *
  * An assertion after a step is its ID assertion, and one after an offset its
  * text assertion.
@@ -547,9 +546,9 @@ export function parse(cfi: string): ParsedCfi {
   )
   const parent = parsePath(parentTokens, cfi, { continuesParentPath: false })
 
-  if (parent.offset || parent.steps.at(-1)?.length === 0) {
+  if (parent.offset) {
     throw new Error(
-      `Expected the parent path of the range CFI "${cfi}" to end at a step`,
+      `Expected the parent path of the range CFI "${cfi}" to have no offset`,
     )
   }
 

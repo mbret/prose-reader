@@ -37,6 +37,18 @@ describe("collapse", () => {
       end: "epubcfi(/6/4!/4/2[p1]/1[;vnd.x=y]:9[;vnd.x=w])",
     },
     {
+      title: "a parent path that ends at an indirection",
+      range: "epubcfi(/6/4!,/4/1:0,/4/1:5)",
+      start: "epubcfi(/6/4!/4/1:0)",
+      end: "epubcfi(/6/4!/4/1:5)",
+    },
+    {
+      title: "offsets of the resource an indirection leads to",
+      range: "epubcfi(/6/4!,:1,:2)",
+      start: "epubcfi(/6/4!:1)",
+      end: "epubcfi(/6/4!:2)",
+    },
+    {
       title: "no step into another document",
       range: "epubcfi(/4[body01]/10[para05],/2/1:1,/3:4)",
       start: "epubcfi(/4[body01]/10[para05]/2/1:1)",
@@ -71,7 +83,8 @@ describe("collapse", () => {
     {
       title: "an ID that holds an escaped bracket before a comma",
       range: "epubcfi(/6/4[a^]b,c]!/4/2/1,:3,:9)",
-      // An ID holds no comma, so the point writes it with its escape.
+      // The comma is part of the ID, and the point escapes it, as EPUB CFI 2.2
+      // requires.
       start: "epubcfi(/6/4[a^]b^,c]!/4/2/1:3)",
     },
   ])(

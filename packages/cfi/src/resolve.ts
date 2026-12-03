@@ -41,8 +41,10 @@ interface ResolveRangeResult extends ResolveResultBase {
 
 interface ResolveResultBase {
   /**
-   * The DOM offset in the node the CFI resolves to, if applicable. For a
-   * range, the offset it starts at.
+   * The offset of the point in `node`. In a text node, it counts the
+   * characters before the point in that node. In an element, it is the child
+   * index of an empty chunk of character data, or else the character offset of
+   * the CFI. For a range, the offset it starts at.
    */
   offset?: number
 }
@@ -100,14 +102,7 @@ function resolveParsed(
     return resolveRange(parsed, document)
   }
 
-  // The steps after the last indirection are the path inside `document`.
-  // Without any, such as in "epubcfi(/6/2[cover]!)", the CFI points at the
-  // resource itself, and at no node in it.
-  if (!parsed.steps.at(-1)?.length) {
-    return { node: null, isRange: false }
-  }
-
-  return resolvePath(parsed, document, options)
+  return resolvePoint(parsed, document, options)
 }
 
 /**
@@ -132,7 +127,7 @@ function resolveRangeBoundary(
   point: CfiPath,
   document: Document,
 ): { node: Node; offset: number } {
-  const resolved = resolvePath(point, document, { throwOnError: true })
+  const resolved = resolvePoint(point, document, { throwOnError: true })
 
   if (!isNode(resolved.node)) {
     throw new Error("Failed to resolve the start or end of the CFI range")
@@ -188,9 +183,6 @@ function locate(
  */
 type PathTarget = { node: Node; childIndex?: number }
 
-/**
- * Traverses the DOM tree based on the steps of a CFI path
- */
 function traverseNodePath(
   currentNode: Node | null,
   steps: CfiStep[],
@@ -253,10 +245,10 @@ function traverseNodePath(
 }
 
 /**
- * Resolves a point to a DOM node, from the steps after its last indirection,
- * which are the path inside `document`
+ * Resolves a point to a DOM node or range, from the steps after its last
+ * indirection, which are the path inside `document`
  */
-function resolvePath(
+function resolvePoint(
   point: CfiPath,
   document: Document,
   options: ResolveOptions = {},
@@ -271,6 +263,11 @@ function resolvePath(
     }
     return { node: null, isRange: false }
   }
+
+  // Without steps after the last indirection, such as in
+  // "epubcfi(/6/2[cover]!)", the CFI points at the resource itself, and at no
+  // node in it.
+  if (steps.length === 0) return { node: null, isRange: false }
 
   // Look for an element with an ID first
   const { node: nodeById, remainingPathIndex } = findNodeById(document, steps)
@@ -288,37 +285,39 @@ function resolvePath(
   // Start traversal from the ID node if found, otherwise start from the document root
   const currentNode: Node | null = nodeById || document.documentElement
   const startIndex = nodeById ? remainingPathIndex : 0
-  const lastStep = steps.at(-1)
 
   // Handle virtual positions
-  if (asRange && lastStep && !isCharacterDataStep(lastStep)) {
-    // Handle position before first element (index 0)
-    if (lastStep.index === 0 && currentNode) {
-      const range = document.createRange()
-      range.setStart(currentNode, 0)
-      range.setEnd(currentNode, 0)
-      return { node: range, isRange: true, offset: character }
-    }
-
-    // Handle position after last element
-    const parentNode = traverseNodePath(
-      currentNode,
-      steps.slice(0, -1),
-      startIndex,
-      throwOnError,
-    )?.node
-    if (parentNode) {
-      const childElements: Node[] = Array.from(parentNode.childNodes).filter(
-        (node) => node.nodeType === Node.ELEMENT_NODE,
-      )
-      const index = Math.floor(lastStep.index / 2) - 1
-
-      // If the index is equal to the number of child elements, it's a position after the last element
-      if (index === childElements.length) {
+  if (asRange && steps.length > 0) {
+    const lastStep = steps[steps.length - 1]
+    if (lastStep && !isCharacterDataStep(lastStep)) {
+      // Handle position before first element (index 0)
+      if (lastStep.index === 0 && currentNode) {
         const range = document.createRange()
-        range.selectNodeContents(parentNode)
-        range.collapse(false) // Collapse to end
+        range.setStart(currentNode, 0)
+        range.setEnd(currentNode, 0)
         return { node: range, isRange: true, offset: character }
+      }
+
+      // Handle position after last element
+      const parentNode = traverseNodePath(
+        currentNode,
+        steps.slice(0, -1),
+        startIndex,
+        throwOnError,
+      )?.node
+      if (parentNode) {
+        const childElements: Node[] = Array.from(parentNode.childNodes).filter(
+          (node) => node.nodeType === Node.ELEMENT_NODE,
+        )
+        const index = Math.floor(lastStep.index / 2) - 1
+
+        // If the index is equal to the number of child elements, it's a position after the last element
+        if (index === childElements.length) {
+          const range = document.createRange()
+          range.selectNodeContents(parentNode)
+          range.collapse(false) // Collapse to end
+          return { node: range, isRange: true, offset: character }
+        }
       }
     }
   }
