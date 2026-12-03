@@ -1,3 +1,4 @@
+import { collapse } from "./collapse.ts"
 import { type CfiPart, type CfiRange, type ParsedCfi, parse } from "./parse.ts"
 import {
   findCharacterDataChunk,
@@ -128,134 +129,47 @@ function resolveParsed(
 }
 
 /**
- * Resolves a CFI range to a DOM range
+ * Resolves a CFI range to a DOM range, from the point the range starts at and
+ * the point it ends at (EPUB CFI 3.4)
  */
-function resolveRange(range: CfiRange, document: Document): ResolveResult {
-  // Get the parent paths and start/end paths
-  const parentPaths = range.parent
-  const startPath = range.start[0] || []
-  const endPath = range.end[0] || []
+function resolveRange(range: CfiRange, document: Document): ResolveRangeResult {
+  const startPoint = collapse(range)
+  const start = resolveRangeBoundary(startPoint, document)
+  const end = resolveRangeBoundary(collapse(range, { to: "end" }), document)
 
-  // Find the parent node
-  let parentNode: Node | null = document.documentElement
-
-  if (parentPaths.length > 0) {
-    // If there's indirection (multiple parent paths), resolve the indirection first
-    if (parentPaths.length > 1) {
-      const indirectionPath = parentPaths[0]
-      if (indirectionPath) {
-        const indirectionResult = resolvePath(indirectionPath, document)
-        if (isNode(indirectionResult.node)) {
-          parentNode = indirectionResult.node
-        }
-      }
-      if (parentPaths.length > 1 && parentNode) {
-        const actualParentPath = parentPaths[1]
-        if (actualParentPath) {
-          const actualParentResult = resolvePath(actualParentPath, document)
-          if (isNode(actualParentResult.node)) {
-            parentNode = actualParentResult.node
-          }
-        }
-      }
-    } else {
-      const parentPath = parentPaths[0]
-      if (parentPath) {
-        const parentResult = resolvePath(parentPath, document)
-        if (isNode(parentResult.node)) {
-          parentNode = parentResult.node
-        }
-      }
-    }
-  }
-
-  if (!parentNode) {
-    throw new Error("Failed to resolve parent node in CFI range")
-  }
-
-  // If parentNode is a text node, use it directly for start/end
-  const isParentTextNode = isCharacterData(parentNode)
-
-  let startNode: Node
-  let endNode: Node
-  let startOffset = 0
-  let endOffset = 0
-
-  if (isParentTextNode) {
-    startNode = parentNode
-    endNode = parentNode
-    // Use offsets from the last part of startPath/endPath
-    const lastStartPart = startPath[startPath.length - 1]
-    const lastEndPart = endPath[endPath.length - 1]
-    startOffset =
-      (Array.isArray(lastStartPart?.offset)
-        ? lastStartPart.offset[0]
-        : lastStartPart?.offset) ?? 0
-    endOffset =
-      (Array.isArray(lastEndPart?.offset)
-        ? lastEndPart.offset[0]
-        : lastEndPart?.offset) ?? 0
-  } else {
-    // Offset-only local paths (`,:5`) are attached to the parent path during
-    // parsing, so a non-empty path here always carries real steps that must be
-    // traversed — a single step with an offset (`/1:2`) is a path to a child
-    // node, not an offset on the parent.
-    const isStartOffsetOnly = startPath.length === 0
-    const isEndOffsetOnly = endPath.length === 0
-
-    if (isStartOffsetOnly) {
-      if (!parentNode)
-        throw new Error("Failed to resolve parent node in CFI range (start)")
-      startNode = parentNode
-      startOffset = startPath[0]?.offset ?? 0
-    } else {
-      const traversed = traverseNodePath(parentNode, startPath, 0, true)
-      if (!traversed)
-        throw new Error("Failed to resolve start node in CFI range")
-      startNode = traversed.node
-      const lastStartPart = startPath[startPath.length - 1]
-      startOffset =
-        traversed.childIndex ??
-        (Array.isArray(lastStartPart?.offset)
-          ? lastStartPart.offset[0]
-          : lastStartPart?.offset) ??
-        0
-    }
-
-    if (isEndOffsetOnly) {
-      if (!parentNode)
-        throw new Error("Failed to resolve parent node in CFI range (end)")
-      endNode = parentNode
-      endOffset = endPath[0]?.offset ?? 0
-    } else {
-      const traversed = traverseNodePath(parentNode, endPath, 0, true)
-      if (!traversed) throw new Error("Failed to resolve end node in CFI range")
-      endNode = traversed.node
-      const lastEndPart = endPath[endPath.length - 1]
-      endOffset =
-        traversed.childIndex ??
-        (Array.isArray(lastEndPart?.offset)
-          ? lastEndPart.offset[0]
-          : lastEndPart?.offset) ??
-        0
-    }
-  }
-
-  // A chunk offset can fall in a node after the chunk's first one
-  const start = locate(startNode, startOffset)
-  const end = locate(endNode, endOffset)
-
-  // Create and return a DOM range
   const domRange = document.createRange()
-  domRange.setStart(start.node, start.offset ?? 0)
-  domRange.setEnd(end.node, end.offset ?? 0)
+  domRange.setStart(start.node, start.offset)
+  domRange.setEnd(end.node, end.offset)
 
   return {
-    ...createBaseResultObject(startPath[startPath.length - 1]),
+    ...createBaseResultObject(startPoint.at(-1)?.at(-1)),
     node: domRange,
     isRange: true,
     offset: start.offset,
   }
+}
+
+/**
+ * The DOM boundary a range starts or ends at, from the point it starts or
+ * ends at. The point is in the document of its last path.
+ */
+function resolveRangeBoundary(
+  point: CfiPart[][],
+  document: Document,
+): { node: Node; offset: number } {
+  const resolved = resolvePath(point.at(-1) ?? [], document, {
+    throwOnError: true,
+  })
+
+  if (!isNode(resolved.node)) {
+    throw new Error("Failed to resolve the start or end of the CFI range")
+  }
+
+  const offset = Array.isArray(resolved.offset)
+    ? resolved.offset[0]
+    : resolved.offset
+
+  return { node: resolved.node, offset: offset ?? 0 }
 }
 
 /**
@@ -289,14 +203,11 @@ function isCharacterDataStep(part: CfiPart): boolean {
 }
 
 /**
- * Returns the extensions from the last valid part of a parsed CFI
+ * Returns the extensions from the last valid part of a parsed CFI, the end
+ * of a range
  */
 export function resolveExtensions(parsedCfi: ParsedCfi) {
-  const parts = isParsedCfiRange(parsedCfi) ? parsedCfi.end : parsedCfi
-  const lastPart = parts.at(-1)
-  const lastPartPath = lastPart?.at(-1)
-
-  return lastPartPath?.extensions
+  return collapse(parsedCfi, { to: "end" }).at(-1)?.at(-1)?.extensions
 }
 
 function createBaseResultObject(part?: CfiPart) {

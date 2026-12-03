@@ -1,27 +1,6 @@
+import { collapse } from "./collapse.ts"
 import { type CfiPart, type ParsedCfi, parse } from "./parse.ts"
-
-/**
- * Collapses a parsed CFI to a single path (private helper for compare)
- * @param parsed The parsed CFI to collapse
- * @param toEnd Whether to collapse to the end of a range
- * @returns A collapsed CFI
- */
-function collapse(parsed: ParsedCfi, toEnd = false): CfiPart[][] {
-  if (typeof parsed === "string") {
-    return collapse(parse(parsed), toEnd)
-  }
-
-  if ("parent" in parsed) {
-    // It's a range
-    if (toEnd) {
-      return parsed.parent.concat(parsed.end)
-    }
-    return parsed.parent.concat(parsed.start)
-  }
-
-  // It's a single CFI
-  return parsed
-}
+import { isParsedCfiRange } from "./utils.ts"
 
 /**
  * Get the weight of a step type for sorting
@@ -36,6 +15,9 @@ function getStepTypeWeight(part: CfiPart): number {
 
 /**
  * Compare two CFIs according to the EPUB CFI specification sorting rules (section 3.2)
+ *
+ * A range is compared by the point it starts at, then by the point it ends at
+ * (section 3.4). A point is its own start and end.
  * @param a The first CFI
  * @param b The second CFI
  * @returns -1 if a < b, 0 if a = b, 1 if a > b
@@ -44,15 +26,23 @@ export function compare(a: ParsedCfi | string, b: ParsedCfi | string): number {
   const aParsed = typeof a === "string" ? parse(a) : a
   const bParsed = typeof b === "string" ? parse(b) : b
 
-  if ("parent" in aParsed || "parent" in bParsed) {
-    // At least one is a range
-    return (
-      compare(collapse(aParsed), collapse(bParsed)) ||
-      compare(collapse(aParsed, true), collapse(bParsed, true))
-    )
+  if (!isParsedCfiRange(aParsed) && !isParsedCfiRange(bParsed)) {
+    return comparePoints(aParsed, bParsed)
   }
 
-  // Both are single CFIs
+  return (
+    comparePoints(collapse(aParsed), collapse(bParsed)) ||
+    comparePoints(
+      collapse(aParsed, { to: "end" }),
+      collapse(bParsed, { to: "end" }),
+    )
+  )
+}
+
+/**
+ * Compare two points, each as its paths split at each indirection
+ */
+function comparePoints(aParsed: CfiPart[][], bParsed: CfiPart[][]): number {
   for (let i = 0; i < Math.max(aParsed.length, bParsed.length); i++) {
     const p = aParsed[i] || []
     const q = bParsed[i] || []

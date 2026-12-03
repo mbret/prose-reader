@@ -753,3 +753,121 @@ test("gives a new annotation of a selection the text of the range its cfi resolv
   ).not.toBe(texts.textOfRangeAtCfi)
   expect(texts.highlightedText).toBe(texts.textOfRangeAtCfi)
 })
+
+/**
+ * Where the boundaries of a DOM range are: in the text of a paragraph, as a
+ * character offset, or in a paragraph, as a child index.
+ */
+type BoundaryOfRange = {
+  paragraphIndex: number
+  in: "text" | "paragraph"
+  offset: number
+}
+
+/**
+ * Generates the cfi of a DOM range of the chapter and resolves it back:
+ * whether the range it resolves to has the boundaries of that range.
+ */
+const resolveGeneratedCfiOfRange = async (
+  page: Page,
+  {
+    spineItemIndex,
+    start,
+    end,
+  }: { spineItemIndex: number; start: BoundaryOfRange; end: BoundaryOfRange },
+) =>
+  (await getReader<HighlightsReader>(page)).evaluate(
+    (reader, { spineItemIndex, start, end }) => {
+      const loadedDocument =
+        reader.spineItemsManager.get(spineItemIndex)?.loadedDocument
+      const spineItem = reader.spineItemsManager.get(spineItemIndex)
+
+      if (!loadedDocument || !spineItem) {
+        throw new Error(`spine item ${spineItemIndex} has no document`)
+      }
+
+      const getContainer = (boundary: BoundaryOfRange) => {
+        const paragraph =
+          loadedDocument.querySelectorAll("p")[boundary.paragraphIndex]
+        const container =
+          boundary.in === "text" ? paragraph?.firstChild : paragraph
+
+        if (!container) {
+          throw new Error(`no paragraph ${boundary.paragraphIndex}`)
+        }
+
+        return container
+      }
+
+      const range = loadedDocument.createRange()
+      range.setStart(getContainer(start), start.offset)
+      range.setEnd(getContainer(end), end.offset)
+
+      const cfi = reader.cfi.generateCfiFromRange(range, spineItem.item)
+      const resolvedRange = reader.cfi.resolveCfi({ cfi }).range
+
+      return {
+        cfi,
+        text: range.toString(),
+        resolvedText: resolvedRange?.toString(),
+        hasBoundariesOfRange:
+          resolvedRange?.startContainer === range.startContainer &&
+          resolvedRange.startOffset === range.startOffset &&
+          resolvedRange.endContainer === range.endContainer &&
+          resolvedRange.endOffset === range.endOffset,
+      }
+    },
+    { spineItemIndex, start, end },
+  )
+
+for (const { title, start, end, formOfCfi } of [
+  {
+    title: "inside one text node, whose cfi has offsets of its parent path",
+    start: { paragraphIndex: 0, in: "text", offset: 10 },
+    end: { paragraphIndex: 0, in: "text", offset: 40 },
+    formOfCfi: /,:10,:40\)$/,
+  },
+  {
+    title: "inside one element, whose cfi has offsets of its parent path",
+    start: { paragraphIndex: 0, in: "paragraph", offset: 0 },
+    end: { paragraphIndex: 0, in: "paragraph", offset: 1 },
+    formOfCfi: /,:0,:1\)$/,
+  },
+  {
+    title: "across the text nodes of two paragraphs",
+    start: { paragraphIndex: 0, in: "text", offset: 10 },
+    end: { paragraphIndex: 1, in: "text", offset: 20 },
+    formOfCfi: /,\/\d+\/1:10,\/\d+\/1:20\)$/,
+  },
+  {
+    title: "across two paragraphs, from one element to another",
+    start: { paragraphIndex: 0, in: "paragraph", offset: 0 },
+    end: { paragraphIndex: 1, in: "paragraph", offset: 1 },
+    formOfCfi: /,\/\d+:0,\/\d+:1\)$/,
+  },
+] satisfies {
+  title: string
+  start: BoundaryOfRange
+  end: BoundaryOfRange
+  formOfCfi: RegExp
+}[]) {
+  test(`resolves the cfi of a range ${title} to that range`, async ({
+    page,
+  }) => {
+    const chapterIndex = await openChapter(page, "ch01.xhtml")
+    const { cfi, text, resolvedText, hasBoundariesOfRange } =
+      await resolveGeneratedCfiOfRange(page, {
+        spineItemIndex: chapterIndex,
+        start,
+        end,
+      })
+
+    expect(cfi, "the form of the cfi of the range").toMatch(formOfCfi)
+    expect(text, "the text of the range").not.toBe("")
+    expect(resolvedText, `the text of the range ${cfi} resolves to`).toBe(text)
+    expect(
+      hasBoundariesOfRange,
+      `whether ${cfi} resolves to the boundaries of the range`,
+    ).toBe(true)
+  })
+}

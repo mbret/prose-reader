@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { collapse } from "./collapse.ts"
 import { generate } from "./generate.ts"
 import { parse } from "./parse.ts"
 
@@ -342,17 +343,7 @@ describe("CFI Generation", () => {
       expect("parent" in parsed).toBe(true)
 
       // Verify temporal offset was properly captured in the range
-      if ("parent" in parsed) {
-        if (parsed.start?.[0] && parsed.start[0].length > 0) {
-          const startParts = parsed.start[0]
-          for (const part of startParts) {
-            if (part.temporal) {
-              expect(part.temporal).toBe(15.5)
-              break
-            }
-          }
-        }
-      }
+      expect(collapse(parsed).at(-1)?.at(-1)?.temporal).toBe(15.5)
     })
   })
 
@@ -395,27 +386,8 @@ describe("CFI Generation", () => {
       expect("parent" in parsed).toBe(true)
 
       // Should include the correct offsets
-      if ("parent" in parsed) {
-        if (parsed.start?.[0]) {
-          const startParts = parsed.start[0]
-          if (startParts.length > 0) {
-            const lastStartPart = startParts[startParts.length - 1]
-            if (lastStartPart) {
-              expect(lastStartPart.offset).toBe(0)
-            }
-          }
-        }
-
-        if (parsed.end?.[0]) {
-          const endParts = parsed.end[0]
-          if (endParts.length > 0) {
-            const lastEndPart = endParts[endParts.length - 1]
-            if (lastEndPart) {
-              expect(lastEndPart.offset).toBe(8)
-            }
-          }
-        }
-      }
+      expect(collapse(parsed).at(-1)?.at(-1)?.offset).toBe(0)
+      expect(collapse(parsed, { to: "end" }).at(-1)?.at(-1)?.offset).toBe(8)
     })
 
     it("should generate a range CFI with text assertions", () => {
@@ -463,27 +435,8 @@ describe("CFI Generation", () => {
       expect("parent" in parsed).toBe(true)
 
       // Should include text assertions
-      if ("parent" in parsed) {
-        if (parsed.start?.[0]) {
-          const startParts = parsed.start[0]
-          if (startParts.length > 0) {
-            const lastStartPart = startParts[startParts.length - 1]
-            if (lastStartPart) {
-              expect(lastStartPart.text).toBeDefined()
-            }
-          }
-        }
-
-        if (parsed.end?.[0]) {
-          const endParts = parsed.end[0]
-          if (endParts.length > 0) {
-            const lastEndPart = endParts[endParts.length - 1]
-            if (lastEndPart) {
-              expect(lastEndPart.text).toBeDefined()
-            }
-          }
-        }
-      }
+      expect(collapse(parsed).at(-1)?.at(-1)?.text).toBeDefined()
+      expect(collapse(parsed, { to: "end" }).at(-1)?.at(-1)?.text).toBeDefined()
     })
 
     it("should generate a robust range CFI with text assertions using unified generate function", () => {
@@ -527,19 +480,10 @@ describe("CFI Generation", () => {
       const parsed = parse(robustRangeCfi)
       expect("parent" in parsed).toBe(true)
 
-      // Skip further tests if the parsed result doesn't have the expected structure
-      if (!("parent" in parsed)) return
-      if (!parsed.start?.[0]) return
-
-      // Check text assertions in the start part
-      const startParts = parsed.start[0]
-      if (startParts?.length > 0) {
-        const lastStartPart = startParts[startParts.length - 1]
-        if (lastStartPart?.text?.[0]) {
-          // Text length should be around 15 characters (the default for generateRobust)
-          expect(lastStartPart.text[0].length).toBeGreaterThan(10)
-        }
-      }
+      // Text length should be around 15 characters (the default for generateRobust)
+      expect(
+        collapse(parsed).at(-1)?.at(-1)?.text?.[0]?.length,
+      ).toBeGreaterThan(10)
     })
   })
 

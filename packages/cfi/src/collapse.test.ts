@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { collapse } from "./collapse.ts"
 import { compare } from "./compare.ts"
+import { parse } from "./parse.ts"
 
 describe("collapse", () => {
   it.each([
@@ -29,10 +30,10 @@ describe("collapse", () => {
       end: "epubcfi(/6/4!/4/4/1:5)",
     },
     {
-      title: "extensions",
-      range: "epubcfi(/6/4!/4/2[p1]/1[;vnd.x=y],:3[;vnd.x=y],:9[;vnd.x=y])",
-      start: "epubcfi(/6/4!/4/2[p1]/1[;vnd.x=y]:3[;vnd.x=y])",
-      end: "epubcfi(/6/4!/4/2[p1]/1[;vnd.x=y]:9[;vnd.x=y])",
+      title: "extensions, which the point writes in one assertion",
+      range: "epubcfi(/6/4!/4/2[p1]/1[;vnd.x=y],:3[;vnd.z=w],:9[;vnd.z=w])",
+      start: "epubcfi(/6/4!/4/2[p1]/1:3[;vnd.x=y;vnd.z=w])",
+      end: "epubcfi(/6/4!/4/2[p1]/1:9[;vnd.x=y;vnd.z=w])",
     },
     {
       title: "no step into another document",
@@ -69,7 +70,7 @@ describe("collapse", () => {
     {
       title: "an id that holds an escaped bracket before a comma",
       range: "epubcfi(/6/4[a^]b,c]!/4/2/1,:3,:9)",
-      start: "epubcfi(/6/4[a^]b,c]!/4/2/1:3)",
+      start: "epubcfi(/6/4[a^]b^,c]!/4/2/1:3)",
     },
   ])(
     "does not read as a boundary a comma in an assertion: $title",
@@ -100,6 +101,33 @@ describe("collapse", () => {
       expect(collapse(cfi)).toBe(expected)
     },
   )
+
+  it("gives the point of a parsed range, which is the parsed point", () => {
+    const range = parse("epubcfi(/6/4!/4/2/1,:100[;vnd.x=y],:150)")
+
+    expect(collapse(range)).toEqual(parse("epubcfi(/6/4!/4/2/1:100[;vnd.x=y])"))
+    expect(collapse(range, { to: "end" })).toEqual(
+      parse("epubcfi(/6/4!/4/2/1:150)"),
+    )
+    expect(collapse(parse("epubcfi(/6/4!/4,/2[p1]/1:0,/4[p2]:0)"))).toEqual(
+      parse("epubcfi(/6/4!/4/2[p1]/1:0)"),
+    )
+    expect(collapse(parse("epubcfi(/6/4,!/4/4/1:0,!/4/4/1:5)"))).toEqual(
+      parse("epubcfi(/6/4!/4/4/1:0)"),
+    )
+  })
+
+  it("gives a parsed point as it is", () => {
+    const point = parse("epubcfi(/6/4!/4/2/1:100)")
+
+    expect(collapse(point, { to: "end" })).toBe(point)
+  })
+
+  it("refuses a range whose start is an offset of a parent path that ends at no step", () => {
+    expect(() => collapse("epubcfi(/6/4!,:1,:2)")).toThrow(
+      /parent path of a range to end at a step/,
+    )
+  })
 
   it("gives a point as it is", () => {
     const point = "epubcfi(/6/4[chap01ref]!/4/2/1:100[one,two])"

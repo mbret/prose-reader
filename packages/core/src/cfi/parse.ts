@@ -1,8 +1,8 @@
 import {
   type CfiPart,
+  collapse,
   isIndirectionOnly,
   isParsedCfiRange,
-  type ParsedCfi,
   parse,
 } from "@prose-reader/cfi"
 
@@ -27,26 +27,24 @@ export const isRootCfi = (cfi: string) => {
   return isIndirectionOnly(parsed)
 }
 
-const extractIndirectionPart = (parsedCfi: ParsedCfi) => {
-  return Array.isArray(parsedCfi)
-    ? parsedCfi[0] && hasIndirectionMarker(parsedCfi[0])
-      ? parsedCfi[0]
-      : undefined
-    : parsedCfi.parent[0] && hasIndirectionMarker(parsedCfi.parent[0])
-      ? parsedCfi.parent[0]
-      : undefined
+const extractIndirectionPart = (point: CfiPart[][]) => {
+  const [firstPath] = point
+
+  return firstPath && hasIndirectionMarker(firstPath) ? firstPath : undefined
 }
 
+/**
+ * Reads the spine item of a cfi, and the character offset it ends at. The
+ * spine item of a range is the one it starts in.
+ */
 export const parseCfi = (cfi: string): ProseParsedCfi & { offset: number } => {
   const parsedCfi = parse(cfi)
-  const indirectionPart = extractIndirectionPart(parsedCfi)
+  const indirectionPart = extractIndirectionPart(collapse(parsedCfi))
   const itemIndexPart = (indirectionPart ?? [])[1]
   const parsedSpineItemIndex = itemIndexPart?.index ?? 2
   const spineItemIndex = parsedSpineItemIndex / 2 - 1
   const isCfiRange = isParsedCfiRange(parsedCfi)
-  const offset = isCfiRange
-    ? parsedCfi.end.at(-1)?.at(-1)?.offset
-    : parsedCfi.at(-1)?.at(-1)?.offset
+  const offset = collapse(parsedCfi, { to: "end" }).at(-1)?.at(-1)?.offset
 
   return {
     isCfiRange,

@@ -36,6 +36,14 @@ describe("spine itemref helpers", () => {
     )
   })
 
+  it("updates the spine itemref step of a range and keeps its start and end as written", () => {
+    expect(
+      updateEpubCfiSpineItemref("epubcfi(/6/4!/4/2/1,:100,:150)", {
+        spineIndex: 2,
+      }),
+    ).toBe("epubcfi(/6/6!/4/2/1,:100,:150)")
+  })
+
   it("removes extensions from the spine itemref step", () => {
     expect(
       updateEpubCfiSpineItemref(
