@@ -164,7 +164,7 @@ interface CfiOffset {
   offset?: number // the character offset, `:`
   temporal?: number // `~`
   spatial?: number[] // `@`
-  text?: string[] // the text assertion
+  text?: string[] // the values of the text assertion, split at each comma that is not escaped
   side?: string // the side bias, `;s=`
   extensions?: Record<string, string>
 }

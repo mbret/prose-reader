@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { parse } from "./parse.ts"
 import {
   getEpubCfiSpineItemref,
   updateEpubCfiSpineItemref,
@@ -77,6 +78,26 @@ describe("spine itemref helpers", () => {
         "vnd.prose-reader.cbz.virtual-spine-id": "virtual-item",
       },
       spineId: "images/page 002-003.jpg",
+      spineIndex: 1,
+    })
+  })
+
+  it("reads a spine id with a comma and spaces as it was written", () => {
+    expect(getEpubCfiSpineItemref("epubcfi(/6/4[a b , c]!/2[body])")).toEqual({
+      extensions: undefined,
+      spineId: "a b , c",
+      spineIndex: 1,
+    })
+  })
+
+  it("reads the spine itemref step from a parsed range", () => {
+    expect(
+      getEpubCfiSpineItemref(
+        parse("epubcfi(/6/4[chap01ref]!/4/2/1,:100,:150)"),
+      ),
+    ).toEqual({
+      extensions: undefined,
+      spineId: "chap01ref",
       spineIndex: 1,
     })
   })

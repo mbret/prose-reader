@@ -68,7 +68,7 @@ describe("collapse", () => {
       start: "epubcfi(/6/4[a^,b]!/4/2/1:3)",
     },
     {
-      title: "an id that holds an escaped bracket before a comma",
+      title: "an assertion that holds an escaped bracket before a comma",
       range: "epubcfi(/6/4[a^]b,c]!/4/2/1,:3,:9)",
       start: "epubcfi(/6/4[a^]b,c]!/4/2/1:3)",
     },

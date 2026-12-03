@@ -105,15 +105,14 @@ export const cfiToXPointer = (
   getSpineItem: XPointerSpineItemLookup,
 ): string | undefined => {
   try {
-    const itemref = getEpubCfiSpineItemref(cfi)
+    const parsed = parse(cfi)
+    const itemref = getEpubCfiSpineItemref(parsed)
 
     if (!itemref) return undefined
 
     const { spineIndex } = itemref
 
     if (!Number.isInteger(spineIndex) || spineIndex < 0) return undefined
-
-    const parsed = parse(cfi)
 
     if (isIndirectionOnly(parsed)) {
       return serializeXPointer({

@@ -14,6 +14,10 @@ export interface CfiOffset {
   offset?: number
   temporal?: number
   spatial?: number[]
+  /**
+   * The values of the text assertion, split at each comma that is not
+   * escaped. Each value is as written, without its escapes and not trimmed.
+   */
   text?: string[]
   side?: string
   /**
@@ -136,9 +140,10 @@ function tokenize(cfi: string): CfiToken[] {
     isInAssertion = false
   }
 
-  const pushAssertionValues = () => {
-    push(["[", [...assertionValuesBeforeComma, value]])
+  const takeAssertionValues = () => {
+    const assertionValues = [...assertionValuesBeforeComma, value]
     assertionValuesBeforeComma = []
+    return assertionValues
   }
 
   const cat = (c: string) => {
@@ -207,11 +212,10 @@ function tokenize(cfi: string): CfiToken[] {
         assertionValuesBeforeComma.push(value)
         value = ""
       } else if (char === ";" && !isEscaped) {
-        pushAssertionValues()
+        push(["[", takeAssertionValues()])
         state = ";"
       } else if (char === "]" && !isEscaped) {
-        pushAssertionValues()
-        isInAssertion = false
+        closeAssertion(["[", takeAssertionValues()])
       } else {
         cat(char)
       }
@@ -301,8 +305,8 @@ const OFFSET_TOKEN_TYPES = [":", "~", "@"]
 
 /**
  * Whether the assertion right after a step is the step's ID assertion. The
- * parser guesses from the characters of the assertion: one value, with no
- * space, and shorter than 50 characters.
+ * parser guesses from the characters of the assertion: one value, not empty,
+ * with no space, and shorter than 50 characters.
  */
 const isIdAssertion = (
   token: CfiToken | undefined,
