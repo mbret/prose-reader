@@ -81,13 +81,11 @@ const cfiWithOptions = generate(node, {
   }
 })
 
-// Generate from a position
-const positionCfi = generate({
-  node: textNode,
-  offset: 5,
-  temporal: 30,
-  spatial: [25, 75]
-})
+// Generate from a position in a text node
+const positionCfi = generate({ node: textNode, offset: 5 })
+
+// Generate from a time and a place in a video
+const videoCfi = generate({ node: videoElement, temporal: 30, spatial: [25, 75] })
 
 // Generate a range
 const rangeCfi = generate({
@@ -196,28 +194,27 @@ interface CfiRange {
 }
 ```
 
-A path is its steps, then the offset that ends it, if it has one (EPUB CFI 2.2). An assertion after a step is the ID assertion of that step. An assertion after an offset is its text assertion. The values of a text assertion are split at each comma that is not escaped. An ID holds no comma, so `/4[a,b]` has the ID `a,b`, which [`serialize`](#serialize-1) writes `/4[a^,b]`.
+A path is its steps, then the offset that ends it, if it has one (EPUB CFI 2.2). An assertion after a step is the ID assertion of that step. An assertion after an offset is its text assertion: the text before the point and the text after it, split at the comma that is not escaped. An ID assertion has one value, so `/4[a,b]` has the ID `a,b`, which [`serialize`](#serialize-1) writes `/4[a^,b]`.
 
-A range has a parent path, which ends at a step, then a start path and an end path (EPUB CFI 3.4). The first steps of the start and end paths continue the last steps of the parent path:
+A range has a parent path, which has no offset, then a start path and an end path (EPUB CFI 3.4). The first steps of the start and end paths continue the last steps of the parent path:
 
 * `,/2/1:1` is `{ steps: [[{ index: 2 }, { index: 1 }]], offset: { character: 1 } }`.
 * `,:100` is only an offset of the last step of the parent path: `{ steps: [[]], offset: { character: 100 } }`. [`generate`](#generate-1) writes this form for a range whose start and end are in one node.
-* `,!/4/1:0` starts with an indirection, so its first steps are empty: `[[], [{ index: 4 }, { index: 1 }]]`.
+* `,!/4/1:0` starts with an indirection, so its first steps are empty: `{ steps: [[], [{ index: 4 }, { index: 1 }]], offset: { character: 0 } }`.
 
-[`collapse`](#collapse-1) gives the point a range starts at and the point it ends at. [`serialize`](#serialize-1) writes a range back in the form it was written in.
+[`collapse`](#collapse-1) gives the point a range starts at and the point it ends at. [`serialize`](#serialize-1) keeps the form of a range: a start or an end that is only an offset stays an offset.
 
-A string that is only partly a CFI is not one. Every character has to be part of the CFI, in an order the specification allows. `parse` throws for:
+A string that is only partly a CFI is not one. Every character has to be part of the CFI, in the order of the grammar (EPUB CFI 2.2). A path can also end at an indirection, such as `epubcfi(/6/4!)`, which points at the resource the indirection leads to. Whitespace around the CFI is ignored, inside or outside its `epubcfi()`. `parse` throws for:
 
-* a character that can't be part of a CFI, such as text after the closing parenthesis
+* an empty CFI, or a character that can't be part of one, such as text after the closing parenthesis or a `^` outside an assertion
 * an `epubcfi(` or an assertion that is not closed
 * a step or an offset without its number, or a spatial offset without its two coordinates
 * a path that doesn't start with a step, or an indirection without a step before it
 * a step, an offset or an indirection after the offset that ends a path
 * two assertions in a row, or an assertion without a step or an offset before it
+* a parameter outside the brackets of an assertion, or without its name or its value
 * a text assertion with more than two values
-* a range without one start and one end, or whose parent path doesn't end at a step, such as `epubcfi(/6/4!,:1,:2)`
-
-Whitespace around the CFI is ignored.
+* a range without one start and one end, or whose parent path has an offset
 
 ### Resolve
 
@@ -234,7 +231,7 @@ Resolves a CFI to a DOM node or range. A range CFI resolves to a DOM range from 
 * `throwOnError`: Whether to throw an error if the CFI cannot be resolved
 * `asRange`: Whether to return a range instead of a single node
 
-The result holds `node`, a DOM range when `isRange` is `true`, and `offset`, the offset in that node when the CFI ends at a character offset. For a range CFI, `offset` is the offset in the node the range starts at. The rest of the offset, such as the temporal offset or the side bias, is in the parsed CFI: `collapse(parse(cfi)).offset`.
+The result holds `node`, a DOM range when `isRange` is `true`, and `offset`, the offset of the point in that node. In a text node, `offset` counts the characters before the point in that node. For a range CFI, `offset` is the offset in the node the range starts at. Read the rest of the CFI from the parsed point, `collapse(parse(cfi))`: a temporal or spatial offset is in its `offset`, and a side bias in its `offset` or in its last step.
 
 ### Generate
 
@@ -252,6 +249,8 @@ Generates a CFI from a DOM node or position. Options include:
 * `includeSideBias`: Whether to include a side bias assertion
 * `spatialOffset`: Spatial coordinates for image/video content
 * `extensions`: Extension parameters to include
+
+A path ends at one offset (EPUB CFI 2.2). A position in a text node, or with an `offset`, gets a character offset, and no temporal or spatial offset. In a text node, the character offset counts from the start of the chunk of character data the node is in, so a position without an `offset` gets the place the node starts at.
 
 ### Compare
 
