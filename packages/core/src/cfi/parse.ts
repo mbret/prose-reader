@@ -1,6 +1,6 @@
 import {
-  type CfiPart,
   collapse,
+  getEpubCfiSpineItemref,
   isIndirectionOnly,
   isParsedCfiRange,
   parse,
@@ -9,10 +9,6 @@ import {
 export type ProseParsedCfi = {
   isCfiRange: boolean
   itemIndex: number
-}
-
-const hasIndirectionMarker = (part: CfiPart[]) => {
-  return part[0]?.index === 6 && part.length > 1
 }
 
 /**
@@ -27,28 +23,17 @@ export const isRootCfi = (cfi: string) => {
   return isIndirectionOnly(parsed)
 }
 
-const extractIndirectionPart = (point: CfiPart[][]) => {
-  const [firstPath] = point
-
-  return firstPath && hasIndirectionMarker(firstPath) ? firstPath : undefined
-}
-
 /**
- * Reads the spine item of a cfi, and the character offset it ends at. The
- * spine item of a range is the one it starts in.
+ * Reads the spine item of a cfi, and the character offset it ends at. A cfi
+ * without a spine itemref step is read as the first spine item.
  */
 export const parseCfi = (cfi: string): ProseParsedCfi & { offset: number } => {
   const parsedCfi = parse(cfi)
-  const indirectionPart = extractIndirectionPart(collapse(parsedCfi))
-  const itemIndexPart = (indirectionPart ?? [])[1]
-  const parsedSpineItemIndex = itemIndexPart?.index ?? 2
-  const spineItemIndex = parsedSpineItemIndex / 2 - 1
-  const isCfiRange = isParsedCfiRange(parsedCfi)
   const offset = collapse(parsedCfi, { to: "end" }).at(-1)?.at(-1)?.offset
 
   return {
-    isCfiRange,
-    itemIndex: spineItemIndex,
+    isCfiRange: isParsedCfiRange(parsedCfi),
+    itemIndex: getEpubCfiSpineItemref(parsedCfi)?.spineIndex ?? 0,
     offset: offset ?? 0,
   }
 }

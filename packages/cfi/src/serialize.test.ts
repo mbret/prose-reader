@@ -68,6 +68,10 @@ describe("EPUB CFI Serializer", () => {
       ],
       ["a step into another document", "epubcfi(/6/4,!/4/4/1:0,!/4/4/1:5)"],
       ["an empty start", "epubcfi(/6/4!/4/10,,/3:4)"],
+      [
+        "text assertions with escaped commas and spaces",
+        "epubcfi(/6/4!/4/2/1,:3[ said^, then ,next],:9[the end^,])",
+      ],
     ])("should serialize a CFI range with %s as it was written", (_, cfi) => {
       expect(serialize(parse(cfi))).toBe(cfi)
     })

@@ -70,7 +70,7 @@ describe("collapse", () => {
     {
       title: "an id that holds an escaped bracket before a comma",
       range: "epubcfi(/6/4[a^]b,c]!/4/2/1,:3,:9)",
-      start: "epubcfi(/6/4[a^]b^,c]!/4/2/1:3)",
+      start: "epubcfi(/6/4[a^]b,c]!/4/2/1:3)",
     },
   ])(
     "does not read as a boundary a comma in an assertion: $title",
@@ -126,6 +126,12 @@ describe("collapse", () => {
   it("refuses a range whose start is an offset of a parent path that ends at no step", () => {
     expect(() => collapse("epubcfi(/6/4!,:1,:2)")).toThrow(
       /parent path of a range to end at a step/,
+    )
+  })
+
+  it("keeps a text assertion as it was written, with its escaped commas and spaces", () => {
+    expect(collapse("epubcfi(/6/4!/4/2/1,:3[ said^, then ,next],:9)")).toBe(
+      "epubcfi(/6/4!/4/2/1:3[ said^, then ,next])",
     )
   })
 

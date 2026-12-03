@@ -150,8 +150,8 @@ function resolveRange(range: CfiRange, document: Document): ResolveRangeResult {
 }
 
 /**
- * The DOM boundary a range starts or ends at, from the point it starts or
- * ends at. The point is in the document of its last path.
+ * The DOM boundary at the point a range starts or ends at. It resolves only
+ * the last path of the point, which is the path inside `document`.
  */
 function resolveRangeBoundary(
   point: CfiPart[][],
@@ -203,8 +203,8 @@ function isCharacterDataStep(part: CfiPart): boolean {
 }
 
 /**
- * Returns the extensions from the last valid part of a parsed CFI, the end
- * of a range
+ * Returns the extensions of the last step of a CFI, or of the point a range
+ * ends at.
  */
 export function resolveExtensions(parsedCfi: ParsedCfi) {
   return collapse(parsedCfi, { to: "end" }).at(-1)?.at(-1)?.extensions

@@ -7,8 +7,7 @@ import { isCFI } from "./utils.ts"
 
 /**
  * What can end a path after its last step (EPUB CFI 2.2, `offset`): a
- * character offset, a temporal or a spatial position, and the assertion
- * written after them.
+ * character, temporal or spatial offset, and the assertion after it.
  */
 export interface CfiOffset {
   /** The character offset (`:`). */
@@ -87,9 +86,10 @@ export function unwrapCfi(cfi: string): string {
 }
 
 /**
- * Token type for CFI parsing
+ * Token type for CFI parsing. The value of an assertion is its values, split
+ * at each comma that is not escaped.
  */
-type CfiToken = [string, string | number]
+type CfiToken = [string, string | number | string[]]
 
 /** The characters starting a token, outside an assertion. */
 const TOKEN_START_CHARACTERS = ["/", ":", "~", "@", "[", "!", ","]
@@ -112,6 +112,7 @@ function tokenize(cfi: string): CfiToken[] {
   let isEscaped = false
   let isInAssertion = false
   let value = ""
+  let assertionValuesBeforeComma: string[] = []
 
   const push = (token: CfiToken) => {
     tokens.push(token)
@@ -133,6 +134,11 @@ function tokenize(cfi: string): CfiToken[] {
   const closeAssertion = (token: CfiToken) => {
     push(token)
     isInAssertion = false
+  }
+
+  const pushAssertionValues = () => {
+    push(["[", [...assertionValuesBeforeComma, value]])
+    assertionValuesBeforeComma = []
   }
 
   const cat = (c: string) => {
@@ -197,11 +203,15 @@ function tokenize(cfi: string): CfiToken[] {
       }
       pushNumberToken("@")
     } else if (state === "[") {
-      if (char === ";" && !isEscaped) {
-        push(["[", value])
+      if (char === "," && !isEscaped) {
+        assertionValuesBeforeComma.push(value)
+        value = ""
+      } else if (char === ";" && !isEscaped) {
+        pushAssertionValues()
         state = ";"
       } else if (char === "]" && !isEscaped) {
-        closeAssertion(["[", value])
+        pushAssertionValues()
+        isInAssertion = false
       } else {
         cat(char)
       }
@@ -287,23 +297,28 @@ function splitAt<T>(arr: T[], indices: number[]): T[][] {
   return result
 }
 
-/** The tokens that start an offset: a character, temporal or spatial one. */
 const OFFSET_TOKEN_TYPES = [":", "~", "@"]
 
 /**
  * Whether the assertion right after a step is the step's ID assertion. The
- * parser tells an ID from a text by its look.
+ * parser guesses from the characters of the assertion: one value, with no
+ * space, and shorter than 50 characters.
  */
-const isIdAssertion = (token: CfiToken | undefined): token is ["[", string] =>
-  token?.[0] === "[" &&
-  typeof token[1] === "string" &&
-  !token[1].includes(" ") &&
-  token[1].length < 50
+const isIdAssertion = (
+  token: CfiToken | undefined,
+): token is ["[", [string]] => {
+  if (token?.[0] !== "[" || !Array.isArray(token[1])) return false
+
+  const [id, ...valuesAfterComma] = token[1]
+
+  return (
+    !!id && valuesAfterComma.length === 0 && !id.includes(" ") && id.length < 50
+  )
+}
 
 /**
- * Parse an offset and the assertion written after it: the tokens that follow
- * a step, or those of a range's start or end that is only an offset. An
- * assertion here is a text assertion, since only a step has an ID.
+ * Parse the tokens after a step and its ID, or the tokens of a subpath that is
+ * only an offset. An assertion here is a text assertion: only a step has an ID.
  */
 function parseOffset(tokens: CfiToken[]): CfiOffset {
   const offset: CfiOffset = {}
@@ -317,14 +332,15 @@ function parseOffset(tokens: CfiToken[]): CfiOffset {
       } else if (type === "@") {
         offset.spatial = (offset.spatial ?? []).concat(value)
       }
+    } else if (Array.isArray(value)) {
+      // An assertion that starts with its parameters holds no text.
+      if (value.length > 1 || value[0]) {
+        offset.text = value
+      }
     } else if (type === ";s") {
       offset.side = value
     } else if (type.startsWith(";")) {
-      // This is an extension parameter
       offset.extensions = { ...offset.extensions, [type.substring(1)]: value }
-    } else if (type === "[" && value !== "") {
-      // A text assertion: split on comma and trim each part
-      offset.text = value.split(",").map((text) => text.trim())
     }
   }
 
@@ -333,7 +349,8 @@ function parseOffset(tokens: CfiToken[]): CfiOffset {
 
 /**
  * Parse the steps of a path, up to an indirection, each with the offset that
- * ends the path at it. Tokens before the first step belong to no step.
+ * ends the path at it. It drops the tokens before the first step, such as the
+ * `!` that starts a path.
  */
 function parsePart(tokens: CfiToken[]): CfiPart[] {
   const steps: { index: number; tokensAfterStep: CfiToken[] }[] = []
@@ -354,7 +371,7 @@ function parsePart(tokens: CfiToken[]): CfiPart[] {
     if (isIdAssertion(assertionAfterStep)) {
       return {
         index,
-        id: assertionAfterStep[1],
+        id: assertionAfterStep[1][0],
         ...parseOffset(tokensAfterStep.slice(1)),
       }
     }
@@ -374,11 +391,6 @@ function parseIndirection(tokens: CfiToken[]): CfiPart[][] {
   return splitAt(tokens, indirectionIndices).map(parsePart)
 }
 
-/**
- * Parse the start or the end subpath of a range. One that starts with an
- * offset has no step of its own: it stays that offset, which ends the last
- * step of the parent path, rather than becoming a path.
- */
 function parseSubpath(tokens: CfiToken[]): CfiSubpath {
   const [firstToken] = tokens
 

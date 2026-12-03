@@ -170,9 +170,8 @@ describe("EPUB CFI Sorting", () => {
     })
 
     /**
-     * Core writes a range inside one text node with offsets of its parent
-     * path. Per EPUB CFI 3.4, such a range starts at the parent path followed
-     * by its start offset.
+     * `generate` writes a range inside one text node with offsets of its
+     * parent path.
      */
     it("should compare a range of offsets of its parent path by where it starts", () => {
       const range = "epubcfi(/6/4!/4/2/1,:100,:150)"

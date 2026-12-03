@@ -1,6 +1,5 @@
 import { collapse } from "./collapse.ts"
 import { type CfiPart, type ParsedCfi, parse } from "./parse.ts"
-import { isParsedCfiRange } from "./utils.ts"
 
 /**
  * Get the weight of a step type for sorting
@@ -26,10 +25,6 @@ export function compare(a: ParsedCfi | string, b: ParsedCfi | string): number {
   const aParsed = typeof a === "string" ? parse(a) : a
   const bParsed = typeof b === "string" ? parse(b) : b
 
-  if (!isParsedCfiRange(aParsed) && !isParsedCfiRange(bParsed)) {
-    return comparePoints(aParsed, bParsed)
-  }
-
   return (
     comparePoints(collapse(aParsed), collapse(bParsed)) ||
     comparePoints(
@@ -42,10 +37,10 @@ export function compare(a: ParsedCfi | string, b: ParsedCfi | string): number {
 /**
  * Compare two points, each as its paths split at each indirection
  */
-function comparePoints(aParsed: CfiPart[][], bParsed: CfiPart[][]): number {
-  for (let i = 0; i < Math.max(aParsed.length, bParsed.length); i++) {
-    const p = aParsed[i] || []
-    const q = bParsed[i] || []
+function comparePoints(aPoint: CfiPart[][], bPoint: CfiPart[][]): number {
+  for (let i = 0; i < Math.max(aPoint.length, bPoint.length); i++) {
+    const p = aPoint[i] || []
+    const q = bPoint[i] || []
     const maxIndex = Math.max(p.length, q.length) - 1
 
     for (let i = 0; i <= maxIndex; i++) {

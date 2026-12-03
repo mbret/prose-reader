@@ -1,10 +1,9 @@
 import type { CfiOffset, CfiPart, CfiSubpath, ParsedCfi } from "./parse.ts"
 import { cfiEscape } from "./utils.ts"
 
-/**
- * Serialize extension parameters, each with the `;` that starts it
- */
-function serializeExtensions(extensions: Record<string, string>): string {
+function serializeExtensionParameters(
+  extensions: Record<string, string>,
+): string {
   return Object.entries(extensions)
     .map(([key, value]) => `;${key}=${cfiEscape(value)}`)
     .join("")
@@ -12,10 +11,8 @@ function serializeExtensions(extensions: Record<string, string>): string {
 
 /**
  * Serialize an offset and the assertion written after it
- * @param offset The offset to serialize
- * @param extensions The extensions to write in its assertion, unless the step
- * before it wrote them in its ID assertion
- * @returns The serialized string representation
+ * @param extensions The extensions for the assertion after the offset: none
+ * when the step wrote them in its ID assertion.
  */
 function serializeOffset(
   offset: CfiOffset,
@@ -50,7 +47,7 @@ function serializeOffset(
   }
 
   if (extensions && Object.keys(extensions).length > 0) {
-    inBrackets.push(serializeExtensions(extensions))
+    inBrackets.push(serializeExtensionParameters(extensions))
   }
 
   // Add bracketed attributes if any
@@ -69,9 +66,8 @@ function serializeOffset(
 function serializePart(part: CfiPart): string {
   let result = `/${part.index}`
 
-  // Handle ID assertion first if present, with the extensions inside it
   if (part.id) {
-    result += `[${cfiEscape(part.id)}${serializeExtensions(part.extensions ?? {})}]`
+    result += `[${cfiEscape(part.id)}${serializeExtensionParameters(part.extensions ?? {})}]`
   }
 
   return result + serializeOffset(part, part.id ? undefined : part.extensions)
@@ -95,7 +91,7 @@ function serializePaths(paths: CfiPart[][]): string {
 
 /**
  * Serialize the start or the end subpath of a range as it was written: its
- * steps, or the offset alone that ends the parent path
+ * paths, or its offset.
  */
 function serializeSubpath(subpath: CfiSubpath): string {
   return Array.isArray(subpath)

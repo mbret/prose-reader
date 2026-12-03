@@ -755,8 +755,8 @@ test("gives a new annotation of a selection the text of the range its cfi resolv
 })
 
 /**
- * Where the boundaries of a DOM range are: in the text of a paragraph, as a
- * character offset, or in a paragraph, as a child index.
+ * Where a boundary of a DOM range is: in the first text node of a paragraph,
+ * at a character offset, or in a paragraph, at a child index.
  */
 type BoundaryOfRange = {
   paragraphIndex: number
@@ -765,8 +765,9 @@ type BoundaryOfRange = {
 }
 
 /**
- * Generates the cfi of a DOM range of the chapter and resolves it back:
- * whether the range it resolves to has the boundaries of that range.
+ * Generates the cfi of a DOM range in a spine item and resolves it back. It
+ * gives the cfi, the text of both ranges, and whether their boundaries are
+ * equal.
  */
 const resolveGeneratedCfiOfRange = async (
   page: Page,

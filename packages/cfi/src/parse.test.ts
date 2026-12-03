@@ -87,6 +87,30 @@ describe("EPUB CFI Parser", () => {
     })
 
     /**
+     * A text assertion is the text of the document. `generate` writes it as it
+     * is, with its spaces, and escapes a comma in it.
+     */
+    it("should parse a text assertion as it was written, with its escaped commas and spaces", () => {
+      expect(parse("epubcfi(/4/2/1:3[ said^, then ,next])")).toEqual([
+        [
+          { index: 4 },
+          { index: 2 },
+          { index: 1, offset: 3, text: [" said, then ", "next"] },
+        ],
+      ])
+    })
+
+    it("should parse a step whose assertion has only parameters as a step without an ID", () => {
+      expect(parse("epubcfi(/4/2/1[;vnd.x=y])")).toEqual([
+        [
+          { index: 4 },
+          { index: 2 },
+          { index: 1, extensions: { "vnd.x": "y" } },
+        ],
+      ])
+    })
+
+    /**
      * A text assertion is the document's text, which `generate` writes as it
      * is, line breaks included.
      */
@@ -118,11 +142,6 @@ describe("EPUB CFI Parser", () => {
       })
     })
 
-    /**
-     * Per EPUB CFI 3.4, a range's start and end follow its parent path. When
-     * one has no step of its own, it is an offset of the parent path's last
-     * step, which `parse` keeps as an offset alone, not as a path.
-     */
     it("should parse the start and end of a range that are offsets of its parent path", () => {
       expect(parse("epubcfi(/6/4!/4/2/1,:100,:150)")).toEqual({
         parent: [

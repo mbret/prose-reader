@@ -170,7 +170,7 @@ interface CfiOffset {
 }
 
 interface CfiPart extends CfiOffset {
-  index: number // the step, `/`
+  index: number // the index of the step, `/`
   id?: string // the ID assertion
 }
 
@@ -188,7 +188,7 @@ A point is its paths, split at each indirection (`!`). Each path is its steps, a
 A range has a parent path, then a start subpath and an end subpath. The point it starts at is the parent path followed by the start subpath, and the point it ends at is the parent path followed by the end subpath (EPUB CFI 3.4). [`collapse`](#collapse-1) gives these points. A subpath is relative to the parent path, in one of two forms:
 
 * A subpath with steps is a list of paths. `,/2/1:1` is `[[{ index: 2 }, { index: 1, offset: 1 }]]`. Its first path continues the last path of the parent, so a subpath that starts with an indirection, `,!/4/1:0`, starts with an empty path. An empty subpath is `[[]]`.
-* A subpath that is only an offset is a `CfiOffset`. `,:100` is `{ offset: 100 }`, and it ends the last step of the parent path. Core writes this form for a range inside one text node.
+* A subpath that is only an offset is a `CfiOffset`. `,:100` is `{ offset: 100 }`, and it ends the last step of the parent path. [`generate`](#generate-1) writes this form for a range whose start and end are in one node.
 
 [`serialize`](#serialize-1) writes each form back as it was written.
 

@@ -12,8 +12,10 @@ import { isCFI, isParsedCfiRange } from "./utils.ts"
 type CollapseOptions = { to?: "start" | "end" }
 
 /**
- * The last step of a parent path, ended by the offset alone of a subpath. The
- * step keeps its own assertion, and the offset adds its own.
+ * The last step of the parent path, ended by a subpath that is only an offset.
+ * The extensions of the step and of the offset merge. For a key in both, the
+ * value of the offset replaces the value of the step, as `parse` does for one
+ * step.
  */
 const endStepWithOffset = (step: CfiPart, offset: CfiOffset): CfiPart => {
   const extensions =
@@ -24,10 +26,6 @@ const endStepWithOffset = (step: CfiPart, offset: CfiOffset): CfiPart => {
   return { ...step, ...offset, ...(extensions && { extensions }) }
 }
 
-/**
- * The point a start or end subpath of a range is at: the parent path followed
- * by the subpath (EPUB CFI 3.4).
- */
 const concatenateSubpath = (
   parent: CfiPart[][],
   subpath: CfiSubpath,
@@ -36,8 +34,6 @@ const concatenateSubpath = (
   const lastParentPath = parent.at(-1) ?? []
 
   if (Array.isArray(subpath)) {
-    // The first path of the subpath continues the last path of the parent,
-    // and each of the others follows an indirection.
     const [continuation = [], ...pathsAfterIndirections] = subpath
 
     return [
@@ -89,6 +85,5 @@ export function collapse(
 
   const point = serialize(collapse(parsed, { to }))
 
-  // A CFI can come without its `epubcfi()`: the point comes back the same way.
   return isCFI.test(cfi.trim()) ? point : unwrapCfi(point)
 }

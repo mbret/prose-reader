@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { parse } from "./parse.ts"
-import { resolve } from "./resolve.ts"
+import { resolve, resolveExtensions } from "./resolve.ts"
 
 describe("EPUB CFI Resolve", () => {
   let _document: Document
@@ -193,6 +193,20 @@ describe("EPUB CFI Resolve", () => {
 
       // The node should still be correct
       expect(result.node).toBe(doc.getElementById("para01"))
+    })
+
+    it("should read the extensions of the point a range ends at", () => {
+      expect(
+        resolveExtensions(parse("epubcfi(/6/4!/4/2/1,:3,:9[;vnd.x=y])")),
+      ).toEqual({ "vnd.x": "y" })
+      expect(
+        resolveExtensions(
+          parse("epubcfi(/6/4!/4/2/1[;vnd.a=b],:3,:9[;vnd.x=y])"),
+        ),
+      ).toEqual({ "vnd.a": "b", "vnd.x": "y" })
+      expect(
+        resolveExtensions(parse("epubcfi(/6/4!/4,/2/1:3,/4/1:9[;vnd.x=y])")),
+      ).toEqual({ "vnd.x": "y" })
     })
   })
 

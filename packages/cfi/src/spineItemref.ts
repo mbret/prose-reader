@@ -69,10 +69,12 @@ const readSpineIdFromPart = (part: CfiPart): string | undefined => {
 }
 
 export const getEpubCfiSpineItemref = (
-  cfi: string,
+  cfi: string | ParsedCfi,
 ): EpubCfiSpineItemref | undefined => {
   try {
-    const spineItemPart = getSpineItemrefPart(parse(cfi))
+    const spineItemPart = getSpineItemrefPart(
+      typeof cfi === "string" ? parse(cfi) : cfi,
+    )
 
     if (!spineItemPart) return undefined
 
