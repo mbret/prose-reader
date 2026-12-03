@@ -265,8 +265,6 @@ function generateRelativePath(
     position?.spatial,
   )
 
-  if (fromNode === toNode) return nodeOffset
-
   const path: string[] = []
   let currentNode: Node | null = toNode
 
@@ -367,12 +365,31 @@ function generateRange(
   startPosition?: CfiPosition,
   endPosition?: CfiPosition,
 ): string {
-  // Find common ancestor
-  const ancestor = findCommonAncestor(startNode, endNode)
+  const commonAncestor = findCommonAncestor(startNode, endNode)
 
-  if (!ancestor) {
+  if (!commonAncestor) {
     throw new Error("No common ancestor found")
   }
+
+  // Only the start of a range can be empty (EPUB CFI 3.4). An end at the
+  // common ancestor itself, without an offset, would be, so the parent path
+  // then ends one step higher and the end keeps the step to its node.
+  const isEndAtCommonAncestor =
+    endNode === commonAncestor &&
+    generateOffset(
+      endNode,
+      0,
+      endOffset,
+      endPosition?.temporal,
+      endPosition?.spatial,
+    ) === ""
+  const parentOfCommonAncestor = commonAncestor.parentNode
+  const ancestor =
+    isEndAtCommonAncestor &&
+    parentOfCommonAncestor &&
+    isElement(parentOfCommonAncestor)
+      ? parentOfCommonAncestor
+      : commonAncestor
 
   // The parent path of a range ends at a step (EPUB CFI 3.4), so it holds
   // the steps to the ancestor and no offset or assertion of its own.
