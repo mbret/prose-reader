@@ -66,7 +66,8 @@ function comparePoints(a: CfiPath, b: CfiPath): number {
  * Compare two CFIs according to the EPUB CFI specification sorting rules (section 3.2)
  *
  * A range is compared by the point it starts at, then by the point it ends at
- * (section 3.4). A point is its own start and end.
+ * (section 3.4). A point is its own start and end. Given the text of a CFI, it
+ * throws what `parse` throws.
  * @param a The first CFI
  * @param b The second CFI
  * @returns -1 if a < b, 0 if a = b, 1 if a > b

@@ -266,6 +266,8 @@ Compares two CFIs according to the EPUB CFI specification sorting rules. Returns
 
 A range is compared by the point it starts at, then by the point it ends at (EPUB CFI 3.4). A point is its own start and end. A range whose start and end are offsets of its parent path is equal to the same range written with paths, such as `epubcfi(/6/4!/4/2/1,:100,:150)` and `epubcfi(/6/4!/4/2,/1:100,/1:150)`.
 
+Given the text of a CFI, it throws what [`parse`](#parse-1) throws.
+
 ### Collapse
 
 ```typescript
