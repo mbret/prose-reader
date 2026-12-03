@@ -61,12 +61,15 @@ export interface CfiPosition {
   offset?: number
 
   /**
-   * Temporal position in seconds (for audio/video content)
+   * Temporal position in seconds (for audio/video content). A path ends at
+   * one offset (EPUB CFI 2.2), so a position in a text node, or with an
+   * `offset`, has no temporal offset.
    */
   temporal?: number
 
   /**
-   * Spatial position as [x,y] coordinates (for image or video)
+   * Spatial position as [x,y] coordinates (for image or video), with the same
+   * limit as `temporal`.
    * Values should be in the range 0-100, where (0,0) is top-left and (100,100) is bottom-right
    */
   spatial?: [number, number]
@@ -122,24 +125,24 @@ function formatSpatialOffset(spatial: [number, number]): string {
 }
 
 /**
- * Helper function to add temporal and spatial offsets to a CFI string
+ * The offset that ends the path to a node (EPUB CFI 2.2): a character offset,
+ * or else a temporal offset, a spatial offset or both. A character offset in
+ * a chunk of character data counts from the start of the chunk, which `base`
+ * gives, and a node of character data always gets one, so that it points at
+ * that node and not at the start of its chunk.
  */
-function addOffsets(
-  cfi: string,
-  temporal?: number,
-  spatial?: [number, number],
+function generateOffset(
+  node: Node | null,
+  base: number,
+  offset: number | undefined,
+  temporal: number | undefined,
+  spatial: [number, number] | undefined,
 ): string {
-  let result = cfi
+  const character = node && !isElement(node) ? base + (offset ?? 0) : offset
 
-  if (temporal !== undefined) {
-    result += `~${temporal}`
-  }
+  if (character !== undefined) return `:${character}`
 
-  if (spatial !== undefined) {
-    result += formatSpatialOffset(spatial)
-  }
-
-  return result
+  return `${temporal === undefined ? "" : `~${temporal}`}${spatial === undefined ? "" : formatSpatialOffset(spatial)}`
 }
 
 /**
@@ -158,14 +161,64 @@ function addTextAssertionAndSideBias(
 
   if (sideBias) {
     const sideBiasChar = sideBias === "before" ? "b" : "a"
-    if (!textAssertion) {
-      result += `[;s=${sideBiasChar}]`
-    } else {
+    // A step or an offset has one assertion, so the side bias goes in the
+    // assertion it already has, such as the ID assertion of an element.
+    if (result.endsWith("]")) {
       result = `${result.substring(0, result.length - 1)};s=${sideBiasChar}]`
+    } else {
+      result += `[;s=${sideBiasChar}]`
     }
   }
 
   return result
+}
+
+/**
+ * The steps from the document element to a node. Character data is addressed
+ * through the chunk of its parent it belongs to, and `base` is where the node
+ * starts in that chunk (EPUB CFI 3.1.1). Any other node that is not an
+ * element (a comment) is ignored by the specification, so it gets the step of
+ * the chunk it sits in.
+ */
+function generateSteps(node: Node | null): { steps: string; base: number } {
+  let steps = ""
+  let base = 0
+  let currentNode: Node | null = node
+
+  if (node && !isElement(node)) {
+    const parentNode = node.parentNode
+
+    if (!parentNode) {
+      throw new Error("Text node doesn't have a parent")
+    }
+
+    const characterDataStep = getCharacterDataStep(node)
+
+    steps = `/${characterDataStep.step}`
+    base = characterDataStep.base
+    currentNode = parentNode
+  }
+
+  // Build the CFI path from the current node up to the html element
+  while (currentNode?.parentNode) {
+    const step = getElementStep(currentNode)
+
+    // If the node has an ID, add it to the CFI
+    if (isElement(currentNode) && currentNode.id) {
+      steps = `/${step}[${cfiEscape(currentNode.id)}]${steps}`
+    } else {
+      steps = `/${step}${steps}`
+    }
+
+    // If we've reached the html element, stop traversing up
+    if (currentNode.parentNode.nodeName.toLowerCase() === "html") {
+      break
+    }
+
+    currentNode = currentNode.parentNode
+  }
+
+  return { steps, base }
 }
 
 /**
@@ -177,73 +230,19 @@ function generatePoint(
   options: GenerateOptions = {},
   position?: CfiPosition,
 ): string {
-  let cfi = ""
-  let currentNode: Node | null = node
-  let textNode: Node | null = null
-  let cfiOffset = offset
+  const { steps, base } = generateSteps(node)
+  const textAssertion =
+    node && isCharacterData(node) && options.includeTextAssertions
+      ? extractTextAssertion(node, offset, options)
+      : null
 
-  // Character data is addressed through the chunk of its parent it belongs
-  // to, and the offset counts from the start of that chunk (EPUB CFI 3.1.1).
-  // Any other non-element node (a comment) is ignored by the spec, so it gets
-  // the position of the chunk it sits in.
-  if (node && !isElement(node)) {
-    const parentNode = node.parentNode
-
-    if (!parentNode) {
-      throw new Error("Text node doesn't have a parent")
-    }
-
-    const { step, base } = getCharacterDataStep(node)
-
-    cfi = `/${step}`
-    textNode = isCharacterData(node) ? node : null
-    cfiOffset = offset === undefined ? undefined : base + offset
-    currentNode = parentNode
-  }
-
-  // Set up text assertion if needed
-  let textAssertion: string | null = null
-  if (textNode && options.includeTextAssertions) {
-    textAssertion = extractTextAssertion(textNode, offset, options)
-  }
-
-  // Build the CFI path from the current node up to the html element
-  while (currentNode?.parentNode) {
-    const step = getElementStep(currentNode)
-
-    // If the node has an ID, add it to the CFI
-    if (isElement(currentNode) && currentNode.id) {
-      cfi = `/${step}[${cfiEscape(currentNode.id)}]${cfi}`
-    } else {
-      cfi = `/${step}${cfi}`
-    }
-
-    // If we've reached the html element, stop traversing up
-    if (currentNode.parentNode.nodeName.toLowerCase() === "html") {
-      break
-    }
-
-    currentNode = currentNode.parentNode
-  }
-
-  // Add the character offset if provided
-  if (cfiOffset !== undefined) {
-    cfi += `:${cfiOffset}`
-  }
-
-  // Add temporal and spatial offsets using helper
-  cfi = addOffsets(
-    cfi,
-    position?.temporal,
-    position?.spatial || options.spatialOffset,
+  const cfi = addTextAssertionAndSideBias(
+    `${steps}${generateOffset(node, base, offset, position?.temporal, position?.spatial || options.spatialOffset)}`,
+    textAssertion,
+    options.includeSideBias,
   )
 
-  // Add text assertion and side bias using helper
-  cfi = addTextAssertionAndSideBias(cfi, textAssertion, options.includeSideBias)
-
-  cfi = addExtensions(cfi, options.extensions)
-
-  return cfi
+  return addExtensions(cfi, options.extensions)
 }
 
 /**
@@ -258,12 +257,15 @@ function generateRelativePath(
 ): string {
   // A character offset counts from the start of the chunk the node belongs to
   const base = isElement(toNode) ? 0 : getCharacterDataStep(toNode).base
+  const nodeOffset = generateOffset(
+    toNode,
+    base,
+    offset,
+    position?.temporal,
+    position?.spatial,
+  )
 
-  if (fromNode === toNode) {
-    let result = offset !== undefined ? `:${base + offset}` : ""
-    result = addOffsets(result, position?.temporal, position?.spatial)
-    return result
-  }
+  if (fromNode === toNode) return nodeOffset
 
   const path: string[] = []
   let currentNode: Node | null = toNode
@@ -287,15 +289,7 @@ function generateRelativePath(
     currentNode = parentNode
   }
 
-  let relativePath = path.join("")
-
-  // Add offset if specified
-  if (offset !== undefined) {
-    relativePath += `:${base + offset}`
-  }
-
-  // Add temporal and spatial offsets using helper
-  relativePath = addOffsets(relativePath, position?.temporal, position?.spatial)
+  let relativePath = `${path.join("")}${nodeOffset}`
 
   // Add text assertion and side bias using helper
   if (options.includeTextAssertions && isCharacterData(toNode)) {
@@ -366,9 +360,9 @@ function addExtensions(
  */
 function generateRange(
   startNode: Node,
-  startOffset: number,
+  startOffset: number | undefined,
   endNode: Node,
-  endOffset: number,
+  endOffset: number | undefined,
   options: GenerateOptions = {},
   startPosition?: CfiPosition,
   endPosition?: CfiPosition,
@@ -380,8 +374,9 @@ function generateRange(
     throw new Error("No common ancestor found")
   }
 
-  // Generate CFI from ancestor to document
-  const ancestorCfi = generatePoint(ancestor, undefined, options)
+  // The parent path of a range ends at a step (EPUB CFI 3.4), so it holds
+  // the steps to the ancestor and no offset or assertion of its own.
+  const ancestorCfi = generateSteps(ancestor).steps
 
   // Generate path from ancestor to start node
   const startPath = generateRelativePath(
@@ -537,9 +532,9 @@ export function generate(
     // Add the range path
     cfi += generateRange(
       start.node,
-      start.offset ?? 0,
+      start.offset,
       end.node,
-      end.offset ?? 0,
+      end.offset,
       options,
       start,
       end,

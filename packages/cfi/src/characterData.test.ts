@@ -55,7 +55,7 @@ describe("character data steps", () => {
       expect(generate({ node: characterDataAt(paragraph, 1), offset: 2 })).toBe(
         "epubcfi(/4/2/3:2)",
       )
-      expect(generate(characterDataAt(paragraph, 1))).toBe("epubcfi(/4/2/3)")
+      expect(generate(characterDataAt(paragraph, 1))).toBe("epubcfi(/4/2/3:0)")
     })
 
     it("counts every element before the chunk", () => {
