@@ -74,7 +74,7 @@ const cfi = generate(node)
 const cfiWithOptions = generate(node, {
   includeTextAssertions: true,
   textAssertionLength: 20,
-  includeSideBias: 'before',
+  sideBias: 'before',
   extensions: {
     'vnd.example.param': ['value']
   }
@@ -82,7 +82,7 @@ const cfiWithOptions = generate(node, {
 
 // Generate from a position in a text node, with its text assertion
 const assertedCfi = generate({ node: textNode, offset: 5 }, { includeTextAssertions: true })
-// 'epubcfi(/4/2[para01]/1:5[Hello, worl])' in "Hello world"
+// 'epubcfi(/4/2[para01]/1:5[Hello, worl])', for a text node that holds "Hello world"
 
 // Generate from a position in a text node
 const positionCfi = generate({ node: textNode, offset: 5 })
@@ -176,7 +176,7 @@ interface CfiPath {
 
 type CfiSideBias = "a" | "b" // after or before, `;s=`
 
-type CfiExtensions = Record<string, string[]> // the values of each parameter, by its name
+type CfiExtensions = Record<string, [string, ...string[]]> // the values of each parameter, by its name
 
 interface CfiStep {
   index: number // `/`
@@ -252,14 +252,16 @@ function generate(
 
 Generates a CFI from a DOM node or position. Options include:
 
-* `includeTextAssertions`: Whether to write the text assertion of a position in a text node: the text of the node before the point, and the text after it (EPUB CFI 3.1.8)
+* `includeTextAssertions`: Whether to write the text assertion of a position in a text node: the text of the node before the point, and the text after it, with each run of white space as one space (EPUB CFI 3.1.8)
 * `textAssertionLength`: The most characters a text assertion holds, half of them before the point and the rest after it. 10 by default
-* `includeSideBias`: The side bias of a point, `before` or `after`. A range has none (EPUB CFI 3.4)
-* `extensions`: Extension parameters, as `CfiExtensions`. A point has them where it ends, and a range at its start and at its end
+* `sideBias`: The side bias of a point at a node, `before` or `after` the position (EPUB CFI 3.1.9). None by default, and never in a range (EPUB CFI 3.4)
+* `extensions`: Extension parameters, as `CfiExtensions`. No name is `s`, the side bias, and no value is empty. A point has them on its offset, or else on its last step. A range has them at its start and at its end, unless one of them is empty
 
 A path ends at one offset (EPUB CFI 2.2). A position in a text node, or with an `offset`, gets a character offset, and no temporal or spatial offset. In a text node, the character offset counts from the start of the chunk of character data the node is in, so a position without an `offset` gets the place the node starts at.
 
-`generate` builds the parsed CFI and writes it with [`serialize`](#serialize-1).
+`generate` writes the CFI with [`serialize`](#serialize-1), so it escapes the same characters. A range from one position to another is the steps the two points share, as its parent path, then the rest of each point (EPUB CFI 3.4). The end of a range is not empty, unless the range ends at the body element itself, without an offset.
+
+`generate` throws for a point that would have no step, such as the root element without a spine index, and for a range whose start and end share no element below the root element.
 
 ### Compare
 
@@ -296,4 +298,4 @@ It reads no document. Given the text of a CFI, it throws what [`parse`](#parse-1
 function serialize(parsed: ParsedCfi): string
 ```
 
-Converts a parsed CFI back to a string representation. In an ID, a text assertion and a parameter, it escapes each of `[ ] ^ , ( ) ; =` with `^` (EPUB CFI 2.2).
+Converts a parsed CFI back to a string representation. In an ID, a text assertion and a parameter, it escapes each of `[ ] ^ , ( ) ; =` with `^` (EPUB CFI 2.2). It throws for an extension parameter that [`parse`](#parse-1) would not read back: an empty name or value, or the name `s` of the side bias.

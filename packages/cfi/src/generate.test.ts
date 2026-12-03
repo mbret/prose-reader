@@ -79,10 +79,7 @@ describe("CFI Generation", () => {
         },
       )
 
-      // The output should include a text assertion
-      expect(cfi).toContain("[")
-      expect(cfi).toContain("]")
-      expect(collapse(parse(cfi)).offset?.text).toBeDefined()
+      expect(collapse(parse(cfi)).offset?.text).toEqual(["This ", "is so"])
     })
 
     it("should generate a robust CFI with longer text context", () => {
@@ -135,7 +132,7 @@ describe("CFI Generation", () => {
       const cfi1 = generate(
         { node: textNode, offset: 15 },
         {
-          includeSideBias: "before",
+          sideBias: "before",
         },
       )
 
@@ -147,7 +144,7 @@ describe("CFI Generation", () => {
         { node: textNode, offset: 15 },
         {
           includeTextAssertions: true,
-          includeSideBias: "after",
+          sideBias: "after",
         },
       )
 
@@ -156,6 +153,15 @@ describe("CFI Generation", () => {
 
       // The side param should be attached to the text assertion
       expect(collapse(parse(cfi2)).offset?.side).toBe("a")
+    })
+
+    it("should write no side bias at a spine item without a node", () => {
+      expect(
+        generate(
+          { spineIndex: 1, spineId: "chap01ref" },
+          { sideBias: "after" },
+        ),
+      ).toBe("epubcfi(/6/4[chap01ref]!)")
     })
 
     it("should write the side bias of an element with an ID in its ID assertion", () => {
@@ -171,7 +177,7 @@ describe("CFI Generation", () => {
 
       if (!paraNode) throw new Error("No paragraph")
 
-      const cfi = generate(paraNode, { includeSideBias: "before" })
+      const cfi = generate(paraNode, { sideBias: "before" })
 
       expect(cfi).toBe("epubcfi(/2[body01]/2[para01;s=b])")
       expect(collapse(parse(cfi)).steps.at(-1)?.at(-1)?.side).toBe("b")
@@ -376,6 +382,69 @@ describe("CFI Generation", () => {
       ).toBe("epubcfi(/4/2[para01]/1,:2[He,llo w],:5[Hello, worl])")
     })
 
+    it("should write each run of white space as one space in a text assertion", () => {
+      const doc = parseBody(`<p id="para01">Hello\n        world and more</p>`)
+      const textNode = doc.getElementById("para01")?.firstChild
+
+      const cfi = generate(
+        { node: textNode, offset: 5 },
+        { includeTextAssertions: true },
+      )
+
+      expect(collapse(parse(cfi)).offset?.text).toEqual(["Hello", " worl"])
+    })
+
+    it("should cut no character in two in a text assertion", () => {
+      const doc = parseBody(`<p id="para01">a😀😀b</p>`)
+      const textNode = doc.getElementById("para01")?.firstChild
+
+      const cfi = generate(
+        { node: textNode, offset: 5 },
+        { includeTextAssertions: true, textAssertionLength: 3 },
+      )
+
+      expect(collapse(parse(cfi)).offset?.text).toEqual(["😀", "b"])
+    })
+
+    it("should write the steps from the root element of a document that is not HTML", () => {
+      const doc = new DOMParser().parseFromString(
+        `<svg xmlns="http://www.w3.org/2000/svg"><g><rect/><circle/></g><text>hi</text></svg>`,
+        "image/svg+xml",
+      )
+      const circle = doc.querySelector("circle")
+
+      const cfi = generate({ node: circle, spineIndex: 1 })
+
+      expect(cfi).toBe("epubcfi(/6/4!/2/4)")
+      expect(resolve(cfi, doc).node).toBe(circle)
+    })
+
+    it("should throw for a point that would have no step", () => {
+      const doc = parseBody(`<p id="para01">Hello</p>`)
+
+      expect(() => generate(doc.documentElement)).toThrow("a spine index")
+      expect(() => generate({})).toThrow("a spine index")
+      expect(generate({ node: doc.documentElement, spineIndex: 1 })).toBe(
+        "epubcfi(/6/4!)",
+      )
+    })
+
+    it("should throw for a range whose parent path would have no step", () => {
+      const doc = new DOMParser().parseFromString(
+        `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Title</title></head><body><p>Text</p></body></html>`,
+        "application/xhtml+xml",
+      )
+      const titleText = doc.querySelector("title")?.firstChild
+      const paragraphText = doc.querySelector("p")?.firstChild
+
+      expect(() =>
+        generate({
+          start: { node: titleText, offset: 0, spineIndex: 1 },
+          end: { node: paragraphText, offset: 2 },
+        }),
+      ).toThrow("share an element below the root element")
+    })
+
     it("should write no side bias in a range", () => {
       const doc = parseBody(`<p id="para01">Hello world</p>`)
       const textNode = doc.getElementById("para01")?.firstChild
@@ -386,7 +455,7 @@ describe("CFI Generation", () => {
             start: { node: textNode, offset: 2 },
             end: { node: textNode, offset: 5 },
           },
-          { includeSideBias: "after", includeTextAssertions: true },
+          { sideBias: "after", includeTextAssertions: true },
         ),
       )
 

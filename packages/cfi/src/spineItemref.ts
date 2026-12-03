@@ -14,7 +14,7 @@ export type EpubCfiSpineItemref = {
 export type EpubCfiSpineItemrefUpdate = {
   spineIndex?: number
   spineId?: string
-  extensions?: Record<string, string[] | undefined>
+  extensions?: Record<string, CfiExtensions[string] | undefined>
 }
 
 export const spineIndexToEpubCfiItemrefStepIndex = (spineIndex: number) =>
@@ -22,6 +22,27 @@ export const spineIndexToEpubCfiItemrefStepIndex = (spineIndex: number) =>
 
 export const epubCfiItemrefStepIndexToSpineIndex = (stepIndex: number) =>
   stepIndex / 2 - 1
+
+/**
+ * The steps to the itemref of a spine item, in the spine of the package
+ * document, as the first steps of a path that an indirection then continues
+ * (EPUB CFI 3.1.1). None without a spine index.
+ */
+export const getStepsToSpineItemref = ({
+  spineIndex,
+  spineId,
+}: Pick<EpubCfiSpineItemrefUpdate, "spineIndex" | "spineId">): CfiStep[][] =>
+  spineIndex === undefined
+    ? []
+    : [
+        [
+          { index: EPUB_CFI_PACKAGE_SPINE_STEP_INDEX },
+          {
+            index: spineIndexToEpubCfiItemrefStepIndex(spineIndex),
+            ...(spineId && { id: spineId }),
+          },
+        ],
+      ]
 
 const findSpineItemrefStep = (
   packageDocumentSteps: CfiStep[] = [],
@@ -35,7 +56,7 @@ const findSpineItemrefStep = (
 
 const mergeExtensions = (
   currentExtensions: CfiExtensions | undefined,
-  extensionUpdates: Record<string, string[] | undefined>,
+  extensionUpdates: NonNullable<EpubCfiSpineItemrefUpdate["extensions"]>,
 ) => {
   const nextExtensions = { ...currentExtensions }
 

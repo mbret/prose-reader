@@ -8,6 +8,24 @@ import type {
 import { cfiEscape, isParsedCfiRange } from "./utils.ts"
 
 /**
+ * Serialize an extension parameter. It throws for one that `parse` would not
+ * read as the same parameter: an empty name or value, or the name `s` of the
+ * side bias.
+ */
+function serializeParameter([name, values]: [
+  string,
+  CfiExtensions[string],
+]): string {
+  if (name === "" || name === "s" || values.includes("")) {
+    throw new Error(
+      `Expected the extension parameter "${name}" to have a name other than "s", and values that are not empty`,
+    )
+  }
+
+  return `;${cfiEscape(name)}=${values.map(cfiEscape).join(",")}`
+}
+
+/**
  * Serialize an assertion: its values, then its side bias and its extension
  * parameters. Nothing when it has none of them.
  */
@@ -17,10 +35,7 @@ function serializeAssertion(
   extensions: CfiExtensions | undefined,
 ): string {
   const parameters = Object.entries(extensions ?? {})
-    .map(
-      ([name, parameterValues]) =>
-        `;${cfiEscape(name)}=${parameterValues.map(cfiEscape).join(",")}`,
-    )
+    .map(serializeParameter)
     .join("")
   const sideBias = side === undefined ? "" : `;s=${side}`
 

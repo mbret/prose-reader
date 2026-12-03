@@ -2,20 +2,18 @@
  * EPUB Canonical Fragment Identifier (CFI) utilities
  */
 
-import { EPUB_CFI_PACKAGE_SPINE_STEP_INDEX } from "./constants.ts"
+import { rangeBetweenPoints } from "./collapse.ts"
 import type {
   CfiExtensions,
   CfiOffset,
   CfiPath,
   CfiRange,
-  CfiSideBias,
   CfiStep,
   ParsedCfi,
 } from "./parse.ts"
 import { serialize } from "./serialize.ts"
-import { spineIndexToEpubCfiItemrefStepIndex } from "./spineItemref.ts"
+import { getStepsToSpineItemref } from "./spineItemref.ts"
 import {
-  findCommonAncestor,
   getCharacterDataStep,
   getElementStep,
   isCharacterData,
@@ -40,15 +38,18 @@ export interface GenerateOptions {
   textAssertionLength?: number
 
   /**
-   * The side bias of a point (EPUB CFI 3.1.9). A range has none (EPUB CFI
-   * 3.4).
+   * The side bias of a point at a node: before or after the position (EPUB
+   * CFI 3.1.9). None by default, and never in a range (EPUB CFI 3.4).
    */
-  includeSideBias?: "before" | "after"
+  sideBias?: "before" | "after"
 
   /**
-   * Extension parameters, such as `{ "vnd.example.param": ["value"] }`. The
-   * name of a vendor parameter starts with `vnd.` and the vendor name. A
-   * point has them where it ends, and a range at its start and at its end.
+   * Extension parameters, such as `{ "vnd.example.param": ["value"] }`: the
+   * values of each parameter, by its name. The name of a vendor parameter
+   * starts with `vnd.` and the vendor name. No name is `s`, the side bias,
+   * and no value is empty. A point has them where it ends: on its offset, or
+   * else on its last step. A range has them at its start and at its end,
+   * unless one of them is empty.
    */
   extensions?: CfiExtensions
 }
@@ -92,11 +93,26 @@ export interface CfiPosition {
   spineId?: string
 }
 
+/** What `generate` writes a CFI for: a node, a position or a range */
+type GenerateTarget =
+  | Node
+  | CfiPosition
+  | { start: CfiPosition; end: CfiPosition }
+
 type CfiPositionInNode = CfiPosition & { node: Node }
+
+const isPositionInNode = (
+  position: CfiPosition,
+): position is CfiPositionInNode => !!position.node
+
+/** A run of white space, which a text assertion holds as one space */
+const WHITE_SPACE = /[ \t\n\r]+/g
 
 /**
  * The text assertion of a point in character data (EPUB CFI 3.1.8): the text
- * of its node before the point, and the text after it.
+ * of its node before the point, and the text after it, with each run of white
+ * space collapsed to one space. It counts characters, not UTF-16 units, so
+ * that it never cuts one in two.
  */
 function getTextAssertion(
   node: CharacterData,
@@ -106,31 +122,39 @@ function getTextAssertion(
   if (node.data.trim() === "") return undefined
 
   const point = Math.min(Math.max(offset, 0), node.data.length)
+  const charactersBefore = Array.from(
+    node.data.slice(0, point).replace(WHITE_SPACE, " "),
+  )
+  const charactersAfter = Array.from(
+    node.data.slice(point).replace(WHITE_SPACE, " "),
+  )
   const lengthBefore = Math.floor(length / 2)
-  const before = node.data.slice(Math.max(0, point - lengthBefore), point)
-  const after = node.data.slice(point, point + length - lengthBefore)
+  const before = charactersBefore
+    .slice(Math.max(0, charactersBefore.length - lengthBefore))
+    .join("")
+  const after = charactersAfter.slice(0, length - lengthBefore).join("")
 
   if (after) return [before, after]
 
   return before ? [before] : undefined
 }
 
-/** A coordinate of a spatial offset, in percent (EPUB CFI 3.1.6) */
-const toPercent = (value: number) => Math.max(0, Math.min(100, value))
+const clampToPercent = (value: number) => Math.max(0, Math.min(100, value))
 
 /**
- * The offset that ends the path to a node (EPUB CFI 2.2): a character offset,
- * or else a temporal offset, a spatial offset or both. A character offset in
- * a chunk of character data counts from the start of the chunk, which `base`
- * gives, and a node of character data always gets one, so that it points at
+ * The offset that ends the path to the node of a position (EPUB CFI 2.2): a
+ * character offset, or else a temporal offset, a spatial offset or both. A
+ * character offset in a chunk of character data counts from the start of the
+ * chunk, and a node of character data always gets one, so that it points at
  * that node and not at the start of its chunk.
  */
-function getOffset(
+function positionToCfiOffset(
   { node, offset, temporal, spatial }: CfiPositionInNode,
-  base: number,
   options: GenerateOptions,
 ): CfiOffset | undefined {
-  const character = isElement(node) ? offset : base + (offset ?? 0)
+  const character = isElement(node)
+    ? offset
+    : getCharacterDataStep(node).base + (offset ?? 0)
 
   if (character !== undefined) {
     const text =
@@ -141,9 +165,10 @@ function getOffset(
     return { character, ...(text && { text }) }
   }
 
+  // In percent of the width and the height (EPUB CFI 3.1.6)
   const spatialInPercent: [number, number] | undefined = spatial && [
-    toPercent(spatial[0]),
-    toPercent(spatial[1]),
+    clampToPercent(spatial[0]),
+    clampToPercent(spatial[1]),
   ]
 
   if (temporal !== undefined) {
@@ -157,24 +182,25 @@ function getOffset(
 }
 
 /**
- * The steps from `ancestor` down to a node, without a step for `ancestor`
- * itself. Character data is addressed through the chunk of its parent it
- * belongs to, and `base` is where the node starts in that chunk (EPUB CFI
- * 3.1.1). Any other node that is not an element (a comment) is ignored by
+ * The steps from the root element of the document of a node down to the
+ * node. The root element has no step: a path starts at its children (EPUB
+ * CFI 3.1.1). Character data is addressed through the chunk of its parent it
+ * belongs to. Any other node that is not an element (a comment) is ignored by
  * the specification, so it gets the step of the chunk it sits in.
  */
-function getSteps(
-  node: Node,
-  ancestor: Node | null,
-): { steps: CfiStep[]; base: number } {
+function getStepsToNode(node: Node): CfiStep[] {
   if (!isElement(node) && !node.parentNode) {
     throw new Error("Text node doesn't have a parent")
   }
 
+  const rootElement = node.ownerDocument?.documentElement
   const steps: CfiStep[] = []
-  let currentNode = node
 
-  while (currentNode !== ancestor && currentNode.parentNode) {
+  for (
+    let currentNode: Node = node;
+    currentNode !== rootElement && currentNode.parentNode;
+    currentNode = currentNode.parentNode
+  ) {
     steps.unshift(
       isElement(currentNode)
         ? {
@@ -183,46 +209,41 @@ function getSteps(
           }
         : { index: getCharacterDataStep(currentNode).step },
     )
-    currentNode = currentNode.parentNode
   }
 
+  return steps
+}
+
+/**
+ * The path to a position: the steps to its spine item, if it has one, then
+ * the steps to its node and the offset in it
+ */
+function positionToCfiPath(
+  position: CfiPosition,
+  options: GenerateOptions,
+): CfiPath {
+  const stepsToSpineItemref = getStepsToSpineItemref(position)
+
+  if (!isPositionInNode(position)) {
+    return { steps: [...stepsToSpineItemref, []] }
+  }
+
+  const offset = positionToCfiOffset(position, options)
+
   return {
-    steps,
-    base: isElement(node) ? 0 : getCharacterDataStep(node).base,
+    steps: [...stepsToSpineItemref, getStepsToNode(position.node)],
+    ...(offset && { offset }),
   }
 }
 
 /**
- * The steps from the root element of the document of a node down to it. The
- * root element has no step: a path starts at its children (EPUB CFI 3.1.1).
- */
-const getStepsFromRoot = (node: Node) =>
-  getSteps(node, node.ownerDocument?.documentElement ?? null)
-
-/**
- * The steps to the itemref of a spine item, in the spine of the package
- * document (EPUB CFI 3.1.1)
- */
-const getSpineItemrefSteps = (
-  spineIndex: number,
-  spineId: string | undefined,
-): CfiStep[] => [
-  { index: EPUB_CFI_PACKAGE_SPINE_STEP_INDEX },
-  {
-    index: spineIndexToEpubCfiItemrefStepIndex(spineIndex),
-    ...(spineId && { id: spineId }),
-  },
-]
-
-/**
  * A path with a side bias and extension parameters where it ends: on its
- * offset, or else on its last step. A path with neither, such as the empty
- * start of a range, gets none.
+ * offset, or else on its last step. A path with no offset and no step, such
+ * as the empty start of a range, gets none.
  */
 function withEndAssertion(
   path: CfiPath,
-  side: CfiSideBias | undefined,
-  extensions: CfiExtensions | undefined,
+  { side, extensions }: Pick<CfiStep, "side" | "extensions">,
 ): CfiPath {
   const assertion = {
     ...(side && { side }),
@@ -233,112 +254,76 @@ function withEndAssertion(
     return { ...path, offset: { ...path.offset, ...assertion } }
   }
 
-  const lastStepsIndex = path.steps.findLastIndex((steps) => steps.length > 0)
-  const lastStep = path.steps[lastStepsIndex]?.at(-1)
-
-  if (!lastStep) return path
+  const lastStep = path.steps.flat().at(-1)
 
   return {
     ...path,
-    steps: path.steps.map((steps, index) =>
-      index === lastStepsIndex
-        ? [...steps.slice(0, -1), { ...lastStep, ...assertion }]
-        : steps,
+    steps: path.steps.map((stepsBetweenIndirections) =>
+      stepsBetweenIndirections.map((step) =>
+        step === lastStep ? { ...step, ...assertion } : step,
+      ),
     ),
   }
 }
 
 /**
- * A point: the steps to its spine item, if it has one, then the steps to its
- * node and the offset in it
+ * The point of a position. A point at a spine item, without a node, has no
+ * side bias: it points at a resource, not between two pieces of content.
  */
-function getPoint(position: CfiPosition, options: GenerateOptions): CfiPath {
-  const spineItemrefSteps =
-    position.spineIndex === undefined
-      ? []
-      : [getSpineItemrefSteps(position.spineIndex, position.spineId)]
-  const side =
-    options.includeSideBias &&
-    (options.includeSideBias === "before" ? "b" : "a")
-  const { node } = position
+function positionToCfiPoint(
+  position: CfiPosition,
+  options: GenerateOptions,
+): CfiPath {
+  const point = positionToCfiPath(position, options)
 
-  if (!node) {
-    return withEndAssertion(
-      { steps: [...spineItemrefSteps, []] },
-      side,
-      options.extensions,
+  if (point.steps[0]?.length === 0) {
+    throw new Error(
+      "Expected a position to have a spine index, or a node other than the root element",
     )
   }
 
-  const { steps, base } = getStepsFromRoot(node)
-  const offset = getOffset({ ...position, node }, base, options)
-
-  return withEndAssertion(
-    { steps: [...spineItemrefSteps, steps], ...(offset && { offset }) },
-    side,
-    options.extensions,
-  )
+  return withEndAssertion(point, {
+    side:
+      isPositionInNode(position) && options.sideBias
+        ? options.sideBias === "before"
+          ? "b"
+          : "a"
+        : undefined,
+    extensions: options.extensions,
+  })
 }
 
 /**
- * A path from `ancestor` down to the node of a position, for the start or
- * the end of a range
+ * The range between two positions, with no side bias (EPUB CFI 3.4). The end
+ * is in the spine item of the start.
  */
-function getPathFromAncestor(
-  ancestor: Node,
-  position: CfiPositionInNode,
-  options: GenerateOptions,
-): CfiPath {
-  const { steps, base } = getSteps(position.node, ancestor)
-  const offset = getOffset(position, base, options)
-
-  return withEndAssertion(
-    { steps: [steps], ...(offset && { offset }) },
-    undefined,
-    options.extensions,
-  )
-}
-
-/**
- * A range: the steps to the spine item of its start, if it has one, then the
- * steps to the closest common ancestor of its nodes, as its parent path
- */
-function getRange(
+function positionsToCfiRange(
   start: CfiPositionInNode,
   end: CfiPositionInNode,
   options: GenerateOptions,
 ): CfiRange {
-  const commonAncestor = findCommonAncestor(start.node, end.node)
-
-  if (!commonAncestor) {
-    throw new Error("No common ancestor found")
+  if (start.node.getRootNode() !== end.node.getRootNode()) {
+    throw new Error("Expected the start and the end of a range in one document")
   }
 
-  // Only the start of a range can be empty (EPUB CFI 3.4). An end at the
-  // common ancestor itself, without an offset, would be, so the parent path
-  // then ends one step higher and the end keeps the step to its node. The
-  // parent path cannot be empty either, so it never goes up to the root
-  // element: a range that ends at the body element itself keeps an empty end.
-  const isEndAtCommonAncestor =
-    end.node === commonAncestor && getOffset(end, 0, options) === undefined
-  const parentOfCommonAncestor = commonAncestor.parentNode
-  const ancestor =
-    isEndAtCommonAncestor &&
-    parentOfCommonAncestor &&
-    isElement(parentOfCommonAncestor) &&
-    parentOfCommonAncestor !==
-      parentOfCommonAncestor.ownerDocument.documentElement
-      ? parentOfCommonAncestor
-      : commonAncestor
-  const spineItemrefSteps =
-    start.spineIndex === undefined
-      ? []
-      : [getSpineItemrefSteps(start.spineIndex, start.spineId)]
+  const range = rangeBetweenPoints(
+    positionToCfiPath(start, options),
+    positionToCfiPath(
+      { ...end, spineIndex: start.spineIndex, spineId: start.spineId },
+      options,
+    ),
+  )
+
+  if (range.parent.at(-1)?.length === 0) {
+    throw new Error(
+      "Expected the start and the end of a range to share an element below the root element",
+    )
+  }
 
   return {
-    parent: [...spineItemrefSteps, getStepsFromRoot(ancestor).steps],
-    start: getPathFromAncestor(ancestor, start, options),
-    end: getPathFromAncestor(ancestor, end, options),
+    ...range,
+    start: withEndAssertion(range.start, { extensions: options.extensions }),
+    end: withEndAssertion(range.end, { extensions: options.extensions }),
   }
 }
 
@@ -346,26 +331,22 @@ function getRange(
  * The parsed CFI of a node, a position or a range. A range without both of
  * its nodes is the point of the spine item it starts in.
  */
-function getParsedCfi(
-  position: Node | CfiPosition | { start: CfiPosition; end: CfiPosition },
+function toParsedCfi(
+  target: GenerateTarget,
   options: GenerateOptions,
 ): ParsedCfi {
-  if (isNode(position)) return getPoint({ node: position }, options)
+  const position = isNode(target) ? { node: target } : target
 
-  if (!("start" in position)) return getPoint(position, options)
+  if (!("start" in position)) return positionToCfiPoint(position, options)
 
   const { start, end } = position
 
-  if (!start.node || !end.node) {
-    return getPoint(
-      { spineIndex: start.spineIndex, spineId: start.spineId },
-      options,
-    )
+  if (isPositionInNode(start) && isPositionInNode(end)) {
+    return positionsToCfiRange(start, end, options)
   }
 
-  return getRange(
-    { ...start, node: start.node },
-    { ...end, node: end.node },
+  return positionToCfiPoint(
+    { spineIndex: start.spineIndex, spineId: start.spineId },
     options,
   )
 }
@@ -419,8 +400,8 @@ function getParsedCfi(
  * });
  */
 export function generate(
-  position: Node | CfiPosition | { start: CfiPosition; end: CfiPosition },
+  target: GenerateTarget,
   options: GenerateOptions = {},
 ): string {
-  return serialize(getParsedCfi(position, options))
+  return serialize(toParsedCfi(target, options))
 }

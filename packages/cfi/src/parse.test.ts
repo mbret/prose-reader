@@ -547,18 +547,22 @@ describe("EPUB CFI Parser", () => {
       [
         "a parameter without its value",
         "epubcfi(/4[;vnd.a])",
-        "a name and a value",
+        "a name and values that are not empty",
       ],
       [
         "a parameter without its name",
         "epubcfi(/4[;=b])",
-        "a name and a value",
+        "a name and values that are not empty",
       ],
-      ["an empty parameter", "epubcfi(/4[x;vnd.a=b;])", "a name and a value"],
+      [
+        "an empty parameter",
+        "epubcfi(/4[x;vnd.a=b;])",
+        "a name and values that are not empty",
+      ],
       [
         "a parameter with an empty value",
         "epubcfi(/4/2:3[x;vnd.a=])",
-        "a name and a value",
+        "a name and values that are not empty",
       ],
       [
         "a comma after the end of a range",
@@ -573,7 +577,7 @@ describe("EPUB CFI Parser", () => {
       [
         "a parameter with an empty value after a comma",
         "epubcfi(/4/2:3[x;vnd.a=b,])",
-        "a name and a value",
+        "a name and values that are not empty",
       ],
       [
         "a side bias that is neither before nor after",

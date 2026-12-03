@@ -76,6 +76,8 @@ const restoreOriginalSpineReference = (
 
   return updateEpubCfiSpineItemref(cfi, {
     extensions: {
+      // Stored CFIs hold the id URL-encoded: restoreVirtualSpineReference
+      // decodes it.
       [VIRTUAL_SPINE_ID_EXTENSION]: [encodeURIComponent(spineItem.id)],
     },
     spineId: createXmlSafeId(spineItem.containerUri),

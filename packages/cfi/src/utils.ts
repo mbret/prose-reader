@@ -1,43 +1,7 @@
 import type { CfiRange, ParsedCfi } from "./parse.ts"
 
 /**
- * Get all ancestors of a node, including the node itself
- */
-export function getAncestors(node: Node): Node[] {
-  const ancestors: Node[] = [node]
-  let current: Node | null = node
-
-  while (current.parentNode) {
-    ancestors.push(current.parentNode)
-    current = current.parentNode
-  }
-
-  return ancestors
-}
-
-/**
- * Find the closest common ancestor of two nodes
- */
-export function findCommonAncestor(nodeA: Node, nodeB: Node): Node | null {
-  if (nodeA === nodeB) return nodeA
-
-  const ancestorsA = getAncestors(nodeA)
-  const ancestorsSet = new Set(ancestorsA)
-
-  // Start with nodeB and traverse up until we find a common ancestor
-  let current: Node | null = nodeB
-  while (current) {
-    if (ancestorsSet.has(current)) {
-      return current
-    }
-    current = current.parentNode
-  }
-
-  return null
-}
-
-/**
- * The characters a value of a CFI escapes with `^` (EPUB CFI 2.2,
+ * The characters that a CFI escapes with `^` in a value (EPUB CFI 2.2,
  * `special-chars`): [ ] ^ , ( ) ; =
  */
 export const CFI_SPECIAL_CHARS = /[[\]^,();=]/g

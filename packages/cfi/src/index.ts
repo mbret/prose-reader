@@ -14,5 +14,12 @@ export {
 } from "./parse.ts"
 export { resolve } from "./resolve.ts"
 export { serialize } from "./serialize.ts"
-export * from "./spineItemref.ts"
+export {
+  type EpubCfiSpineItemref,
+  type EpubCfiSpineItemrefUpdate,
+  epubCfiItemrefStepIndexToSpineIndex,
+  getEpubCfiSpineItemref,
+  spineIndexToEpubCfiItemrefStepIndex,
+  updateEpubCfiSpineItemref,
+} from "./spineItemref.ts"
 export { isIndirectionOnly, isParsedCfiRange } from "./utils.ts"
