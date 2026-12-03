@@ -173,6 +173,19 @@ describe("EPUB CFI Sorting", () => {
      * `generate` writes a range inside one text node with offsets of its
      * parent path.
      */
+    /**
+     * The start of a range continues the last path of its parent path. Read
+     * as a path after an indirection, `/3:0` would come before `/1:5`.
+     */
+    it("should compare a range written with paths by where it starts", () => {
+      expect(
+        compare("epubcfi(/6/4!/4/2,/3:0,/3:5)", "epubcfi(/6/4!/4/2/1:5)"),
+      ).toBe(1)
+      expect(
+        compare("epubcfi(/6/4!/4/2/1:5)", "epubcfi(/6/4!/4/2,/3:0,/3:5)"),
+      ).toBe(-1)
+    })
+
     it("should compare a range of offsets of its parent path by where it starts", () => {
       const range = "epubcfi(/6/4!/4/2/1,:100,:150)"
 
