@@ -1,6 +1,6 @@
 import { collapse } from "./collapse.ts"
 import { EPUB_CFI_PACKAGE_SPINE_STEP_INDEX } from "./constants.ts"
-import type { CfiStep, ParsedCfi } from "./parse.ts"
+import type { CfiExtensions, CfiStep, ParsedCfi } from "./parse.ts"
 import { parse } from "./parse.ts"
 import { serialize } from "./serialize.ts"
 import { isParsedCfiRange } from "./utils.ts"
@@ -8,13 +8,13 @@ import { isParsedCfiRange } from "./utils.ts"
 export type EpubCfiSpineItemref = {
   spineIndex: number
   spineId?: string
-  extensions?: Record<string, string>
+  extensions?: CfiExtensions
 }
 
 export type EpubCfiSpineItemrefUpdate = {
   spineIndex?: number
   spineId?: string
-  extensions?: Record<string, string | undefined>
+  extensions?: Record<string, string[] | undefined>
 }
 
 export const spineIndexToEpubCfiItemrefStepIndex = (spineIndex: number) =>
@@ -34,8 +34,8 @@ const findSpineItemrefStep = (
 }
 
 const mergeExtensions = (
-  currentExtensions: Record<string, string> | undefined,
-  extensionUpdates: Record<string, string | undefined>,
+  currentExtensions: CfiExtensions | undefined,
+  extensionUpdates: Record<string, string[] | undefined>,
 ) => {
   const nextExtensions = { ...currentExtensions }
 

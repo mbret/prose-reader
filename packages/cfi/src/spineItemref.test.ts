@@ -13,7 +13,7 @@ describe("spine itemref helpers", () => {
       ),
     ).toEqual({
       extensions: {
-        "vnd.example": "value",
+        "vnd.example": ["value"],
       },
       spineId: "chap01ref",
       spineIndex: 1,
@@ -26,7 +26,7 @@ describe("spine itemref helpers", () => {
         "epubcfi(/6/6[virtual-item]!/2[body]/2[para])",
         {
           extensions: {
-            "vnd.prose-reader.cbz.virtual-spine-id": "virtual-item",
+            "vnd.prose-reader.cbz.virtual-spine-id": ["virtual-item"],
           },
           spineId: "images/page 002-003.jpg",
           spineIndex: 1,
@@ -63,7 +63,7 @@ describe("spine itemref helpers", () => {
       "epubcfi(/6/6[virtual-item]!/2[body]/2[para])",
       {
         extensions: {
-          "vnd.prose-reader.cbz.virtual-spine-id": "virtual-item",
+          "vnd.prose-reader.cbz.virtual-spine-id": ["virtual-item"],
         },
         spineId: "images/page 002-003.jpg",
         spineIndex: 1,
@@ -75,7 +75,7 @@ describe("spine itemref helpers", () => {
 
     expect(getEpubCfiSpineItemref(cfi)).toEqual({
       extensions: {
-        "vnd.prose-reader.cbz.virtual-spine-id": "virtual-item",
+        "vnd.prose-reader.cbz.virtual-spine-id": ["virtual-item"],
       },
       spineId: "images/page 002-003.jpg",
       spineIndex: 1,

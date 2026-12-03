@@ -111,13 +111,7 @@ describe("CFI Generation", () => {
         },
       )
 
-      // Should include text context (checking for actual pattern)
-      expect(cfi).toContain("[")
-      // The text will be centered around position 10, which is "a" in "is a longer"
-      expect(cfi).toContain("is a longer")
-
-      // Should be parseable
-      expect(() => parse(cfi)).not.toThrow()
+      expect(collapse(parse(cfi)).offset?.text).toEqual(["s is a ", "longer p"])
     })
 
     it("should include side bias in the CFI", () => {
@@ -316,33 +310,6 @@ describe("CFI Generation", () => {
       // Verify temporal offset was properly captured in the range
       expect(collapse(parsed).offset?.temporal).toBe(15.5)
     })
-
-    it("should write no spatial offset on the parent path of a range", () => {
-      const doc = new DOMParser().parseFromString(
-        `<html xmlns="http://www.w3.org/1999/xhtml">
-          <body id="body01">
-            <p id="para01">First paragraph.</p>
-            <p id="para02">Second paragraph.</p>
-          </body>
-        </html>`,
-        "application/xhtml+xml",
-      )
-      const textNode1 = doc.getElementById("para01")?.firstChild
-      const textNode2 = doc.getElementById("para02")?.firstChild
-
-      if (!textNode1 || !textNode2) throw new Error("No text nodes")
-
-      const rangeCfi = generate(
-        {
-          start: { node: textNode1, offset: 0 },
-          end: { node: textNode2, offset: 8 },
-        },
-        { spatialOffset: [10, 20] },
-      )
-
-      expect(rangeCfi).toBe("epubcfi(/2[body01],/2[para01]/1:0,/4[para02]/1:8)")
-      expect(() => parse(rangeCfi)).not.toThrow()
-    })
   })
 
   /**
@@ -377,8 +344,21 @@ describe("CFI Generation", () => {
 
       const cfi = generate(textNode, { includeTextAssertions: true })
 
-      expect(cfi).toBe("epubcfi(/4/2[para01]/1:0[Hello worl])")
-      expect(collapse(parse(cfi)).offset?.text).toEqual(["Hello worl"])
+      expect(cfi).toBe("epubcfi(/4/2[para01]/1:0[,Hello])")
+      expect(collapse(parse(cfi)).offset?.text).toEqual(["", "Hello"])
+    })
+
+    it("should write the text before the point and the text after it in a text assertion", () => {
+      const doc = parseBody(`<p id="para01">Hello world</p>`)
+      const textNode = doc.getElementById("para01")?.firstChild
+
+      const cfi = generate(
+        { node: textNode, offset: 5 },
+        { includeTextAssertions: true },
+      )
+
+      expect(cfi).toBe("epubcfi(/4/2[para01]/1:5[Hello, worl])")
+      expect(collapse(parse(cfi)).offset?.text).toEqual(["Hello", " worl"])
     })
 
     it("should write the text assertions of a range in one text node after its offsets", () => {
@@ -393,7 +373,25 @@ describe("CFI Generation", () => {
           },
           { includeTextAssertions: true },
         ),
-      ).toBe("epubcfi(/4/2[para01]/1,:2[Hello w],:5[Hello worl])")
+      ).toBe("epubcfi(/4/2[para01]/1,:2[He,llo w],:5[Hello, worl])")
+    })
+
+    it("should write no side bias in a range", () => {
+      const doc = parseBody(`<p id="para01">Hello world</p>`)
+      const textNode = doc.getElementById("para01")?.firstChild
+
+      const parsed = parse(
+        generate(
+          {
+            start: { node: textNode, offset: 2 },
+            end: { node: textNode, offset: 5 },
+          },
+          { includeSideBias: "after", includeTextAssertions: true },
+        ),
+      )
+
+      expect(collapse(parsed).offset?.side).toBeUndefined()
+      expect(collapse(parsed, { to: "end" }).offset?.side).toBeUndefined()
     })
 
     it("should write no empty end of a range that starts and ends at one element", () => {
@@ -527,20 +525,13 @@ describe("CFI Generation", () => {
         },
       )
 
-      // Should include text context from both paragraphs
-      expect(rangeCfi).toContain("[")
-      // "irst" is at position 6 in "First paragraph..."
-      expect(rangeCfi).toContain("irst")
-      // "d" is at position 10 in "Second paragraph..."
-      expect(rangeCfi).toContain("d paragrap")
-
-      // Should be properly formatted
       const parsed = parse(rangeCfi)
-      expect("parent" in parsed).toBe(true)
 
-      // Should include text assertions
-      expect(collapse(parsed).offset?.text).toBeDefined()
-      expect(collapse(parsed, { to: "end" }).offset?.text).toBeDefined()
+      expect(collapse(parsed).offset?.text).toEqual(["irst ", "parag"])
+      expect(collapse(parsed, { to: "end" }).offset?.text).toEqual([
+        "d par",
+        "agrap",
+      ])
     })
 
     it("should generate a robust range CFI with text assertions using unified generate function", () => {
@@ -577,15 +568,14 @@ describe("CFI Generation", () => {
         },
       )
 
-      // Should include text assertions
-      expect(robustRangeCfi).toContain("[")
-
-      // Should be parseable
+      // 7 characters before each point at most, and 8 after it
       const parsed = parse(robustRangeCfi)
-      expect("parent" in parsed).toBe(true)
 
-      // Text length should be around 15 characters (the default for generateRobust)
-      expect(collapse(parsed).offset?.text?.[0]?.length).toBeGreaterThan(10)
+      expect(collapse(parsed).offset?.text).toEqual(["First", " paragra"])
+      expect(collapse(parsed, { to: "end" }).offset?.text).toEqual([
+        "d parag",
+        "raph wit",
+      ])
     })
   })
 
@@ -608,8 +598,8 @@ describe("CFI Generation", () => {
       // Generate CFI with extension parameters
       const cfi = generate(paraNode, {
         extensions: {
-          "vnd.custom.version": "1.0",
-          "vnd.custom.timestamp": "2023-05-01",
+          "vnd.custom.version": ["1.0"],
+          "vnd.custom.timestamp": ["2023-05-01"],
         },
       })
 
@@ -619,8 +609,8 @@ describe("CFI Generation", () => {
       )
 
       expect(collapse(parse(cfi)).steps.at(-1)?.at(-1)?.extensions).toEqual({
-        "vnd.custom.version": "1.0",
-        "vnd.custom.timestamp": "2023-05-01",
+        "vnd.custom.version": ["1.0"],
+        "vnd.custom.timestamp": ["2023-05-01"],
       })
     })
 
@@ -647,20 +637,20 @@ describe("CFI Generation", () => {
         {
           includeTextAssertions: true,
           extensions: {
-            "vnd.custom.appVersion": "2.1.3",
+            "vnd.custom.appVersion": ["2.1.3"],
           },
         },
       )
 
       // Should include both text assertion and extension
       expect(cfi).toBe(
-        "epubcfi(/2[body01]/2[para01]/1:5[This is so;vnd.custom.appVersion=2.1.3])",
+        "epubcfi(/2[body01]/2[para01]/1:5[This ,is so;vnd.custom.appVersion=2.1.3])",
       )
 
       expect(collapse(parse(cfi)).offset).toEqual({
         character: 5,
-        text: ["This is so"],
-        extensions: { "vnd.custom.appVersion": "2.1.3" },
+        text: ["This ", "is so"],
+        extensions: { "vnd.custom.appVersion": ["2.1.3"] },
       })
     })
 
@@ -694,21 +684,39 @@ describe("CFI Generation", () => {
         },
         {
           extensions: {
-            "vnd.test.reason": "bookmark",
-            "vnd.test.created": "2023-06-15T12:30:45Z",
+            "vnd.test.reason": ["bookmark"],
+            "vnd.test.created": ["2023-06-15T12:30:45Z"],
           },
         },
       )
 
-      expect(rangeCfi).toContain("vnd.test.reason=bookmark")
-      expect(rangeCfi).toContain("vnd.test.created=2023-06-15T12%3A30%3A45Z")
       expect(rangeCfi).toBe(
-        "epubcfi(/2[body01;vnd.test.reason=bookmark;vnd.test.created=2023-06-15T12%3A30%3A45Z],/2[para01]/1:0[;vnd.test.reason=bookmark;vnd.test.created=2023-06-15T12%3A30%3A45Z],/4[para02]/1:8[;vnd.test.reason=bookmark;vnd.test.created=2023-06-15T12%3A30%3A45Z])",
+        "epubcfi(/2[body01],/2[para01]/1:0[;vnd.test.reason=bookmark;vnd.test.created=2023-06-15T12:30:45Z],/4[para02]/1:8[;vnd.test.reason=bookmark;vnd.test.created=2023-06-15T12:30:45Z])",
       )
+      expect(
+        collapse(parse(rangeCfi), { to: "end" }).offset?.extensions,
+      ).toEqual({
+        "vnd.test.reason": ["bookmark"],
+        "vnd.test.created": ["2023-06-15T12:30:45Z"],
+      })
+    })
 
-      // Should be parseable
-      const parsed = parse(rangeCfi)
-      expect("parent" in parsed).toBe(true)
+    it("should escape the special characters of a parameter, and write its values as a list", () => {
+      const doc = new DOMParser().parseFromString(
+        `<html xmlns="http://www.w3.org/1999/xhtml"><body><p id="para01">Text</p></body></html>`,
+        "application/xhtml+xml",
+      )
+      const paragraph = doc.getElementById("para01")
+      if (!paragraph) throw new Error("No paragraph")
+
+      const cfi = generate(paragraph, {
+        extensions: { "vnd.test.query": ["a=b,c", "100%", "d"] },
+      })
+
+      expect(cfi).toBe("epubcfi(/2/2[para01;vnd.test.query=a^=b^,c,100%,d])")
+      expect(collapse(parse(cfi)).steps.at(-1)?.at(-1)?.extensions).toEqual({
+        "vnd.test.query": ["a=b,c", "100%", "d"],
+      })
     })
   })
 
@@ -810,7 +818,7 @@ describe("CFI Generation", () => {
         },
         {
           extensions: {
-            "vnd.example.param": "value",
+            "vnd.example.param": ["value"],
           },
         },
       )
@@ -845,7 +853,7 @@ describe("CFI Generation", () => {
         },
         {
           extensions: {
-            "vnd.example": "test",
+            "vnd.example": ["test"],
           },
         },
       )
@@ -860,7 +868,7 @@ describe("CFI Generation", () => {
         },
         {
           extensions: {
-            "vnd.example": "test",
+            "vnd.example": ["test"],
           },
         },
       )

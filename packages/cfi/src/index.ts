@@ -3,6 +3,7 @@ export { compare } from "./compare.ts"
 export * from "./constants.ts"
 export { generate } from "./generate.ts"
 export {
+  type CfiExtensions,
   type CfiOffset,
   type CfiPath,
   type CfiRange,

@@ -76,7 +76,7 @@ const restoreOriginalSpineReference = (
 
   return updateEpubCfiSpineItemref(cfi, {
     extensions: {
-      [VIRTUAL_SPINE_ID_EXTENSION]: encodeURIComponent(spineItem.id),
+      [VIRTUAL_SPINE_ID_EXTENSION]: [encodeURIComponent(spineItem.id)],
     },
     spineId: createXmlSafeId(spineItem.containerUri),
     spineIndex: originalSpineIndex,
@@ -84,8 +84,8 @@ const restoreOriginalSpineReference = (
 }
 
 const restoreVirtualSpineReference = (reader: Reader, cfi: string) => {
-  const virtualSpineId =
-    getEpubCfiSpineItemref(cfi)?.extensions?.[VIRTUAL_SPINE_ID_EXTENSION]
+  const [virtualSpineId] =
+    getEpubCfiSpineItemref(cfi)?.extensions?.[VIRTUAL_SPINE_ID_EXTENSION] ?? []
 
   if (!virtualSpineId) return undefined
 

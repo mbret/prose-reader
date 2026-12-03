@@ -1,4 +1,10 @@
-import type { CfiOffset, CfiPath, CfiStep, ParsedCfi } from "./parse.ts"
+import type {
+  CfiExtensions,
+  CfiOffset,
+  CfiPath,
+  CfiStep,
+  ParsedCfi,
+} from "./parse.ts"
 import { cfiEscape, isParsedCfiRange } from "./utils.ts"
 
 /**
@@ -8,10 +14,13 @@ import { cfiEscape, isParsedCfiRange } from "./utils.ts"
 function serializeAssertion(
   values: string,
   side: string | undefined,
-  extensions: Record<string, string> | undefined,
+  extensions: CfiExtensions | undefined,
 ): string {
   const parameters = Object.entries(extensions ?? {})
-    .map(([name, value]) => `;${name}=${cfiEscape(value)}`)
+    .map(
+      ([name, parameterValues]) =>
+        `;${cfiEscape(name)}=${parameterValues.map(cfiEscape).join(",")}`,
+    )
     .join("")
   const sideBias = side === undefined ? "" : `;s=${side}`
 

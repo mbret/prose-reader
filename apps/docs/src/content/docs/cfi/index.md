@@ -75,11 +75,14 @@ const cfiWithOptions = generate(node, {
   includeTextAssertions: true,
   textAssertionLength: 20,
   includeSideBias: 'before',
-  spatialOffset: [50, 50],
   extensions: {
-    'vnd.example.param': 'value'
+    'vnd.example.param': ['value']
   }
 })
+
+// Generate from a position in a text node, with its text assertion
+const assertedCfi = generate({ node: textNode, offset: 5 }, { includeTextAssertions: true })
+// 'epubcfi(/4/2[para01]/1:5[Hello, worl])' in "Hello world"
 
 // Generate from a position in a text node
 const positionCfi = generate({ node: textNode, offset: 5 })
@@ -173,11 +176,13 @@ interface CfiPath {
 
 type CfiSideBias = "a" | "b" // after or before, `;s=`
 
+type CfiExtensions = Record<string, string[]> // the values of each parameter, by its name
+
 interface CfiStep {
   index: number // `/`
   id?: string // the ID assertion
   side?: CfiSideBias
-  extensions?: Record<string, string>
+  extensions?: CfiExtensions
 }
 
 type CfiOffset = (
@@ -187,7 +192,7 @@ type CfiOffset = (
 ) & {
   text?: [before: string, after?: string] // the text assertion
   side?: CfiSideBias
-  extensions?: Record<string, string>
+  extensions?: CfiExtensions
 }
 
 interface CfiRange {
@@ -197,7 +202,7 @@ interface CfiRange {
 }
 ```
 
-A path is its steps, then the offset that ends it, if it has one (EPUB CFI 2.2). An assertion after a step is the ID assertion of that step. An assertion after an offset is its text assertion: the text before the point and the text after it, split at the comma that is not escaped. An ID assertion has one value, so `/4[a,b]` has the ID `a,b`, which [`serialize`](#serialize-1) writes `/4[a^,b]`.
+A path is its steps, then the offset that ends it, if it has one (EPUB CFI 2.2). An assertion after a step is the ID assertion of that step. An assertion after an offset is its text assertion: the text before the point and the text after it, split at the comma that is not escaped. An ID assertion has one value, so `/4[a,b]` has the ID `a,b`, which [`serialize`](#serialize-1) writes `/4[a^,b]`. A parameter after the values of an assertion has a name and a list of values, also split at the comma that is not escaped: `[;vnd.example.param=a,b^,c]` is `{ "vnd.example.param": ["a", "b,c"] }`.
 
 A range has a parent path, which has no offset, then a start path and an end path (EPUB CFI 3.4). The first steps of the start and end paths continue the last steps of the parent path:
 
@@ -215,7 +220,7 @@ A string that is only partly a CFI is not one. Every character has to be part of
 * a path that doesn't start with a step, or an indirection without a step before it
 * a step, an offset or an indirection after the offset that ends a path
 * two assertions in a row, or an assertion without a step or an offset before it
-* a parameter outside the brackets of an assertion, or without its name or its value
+* a parameter outside the brackets of an assertion, without its name, or with an empty value
 * a side bias other than `a` or `b`, or a text assertion with more than two values
 * a range without one start and one end, or whose parent path has an offset
 
@@ -247,13 +252,14 @@ function generate(
 
 Generates a CFI from a DOM node or position. Options include:
 
-* `includeTextAssertions`: Whether to include text assertions
-* `textAssertionLength`: Maximum length of text to use for assertions
-* `includeSideBias`: Whether to include a side bias assertion
-* `spatialOffset`: Spatial coordinates for image/video content
-* `extensions`: Extension parameters to include
+* `includeTextAssertions`: Whether to write the text assertion of a position in a text node: the text of the node before the point, and the text after it (EPUB CFI 3.1.8)
+* `textAssertionLength`: The most characters a text assertion holds, half of them before the point and the rest after it. 10 by default
+* `includeSideBias`: The side bias of a point, `before` or `after`. A range has none (EPUB CFI 3.4)
+* `extensions`: Extension parameters, as `CfiExtensions`. A point has them where it ends, and a range at its start and at its end
 
 A path ends at one offset (EPUB CFI 2.2). A position in a text node, or with an `offset`, gets a character offset, and no temporal or spatial offset. In a text node, the character offset counts from the start of the chunk of character data the node is in, so a position without an `offset` gets the place the node starts at.
+
+`generate` builds the parsed CFI and writes it with [`serialize`](#serialize-1).
 
 ### Compare
 
@@ -290,4 +296,4 @@ It reads no document. Given the text of a CFI, it throws what [`parse`](#parse-1
 function serialize(parsed: ParsedCfi): string
 ```
 
-Converts a parsed CFI back to a string representation.
+Converts a parsed CFI back to a string representation. In an ID, a text assertion and a parameter, it escapes each of `[ ] ^ , ( ) ; =` with `^` (EPUB CFI 2.2).
