@@ -10,7 +10,7 @@ export {
   type ParsedCfi,
   parse,
 } from "./parse.ts"
-export { resolve, resolveExtensions } from "./resolve.ts"
+export { resolve } from "./resolve.ts"
 export { serialize } from "./serialize.ts"
 export * from "./spineItemref.ts"
 export { isIndirectionOnly, isParsedCfiRange } from "./utils.ts"

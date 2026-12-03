@@ -209,6 +209,8 @@ Resolves a CFI to a DOM node or range. A range CFI resolves to a DOM range from 
 * `throwOnError`: Whether to throw an error if the CFI cannot be resolved
 * `asRange`: Whether to return a range instead of a single node
 
+The result holds `node`, a DOM range when `isRange` is `true`, and the `offset`, `temporal`, `spatial`, `side` and `extensions` of the CFI. For a range CFI, these are the values of the point it starts at. To read the point a range ends at, resolve `collapse(cfi, { to: "end" })`.
+
 ### Generate
 
 ```typescript

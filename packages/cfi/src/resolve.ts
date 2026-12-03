@@ -35,7 +35,10 @@ interface ResolveRangeResult extends ResolveResultBase {
 }
 
 interface ResolveResultBase {
-  offset?: number[] | number
+  /**
+   * The character offset if applicable. For a range, the offset it starts at.
+   */
+  offset?: number
 
   /**
    * The temporal offset if applicable
@@ -165,11 +168,7 @@ function resolveRangeBoundary(
     throw new Error("Failed to resolve the start or end of the CFI range")
   }
 
-  const offset = Array.isArray(resolved.offset)
-    ? resolved.offset[0]
-    : resolved.offset
-
-  return { node: resolved.node, offset: offset ?? 0 }
+  return { node: resolved.node, offset: resolved.offset ?? 0 }
 }
 
 /**
@@ -200,14 +199,6 @@ function extractSideBias(part: CfiPart | undefined): string | undefined {
  */
 function isCharacterDataStep(part: CfiPart): boolean {
   return part.index % 2 !== 0
-}
-
-/**
- * Returns the extensions of the last step of a CFI, or of the point a range
- * ends at.
- */
-export function resolveExtensions(parsedCfi: ParsedCfi) {
-  return collapse(parsedCfi, { to: "end" }).at(-1)?.at(-1)?.extensions
 }
 
 function createBaseResultObject(part?: CfiPart) {
@@ -251,16 +242,13 @@ function createRangeResultObject(
 function createRangeForNode(
   document: Document,
   node: Node,
-  offset?: number | number[],
+  offset?: number,
 ): Range {
   const range = document.createRange()
   range.selectNodeContents(node)
 
-  if (offset !== undefined) {
-    const offsetValue = Array.isArray(offset) ? offset[0] : offset
-    if (isCharacterData(node)) {
-      range.setStart(node, offsetValue || 0)
-    }
+  if (offset !== undefined && isCharacterData(node)) {
+    range.setStart(node, offset)
   }
 
   return range
@@ -272,15 +260,13 @@ function createRangeForNode(
  */
 function locate(
   node: Node,
-  offset: number | number[] | undefined,
+  offset: number | undefined,
 ): { node: Node; offset: number | undefined } {
-  const offsetValue = Array.isArray(offset) ? offset[0] : offset
-
-  if (offsetValue === undefined || !isCharacterData(node)) {
-    return { node, offset: offsetValue }
+  if (offset === undefined || !isCharacterData(node)) {
+    return { node, offset }
   }
 
-  return locateInCharacterDataChunk(node, offsetValue)
+  return locateInCharacterDataChunk(node, offset)
 }
 
 /**
