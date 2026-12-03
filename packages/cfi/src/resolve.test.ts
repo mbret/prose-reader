@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { parse } from "./parse.ts"
 import { resolve } from "./resolve.ts"
+import { isIndirectionOnly } from "./utils.ts"
 
 describe("EPUB CFI Resolve", () => {
   let _document: Document
@@ -91,6 +92,21 @@ describe("EPUB CFI Resolve", () => {
 
       expect(result.isRange).toBe(false)
       expect(result.node).toBe(_document.getElementById("chap01ref"))
+    })
+
+    /**
+     * `generate` writes a text assertion right after the step of a text node
+     * when it has no offset, which parses as the ID of that step. Only an
+     * element has an ID.
+     */
+    it("should not look up the ID of a character data step", () => {
+      const chap01ref = _document.getElementById("chap01ref")
+      const result = resolve(
+        "epubcfi(/4/2/2[chap01ref]/1[chap02ref])",
+        _document,
+      )
+
+      expect(result.node).toBe(chap01ref?.firstChild)
     })
 
     it("should return null for invalid CFIs", () => {
@@ -185,5 +201,17 @@ describe("EPUB CFI Resolve", () => {
       expect(result.node).toBeNull()
       expect(result.isRange).toBe(false)
     })
+
+    /**
+     * An offset right after an indirection is a point in the resource itself,
+     * such as an image, and at no node of a document.
+     */
+    it.each(["epubcfi(/6/2[cover]!:10)", "epubcfi(/6/2[cover]!@50:50)"])(
+      "should resolve %s to no node",
+      (cfi) => {
+        expect(resolve(cfi, _document)).toEqual({ node: null, isRange: false })
+        expect(isIndirectionOnly(parse(cfi))).toBe(false)
+      },
+    )
   })
 })

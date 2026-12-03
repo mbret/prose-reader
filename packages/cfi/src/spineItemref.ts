@@ -1,5 +1,6 @@
+import { collapse } from "./collapse.ts"
 import { EPUB_CFI_PACKAGE_SPINE_STEP_INDEX } from "./constants.ts"
-import type { CfiPart, ParsedCfi } from "./parse.ts"
+import type { CfiStep, ParsedCfi } from "./parse.ts"
 import { parse } from "./parse.ts"
 import { serialize } from "./serialize.ts"
 import { isParsedCfiRange } from "./utils.ts"
@@ -22,16 +23,18 @@ export const spineIndexToEpubCfiItemrefStepIndex = (spineIndex: number) =>
 export const epubCfiItemrefStepIndexToSpineIndex = (stepIndex: number) =>
   stepIndex / 2 - 1
 
-const getFirstPackageDocumentPath = (parsed: ParsedCfi) => {
-  return isParsedCfiRange(parsed) ? parsed.parent[0] : parsed[0]
-}
+/**
+ * The spine itemref step among the steps in the package document, the steps
+ * before the first indirection
+ */
+const findSpineItemrefStep = (
+  packageDocumentSteps: CfiStep[] | undefined,
+): CfiStep | undefined => {
+  if (packageDocumentSteps?.[0]?.index !== EPUB_CFI_PACKAGE_SPINE_STEP_INDEX) {
+    return undefined
+  }
 
-const getSpineItemrefPart = (parsed: ParsedCfi): CfiPart | undefined => {
-  const path = getFirstPackageDocumentPath(parsed)
-
-  if (path?.[0]?.index !== EPUB_CFI_PACKAGE_SPINE_STEP_INDEX) return undefined
-
-  return path[1]
+  return packageDocumentSteps[1]
 }
 
 const mergeExtensions = (
@@ -52,34 +55,23 @@ const mergeExtensions = (
 }
 
 /**
- * Per the EPUB CFI 1.1 spec, the assertion after the spine itemref step is an
- * `id_assertion`: the IDREF of the `<itemref>` element. `parse` guesses an ID
- * from the characters of an assertion. So a spine ID with a space, with a
- * comma that is not escaped, or of 50 characters or more, comes back as the
- * values of a text assertion. The join puts those values back together.
+ * The spine item a CFI is in, from its spine itemref step. A range is read
+ * from the point it starts at, as its parent path can end before that step,
+ * such as `epubcfi(/6,/4!/4/1:0,/6!/4/1:0)`.
  */
-const readSpineIdFromPart = (part: CfiPart): string | undefined => {
-  if (part.id !== undefined) return part.id
-
-  if (!part.text || part.text.length === 0) return undefined
-
-  return part.text.join(",")
-}
-
 export const getEpubCfiSpineItemref = (
   cfi: string | ParsedCfi,
 ): EpubCfiSpineItemref | undefined => {
   try {
-    const spineItemPart = getSpineItemrefPart(
-      typeof cfi === "string" ? parse(cfi) : cfi,
-    )
+    const parsed = typeof cfi === "string" ? parse(cfi) : cfi
+    const spineItemrefStep = findSpineItemrefStep(collapse(parsed).steps[0])
 
-    if (!spineItemPart) return undefined
+    if (!spineItemrefStep) return undefined
 
     return {
-      spineIndex: epubCfiItemrefStepIndexToSpineIndex(spineItemPart.index),
-      spineId: readSpineIdFromPart(spineItemPart),
-      extensions: spineItemPart.extensions,
+      spineIndex: epubCfiItemrefStepIndexToSpineIndex(spineItemrefStep.index),
+      spineId: spineItemrefStep.id,
+      extensions: spineItemrefStep.extensions,
     }
   } catch {
     return undefined
@@ -92,25 +84,27 @@ export const updateEpubCfiSpineItemref = (
 ) => {
   try {
     const parsed = parse(cfi)
-    const spineItemPart = getSpineItemrefPart(parsed)
+    // A range whose parent path ends before the spine itemref step has one in
+    // its start and one in its end, which can differ. It is not updated.
+    const spineItemrefStep = findSpineItemrefStep(
+      isParsedCfiRange(parsed) ? parsed.parent[0] : parsed.steps[0],
+    )
 
-    if (!spineItemPart) return undefined
+    if (!spineItemrefStep) return undefined
 
     if (update.spineIndex !== undefined) {
-      spineItemPart.index = spineIndexToEpubCfiItemrefStepIndex(
+      spineItemrefStep.index = spineIndexToEpubCfiItemrefStepIndex(
         update.spineIndex,
       )
     }
 
     if (update.spineId !== undefined) {
-      spineItemPart.id = update.spineId
-      spineItemPart.text = undefined
-      spineItemPart.side = undefined
+      spineItemrefStep.id = update.spineId
     }
 
     if (update.extensions !== undefined) {
-      spineItemPart.extensions = mergeExtensions(
-        spineItemPart.extensions,
+      spineItemrefStep.extensions = mergeExtensions(
+        spineItemrefStep.extensions,
         update.extensions,
       )
     }

@@ -7,107 +7,166 @@ describe("EPUB CFI Parser", () => {
       const cfi = "epubcfi(/4[body01]/16[svgimg])"
       const parsed = parse(cfi)
 
-      expect(parsed).toEqual([
-        [
-          { index: 4, id: "body01" },
-          { index: 16, id: "svgimg" },
+      expect(parsed).toEqual({
+        steps: [
+          [
+            { index: 4, id: "body01" },
+            { index: 16, id: "svgimg" },
+          ],
         ],
-      ])
+      })
     })
 
     it("should parse a CFI with character offset", () => {
       const cfi = "epubcfi(/4[body01]/10[para05]/2:3)"
       const parsed = parse(cfi)
 
-      expect(parsed).toEqual([
-        [
-          { index: 4, id: "body01" },
-          { index: 10, id: "para05" },
-          { index: 2, offset: 3 },
+      expect(parsed).toEqual({
+        steps: [
+          [
+            { index: 4, id: "body01" },
+            { index: 10, id: "para05" },
+            { index: 2 },
+          ],
         ],
-      ])
+        offset: { character: 3 },
+      })
     })
 
     it("should parse a CFI with temporal offset", () => {
       const cfi = "epubcfi(/4[body01]/16[svgimg]~12.5)"
       const parsed = parse(cfi)
 
-      expect(parsed).toEqual([
-        [
-          { index: 4, id: "body01" },
-          { index: 16, id: "svgimg", temporal: 12.5 },
+      expect(parsed).toEqual({
+        steps: [
+          [
+            { index: 4, id: "body01" },
+            { index: 16, id: "svgimg" },
+          ],
         ],
-      ])
+        offset: { temporal: 12.5 },
+      })
     })
 
     it("should parse a CFI with spatial offset", () => {
       const cfi = "epubcfi(/4[body01]/16[svgimg]@12.5:34.7)"
       const parsed = parse(cfi)
 
-      expect(parsed).toEqual([
-        [
-          { index: 4, id: "body01" },
-          { index: 16, id: "svgimg", spatial: [12.5, 34.7] },
+      expect(parsed).toEqual({
+        steps: [
+          [
+            { index: 4, id: "body01" },
+            { index: 16, id: "svgimg" },
+          ],
         ],
-      ])
+        offset: { spatial: [12.5, 34.7] },
+      })
+    })
+
+    it("should parse a CFI with a temporal and a spatial offset", () => {
+      expect(parse("epubcfi(/4/16~12.5@10:20)")).toEqual({
+        steps: [[{ index: 4 }, { index: 16 }]],
+        offset: { temporal: 12.5, spatial: [10, 20] },
+      })
     })
 
     it("should parse a CFI with side bias", () => {
       const cfi = "epubcfi(/4[body01]/10[para05]/2:3[;s=b])"
       const parsed = parse(cfi)
 
-      expect(parsed).toEqual([
-        [
-          { index: 4, id: "body01" },
-          { index: 10, id: "para05" },
-          { index: 2, offset: 3, side: "b" },
+      expect(parsed).toEqual({
+        steps: [
+          [
+            { index: 4, id: "body01" },
+            { index: 10, id: "para05" },
+            { index: 2 },
+          ],
         ],
-      ])
+        offset: { character: 3, side: "b" },
+      })
+    })
+
+    /**
+     * EPUB CFI 3.1.9 writes a side bias in the assertion after a step too, as
+     * in `/2[;s=b]`, when the CFI ends at an element.
+     */
+    it("should parse the side bias of a step", () => {
+      expect(parse("epubcfi(/4/2[;s=b])")).toEqual({
+        steps: [[{ index: 4 }, { index: 2, side: "b" }]],
+      })
+      expect(parse("epubcfi(/4/2[para05;s=a])")).toEqual({
+        steps: [[{ index: 4 }, { index: 2, id: "para05", side: "a" }]],
+      })
     })
 
     it("should parse a CFI with text assertion", () => {
-      const cfi = "epubcfi(/4[body01]/10[para05]/2[Hello World])"
-      const parsed = parse(cfi)
-
-      expect(parsed).toEqual([
-        [
-          { index: 4, id: "body01" },
-          { index: 10, id: "para05" },
-          { index: 2, text: ["Hello World"] },
+      expect(parse("epubcfi(/4[body01]/10[para05]/2:3[Hello,World])")).toEqual({
+        steps: [
+          [
+            { index: 4, id: "body01" },
+            { index: 10, id: "para05" },
+            { index: 2 },
+          ],
         ],
-      ])
-
-      expect(parse("epubcfi(/4[body01]/10[para05]/2:3[Hello,World])")).toEqual([
-        [
-          { index: 4, id: "body01" },
-          { index: 10, id: "para05" },
-          { index: 2, offset: 3, text: ["Hello", "World"] },
-        ],
-      ])
+        offset: { character: 3, text: ["Hello", "World"] },
+      })
     })
+
+    /**
+     * EPUB CFI 2.2 tells an ID assertion from a text assertion by where it is:
+     * after a step, or after an offset. What the assertion holds says nothing.
+     */
+    it.each([
+      ["with a space", "epubcfi(/6/4[chap 01]!/4)", "chap 01"],
+      [
+        "of 50 characters or more",
+        `epubcfi(/6/4[${"a".repeat(60)}]!/4)`,
+        "a".repeat(60),
+      ],
+      ["with a comma that is not escaped", "epubcfi(/6/4[a,b]!/4)", "a,b"],
+    ])(
+      "should parse the assertion after a step as its ID, %s",
+      (_, cfi, id) => {
+        expect(parse(cfi)).toEqual({
+          steps: [[{ index: 6 }, { index: 4, id }], [{ index: 4 }]],
+        })
+      },
+    )
 
     /**
      * A text assertion is the text of the document. `generate` writes it as it
      * is, with its spaces, and escapes a comma in it.
      */
     it("should parse a text assertion as it was written, with its escaped commas and spaces", () => {
-      expect(parse("epubcfi(/4/2/1:3[ said^, then ,next])")).toEqual([
-        [
-          { index: 4 },
-          { index: 2 },
-          { index: 1, offset: 3, text: [" said, then ", "next"] },
-        ],
-      ])
+      expect(parse("epubcfi(/4/2/1:3[ said^, then ,next])")).toEqual({
+        steps: [[{ index: 4 }, { index: 2 }, { index: 1 }]],
+        offset: { character: 3, text: [" said, then ", "next"] },
+      })
     })
 
     it("should parse a step whose assertion has only parameters as a step without an ID", () => {
-      expect(parse("epubcfi(/4/2/1[;vnd.x=y])")).toEqual([
-        [
-          { index: 4 },
-          { index: 2 },
-          { index: 1, extensions: { "vnd.x": "y" } },
+      expect(parse("epubcfi(/4/2/1[;vnd.x=y])")).toEqual({
+        steps: [
+          [
+            { index: 4 },
+            { index: 2 },
+            { index: 1, extensions: { "vnd.x": "y" } },
+          ],
         ],
-      ])
+      })
+    })
+
+    it("should keep the parameters of a step apart from the parameters of its offset", () => {
+      expect(parse("epubcfi(/4/2/1[;vnd.x=y]:3[;vnd.x=z])")).toEqual({
+        steps: [
+          [
+            { index: 4 },
+            { index: 2 },
+            { index: 1, extensions: { "vnd.x": "y" } },
+          ],
+        ],
+        offset: { character: 3, extensions: { "vnd.x": "z" } },
+      })
     })
 
     /**
@@ -117,13 +176,36 @@ describe("EPUB CFI Parser", () => {
     it("should parse a text assertion spanning lines", () => {
       expect(
         parse("epubcfi(/4[body01]/10[para05]/2:3[Hello\n\t\tWorld])"),
-      ).toEqual([
-        [
-          { index: 4, id: "body01" },
-          { index: 10, id: "para05" },
-          { index: 2, offset: 3, text: ["Hello\n\t\tWorld"] },
+      ).toEqual({
+        steps: [
+          [
+            { index: 4, id: "body01" },
+            { index: 10, id: "para05" },
+            { index: 2 },
+          ],
         ],
-      ])
+        offset: { character: 3, text: ["Hello\n\t\tWorld"] },
+      })
+    })
+
+    it("should parse a CFI that points at the resource of an indirection", () => {
+      expect(parse("epubcfi(/6/4[chap01ref]!)")).toEqual({
+        steps: [[{ index: 6 }, { index: 4, id: "chap01ref" }], []],
+      })
+    })
+
+    /**
+     * An indirection can be followed by an offset alone (EPUB CFI 2.2,
+     * `redirected_path`), such as a point in an image of the spine.
+     */
+    it.each([
+      ["a character offset", "epubcfi(/6/4!:10)", { character: 10 }],
+      ["a spatial offset", "epubcfi(/6/4!@50:50)", { spatial: [50, 50] }],
+    ])("should parse %s right after an indirection", (_, cfi, offset) => {
+      expect(parse(cfi)).toEqual({
+        steps: [[{ index: 6 }, { index: 4 }], []],
+        offset,
+      })
     })
 
     it("should parse a CFI range", () => {
@@ -137,8 +219,11 @@ describe("EPUB CFI Parser", () => {
             { index: 10, id: "para05" },
           ],
         ],
-        start: [[{ index: 2 }, { index: 1, offset: 1 }]],
-        end: [[{ index: 3, offset: 4 }]],
+        start: {
+          steps: [[{ index: 2 }, { index: 1 }]],
+          offset: { character: 1 },
+        },
+        end: { steps: [[{ index: 3 }]], offset: { character: 4 } },
       })
     })
 
@@ -148,8 +233,8 @@ describe("EPUB CFI Parser", () => {
           [{ index: 6 }, { index: 4 }],
           [{ index: 4 }, { index: 2 }, { index: 1 }],
         ],
-        start: { offset: 100 },
-        end: { offset: 150 },
+        start: { steps: [[]], offset: { character: 100 } },
+        end: { steps: [[]], offset: { character: 150 } },
       })
     })
 
@@ -157,29 +242,33 @@ describe("EPUB CFI Parser", () => {
       const parsed = parse("epubcfi(/6/4!/4/2/1,:3[;vnd.x=y],:9[a,b;s=b])")
 
       expect(parsed).toMatchObject({
-        start: { offset: 3, extensions: { "vnd.x": "y" } },
-        end: { offset: 9, text: ["a", "b"], side: "b" },
+        start: { offset: { character: 3, extensions: { "vnd.x": "y" } } },
+        end: { offset: { character: 9, text: ["a", "b"], side: "b" } },
       })
     })
 
     it("should parse a range whose start and end repeat the last step of its parent path", () => {
       expect(parse("epubcfi(/6/4!/4,/2[p1]/1:0,/4[p2]:0)")).toEqual({
         parent: [[{ index: 6 }, { index: 4 }], [{ index: 4 }]],
-        start: [
-          [
-            { index: 2, id: "p1" },
-            { index: 1, offset: 0 },
-          ],
-        ],
-        end: [[{ index: 4, id: "p2", offset: 0 }]],
+        start: {
+          steps: [[{ index: 2, id: "p1" }, { index: 1 }]],
+          offset: { character: 0 },
+        },
+        end: { steps: [[{ index: 4, id: "p2" }]], offset: { character: 0 } },
       })
     })
 
     it("should parse a range whose start and end step into another document", () => {
       expect(parse("epubcfi(/6/4,!/4/1:0,!/4/1:5)")).toEqual({
         parent: [[{ index: 6 }, { index: 4 }]],
-        start: [[], [{ index: 4 }, { index: 1, offset: 0 }]],
-        end: [[], [{ index: 4 }, { index: 1, offset: 5 }]],
+        start: {
+          steps: [[], [{ index: 4 }, { index: 1 }]],
+          offset: { character: 0 },
+        },
+        end: {
+          steps: [[], [{ index: 4 }, { index: 1 }]],
+          offset: { character: 5 },
+        },
       })
     })
 
@@ -189,8 +278,8 @@ describe("EPUB CFI Parser", () => {
           [{ index: 6 }, { index: 4 }],
           [{ index: 4 }, { index: 10 }],
         ],
-        start: [[]],
-        end: [[{ index: 3, offset: 4 }]],
+        start: { steps: [[]] },
+        end: { steps: [[{ index: 3 }]], offset: { character: 4 } },
       })
     })
 
@@ -198,12 +287,14 @@ describe("EPUB CFI Parser", () => {
       const cfi = "epubcfi(/4[body^[01]/16[svg^]img])"
       const parsed = parse(cfi)
 
-      expect(parsed).toEqual([
-        [
-          { index: 4, id: "body[01" },
-          { index: 16, id: "svg]img" },
+      expect(parsed).toEqual({
+        steps: [
+          [
+            { index: 4, id: "body[01" },
+            { index: 16, id: "svg]img" },
+          ],
         ],
-      ])
+      })
     })
 
     it("should parse a CFI with extensions while preserving text and ids", () => {
@@ -211,18 +302,20 @@ describe("EPUB CFI Parser", () => {
         "epubcfi(/4[body01]/10[para05;vnd.foo=bar]/3:10[foobar;vnd.foo=bar])"
       const parsed = parse(cfi)
 
-      expect(parsed).toEqual([
-        [
-          { index: 4, id: "body01" },
-          { index: 10, id: "para05", extensions: { "vnd.foo": "bar" } },
-          {
-            index: 3,
-            offset: 10,
-            text: ["foobar"],
-            extensions: { "vnd.foo": "bar" },
-          },
+      expect(parsed).toEqual({
+        steps: [
+          [
+            { index: 4, id: "body01" },
+            { index: 10, id: "para05", extensions: { "vnd.foo": "bar" } },
+            { index: 3 },
+          ],
         ],
-      ])
+        offset: {
+          character: 10,
+          text: ["foobar"],
+          extensions: { "vnd.foo": "bar" },
+        },
+      })
     })
   })
 
@@ -232,22 +325,24 @@ describe("EPUB CFI Parser", () => {
         "epubcfi(/4[body01]/10[para05;vnd.test.param1=value1;vnd.test.param2=value2])"
       const parsed = parse(cfi)
 
-      expect(parsed).toEqual([
-        [
-          {
-            index: 4,
-            id: "body01",
-          },
-          {
-            index: 10,
-            id: "para05",
-            extensions: {
-              "vnd.test.param1": "value1",
-              "vnd.test.param2": "value2",
+      expect(parsed).toEqual({
+        steps: [
+          [
+            {
+              index: 4,
+              id: "body01",
             },
-          },
+            {
+              index: 10,
+              id: "para05",
+              extensions: {
+                "vnd.test.param1": "value1",
+                "vnd.test.param2": "value2",
+              },
+            },
+          ],
         ],
-      ])
+      })
     })
 
     it("should parse a CFI with mixed extensions and side bias", () => {
@@ -255,33 +350,40 @@ describe("EPUB CFI Parser", () => {
         "epubcfi(/4[body01]/10[para05]/2:3[;s=b;vnd.test.param=value])"
       const parsed = parse(cfi)
 
-      expect(parsed).toEqual([
-        [
-          { index: 4, id: "body01" },
-          { index: 10, id: "para05" },
-          {
-            index: 2,
-            offset: 3,
-            side: "b",
-            extensions: {
-              "vnd.test.param": "value",
-            },
-          },
+      expect(parsed).toEqual({
+        steps: [
+          [
+            { index: 4, id: "body01" },
+            { index: 10, id: "para05" },
+            { index: 2 },
+          ],
         ],
-      ])
+        offset: {
+          character: 3,
+          side: "b",
+          extensions: {
+            "vnd.test.param": "value",
+          },
+        },
+      })
     })
 
     it("should handle escaped characters in extension parameters", () => {
       const cfi =
         "epubcfi(/4[body01]/10[para05;vnd.test.param=value^,with^[special^]chars])"
-      const parsed = parse(cfi)
 
-      if (Array.isArray(parsed) && parsed[0]?.[1]) {
-        expect(parsed[0][1].extensions).toBeDefined()
-        expect(parsed[0][1].extensions?.["vnd.test.param"]).toBe(
-          "value,with[special]chars",
-        )
-      }
+      expect(parse(cfi)).toEqual({
+        steps: [
+          [
+            { index: 4, id: "body01" },
+            {
+              index: 10,
+              id: "para05",
+              extensions: { "vnd.test.param": "value,with[special]chars" },
+            },
+          ],
+        ],
+      })
     })
   })
 
@@ -337,6 +439,68 @@ describe("EPUB CFI Parser", () => {
         "a range with a boundary more than its start and end",
         "epubcfi(/6/4!/4/2/1,:100,:150,:200)",
         "to have one start and one end",
+      ],
+      [
+        "a range whose parent path ends at an indirection",
+        "epubcfi(/6/4!,:1,:2)",
+        "parent path of the range",
+      ],
+      [
+        "a range whose parent path ends at an offset",
+        "epubcfi(/6/4!/4/2:3,/1:0,/1:5)",
+        "parent path of the range",
+      ],
+      [
+        "a path that starts with an offset",
+        "epubcfi(:3)",
+        "to start with a step",
+      ],
+      [
+        "a path that starts with an indirection",
+        "epubcfi(!/4)",
+        "to start with a step",
+      ],
+      [
+        "an indirection right after another",
+        "epubcfi(/6/4!!/4)",
+        'a step before "!"',
+      ],
+      [
+        "an indirection after an offset",
+        "epubcfi(/6/4:3!/4)",
+        "offset to end the path",
+      ],
+      ["a step after an offset", "epubcfi(/4/2:3/1)", "offset to end the path"],
+      [
+        "a character and a temporal offset",
+        "epubcfi(/4/2:3~5)",
+        "offset to end the path",
+      ],
+      [
+        "a spatial offset before a temporal offset",
+        "epubcfi(/4/2@1:2~5)",
+        "offset to end the path",
+      ],
+      [
+        "two spatial offsets",
+        "epubcfi(/4/2@1:2@3:4)",
+        "offset to end the path",
+      ],
+      [
+        "a spatial offset with one coordinate",
+        "epubcfi(/4/2@5)",
+        "two coordinates",
+      ],
+      ["two assertions after a step", "epubcfi(/4/2[a][b])", "one assertion"],
+      [
+        "an assertion after nothing",
+        "epubcfi(/6/4![a]/4)",
+        "before an assertion",
+      ],
+      [
+        "a text assertion with more than the text before and after the point",
+        "epubcfi(/4/2/1:3[a,b,c])",
+        "text before the point and the text after it",
       ],
     ])("should throw for %s", (_, cfi, reason) => {
       expect(() => parse(cfi)).toThrow(reason)

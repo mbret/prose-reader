@@ -1,15 +1,94 @@
 import { collapse } from "./collapse.ts"
-import { type CfiPart, type ParsedCfi, parse } from "./parse.ts"
+import { type CfiOffset, type CfiPath, type ParsedCfi, parse } from "./parse.ts"
 
 /**
- * Get the weight of a step type for sorting
- * According to rule 9: character offset (:) < child (/) < temporal-spatial (~ or @) < reference (!)
+ * What comes after the steps two points share, in the order of rule 9 of
+ * section 3.2: a character offset, then a child step, then a temporal or
+ * spatial offset, then an indirection. A path that ends at a step has the
+ * character offset 0 (section 3.1.4).
  */
-function getStepTypeWeight(part: CfiPart): number {
-  if (part.offset !== undefined) return 1 // character offset (:)
-  if (part.index !== undefined) return 2 // child (/)
-  if (part.temporal !== undefined || part.spatial !== undefined) return 3 // temporal-spatial (~ or @)
-  return 4 // reference (!)
+const CHARACTER_OFFSET = 0
+const CHILD_STEP = 1
+const TEMPORAL_OR_SPATIAL_OFFSET = 2
+const INDIRECTION = 3
+
+function compareNumbers(a: number, b: number): number {
+  return Math.sign(a - b)
+}
+
+/**
+ * Compare two temporal or spatial offsets: a point without one comes first,
+ * then the temporal offset decides, then the spatial offset, by its y and then
+ * its x (rules 5 to 8 of section 3.2).
+ */
+function compareTemporalOrSpatialOffsets(a: CfiOffset, b: CfiOffset): number {
+  if (a.temporal !== b.temporal) {
+    if (a.temporal === undefined) return -1
+    if (b.temporal === undefined) return 1
+
+    return compareNumbers(a.temporal, b.temporal)
+  }
+
+  if (!a.spatial || !b.spatial) {
+    return compareNumbers(a.spatial ? 1 : 0, b.spatial ? 1 : 0)
+  }
+
+  return (
+    compareNumbers(a.spatial[1], b.spatial[1]) ||
+    compareNumbers(a.spatial[0], b.spatial[0])
+  )
+}
+
+/**
+ * Compare two points (EPUB CFI 3.2): by their steps, and where the steps they
+ * share end, by what comes after them.
+ */
+function comparePoints(a: CfiPath, b: CfiPath): number {
+  const whatComesAfter = (
+    point: CfiPath,
+    stepsIndex: number,
+    stepIndex: number,
+  ) => {
+    if (point.steps[stepsIndex]?.[stepIndex]) return CHILD_STEP
+    if (stepsIndex < point.steps.length - 1) return INDIRECTION
+    if (
+      point.offset?.temporal !== undefined ||
+      point.offset?.spatial !== undefined
+    ) {
+      return TEMPORAL_OR_SPATIAL_OFFSET
+    }
+
+    return CHARACTER_OFFSET
+  }
+
+  for (let stepsIndex = 0; ; stepsIndex++) {
+    const aSteps = a.steps[stepsIndex] ?? []
+    const bSteps = b.steps[stepsIndex] ?? []
+
+    for (let stepIndex = 0; ; stepIndex++) {
+      const aStep = aSteps[stepIndex]
+      const bStep = bSteps[stepIndex]
+
+      if (aStep && bStep) {
+        const order = compareNumbers(aStep.index, bStep.index)
+
+        if (order !== 0) return order
+
+        continue
+      }
+
+      const aNext = whatComesAfter(a, stepsIndex, stepIndex)
+      const bNext = whatComesAfter(b, stepsIndex, stepIndex)
+
+      if (aNext !== bNext) return compareNumbers(aNext, bNext)
+      if (aNext === INDIRECTION) break
+      if (aNext === TEMPORAL_OR_SPATIAL_OFFSET) {
+        return compareTemporalOrSpatialOffsets(a.offset ?? {}, b.offset ?? {})
+      }
+
+      return compareNumbers(a.offset?.character ?? 0, b.offset?.character ?? 0)
+    }
+  }
 }
 
 /**
@@ -32,83 +111,4 @@ export function compare(a: ParsedCfi | string, b: ParsedCfi | string): number {
       collapse(bParsed, { to: "end" }),
     )
   )
-}
-
-/**
- * Compare two points, each as its paths split at each indirection
- */
-function comparePoints(aPoint: CfiPart[][], bPoint: CfiPart[][]): number {
-  for (let i = 0; i < Math.max(aPoint.length, bPoint.length); i++) {
-    const p = aPoint[i] || []
-    const q = bPoint[i] || []
-    const maxIndex = Math.max(p.length, q.length) - 1
-
-    for (let i = 0; i <= maxIndex; i++) {
-      const x = p[i]
-      const y = q[i]
-
-      if (!x) return -1
-      if (!y) return 1
-
-      // Compare element indices (rule 3 & 4)
-      // The step index locates the node in the document, so it always wins.
-      if (x.index > y.index) return 1
-      if (x.index < y.index) return -1
-
-      // Compare step types (rule 9), only as a tie-breaker between steps at
-      // the same index (eg: an offset terminating at a node vs a child step
-      // descending into it)
-      // character offset (:) < child (/) < temporal-spatial (~ or @) < reference (!)
-      const xStepType = getStepTypeWeight(x)
-      const yStepType = getStepTypeWeight(y)
-
-      if (xStepType !== yStepType) {
-        return xStepType - yStepType
-      }
-
-      // Compare temporal positions (rule 7 & 8)
-      // Temporal is more important than spatial
-      const xTemporal = x.temporal !== undefined
-      const yTemporal = y.temporal !== undefined
-
-      if (xTemporal && !yTemporal) return 1
-      if (!xTemporal && yTemporal) return -1
-
-      if (xTemporal && yTemporal) {
-        if ((x.temporal ?? 0) > (y.temporal ?? 0)) return 1
-        if ((x.temporal ?? 0) < (y.temporal ?? 0)) return -1
-      }
-
-      // Compare spatial positions (rule 5 & 6)
-      const xSpatial = x.spatial !== undefined
-      const ySpatial = y.spatial !== undefined
-
-      if (xSpatial && !ySpatial) return 1
-      if (!xSpatial && ySpatial) return -1
-
-      if (xSpatial && ySpatial) {
-        // Y position is more important than X (rule 5)
-        const xY = x.spatial?.[1] ?? 0
-        const yY = y.spatial?.[1] ?? 0
-
-        if (xY > yY) return 1
-        if (xY < yY) return -1
-
-        // Compare X positions if Y positions are equal
-        const xX = x.spatial?.[0] ?? 0
-        const yX = y.spatial?.[0] ?? 0
-
-        if (xX > yX) return 1
-        if (xX < yX) return -1
-      }
-
-      // Last part comparison including character offsets
-      if (i === maxIndex) {
-        if ((x.offset ?? 0) > (y.offset ?? 0)) return 1
-        if ((x.offset ?? 0) < (y.offset ?? 0)) return -1
-      }
-    }
-  }
-
-  return 0
 }

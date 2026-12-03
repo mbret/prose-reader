@@ -158,10 +158,12 @@ function addTextAssertionAndSideBias(
 
   if (sideBias) {
     const sideBiasChar = sideBias === "before" ? "b" : "a"
-    if (!textAssertion) {
-      result += `[;s=${sideBiasChar}]`
-    } else {
+    // A step or an offset has one assertion, so the side bias goes in the
+    // assertion it already has, such as the ID assertion of an element.
+    if (result.endsWith("]")) {
       result = `${result.substring(0, result.length - 1)};s=${sideBiasChar}]`
+    } else {
+      result += `[;s=${sideBiasChar}]`
     }
   }
 
@@ -366,9 +368,9 @@ function addExtensions(
  */
 function generateRange(
   startNode: Node,
-  startOffset: number,
+  startOffset: number | undefined,
   endNode: Node,
-  endOffset: number,
+  endOffset: number | undefined,
   options: GenerateOptions = {},
   startPosition?: CfiPosition,
   endPosition?: CfiPosition,
@@ -380,8 +382,12 @@ function generateRange(
     throw new Error("No common ancestor found")
   }
 
-  // Generate CFI from ancestor to document
-  const ancestorCfi = generatePoint(ancestor, undefined, options)
+  // Generate CFI from ancestor to document. The parent path of a range ends at
+  // a step, so it holds no offset (EPUB CFI 3.4).
+  const ancestorCfi = generatePoint(ancestor, undefined, {
+    ...options,
+    spatialOffset: undefined,
+  })
 
   // Generate path from ancestor to start node
   const startPath = generateRelativePath(
@@ -535,11 +541,13 @@ export function generate(
 
   if (start.node && end.node) {
     // Add the range path
+    // A position without a character offset, such as a temporal one, gets
+    // none: a path ends at one offset (EPUB CFI 2.2).
     cfi += generateRange(
       start.node,
-      start.offset ?? 0,
+      start.offset,
       end.node,
-      end.offset ?? 0,
+      end.offset,
       options,
       start,
       end,

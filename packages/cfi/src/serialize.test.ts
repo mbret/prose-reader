@@ -117,10 +117,20 @@ describe("EPUB CFI Serializer", () => {
       expect(serialize(parsed)).toBe(cfi)
     })
 
-    it("should serialize a CFI with multiple spatial coordinates", () => {
-      const cfi = "epubcfi(/4[body01]/16[svgimg]@12.5:34.7:56.8)"
-      const parsed = parse(cfi)
-      expect(serialize(parsed)).toBe(cfi)
+    it.each([
+      [
+        "a temporal and a spatial offset",
+        "epubcfi(/4[body01]/16[svgimg]~5@12.5:34.7)",
+      ],
+      ["a character offset right after an indirection", "epubcfi(/6/4!:10)"],
+      ["a spatial offset right after an indirection", "epubcfi(/6/4!@50:50)"],
+      ["the side bias of a step", "epubcfi(/4/2[para05;s=b])"],
+      [
+        "the parameters of a step and of its offset",
+        "epubcfi(/4/2/1[;vnd.x=y]:3[;vnd.x=z])",
+      ],
+    ])("should serialize a CFI with %s as it was written", (_, cfi) => {
+      expect(serialize(parse(cfi))).toBe(cfi)
     })
 
     it("should serialize a CFI with multiple text assertions", () => {

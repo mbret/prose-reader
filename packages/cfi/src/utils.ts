@@ -204,25 +204,17 @@ export const locateInCharacterDataChunk = (
 }
 
 /**
- * Checks if a parsed CFI only contains indirection with no further path
- * For example: epubcfi(/6/2[cover]!)
+ * Whether a parsed CFI points at the resource of an indirection and nothing
+ * in it: nothing after its last `!`, such as `epubcfi(/6/2[cover]!)`.
  */
 export function isIndirectionOnly(parsed: ParsedCfi): boolean {
-  // If it's a range, it can't be just indirection
-  if (isParsedCfiRange(parsed)) {
-    return false
-  }
+  if (isParsedCfiRange(parsed)) return false
 
-  // For an indirection-only CFI:
-  // 1. It must have at least one part
-  // 2. It must end with an indirection marker (!)
-  // 3. There must be no content after the indirection marker
-
-  // Check if there's indirection (marked by presence of multiple parts)
-  // AND the last part is empty (nothing after the indirection marker)
-  const lastPart = parsed[parsed.length - 1]
-
-  return parsed.length > 1 && (lastPart === undefined || lastPart.length === 0)
+  return (
+    parsed.steps.length > 1 &&
+    parsed.steps.at(-1)?.length === 0 &&
+    parsed.offset === undefined
+  )
 }
 
 /**

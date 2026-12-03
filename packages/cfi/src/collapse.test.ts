@@ -30,10 +30,11 @@ describe("collapse", () => {
       end: "epubcfi(/6/4!/4/4/1:5)",
     },
     {
-      title: "extensions, which the point writes in one assertion",
-      range: "epubcfi(/6/4!/4/2[p1]/1[;vnd.x=y],:3[;vnd.z=w],:9[;vnd.z=w])",
-      start: "epubcfi(/6/4!/4/2[p1]/1:3[;vnd.x=y;vnd.z=w])",
-      end: "epubcfi(/6/4!/4/2[p1]/1:9[;vnd.x=y;vnd.z=w])",
+      title:
+        "the parameters of the last step of its parent path, and of its offsets, each in its own assertion",
+      range: "epubcfi(/6/4!/4/2[p1]/1[;vnd.x=y],:3[;vnd.x=z],:9[;vnd.x=w])",
+      start: "epubcfi(/6/4!/4/2[p1]/1[;vnd.x=y]:3[;vnd.x=z])",
+      end: "epubcfi(/6/4!/4/2[p1]/1[;vnd.x=y]:9[;vnd.x=w])",
     },
     {
       title: "no step into another document",
@@ -68,9 +69,10 @@ describe("collapse", () => {
       start: "epubcfi(/6/4[a^,b]!/4/2/1:3)",
     },
     {
-      title: "an assertion that holds an escaped bracket before a comma",
+      title: "an ID that holds an escaped bracket before a comma",
       range: "epubcfi(/6/4[a^]b,c]!/4/2/1,:3,:9)",
-      start: "epubcfi(/6/4[a^]b,c]!/4/2/1:3)",
+      // An ID holds no comma, so the point writes it with its escape.
+      start: "epubcfi(/6/4[a^]b^,c]!/4/2/1:3)",
     },
   ])(
     "does not read as a boundary a comma in an assertion: $title",
@@ -121,12 +123,6 @@ describe("collapse", () => {
     const point = parse("epubcfi(/6/4!/4/2/1:100)")
 
     expect(collapse(point, { to: "end" })).toBe(point)
-  })
-
-  it("refuses a range whose start is an offset of a parent path that ends at no step", () => {
-    expect(() => collapse("epubcfi(/6/4!,:1,:2)")).toThrow(
-      /parent path of a range to end at a step/,
-    )
   })
 
   it("keeps a text assertion as it was written, with its escaped commas and spaces", () => {

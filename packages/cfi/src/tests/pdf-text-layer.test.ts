@@ -43,8 +43,8 @@ describe("Given a pdf text layer document", () => {
           },
         ],
       ],
-      start: { offset: 9 },
-      end: { offset: 25 },
+      start: { steps: [[]], offset: { character: 9 } },
+      end: { steps: [[]], offset: { character: 25 } },
     })
 
     const resolved = resolve(cfi, doc)

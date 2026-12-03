@@ -90,6 +90,27 @@ describe("spine itemref helpers", () => {
     })
   })
 
+  it("reads the spine itemref step of a range whose parent path ends before it", () => {
+    expect(
+      getEpubCfiSpineItemref(
+        "epubcfi(/6,/4[chap01ref]!/4/1:0,/6[chap02ref]!/4/1:0)",
+      ),
+    ).toEqual({
+      extensions: undefined,
+      spineId: "chap01ref",
+      spineIndex: 1,
+    })
+  })
+
+  it("does not update a range whose parent path ends before its spine itemref step", () => {
+    expect(
+      updateEpubCfiSpineItemref(
+        "epubcfi(/6,/4[chap01ref]!/4/1:0,/6[chap02ref]!/4/1:0)",
+        { spineIndex: 3 },
+      ),
+    ).toBeUndefined()
+  })
+
   it("reads the spine itemref step from a parsed range", () => {
     expect(
       getEpubCfiSpineItemref(
@@ -102,7 +123,7 @@ describe("spine itemref helpers", () => {
     })
   })
 
-  it("reads a spaceful spine id even when the parser falls back to text", () => {
+  it("reads a spine id with a space", () => {
     expect(
       getEpubCfiSpineItemref("epubcfi(/6/4[images/page 002-003.jpg]!/2[body])"),
     ).toEqual({
