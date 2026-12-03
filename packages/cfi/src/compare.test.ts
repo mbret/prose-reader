@@ -114,9 +114,8 @@ describe("EPUB CFI Sorting", () => {
     })
 
     /**
-     * A CFI that ends at a step has the character offset 0 (EPUB CFI 3.1.4).
-     * `generate` writes a text node as its step, and a place in it as the step
-     * and an offset.
+     * EPUB CFI 3.1.4 reads a path that ends at a character data step as the
+     * character offset 0.
      */
     it("should read a CFI that ends at a step as the character offset 0", () => {
       expect(compare("epubcfi(/4/2/1)", "epubcfi(/4/2/1:0)")).toBe(0)

@@ -1,11 +1,10 @@
 import { collapse } from "./collapse.ts"
-import { type CfiOffset, type CfiPath, type ParsedCfi, parse } from "./parse.ts"
+import { type CfiPath, type ParsedCfi, parse } from "./parse.ts"
 
 /**
- * What comes after the steps two points share, in the order of rule 9 of
- * section 3.2: a character offset, then a child step, then a temporal or
- * spatial offset, then an indirection. A path that ends at a step has the
- * character offset 0 (section 3.1.4).
+ * The kinds of the parts of a point, in the order of rule 9 of section 3.2: a
+ * character offset, then a child step, then a temporal or spatial offset, then
+ * an indirection.
  */
 const CHARACTER_OFFSET = 0
 const CHILD_STEP = 1
@@ -17,78 +16,50 @@ function compareNumbers(a: number, b: number): number {
 }
 
 /**
- * Compare two temporal or spatial offsets: a point without one comes first,
- * then the temporal offset decides, then the spatial offset, by its y and then
- * its x (rules 5 to 8 of section 3.2).
+ * The sort key of a point (EPUB CFI 3.2): its steps, with an indirection
+ * between the steps of two documents, then its offset. Each part starts with
+ * its kind, and the length of a part is set by its kind, so the parts of two
+ * keys line up until two of them differ.
+ *
+ * A path without an offset sorts as the character offset 0, which section
+ * 3.1.4 assumes after a character data step. A temporal or spatial offset sorts
+ * by its temporal offset, then by the y and the x of its spatial offset, and a
+ * point without one of them comes first (rules 5 to 8).
  */
-function compareTemporalOrSpatialOffsets(a: CfiOffset, b: CfiOffset): number {
-  if (a.temporal !== b.temporal) {
-    if (a.temporal === undefined) return -1
-    if (b.temporal === undefined) return 1
+function toSortKey({ steps, offset }: CfiPath): number[] {
+  const stepsKey = steps.flatMap((stepsOfDocument, index) => [
+    ...(index > 0 ? [INDIRECTION] : []),
+    ...stepsOfDocument.flatMap((step) => [CHILD_STEP, step.index]),
+  ])
 
-    return compareNumbers(a.temporal, b.temporal)
+  if (offset?.temporal === undefined && offset?.spatial === undefined) {
+    return [...stepsKey, CHARACTER_OFFSET, offset?.character ?? 0]
   }
 
-  if (!a.spatial || !b.spatial) {
-    return compareNumbers(a.spatial ? 1 : 0, b.spatial ? 1 : 0)
-  }
+  const [x = 0, y = 0] = offset.spatial ?? []
 
-  return (
-    compareNumbers(a.spatial[1], b.spatial[1]) ||
-    compareNumbers(a.spatial[0], b.spatial[0])
-  )
+  return [
+    ...stepsKey,
+    TEMPORAL_OR_SPATIAL_OFFSET,
+    offset.temporal === undefined ? 0 : 1,
+    offset.temporal ?? 0,
+    offset.spatial === undefined ? 0 : 1,
+    y,
+    x,
+  ]
 }
 
-/**
- * Compare two points (EPUB CFI 3.2): by their steps, and where the steps they
- * share end, by what comes after them.
- */
 function comparePoints(a: CfiPath, b: CfiPath): number {
-  const whatComesAfter = (
-    point: CfiPath,
-    stepsIndex: number,
-    stepIndex: number,
-  ) => {
-    if (point.steps[stepsIndex]?.[stepIndex]) return CHILD_STEP
-    if (stepsIndex < point.steps.length - 1) return INDIRECTION
-    if (
-      point.offset?.temporal !== undefined ||
-      point.offset?.spatial !== undefined
-    ) {
-      return TEMPORAL_OR_SPATIAL_OFFSET
-    }
+  const aKey = toSortKey(a)
+  const bKey = toSortKey(b)
 
-    return CHARACTER_OFFSET
+  for (let index = 0; index < Math.min(aKey.length, bKey.length); index++) {
+    const order = compareNumbers(aKey[index] ?? 0, bKey[index] ?? 0)
+
+    if (order !== 0) return order
   }
 
-  for (let stepsIndex = 0; ; stepsIndex++) {
-    const aSteps = a.steps[stepsIndex] ?? []
-    const bSteps = b.steps[stepsIndex] ?? []
-
-    for (let stepIndex = 0; ; stepIndex++) {
-      const aStep = aSteps[stepIndex]
-      const bStep = bSteps[stepIndex]
-
-      if (aStep && bStep) {
-        const order = compareNumbers(aStep.index, bStep.index)
-
-        if (order !== 0) return order
-
-        continue
-      }
-
-      const aNext = whatComesAfter(a, stepsIndex, stepIndex)
-      const bNext = whatComesAfter(b, stepsIndex, stepIndex)
-
-      if (aNext !== bNext) return compareNumbers(aNext, bNext)
-      if (aNext === INDIRECTION) break
-      if (aNext === TEMPORAL_OR_SPATIAL_OFFSET) {
-        return compareTemporalOrSpatialOffsets(a.offset ?? {}, b.offset ?? {})
-      }
-
-      return compareNumbers(a.offset?.character ?? 0, b.offset?.character ?? 0)
-    }
-  }
+  return compareNumbers(aKey.length, bKey.length)
 }
 
 /**
