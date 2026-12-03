@@ -100,116 +100,151 @@ const getStartOfLineBox = (lineBox: DOMRect, element: Element) => {
   }
 }
 
+const isElementNode = (node: Node): node is Element =>
+  node.nodeType === Node.ELEMENT_NODE
+
+const isTextNode = (node: Node): node is Text =>
+  node.nodeType === Node.TEXT_NODE
+
+/**
+ * Whether the element has `display: contents`. Its rect is then empty, which
+ * is read first: the style is asked for the few elements with no box only.
+ */
+const hasDisplayContents = (element: Element, elementRect: DOMRect) =>
+  elementRect.width === 0 &&
+  elementRect.height === 0 &&
+  element.ownerDocument.defaultView?.getComputedStyle(element).display ===
+    `contents`
+
+/**
+ * Whether the element lays out a text of white space only: its `white-space`
+ * keeps white space or line feeds, as that of a `pre` does. A value this
+ * does not know reads as one that collapses white space.
+ */
+const keepsWhiteSpace = (element: Element) =>
+  /^(?:pre|break-spaces)|preserve/.test(
+    element.ownerDocument.defaultView?.getComputedStyle(element).whiteSpace ??
+      ``,
+  )
+
+/**
+ * Where the text of `text` starts in `box`: the offset of its first character
+ * there, `undefined` when none of its text is in `box`. `range` is one the
+ * lookup uses again for each text it measures.
+ */
+const getOffsetOfFirstCharacterInBox = (
+  text: Text,
+  parentElement: Element,
+  box: Box,
+  range: Range,
+) => {
+  range.selectNodeContents(text)
+
+  // this forces layout ? needs to find better approach
+  const lineBoxInBox = Array.from(range.getClientRects()).find((rect) =>
+    isRectInBox(rect, box),
+  )
+
+  if (!lineBoxInBox) return undefined
+
+  /**
+   * The text is in the box. Finding which of its characters is the first one
+   * there by measuring them is an incredibly expensive operation, so we ask
+   * the browser for the caret at the start of the line.
+   * @important
+   * when using float value it looks like sometime when at the begin of the book the returned range will be the last offset of the page
+   * it can be tested with moby-dick.txt by using different font size. Whenever using something different than default font size we might
+   * have floating point for font and we start having issue. Using ceil "make sure" to be inside the point. Hopefully.
+   */
+  const startOfLineBox = getStartOfLineBox(lineBoxInBox, parentElement)
+  const rangeOrCaret = createRangeOrCaretFromPoint(
+    text.ownerDocument,
+    startOfLineBox.x,
+    startOfLineBox.y,
+  )
+
+  // A caret in another node says nothing about this one: the text still
+  // starts in the box, at an offset we do not know.
+  if (rangeOrCaret && `startContainer` in rangeOrCaret) {
+    return rangeOrCaret.startContainer === text ? rangeOrCaret.startOffset : 0
+  }
+
+  if (rangeOrCaret && `offsetNode` in rangeOrCaret) {
+    return rangeOrCaret.offsetNode === text ? rangeOrCaret.offset : 0
+  }
+
+  return 0
+}
+
 /**
  * The first node, in document order, with a box in `box`, and the offset in
  * it of the first character there. `box` is in the coordinates of the
  * document's own viewport, as `getClientRects()` measures them.
  *
+ * A text comes before the elements that follow it in its parent: for
+ * `<p>One <em>two</em></p>` at the start of the box, the node is `One `.
+ *
  * @todo optimize
  */
 export const getFirstNodeInBox = (documentToSearch: Document, box: Box) => {
-  const element = getFirstElementInBox(documentToSearch.body, box)
+  const range = documentToSearch.createRange()
 
-  if (element) {
-    let lastValidRange: Range | undefined
-    let lastValidOffset = 0
-    const range = documentToSearch.createRange()
-
+  const getFirstNodeInBoxOfElement = (
+    element: Element,
+  ): { node: Node; offset: number } | undefined => {
+    const elementRect = element.getBoundingClientRect()
+    const isElementInBox = isRectInBox(elementRect, box)
     /**
-     * We iterate through children to ensure we match the writing mode (direction)
-     * of the document (This is easier than having to do some heuristics to match the direction)
-     * Although probably not perfect ?
+     * A text is laid out in the box of its parent, so the texts of an
+     * element that is out of the box are not measured: that is one layout
+     * read less for each text before the box. An element with
+     * `display: contents` has no box of its own: its text is in the box of
+     * an ancestor.
      */
-    Array.from(element.childNodes).some((childNode) => {
-      range.selectNodeContents(childNode)
+    const canHaveTextInBox =
+      isElementInBox || hasDisplayContents(element, elementRect)
+    // Worked out once, when the element has a blank text.
+    let keepsWhiteSpaceOfElement: boolean | undefined
 
-      const rects = range.getClientRects() // this forces layout ? needs to find better approach
+    for (const childNode of element.childNodes) {
+      if (isElementNode(childNode)) {
+        /**
+         * @important
+         * We cannot skip the children of an element that is out of the box:
+         * a child can be positioned outside of its parent.
+         */
+        const nodeInBox = getFirstNodeInBoxOfElement(childNode)
 
-      const visibleRect = Array.from(rects).find((rect) =>
-        isRectInBox(rect, box),
+        if (nodeInBox) return nodeInBox
+
+        continue
+      }
+
+      if (!canHaveTextInBox || !isTextNode(childNode)) continue
+
+      // Blank text between two elements is most of the texts of a document.
+      // It has no box, unless its element keeps white space: a run of blank
+      // lines in a `pre` can fill pages.
+      if (!/\S/.test(childNode.data)) {
+        keepsWhiteSpaceOfElement ??= keepsWhiteSpace(element)
+
+        if (!keepsWhiteSpaceOfElement) continue
+      }
+
+      const offset = getOffsetOfFirstCharacterInBox(
+        childNode,
+        element,
+        box,
+        range,
       )
 
-      // At this point we know the range is valid and contains visible rect.
-      // This means we have a valid Node. We still need to know the visible offset to be 100% accurate
-      if (visibleRect) {
-        lastValidRange = range.cloneRange()
-
-        /**
-         * Now we will try to refine the search to get the offset
-         * this is an incredibly expensive operation so we will try to
-         * use native functions to get something
-         * @important
-         * when using float value it looks like sometime when at the begin of the book the returned range will be the last offset of the page
-         * it can be tested with moby-dick.txt by using different font size. Whenever using something different than default font size we might
-         * have floating point for font and we start having issue. Using ceil "make sure" to be inside the point. Hopefully.
-         */
-        const startOfLineBox = getStartOfLineBox(visibleRect, element)
-        const rangeOrCaret = createRangeOrCaretFromPoint(
-          documentToSearch,
-          startOfLineBox.x,
-          startOfLineBox.y,
-        )
-
-        // good news we found something with same node so we can assume the offset is already better than nothing
-        if (
-          rangeOrCaret &&
-          `startContainer` in rangeOrCaret &&
-          rangeOrCaret.startContainer === lastValidRange.startContainer
-        ) {
-          lastValidOffset = rangeOrCaret.startOffset
-        }
-        if (
-          rangeOrCaret &&
-          `offsetNode` in rangeOrCaret &&
-          rangeOrCaret.offsetNode === lastValidRange.startContainer
-        ) {
-          lastValidOffset = rangeOrCaret.offset
-        }
-        return true
-      }
-      return false
-    })
-
-    if (lastValidRange) {
-      return {
-        node: lastValidRange.startContainer,
-        offset: lastValidOffset,
-      }
+      if (offset !== undefined) return { node: childNode, offset }
     }
 
-    return { node: element, offset: 0 }
+    return isElementInBox ? { node: element, offset: 0 } : undefined
   }
 
-  return undefined
-}
-
-const getFirstElementInBox = (
-  element: Element,
-  box: Box,
-): Element | undefined => {
-  let lastValidElement: Element | undefined
-
-  /**
-   * @important
-   * We cannot safely early return if the element is completely outside bounds. This is
-   * because a children of that element could very much be positioned outside of its parent.
-   *
-   * We could do some heuristic assumptions or checking depth but nothing is quite safe at 100%
-   */
-
-  if (isRectInBox(element.getBoundingClientRect(), box)) {
-    lastValidElement = element
-  }
-
-  for (const child of element.children) {
-    const childInBox = getFirstElementInBox(child, box)
-
-    if (childInBox) {
-      return childInBox
-    }
-  }
-
-  return lastValidElement
+  return getFirstNodeInBoxOfElement(documentToSearch.body)
 }
 
 export const getRangeFromNode = (node: Node, offset: number) => {
