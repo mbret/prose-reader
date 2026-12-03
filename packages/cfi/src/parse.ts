@@ -329,11 +329,9 @@ class CfiPathReader {
   }
 
   takeIndirection() {
-    if (this.peekTokenType() !== "!") return false
-
-    this.position++
-
-    return true
+    const isIndirection = this.peekTokenType() === "!"
+    if (isIndirection) this.position++
+    return isIndirection
   }
 
   isAtOffset() {
@@ -382,8 +380,7 @@ class CfiPathReader {
     if (index === undefined) return undefined
 
     const assertion = this.takeAssertion()
-    // An ID assertion has one value, so a comma that is not escaped is part
-    // of the ID.
+    // An ID has one value, so a comma that is not escaped is part of it.
     const id = assertion?.values?.join(",")
 
     return {
@@ -443,9 +440,8 @@ class CfiPathReader {
 
 /**
  * Parse the tokens of a path (EPUB CFI 2.2). A path starts at a step. The
- * start or the end path of a range continues the last steps of its parent
- * path, `continuedSteps`, instead: its first steps can be empty, and it can be
- * only an offset.
+ * start or the end path of a range continues its parent path instead: its
+ * first steps can be empty, and it can be only an offset.
  */
 function parsePath(
   tokens: CfiToken[],
@@ -558,7 +554,6 @@ export function parse(cfi: string): ParsedCfi {
   }
 
   const continuedSteps = parent.steps.at(-1) ?? []
-
   return {
     parent: parent.steps,
     start: parsePath(startTokens.slice(1), cfi, { continuedSteps }),
