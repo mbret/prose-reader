@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { collapse } from "./collapse.ts"
 import { generate } from "./generate.ts"
 import { parse } from "./parse.ts"
+import { resolve } from "./resolve.ts"
 
 describe("CFI Generation", () => {
   describe("basic generation", () => {
@@ -81,8 +82,6 @@ describe("CFI Generation", () => {
       // The output should include a text assertion
       expect(cfi).toContain("[")
       expect(cfi).toContain("]")
-
-      // The text assertion is the one after the offset
       expect(collapse(parse(cfi)).offset?.text).toBeDefined()
     })
 
@@ -318,10 +317,6 @@ describe("CFI Generation", () => {
       expect(collapse(parsed).offset?.temporal).toBe(15.5)
     })
 
-    /**
-     * The parent path of a range ends at a step (EPUB CFI 3.4), so it holds
-     * no spatial offset.
-     */
     it("should write no spatial offset on the parent path of a range", () => {
       const doc = new DOMParser().parseFromString(
         `<html xmlns="http://www.w3.org/1999/xhtml">
@@ -347,6 +342,74 @@ describe("CFI Generation", () => {
 
       expect(rangeCfi).toBe("epubcfi(/2[body01],/2[para01]/1:0,/4[para02]/1:8)")
       expect(() => parse(rangeCfi)).not.toThrow()
+    })
+  })
+
+  /**
+   * A path ends at one offset, and the parent path of a range at a step (EPUB
+   * CFI 2.2 and 3.4). A text assertion comes after a character offset.
+   */
+  describe("the grammar of the CFIs it writes", () => {
+    const parseBody = (body: string) =>
+      new DOMParser().parseFromString(
+        `<html xmlns="http://www.w3.org/1999/xhtml"><head></head><body>${body}</body></html>`,
+        "application/xhtml+xml",
+      )
+
+    it("should write only the character offset of a position in a text node", () => {
+      const doc = parseBody(`<p id="para01">Hello world</p>`)
+      const textNode = doc.getElementById("para01")?.firstChild
+
+      expect(
+        generate({
+          node: textNode,
+          offset: 5,
+          temporal: 30,
+          spatial: [25, 75],
+        }),
+      ).toBe("epubcfi(/4/2[para01]/1:5)")
+    })
+
+    it("should write the text assertion of a text node after its character offset", () => {
+      const doc = parseBody(`<p id="para01">Hello world</p>`)
+      const textNode = doc.getElementById("para01")?.firstChild
+      if (!textNode) throw new Error("No text node")
+
+      const cfi = generate(textNode, { includeTextAssertions: true })
+
+      expect(cfi).toBe("epubcfi(/4/2[para01]/1:0[Hello worl])")
+      expect(collapse(parse(cfi)).offset?.text).toEqual(["Hello worl"])
+    })
+
+    it("should write no assertion on the parent path of a range in one text node", () => {
+      const doc = parseBody(`<p id="para01">Hello world</p>`)
+      const textNode = doc.getElementById("para01")?.firstChild
+
+      expect(
+        generate(
+          {
+            start: { node: textNode, offset: 2 },
+            end: { node: textNode, offset: 5 },
+          },
+          { includeTextAssertions: true },
+        ),
+      ).toBe("epubcfi(/4/2[para01]/1,:2,:5)")
+    })
+
+    it("should point the start of a range at its text node, when it is not the first of its chunk", () => {
+      const doc = parseBody(`<p id="para01">Hello</p>`)
+      const paragraph = doc.getElementById("para01")
+      const secondTextNode = doc.createTextNode("world")
+      paragraph?.appendChild(secondTextNode)
+
+      const cfi = generate({
+        start: { node: secondTextNode },
+        end: { node: secondTextNode, offset: 3 },
+      })
+      const resolved = resolve(cfi, doc)
+
+      expect(cfi).toBe("epubcfi(/4/2[para01]/1,:5,:8)")
+      expect(resolved.isRange && resolved.node?.toString()).toBe("wor")
     })
   })
 
