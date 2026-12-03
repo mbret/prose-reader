@@ -147,6 +147,11 @@ function tokenize(cfi: string): CfiToken[] {
   let value = ""
   let assertionValuesBeforeComma: string[] = []
 
+  const createParameterError = () =>
+    new Error(
+      `Expected a parameter to have a name and a value, such as ";s=b", in CFI "${cfi}"`,
+    )
+
   const push = (token: CfiToken) => {
     tokens.push(token)
     state = null
@@ -194,9 +199,8 @@ function tokenize(cfi: string): CfiToken[] {
       // End of string, push any pending token
       if (state === "/" || state === ":" || state === "~" || state === "@") {
         pushNumberToken(state)
-      } else if (state === "!") {
-        // Make sure to push the '!' token at the end of the string
-        push(["!", 0])
+      } else if (state === "!" || state === ",") {
+        push([state, 0])
       }
       break
     }
@@ -253,15 +257,16 @@ function tokenize(cfi: string): CfiToken[] {
         state = `;${value}`
         value = ""
       } else if ((char === "=" || char === ";" || char === "]") && !isEscaped) {
-        throw new Error(
-          `Expected a parameter to have a name and a value, such as ";s=b", in CFI "${cfi}"`,
-        )
+        throw createParameterError()
       } else {
         cat(char)
       }
       continue
     } else if (state?.startsWith(";")) {
       // Handle extension parameter value
+      if ((char === ";" || char === "]") && !isEscaped && !value) {
+        throw createParameterError()
+      }
       if (char === ";" && !isEscaped) {
         push([state, value])
         state = ";"
@@ -354,11 +359,9 @@ class CfiPathReader {
   }
 
   takeIndirection() {
-    if (this.peekTokenType() !== "!") return false
-
-    this.position++
-
-    return true
+    const isIndirection = this.peekTokenType() === "!"
+    if (isIndirection) this.position++
+    return isIndirection
   }
 
   isAtOffset() {
@@ -413,8 +416,7 @@ class CfiPathReader {
     if (index === undefined) return undefined
 
     const assertion = this.takeAssertion()
-    // An ID assertion has one value, so a comma that is not escaped is part
-    // of the ID.
+    // An ID has one value, so a comma that is not escaped is part of it.
     const id = assertion?.values?.join(",")
 
     return {
@@ -493,13 +495,13 @@ class CfiPathReader {
 function parsePath(
   tokens: CfiToken[],
   cfi: string,
-  { continuesParentPath }: { continuesParentPath: boolean },
+  { continuedSteps }: { continuedSteps?: CfiStep[] } = {},
 ): CfiPath {
   const reader = new CfiPathReader(tokens, cfi)
   const steps: CfiStep[][] = [[]]
   let offset: CfiOffset | undefined
 
-  if (!continuesParentPath && tokens[0]?.[0] !== "/") {
+  if (!continuedSteps && tokens[0]?.[0] !== "/") {
     throw new Error(`Expected the path to start with a step in CFI "${cfi}"`)
   }
 
@@ -515,13 +517,12 @@ function parsePath(
     if (step) {
       stepsAfterLastIndirection.push(step)
     } else if (reader.takeIndirection()) {
-      const isContinuationOfParentStep =
-        continuesParentPath && steps.length === 1
+      const stepsBeforeIndirection =
+        steps.length === 1
+          ? [...(continuedSteps ?? []), ...stepsAfterLastIndirection]
+          : stepsAfterLastIndirection
 
-      if (
-        stepsAfterLastIndirection.length === 0 &&
-        !isContinuationOfParentStep
-      ) {
+      if (stepsBeforeIndirection.length === 0) {
         throw new Error(`Expected a step before "!" in CFI "${cfi}"`)
       }
 
@@ -580,7 +581,7 @@ export function parse(cfi: string): ParsedCfi {
   const commaIndices = findTokenIndices(tokens, ",")
 
   if (commaIndices.length === 0) {
-    return parsePath(tokens, cfi, { continuesParentPath: false })
+    return parsePath(tokens, cfi)
   }
 
   if (commaIndices.length !== 2) {
@@ -594,7 +595,7 @@ export function parse(cfi: string): ParsedCfi {
     tokens,
     commaIndices,
   )
-  const parent = parsePath(parentTokens, cfi, { continuesParentPath: false })
+  const parent = parsePath(parentTokens, cfi)
 
   if (parent.offset) {
     throw new Error(
@@ -602,9 +603,10 @@ export function parse(cfi: string): ParsedCfi {
     )
   }
 
+  const continuedSteps = parent.steps.at(-1) ?? []
   return {
     parent: parent.steps,
-    start: parsePath(startTokens.slice(1), cfi, { continuesParentPath: true }),
-    end: parsePath(endTokens.slice(1), cfi, { continuesParentPath: true }),
+    start: parsePath(startTokens.slice(1), cfi, { continuedSteps }),
+    end: parsePath(endTokens.slice(1), cfi, { continuedSteps }),
   }
 }

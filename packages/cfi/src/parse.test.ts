@@ -542,6 +542,21 @@ describe("EPUB CFI Parser", () => {
       ],
       ["an empty parameter", "epubcfi(/4[x;vnd.a=b;])", "a name and a value"],
       [
+        "a parameter with an empty value",
+        "epubcfi(/4/2:3[x;vnd.a=])",
+        "a name and a value",
+      ],
+      [
+        "a comma after the end of a range",
+        "epubcfi(/6/4,/2:1,/2:3,)",
+        "to have one start and one end",
+      ],
+      [
+        "a range start that starts with an indirection after a parent path that ends at one",
+        "epubcfi(/6/4!,!/4:1,!/4:3)",
+        'a step before "!"',
+      ],
+      [
         "a side bias that is neither before nor after",
         "epubcfi(/4/2/1:3[;s=x])",
         '"a" or "b"',
