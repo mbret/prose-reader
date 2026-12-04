@@ -15,6 +15,7 @@ import { serialize } from "./serialize.ts"
 import { getStepsToSpineItemref } from "./spineItemref.ts"
 import {
   getCharacterDataStep,
+  getCharacterDataStepAt,
   getElementStep,
   isCharacterData,
   isElement,
@@ -64,7 +65,10 @@ export interface CfiPosition {
   node?: Node | null
 
   /**
-   * Character offset within the node (for text nodes)
+   * The offset of the position in `node`, as in a DOM range: in character
+   * data, the number of characters before the position; in an element, the
+   * index of the child the position is before, or the number of children
+   * for its end.
    */
   offset?: number
 
@@ -154,17 +158,16 @@ function positionToCfiOffset(
   { node, offset, temporal, spatial }: CfiPositionInNode,
   options: GenerateOptions,
 ): CfiOffset | undefined {
-  const character = isElement(node)
-    ? offset
-    : getCharacterDataStep(node).base + (offset ?? 0)
-
-  if (character !== undefined) {
+  if (!isElement(node)) {
     const text =
       options.includeTextAssertions && isCharacterData(node)
         ? getTextAssertion(node, offset ?? 0, options.textAssertionLength ?? 10)
         : undefined
 
-    return { character, ...(text && { text }) }
+    return {
+      character: getCharacterDataStep(node).base + (offset ?? 0),
+      ...(text && { text }),
+    }
   }
 
   // In percent of the width and the height (EPUB CFI 3.1.6)
@@ -217,10 +220,61 @@ function getStepsToNode(node: Node): CfiStep[] {
 }
 
 /**
+ * A position between two children of an element, or at an end of its
+ * children: its `offset` is a child index, as in a DOM range.
+ */
+type CfiPositionAtChildBoundary = CfiPositionInNode & {
+  node: Element
+  offset: number
+}
+
+const isPositionAtChildBoundary = (
+  position: CfiPositionInNode,
+): position is CfiPositionAtChildBoundary =>
+  isElement(position.node) && position.offset !== undefined
+
+/**
+ * The same position in the character data next to it, when it is at a
+ * boundary between the children of an element: the node after the boundary,
+ * or else the node before it. A CFI points at that boundary with the step of
+ * the chunk of character data there (EPUB CFI 3.1.1), so both are the same
+ * point, and the node gives it a text assertion.
+ */
+function toPositionInCharacterData(
+  position: CfiPositionInNode,
+): CfiPositionInNode {
+  if (!isPositionAtChildBoundary(position)) return position
+
+  const { node, offset } = position
+
+  if (offset < 0 || offset > node.childNodes.length) {
+    throw new Error(
+      `Expected the offset of a position in an element to be a child index from 0 to ${node.childNodes.length}`,
+    )
+  }
+
+  const nodeAfter = node.childNodes[offset]
+  const nodeBefore = node.childNodes[offset - 1]
+
+  if (nodeAfter && isCharacterData(nodeAfter)) {
+    return { ...position, node: nodeAfter, offset: 0 }
+  }
+
+  if (nodeBefore && isCharacterData(nodeBefore)) {
+    return { ...position, node: nodeBefore, offset: nodeBefore.data.length }
+  }
+
+  return position
+}
+
+/**
  * The path to a position: the steps to its spine item, if it has one, then
- * the steps to its node and the offset in it. It throws for an offset in the
- * root element: a path with no step in its document points at the resource
- * itself, and `resolve` finds no node there.
+ * the steps to its node and the offset in it. A boundary between the
+ * children of an element with no character data next to it is in a chunk
+ * that can be empty: the path ends at the step of that chunk, and the
+ * characters it holds before the boundary. It throws for a temporal or a
+ * spatial offset on the root element: a path with no step in its document
+ * points at the resource itself, and `resolve` finds no node there.
  */
 function positionToCfiPath(
   position: CfiPosition,
@@ -232,12 +286,29 @@ function positionToCfiPath(
     return { steps: [...stepsToSpineItemref, []] }
   }
 
-  const stepsToNode = getStepsToNode(position.node)
-  const offset = positionToCfiOffset(position, options)
+  const positionInNode = toPositionInCharacterData(position)
+
+  if (isPositionAtChildBoundary(positionInNode)) {
+    const chunk = getCharacterDataStepAt(
+      positionInNode.node,
+      positionInNode.offset,
+    )
+
+    return {
+      steps: [
+        ...stepsToSpineItemref,
+        [...getStepsToNode(positionInNode.node), { index: chunk.step }],
+      ],
+      offset: { character: chunk.base },
+    }
+  }
+
+  const stepsToNode = getStepsToNode(positionInNode.node)
+  const offset = positionToCfiOffset(positionInNode, options)
 
   if (stepsToNode.length === 0 && offset) {
     throw new Error(
-      "Expected a position with an offset to be in a node below the root element",
+      "Expected a position with a temporal or a spatial offset to be in a node below the root element",
     )
   }
 

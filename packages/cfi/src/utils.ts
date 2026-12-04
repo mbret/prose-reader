@@ -67,26 +67,28 @@ export const getElementStep = (node: Node): number => {
 }
 
 /**
- * The step of the character data chunk a node belongs to, and the number of
- * characters that chunk holds before the node.
+ * The step of the character data chunk at a boundary between the children of
+ * `parent`, before its child `childIndex` as in a DOM range, and the number
+ * of characters that chunk holds before the boundary.
  *
  * Character data between two element children forms one chunk with an odd
  * index (1 before the first element, 3 after it, and so on), whatever the
  * number of DOM nodes it spans: adjacent text nodes, CDATA sections and the
  * comments between them all belong to the same chunk, and a character offset
- * counts from its start.
+ * counts from its start. A chunk can be empty, such as the one between two
+ * elements with nothing between them (EPUB CFI 3.1.1).
  */
-export const getCharacterDataStep = (
-  node: Node,
+export const getCharacterDataStepAt = (
+  parent: Node,
+  childIndex: number,
 ): { step: number; base: number } => {
-  const parent = node.parentNode
   let elementsBefore = 0
   let base = 0
 
-  for (let i = 0; parent && i < parent.childNodes.length; i++) {
+  for (let i = 0; i < Math.min(childIndex, parent.childNodes.length); i++) {
     const child = parent.childNodes[i]
 
-    if (!child || child === node) break
+    if (!child) break
 
     if (isElement(child)) {
       elementsBefore++
@@ -97,6 +99,23 @@ export const getCharacterDataStep = (
   }
 
   return { step: elementsBefore * 2 + 1, base }
+}
+
+/**
+ * The step of the character data chunk a node belongs to, and the number of
+ * characters that chunk holds before the node
+ */
+export const getCharacterDataStep = (
+  node: Node,
+): { step: number; base: number } => {
+  const parent = node.parentNode
+
+  return parent
+    ? getCharacterDataStepAt(
+        parent,
+        Array.prototype.indexOf.call(parent.childNodes, node),
+      )
+    : { step: 1, base: 0 }
 }
 
 /**
