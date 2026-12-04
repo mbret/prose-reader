@@ -196,7 +196,8 @@ is the node itself.
 `find` runs synchronously inside the navigation, and may be called several
 times, or not at all when the reader navigates elsewhere first. Keep it quick
 and free of side effects, and do not modify the document. A `find` that throws
-finds nothing: the navigation stays at the item's start.
+finds nothing, as does one that gives a place no cfi names, such as an offset
+past the end of its node: the navigation stays at the item's start.
 
 `NavigationTarget` is exported by core, with `NavigationTargetType`, the union
 of its types, and `NavigationTargetValues`, the value each type carries.

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { generateCfiForSpineItemPage } from "../../cfi/generate.ts"
 import type { CfiManager } from "../../cfi/index.ts"
 import type { Context } from "../../context/Context.ts"
 import type { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
@@ -8,11 +9,7 @@ import { SpinePosition } from "../../spine/types.ts"
 import type { DocumentLoadStatus } from "../../spineItem/renderer/DocumentRenderer.ts"
 import { createTestManifest } from "../../tests/utils.ts"
 import type { NavigationResolver } from "../resolvers/NavigationResolver.ts"
-import type {
-  InternalNavigationEntry,
-  NavigationTarget,
-  NodePosition,
-} from "../types.ts"
+import type { InternalNavigationEntry, NavigationTarget } from "../types.ts"
 import { createTargetResolvers } from "./createTargetResolvers.ts"
 import type { TargetResolution } from "./types.ts"
 
@@ -67,12 +64,16 @@ const createResolvers = ({
           : null,
     }),
     generateRootCfi: () => itemStart,
-    // `text` is the cfi of the note itself: an offset in it is another place.
-    generateCfiForSpineItemPage: ({ pageNode }: { pageNode: NodePosition }) =>
+    // The note itself has the cfi `text`. Any other place has the cfi core
+    // generates for it.
+    generateCfiForSpineItemPage: ({
+      spineItem,
+      pageNode,
+    }: Parameters<typeof generateCfiForSpineItemPage>[0]) =>
       pageNode.node === document.getElementById("note") &&
       pageNode.offset === undefined
         ? text
-        : "other",
+        : generateCfiForSpineItemPage({ spineItem, pageNode }),
   }
   const spineItemsManager = { get: () => spineItem }
   const settings = { values: { computedPageTurnDirection: "horizontal" } }
@@ -227,6 +228,27 @@ describe("target resolvers", () => {
     }
 
     expect(resolve(throwing)).toMatchObject({
+      spineItem: 0,
+      anchor: undefined,
+      awaitsDocument: false,
+    })
+  })
+
+  it("take a selector that finds a place no cfi names as finding nothing, rather than failing the navigation", () => {
+    const outsideTheNote: NavigationTarget = {
+      type: "selector",
+      value: {
+        spineItem: 0,
+        find: (document) => {
+          const node = document.getElementById("note")
+
+          // The note holds one text node, so it has no child index 5
+          return node ? { node, offset: 5 } : undefined
+        },
+      },
+    }
+
+    expect(resolve(outsideTheNote)).toMatchObject({
       spineItem: 0,
       anchor: undefined,
       awaitsDocument: false,
