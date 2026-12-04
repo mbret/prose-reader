@@ -154,8 +154,10 @@ page moves to another page, comes, goes or changes. It completes when the reader
 destroyed.
 
 The enhancer does not tell bookmarks from highlights: what each kind of
-annotation means is up to your app. React Reader, for example, takes the
-annotations of a page whose CFI is not a range as the bookmarks of that page.
+annotation means is up to your app. Each annotation it gives carries the
+`itemIndex` of its spine item and `isCfiRange`, whether its CFI is a range.
+React Reader, for example, takes the annotations of a page whose `isCfiRange`
+is `false` as the bookmarks of that page.
 
 ## Blank pages and annotations
 

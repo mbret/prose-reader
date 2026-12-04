@@ -46,47 +46,15 @@ type LocatedCfiResource = CfiLocatableResource & {
 // A resource whose CFI cannot be read. It is located nowhere.
 type UnreadableCfiResource = CfiLocatableResource & {
   node: null
+  itemIndex?: undefined
+  isCfiRange?: undefined
+  itemPageIndex?: undefined
+  absolutePageIndex?: undefined
+  startOffset?: undefined
+  range?: undefined
 }
 
 export type ConsolidatedResource = LocatedCfiResource | UnreadableCfiResource
-
-locateResource(resource, options)
-```
-
-## Reference
-
-`locateResource(resource, options)`
-
-```typescript
-type CfiLocatableResource = {
-  cfi: string
-}
-
-type ProseParsedCfi = {
-  // Read from the CFI format. This does not mean the range is valid.
-  isCfiRange: boolean
-  itemIndex: number
-}
-
-export type LocatableResource = SpineItem | CfiLocatableResource
-
-// A CFI that cannot be read has no itemIndex and no isCfiRange.
-export type ConsolidatedResource = CfiLocatableResource & Partial<ProseParsedCfi> & {
-  // The page of its spine item the resource is on, once it is known.
-  itemPageIndex?: number
-  // The page of the book the resource is on, as the published pages give it:
-  // known with itemPageIndex once pages are published.
-  absolutePageIndex?: number
-  // The node the CFI points to, while its item is loaded.
-  node: Node | null
-  // The character offset at the end of the CFI, as written.
-  offset?: number
-  // The offset the CFI resolves to, while its item is loaded.
-  startOffset?: number
-  // This is the resolved range if there is one and if it's resolvable.
-  // Meaning, a valid range for this book item
-  range?: Range | null
-}
 
 locateResource(resource, options)
 ```
