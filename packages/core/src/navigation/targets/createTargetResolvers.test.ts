@@ -36,10 +36,13 @@ const document = new DOMParser().parseFromString(
 const createResolvers = ({
   loadStatus = "loaded",
   hasDocument = true,
+  resolvedCfis = [],
 }: {
   loadStatus?: DocumentLoadStatus
   // An item rendered without a document, such as audio, has none.
   hasDocument?: boolean
+  /** Receives each cfi the resolvers resolve, in order. */
+  resolvedCfis?: string[]
 } = {}) => {
   const navigationResolver = {
     clampPositionInSpine: (position: SpinePosition) => position,
@@ -57,12 +60,16 @@ const createResolvers = ({
     isRootCfi: (value: string) => value.endsWith("!)"),
     getSpineItemFromCfi: () => spineItem,
     // `text` names the note, in the document the item shows.
-    resolveCfi: ({ cfi }: { cfi: string }) => ({
-      node:
-        loadedDocument && cfi === text
-          ? loadedDocument.getElementById("note")
-          : null,
-    }),
+    resolveCfi: ({ cfi }: { cfi: string }) => {
+      resolvedCfis.push(cfi)
+
+      return {
+        node:
+          loadedDocument && cfi === text
+            ? loadedDocument.getElementById("note")
+            : null,
+      }
+    },
     generateRootCfi: () => itemStart,
     // The note itself has the cfi `text`. Any other place has the cfi core
     // generates for it.
@@ -247,12 +254,14 @@ describe("target resolvers", () => {
         },
       },
     }
+    const resolvedCfis: string[] = []
 
-    expect(resolve(outsideTheNote)).toMatchObject({
+    expect(resolve(outsideTheNote, { resolvedCfis })).toMatchObject({
       spineItem: 0,
       anchor: undefined,
       awaitsDocument: false,
     })
+    expect(resolvedCfis).toEqual([itemStart])
   })
 
   it("no longer wait for a document a selector did not find anything in", () => {

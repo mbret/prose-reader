@@ -179,14 +179,18 @@ describe("getFirstNodeInBox, a first node without a caret in it", () => {
     expect(getFirstNodeInBox(document, box)).toEqual({ node: image })
   })
 
-  it("gives the element in the box no offset when none of its children is in it", () => {
+  it("gives the element in the box no offset when none of its children has a box in it", () => {
     const [paragraph] = createDocumentOfParagraphs([
       { x: 0, y: 0, width: 600, height: 20 },
     ])
 
     if (!paragraph) throw new Error("no paragraph")
 
-    paragraph.replaceChildren()
+    // The text of the paragraph is laid out below the box, on the next page.
+    vi.mocked(Range.prototype.getClientRects).mockReturnValue(
+      // Cast: the lookup reads the rects of the list as an array.
+      [new DOMRect(0, 900, 600, 20)] as unknown as DOMRectList,
+    )
 
     expect(getFirstNodeInBox(document, box)).toEqual({ node: paragraph })
   })
