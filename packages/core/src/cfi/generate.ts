@@ -18,47 +18,30 @@ const isInRootElement = (node: Node) =>
   !!node.ownerDocument?.documentElement?.contains(node)
 
 /**
- * The CFI of a node or a range in a spine item. A node or a range boundary
- * outside the root element gets the CFI of the spine item.
+ * The CFI of a position or a range in a spine item. A position or a range
+ * boundary outside the root element gets the CFI of the spine item.
  */
-const generateCfi = ({
-  nodeOrRange,
-  offset,
-  item,
-}: {
-  nodeOrRange: Node | Range
-  offset?: number
-  item: Manifest["spineItems"][number]
-}) => {
-  const nodes = isHtmlRange(nodeOrRange)
-    ? [nodeOrRange.startContainer, nodeOrRange.endContainer]
-    : [nodeOrRange]
+const generateCfi = (
+  positionOrRange: NodePosition | Range,
+  item: Manifest["spineItems"][number],
+) => {
+  const spineItemref = { spineIndex: item.index, spineId: item.id }
 
-  if (!nodes.every(isInRootElement)) return generateRootCfi(item)
-
-  if (isHtmlRange(nodeOrRange)) {
-    return generate({
-      start: {
-        node: nodeOrRange.startContainer,
-        offset: nodeOrRange.startOffset,
-        spineIndex: item.index,
-        spineId: item.id,
-      },
-      end: {
-        node: nodeOrRange.endContainer,
-        offset: nodeOrRange.endOffset,
-        spineIndex: item.index,
-        spineId: item.id,
-      },
-    })
+  if (!isHtmlRange(positionOrRange)) {
+    return isInRootElement(positionOrRange.node)
+      ? generate({ ...positionOrRange, ...spineItemref })
+      : generateRootCfi(item)
   }
 
-  return generate({
-    node: nodeOrRange,
-    offset,
-    spineIndex: item.index,
-    spineId: item.id,
-  })
+  const { startContainer, startOffset, endContainer, endOffset } =
+    positionOrRange
+
+  return isInRootElement(startContainer) && isInRootElement(endContainer)
+    ? generate({
+        start: { node: startContainer, offset: startOffset, ...spineItemref },
+        end: { node: endContainer, offset: endOffset, ...spineItemref },
+      })
+    : generateRootCfi(item)
 }
 
 /**
@@ -73,25 +56,12 @@ export const generateCfiForSpineItemPage = ({
 }: {
   spineItem: Manifest["spineItems"][number]
   pageNode: NodePosition
-}) => {
-  const cfiString = generateCfi({
-    nodeOrRange: pageNode.node,
-    offset: pageNode.offset,
-    item: spineItem,
-  })
-
-  return cfiString.trim()
-}
+}) => generateCfi(pageNode, spineItem)
 
 export const generateCfiFromRange = (
   range: Range,
   item: Manifest[`spineItems`][number],
-) => {
-  return generateCfi({
-    nodeOrRange: range,
-    item,
-  })
-}
+) => generateCfi(range, item)
 
 export const getItemAnchor = (item: Manifest["spineItems"][number]) =>
   item.index.toString()
