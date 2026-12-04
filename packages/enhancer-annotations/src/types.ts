@@ -60,6 +60,10 @@ export type AnnotationsEnhancerAPI = {
   readonly __PROSE_READER_ENHANCER_ANNOTATIONS: boolean
   annotations: {
     update: (settings: Partial<AnnotationsEnhancerOptions>) => void
+    /**
+     * The annotations the app gives, as the enhancer reads them. It leaves
+     * out an annotation whose cfi cannot be read, and logs a warning.
+     */
     annotations$: Observable<RuntimeAnnotation[]>
     /**
      * Emits `{ event, annotation }` when the user taps a highlight. Where

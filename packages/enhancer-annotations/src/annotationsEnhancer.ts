@@ -48,8 +48,6 @@ export const annotationsEnhancer =
         annotations.flatMap((annotation): RuntimeAnnotation[] => {
           const parsedCfi = reader.cfi.parseCfi(annotation.cfi)
 
-          // An annotation whose cfi cannot be read is in no spine item, and
-          // shows nowhere.
           if (!parsedCfi) {
             report.warn(
               `The cfi of annotation ${annotation.id} cannot be read: ${annotation.cfi}`,
@@ -58,7 +56,13 @@ export const annotationsEnhancer =
             return []
           }
 
-          return [{ ...annotation, itemIndex: parsedCfi.itemIndex }]
+          return [
+            {
+              ...annotation,
+              itemIndex: parsedCfi.itemIndex,
+              isCfiRange: parsedCfi.isCfiRange,
+            },
+          ]
         }),
       ),
       tap((annotations) => {
