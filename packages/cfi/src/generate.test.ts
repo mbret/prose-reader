@@ -3,6 +3,7 @@ import { collapse } from "./collapse.ts"
 import { generate } from "./generate.ts"
 import { parse } from "./parse.ts"
 import { resolve } from "./resolve.ts"
+import { boundariesAround, boundariesOf } from "./tests/ranges.ts"
 
 describe("CFI Generation", () => {
   describe("basic generation", () => {
@@ -556,16 +557,22 @@ describe("CFI Generation", () => {
       const doc = parseBody(`<p id="para01">Hello world</p>`)
       const body = doc.querySelector("body")
 
+      if (!body) throw new Error("missing body")
+
       const cfi = generate({ start: { node: body }, end: { node: body } })
       const resolved = resolve(cfi, doc)
 
       expect(cfi).toBe("epubcfi(/4,,)")
-      expect(resolved.isRange && resolved.node?.startContainer).toBe(body)
+      expect(resolved.isRange && boundariesOf(resolved.node)).toEqual(
+        boundariesAround(body),
+      )
     })
 
     it("should write no empty end of a range from the body element to itself, with a spine step", () => {
       const doc = parseBody(`<p id="para01">Hello world</p>`)
       const body = doc.querySelector("body")
+
+      if (!body) throw new Error("missing body")
 
       const cfi = generate({
         start: { node: body, spineIndex: 1 },
@@ -574,7 +581,9 @@ describe("CFI Generation", () => {
       const resolved = resolve(cfi, doc)
 
       expect(cfi).toBe("epubcfi(/6/4,!/4,!/4)")
-      expect(resolved.isRange && resolved.node?.startContainer).toBe(body)
+      expect(resolved.isRange && boundariesOf(resolved.node)).toEqual(
+        boundariesAround(body),
+      )
     })
 
     it("should write an empty start for a range that starts at an element and ends in it", () => {

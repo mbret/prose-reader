@@ -114,8 +114,12 @@ function resolveParsed(
  * the point it ends at (EPUB CFI 3.4)
  */
 function resolveRange(range: CfiRange, document: Document): ResolveRangeResult {
-  const start = resolveRangeBoundary(collapse(range), document)
-  const end = resolveRangeBoundary(collapse(range, { to: "end" }), document)
+  const start = resolveRangeBoundary(collapse(range), document, "start")
+  const end = resolveRangeBoundary(
+    collapse(range, { to: "end" }),
+    document,
+    "end",
+  )
 
   const domRange = document.createRange()
   domRange.setStart(start.node, start.offset)
@@ -125,19 +129,34 @@ function resolveRange(range: CfiRange, document: Document): ResolveRangeResult {
 }
 
 /**
- * The DOM boundary at the point a range starts or ends at
+ * The DOM boundary at the point a range starts or ends at. A point without
+ * an offset is its node itself: the range starts before the node, or ends
+ * after it.
  */
 function resolveRangeBoundary(
   point: CfiPath,
   document: Document,
+  side: "start" | "end",
 ): { node: Node; offset: number } {
-  const resolved = resolvePoint(point, document, { throwOnError: true })
+  const { node, offset } = resolvePoint(point, document, {
+    throwOnError: true,
+  })
 
-  if (!isNode(resolved.node)) {
+  if (!isNode(node)) {
     throw new Error("Failed to resolve the start or end of the CFI range")
   }
 
-  return { node: resolved.node, offset: resolved.offset ?? 0 }
+  if (offset !== undefined) return { node, offset }
+
+  const parent = node.parentNode
+
+  if (!parent) {
+    return { node, offset: side === "start" ? 0 : node.childNodes.length }
+  }
+
+  const index = Array.prototype.indexOf.call(parent.childNodes, node)
+
+  return { node: parent, offset: side === "start" ? index : index + 1 }
 }
 
 /**

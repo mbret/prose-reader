@@ -234,7 +234,7 @@ function resolve(
 ): ResolveResult
 ```
 
-Resolves a CFI to a DOM node or range. A range CFI resolves to a DOM range from the point it starts at to the point it ends at. Options include:
+Resolves a CFI to a DOM node or range. A range CFI resolves to a DOM range from the point it starts at to the point it ends at. A start or an end without an offset is its node itself: the range starts before that node, or ends after it. Options include:
 
 * `throwOnError`: Whether to throw an error if the CFI cannot be resolved
 * `asRange`: Whether to return a range instead of a single node
