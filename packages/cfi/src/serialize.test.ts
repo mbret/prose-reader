@@ -52,6 +52,30 @@ describe("EPUB CFI Serializer", () => {
       expect(serialize(parsed)).toBe(cfi)
     })
 
+    it.each([
+      ["offsets of its parent path", "epubcfi(/6/4!/4/2/1,:100,:150)"],
+      [
+        "offsets with an assertion",
+        "epubcfi(/6/4!/4/2/1,:3[;vnd.x=y],:9[;vnd.x=y])",
+      ],
+      [
+        "offsets of a parent path that has an assertion of its own",
+        "epubcfi(/6/4!/4/2[p1]/1[;vnd.x=y],:3[;vnd.x=y],:9[;vnd.x=y])",
+      ],
+      [
+        "a path that repeats the last step of its parent path",
+        "epubcfi(/6/4!/4,/2[p1]/1:0,/4[p2]:0)",
+      ],
+      ["a step into another document", "epubcfi(/6/4,!/4/4/1:0,!/4/4/1:5)"],
+      ["an empty start", "epubcfi(/6/4!/4/10,,/3:4)"],
+      [
+        "text assertions with escaped commas and spaces",
+        "epubcfi(/6/4!/4/2/1,:3[ said^, then ,next],:9[the end^,])",
+      ],
+    ])("should serialize a CFI range with %s as it was written", (_, cfi) => {
+      expect(serialize(parse(cfi))).toBe(cfi)
+    })
+
     it("should serialize a CFI with escaped characters", () => {
       const cfi = "epubcfi(/4[body^[01]/16[svg^]img])"
       const parsed = parse(cfi)

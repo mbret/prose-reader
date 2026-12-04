@@ -200,6 +200,41 @@ describe("CFI Range handling", () => {
     }
   })
 
+  /**
+   * A DOM range whose boundaries are in one element counts them in child
+   * nodes, and `generate` writes them as offsets of the element's path.
+   */
+  it("should round-trip a generated range whose start and end are in one element", () => {
+    const parser = new DOMParser()
+    const doc = parser.parseFromString(
+      `<html xmlns="http://www.w3.org/1999/xhtml"><body id="body01"><p id="para01">abc<i>X</i>def<b>Y</b>ghi</p></body></html>`,
+      "application/xhtml+xml",
+    )
+
+    const para01 = doc.getElementById("para01")
+
+    if (!para01) throw new Error("missing paragraph")
+
+    const cfi = generate({
+      start: { node: para01, offset: 1 },
+      end: { node: para01, offset: 4 },
+    })
+
+    expect(cfi).toBe("epubcfi(/2[body01]/2[para01],:1,:4)")
+
+    const result = resolve(cfi, doc, { throwOnError: true })
+
+    expect(result.node).toBeInstanceOf(Range)
+
+    if (!(result.node instanceof Range)) throw new Error("Not range")
+
+    expect(result.node.startContainer).toBe(para01)
+    expect(result.node.startOffset).toBe(1)
+    expect(result.node.endContainer).toBe(para01)
+    expect(result.node.endOffset).toBe(4)
+    expect(result.node.toString()).toBe("XdefY")
+  })
+
   it("should handle non-existent nodes in range CFIs", () => {
     const parser = new DOMParser()
     const doc = parser.parseFromString(

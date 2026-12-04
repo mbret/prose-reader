@@ -87,6 +87,30 @@ describe("EPUB CFI Parser", () => {
     })
 
     /**
+     * A text assertion is the text of the document. `generate` writes it as it
+     * is, with its spaces, and escapes a comma in it.
+     */
+    it("should parse a text assertion as it was written, with its escaped commas and spaces", () => {
+      expect(parse("epubcfi(/4/2/1:3[ said^, then ,next])")).toEqual([
+        [
+          { index: 4 },
+          { index: 2 },
+          { index: 1, offset: 3, text: [" said, then ", "next"] },
+        ],
+      ])
+    })
+
+    it("should parse a step whose assertion has only parameters as a step without an ID", () => {
+      expect(parse("epubcfi(/4/2/1[;vnd.x=y])")).toEqual([
+        [
+          { index: 4 },
+          { index: 2 },
+          { index: 1, extensions: { "vnd.x": "y" } },
+        ],
+      ])
+    })
+
+    /**
      * A text assertion is the document's text, which `generate` writes as it
      * is, line breaks included.
      */
@@ -114,6 +138,58 @@ describe("EPUB CFI Parser", () => {
           ],
         ],
         start: [[{ index: 2 }, { index: 1, offset: 1 }]],
+        end: [[{ index: 3, offset: 4 }]],
+      })
+    })
+
+    it("should parse the start and end of a range that are offsets of its parent path", () => {
+      expect(parse("epubcfi(/6/4!/4/2/1,:100,:150)")).toEqual({
+        parent: [
+          [{ index: 6 }, { index: 4 }],
+          [{ index: 4 }, { index: 2 }, { index: 1 }],
+        ],
+        start: { offset: 100 },
+        end: { offset: 150 },
+      })
+    })
+
+    it("should parse the assertion of a range's start and end that are offsets", () => {
+      const parsed = parse("epubcfi(/6/4!/4/2/1,:3[;vnd.x=y],:9[a,b;s=b])")
+
+      expect(parsed).toMatchObject({
+        start: { offset: 3, extensions: { "vnd.x": "y" } },
+        end: { offset: 9, text: ["a", "b"], side: "b" },
+      })
+    })
+
+    it("should parse a range whose start and end repeat the last step of its parent path", () => {
+      expect(parse("epubcfi(/6/4!/4,/2[p1]/1:0,/4[p2]:0)")).toEqual({
+        parent: [[{ index: 6 }, { index: 4 }], [{ index: 4 }]],
+        start: [
+          [
+            { index: 2, id: "p1" },
+            { index: 1, offset: 0 },
+          ],
+        ],
+        end: [[{ index: 4, id: "p2", offset: 0 }]],
+      })
+    })
+
+    it("should parse a range whose start and end step into another document", () => {
+      expect(parse("epubcfi(/6/4,!/4/1:0,!/4/1:5)")).toEqual({
+        parent: [[{ index: 6 }, { index: 4 }]],
+        start: [[], [{ index: 4 }, { index: 1, offset: 0 }]],
+        end: [[], [{ index: 4 }, { index: 1, offset: 5 }]],
+      })
+    })
+
+    it("should parse a range whose start is empty", () => {
+      expect(parse("epubcfi(/6/4!/4/10,,/3:4)")).toEqual({
+        parent: [
+          [{ index: 6 }, { index: 4 }],
+          [{ index: 4 }, { index: 10 }],
+        ],
+        start: [[]],
         end: [[{ index: 3, offset: 4 }]],
       })
     })
@@ -251,6 +327,16 @@ describe("EPUB CFI Parser", () => {
         "an assertion never closed",
         "epubcfi(/6/4[chap01!/4/2)",
         'Expected "]" to close an assertion',
+      ],
+      [
+        "a range with a start and no end",
+        "epubcfi(/6/4!/4/2/1,:100)",
+        "to have one start and one end",
+      ],
+      [
+        "a range with a boundary more than its start and end",
+        "epubcfi(/6/4!/4/2/1,:100,:150,:200)",
+        "to have one start and one end",
       ],
     ])("should throw for %s", (_, cfi, reason) => {
       expect(() => parse(cfi)).toThrow(reason)

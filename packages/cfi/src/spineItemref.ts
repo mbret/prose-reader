@@ -52,13 +52,11 @@ const mergeExtensions = (
 }
 
 /**
- * Per the EPUB CFI 1.1 spec, the bracket assertion attached to the spine
- * itemref step is unambiguously an `id_assertion` (the IDREF of the
- * `<itemref>` element) — `text_assertion`s only appear at leaf/character
- * steps. The shared CFI parser however uses heuristics (no spaces, short
- * length) to disambiguate id vs text assertions, so a spineId that
- * contains spaces or is long can end up classified as `text`. At this
- * position-known step we recover the intended id from the text fallback.
+ * Per the EPUB CFI 1.1 spec, the assertion after the spine itemref step is an
+ * `id_assertion`: the IDREF of the `<itemref>` element. `parse` guesses an ID
+ * from the characters of an assertion. So a spine ID with a space, with a
+ * comma that is not escaped, or of 50 characters or more, comes back as the
+ * values of a text assertion. The join puts those values back together.
  */
 const readSpineIdFromPart = (part: CfiPart): string | undefined => {
   if (part.id !== undefined) return part.id
@@ -69,10 +67,12 @@ const readSpineIdFromPart = (part: CfiPart): string | undefined => {
 }
 
 export const getEpubCfiSpineItemref = (
-  cfi: string,
+  cfi: string | ParsedCfi,
 ): EpubCfiSpineItemref | undefined => {
   try {
-    const spineItemPart = getSpineItemrefPart(parse(cfi))
+    const spineItemPart = getSpineItemrefPart(
+      typeof cfi === "string" ? parse(cfi) : cfi,
+    )
 
     if (!spineItemPart) return undefined
 

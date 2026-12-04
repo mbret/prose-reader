@@ -1,5 +1,62 @@
-import type { CfiPart, ParsedCfi } from "./parse.ts"
+import type { CfiOffset, CfiPart, CfiSubpath, ParsedCfi } from "./parse.ts"
 import { cfiEscape } from "./utils.ts"
+
+function serializeExtensionParameters(
+  extensions: Record<string, string>,
+): string {
+  return Object.entries(extensions)
+    .map(([key, value]) => `;${key}=${cfiEscape(value)}`)
+    .join("")
+}
+
+/**
+ * Serialize an offset and the assertion written after it
+ * @param extensions The extensions for the assertion after the offset: none
+ * when the step wrote them in its ID assertion.
+ */
+function serializeOffset(
+  offset: CfiOffset,
+  extensions: Record<string, string> | undefined,
+): string {
+  let result = ""
+
+  // Handle character offset
+  if (offset.offset !== undefined) {
+    result += `:${offset.offset}`
+  }
+
+  // Handle temporal offset
+  if (offset.temporal !== undefined) {
+    result += `~${offset.temporal}`
+  }
+
+  // Handle spatial offset
+  if (offset.spatial && offset.spatial.length > 0) {
+    result += `@${offset.spatial.join(":")}`
+  }
+
+  // Handle text assertions, side bias and extensions in brackets
+  const inBrackets: string[] = []
+
+  if (offset.text && offset.text.length > 0) {
+    inBrackets.push(offset.text.map(cfiEscape).join(","))
+  }
+
+  if (offset.side) {
+    inBrackets.push(`;s=${offset.side}`)
+  }
+
+  if (extensions && Object.keys(extensions).length > 0) {
+    inBrackets.push(serializeExtensionParameters(extensions))
+  }
+
+  // Add bracketed attributes if any
+  if (inBrackets.length > 0) {
+    result += `[${inBrackets.join("")}]`
+  }
+
+  return result
+}
 
 /**
  * Serialize a single CFI part into a string
@@ -9,59 +66,11 @@ import { cfiEscape } from "./utils.ts"
 function serializePart(part: CfiPart): string {
   let result = `/${part.index}`
 
-  // Handle ID assertion first if present
   if (part.id) {
-    result += `[${cfiEscape(part.id)}`
-    // Add extensions inside ID brackets if present
-    if (part.extensions) {
-      for (const [key, value] of Object.entries(part.extensions)) {
-        result += `;${key}=${cfiEscape(value)}`
-      }
-    }
-    result += `]`
+    result += `[${cfiEscape(part.id)}${serializeExtensionParameters(part.extensions ?? {})}]`
   }
 
-  // Handle character offset
-  if (part.offset !== undefined) {
-    result += `:${part.offset}`
-  }
-
-  // Handle temporal offset
-  if (part.temporal !== undefined) {
-    result += `~${part.temporal}`
-  }
-
-  // Handle spatial offset
-  if (part.spatial && part.spatial.length > 0) {
-    result += `@${part.spatial.join(":")}`
-  }
-
-  // Handle text assertions and side bias in brackets
-  const inBrackets: string[] = []
-
-  // Handle text assertions
-  if (part.text && part.text.length > 0) {
-    inBrackets.push(part.text.map(cfiEscape).join(","))
-  }
-
-  // Handle side bias and extensions in brackets
-  if (part.side || (part.extensions && !part.id)) {
-    if (part.side) {
-      inBrackets.push(`;s=${part.side}`)
-    }
-    if (part.extensions && !part.id) {
-      for (const [key, value] of Object.entries(part.extensions)) {
-        inBrackets.push(`;${key}=${cfiEscape(value)}`)
-      }
-    }
-  }
-
-  // Add bracketed attributes if any
-  if (inBrackets.length > 0) {
-    result += `[${inBrackets.join("")}]`
-  }
-
-  return result
+  return result + serializeOffset(part, part.id ? undefined : part.extensions)
 }
 
 /**
@@ -74,6 +83,23 @@ function serializePath(path: CfiPart[]): string {
 }
 
 /**
+ * Serialize CFI paths split at each indirection
+ */
+function serializePaths(paths: CfiPart[][]): string {
+  return paths.map(serializePath).join("!")
+}
+
+/**
+ * Serialize the start or the end subpath of a range as it was written: its
+ * paths, or its offset.
+ */
+function serializeSubpath(subpath: CfiSubpath): string {
+  return Array.isArray(subpath)
+    ? serializePaths(subpath)
+    : serializeOffset(subpath, subpath.extensions)
+}
+
+/**
  * Serialize a parsed CFI into a string
  * @param parsed The parsed CFI to serialize
  * @returns The serialized CFI string
@@ -81,12 +107,9 @@ function serializePath(path: CfiPart[]): string {
 export function serialize(parsed: ParsedCfi): string {
   if (Array.isArray(parsed)) {
     // Handle simple CFI or CFI with indirections
-    return `epubcfi(${parsed.map(serializePath).join("!")})`
+    return `epubcfi(${serializePaths(parsed)})`
   }
 
   // Handle CFI range
-  const parent = parsed.parent.map(serializePath).join("!")
-  const start = parsed.start.map(serializePath).join("!")
-  const end = parsed.end.map(serializePath).join("!")
-  return `epubcfi(${parent},${start},${end})`
+  return `epubcfi(${serializePaths(parsed.parent)},${serializeSubpath(parsed.start)},${serializeSubpath(parsed.end)})`
 }

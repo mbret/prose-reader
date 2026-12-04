@@ -169,6 +169,45 @@ describe("EPUB CFI Sorting", () => {
       expect(compare(a, b)).toBe(-1)
     })
 
+    /**
+     * `generate` writes a range inside one text node with offsets of its
+     * parent path.
+     */
+    /**
+     * The start of a range continues the last path of its parent path. Read
+     * as a path after an indirection, `/3:0` would come before `/1:5`.
+     */
+    it("should compare a range written with paths by where it starts", () => {
+      expect(
+        compare("epubcfi(/6/4!/4/2,/3:0,/3:5)", "epubcfi(/6/4!/4/2/1:5)"),
+      ).toBe(1)
+      expect(
+        compare("epubcfi(/6/4!/4/2/1:5)", "epubcfi(/6/4!/4/2,/3:0,/3:5)"),
+      ).toBe(-1)
+    })
+
+    it("should compare a range of offsets of its parent path by where it starts", () => {
+      const range = "epubcfi(/6/4!/4/2/1,:100,:150)"
+
+      expect(compare(range, "epubcfi(/6/4!/4/2/1:120)")).toBe(-1)
+      expect(compare("epubcfi(/6/4!/4/2/1:120)", range)).toBe(1)
+      expect(compare(range, "epubcfi(/6/4!/4/2/1:99)")).toBe(1)
+      expect(
+        compare(
+          "epubcfi(/6/4!/4/2/1,:3[;vnd.x=y],:9[;vnd.x=y])",
+          "epubcfi(/6/4!/4/2/1:5)",
+        ),
+      ).toBe(-1)
+    })
+
+    it("should compare a range by its start, whether it writes it as an offset or as a path", () => {
+      const offsetsOfParent = "epubcfi(/6/4!/4/2/1,:100,:150)"
+      const pathsUnderParent = "epubcfi(/6/4!/4/2,/1:100,/1:150)"
+
+      expect(compare(offsetsOfParent, pathsUnderParent)).toBe(0)
+      expect(compare(parse(offsetsOfParent), parse(pathsUnderParent))).toBe(0)
+    })
+
     it("should compare ranges by collapsing to end path when start paths are equal", () => {
       // These ranges have the same parent and start but different end positions
       const a = "epubcfi(/4[body01]/10[para05],/2/1:1,/3:4)"

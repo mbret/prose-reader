@@ -91,9 +91,6 @@ export const xPointerToCfi = (
   }
 }
 
-const firstOffset = (offset: number | number[] | undefined) =>
-  Array.isArray(offset) ? offset[0] : offset
-
 /**
  * The KOReader pointer of a prose CFI: the CFI's start when it is a range,
  * the start of the spine item for a root CFI (`epubcfi(/6/14[chap05]!)`).
@@ -105,15 +102,14 @@ export const cfiToXPointer = (
   getSpineItem: XPointerSpineItemLookup,
 ): string | undefined => {
   try {
-    const itemref = getEpubCfiSpineItemref(cfi)
+    const parsed = parse(cfi)
+    const itemref = getEpubCfiSpineItemref(parsed)
 
     if (!itemref) return undefined
 
     const { spineIndex } = itemref
 
     if (!Number.isInteger(spineIndex) || spineIndex < 0) return undefined
-
-    const parsed = parse(cfi)
 
     if (isIndirectionOnly(parsed)) {
       return serializeXPointer({
@@ -140,7 +136,7 @@ export const cfiToXPointer = (
       : {
           node: resolved.node,
           offset: isTextNode(resolved.node)
-            ? (firstOffset(resolved.offset) ?? 0)
+            ? (resolved.offset ?? 0)
             : undefined,
         }
 
