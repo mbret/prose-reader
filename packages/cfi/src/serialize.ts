@@ -2,10 +2,16 @@ import type {
   CfiExtensions,
   CfiOffset,
   CfiPath,
+  CfiSideBias,
   CfiStep,
   ParsedCfi,
 } from "./parse.ts"
-import { cfiEscape, isParsedCfiRange } from "./utils.ts"
+import {
+  cfiEscape,
+  isCfiSideBias,
+  isParameter,
+  isParsedCfiRange,
+} from "./utils.ts"
 
 /**
  * Serialize an extension parameter. It throws for one that `parse` would not
@@ -17,13 +23,7 @@ function serializeParameter([name, values]: [
   string,
   CfiExtensions[string],
 ]): string {
-  if (
-    name === "" ||
-    name === "s" ||
-    name.includes(" ") ||
-    values.length === 0 ||
-    values.includes("")
-  ) {
+  if (name === "s" || !isParameter(name, values)) {
     throw new Error(
       `Expected the extension parameter "${name}" to have a name without a space other than "s", and values that are not empty`,
     )
@@ -34,13 +34,18 @@ function serializeParameter([name, values]: [
 
 /**
  * Serialize an assertion: its values, then its side bias and its extension
- * parameters. Nothing when it has none of them.
+ * parameters. Nothing when it has none of them. It throws for a side bias
+ * other than `a` or `b`.
  */
 function serializeAssertion(
   values: string,
-  side: string | undefined,
+  side: CfiSideBias | undefined,
   extensions: CfiExtensions | undefined,
 ): string {
+  if (side !== undefined && !isCfiSideBias(side)) {
+    throw new Error(`Expected the side bias "${side}" to be "a" or "b"`)
+  }
+
   const parameters = Object.entries(extensions ?? {})
     .map(serializeParameter)
     .join("")

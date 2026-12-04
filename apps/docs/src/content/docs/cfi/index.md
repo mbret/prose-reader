@@ -231,7 +231,7 @@ A string that is only partly a CFI is not one. Every character has to be part of
 * a parameter with a special character that is not escaped: a second `=`, a `,` in its name, or a `[`, `(` or `)`
 * a side bias other than `a` or `b`
 
-A parameter ends at the next `;` or `]` that is not escaped, so `:3[x;vnd.a=;vnd.b=2]` has the text `x` and the parameter `vnd.b`. [`serialize`](#serialize-1) never writes such an extension parameter: it escapes the special characters, and throws for the others.
+A parameter ends at the next `;` or `]` that is not escaped, so `:3[x;vnd.a=;vnd.b=2]` has the text `x` and the parameter `vnd.b`. [`serialize`](#serialize-1) never writes such a parameter: it escapes the special characters, and throws for the others.
 
 ### Resolve
 
@@ -316,4 +316,4 @@ It reads no document. Given the text of a CFI, it throws what [`parse`](#parse-1
 function serialize(parsed: ParsedCfi): string
 ```
 
-Converts a parsed CFI back to a string representation. In an ID, a text assertion and a parameter, it escapes each of `[ ] ^ , ( ) ; =` with `^` (EPUB CFI 2.2). It throws for an extension parameter that [`parse`](#parse-1) would not read back, or that the grammar does not allow: a name that is empty, is `s` (the side bias) or has a space, no value, or an empty value.
+Converts a parsed CFI back to a string representation. In an ID, a text assertion and a parameter, it escapes each of `[ ] ^ , ( ) ; =` with `^` (EPUB CFI 2.2). It throws for an extension parameter that [`parse`](#parse-1) would not read back, or that the grammar does not allow: a name that is empty, is `s` (the side bias) or has a space, no value, or an empty value. It throws for a side bias other than `a` or `b` too.
