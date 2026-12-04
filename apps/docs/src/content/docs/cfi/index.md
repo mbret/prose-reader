@@ -209,7 +209,7 @@ Resolves a CFI to a DOM node or range. A range CFI resolves to a DOM range from 
 * `throwOnError`: Whether to throw an error if the CFI cannot be resolved
 * `asRange`: Whether to return a range instead of a single node
 
-The result holds `node`, a DOM range when `isRange` is `true`, and the `offset`, `temporal`, `spatial`, `side` and `extensions` of the CFI. For a range CFI, these are the values of the point it starts at. To read the point a range ends at, resolve `collapse(cfi, { to: "end" })`.
+The result holds `node`, a DOM range when `isRange` is `true`, and `offset`, the offset of the point in that node. In a text node, `offset` counts the characters before the point in that node. For a range CFI, `offset` is the offset in the node the range starts at. The rest of the CFI, such as its temporal offset or its side bias, is in the last step of the parsed point: `collapse(parse(cfi)).at(-1)?.at(-1)`.
 
 ### Generate
 

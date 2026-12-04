@@ -36,29 +36,12 @@ interface ResolveRangeResult extends ResolveResultBase {
 
 interface ResolveResultBase {
   /**
-   * The character offset if applicable. For a range, the offset it starts at.
+   * The offset of the point in `node`. In a text node, it counts the
+   * characters before the point in that node. In an element, it is the child
+   * index of an empty chunk of character data, or else the character offset of
+   * the CFI. For a range, the offset it starts at.
    */
   offset?: number
-
-  /**
-   * The temporal offset if applicable
-   */
-  temporal?: number
-
-  /**
-   * The spatial offset if applicable
-   */
-  spatial?: number[]
-
-  /**
-   * The side bias if applicable
-   */
-  side?: string
-
-  /**
-   * Any extension parameters in the CFI
-   */
-  extensions?: Record<string, string>
 }
 
 interface ResolveNodeResult extends ResolveResultBase {
@@ -118,7 +101,7 @@ function resolveParsed(
   if (isIndirectionOnly(parsed)) {
     // According to the spec, we cannot resolve beyond the indirection point
     // so we return null for the node
-    return createNodeResultObject(null)
+    return { node: null, isRange: false }
   }
 
   const nonIndirectionPart = parsed.at(-1)
@@ -136,20 +119,14 @@ function resolveParsed(
  * the point it ends at (EPUB CFI 3.4)
  */
 function resolveRange(range: CfiRange, document: Document): ResolveRangeResult {
-  const startPoint = collapse(range)
-  const start = resolveRangeBoundary(startPoint, document)
+  const start = resolveRangeBoundary(collapse(range), document)
   const end = resolveRangeBoundary(collapse(range, { to: "end" }), document)
 
   const domRange = document.createRange()
   domRange.setStart(start.node, start.offset)
   domRange.setEnd(end.node, end.offset)
 
-  return {
-    ...createBaseResultObject(startPoint.at(-1)?.at(-1)),
-    node: domRange,
-    isRange: true,
-    offset: start.offset,
-  }
+  return { node: domRange, isRange: true, offset: start.offset }
 }
 
 /**
@@ -172,68 +149,11 @@ function resolveRangeBoundary(
 }
 
 /**
- * Extracts side bias from a CFI part
- */
-function extractSideBias(part: CfiPart | undefined): string | undefined {
-  // Return the side if it exists
-  if (part?.side) return part.side
-
-  // Look for side bias in text assertions
-  if (part?.text && part.text.length > 0) {
-    const text = part.text[0]
-    // The CFI spec says side bias can be a=after or b=before
-    if (text) {
-      const sideBiasMatch = text.match(/^([ab])$/)
-      if (sideBiasMatch) {
-        return sideBiasMatch[1]
-      }
-    }
-  }
-
-  return undefined
-}
-
-/**
  * Whether a step addresses a chunk of character data: per the CFI spec,
  * element steps are even and character data steps odd.
  */
 function isCharacterDataStep(part: CfiPart): boolean {
   return part.index % 2 !== 0
-}
-
-function createBaseResultObject(part?: CfiPart) {
-  const sideBias = extractSideBias(part)
-  const extensions = part?.extensions
-
-  return {
-    offset: part?.offset,
-    temporal: part?.temporal,
-    spatial: part?.spatial,
-    side: sideBias,
-    extensions,
-  }
-}
-
-function createNodeResultObject(
-  node: Node | null,
-  part?: CfiPart,
-): ResolveResult {
-  return {
-    node,
-    isRange: false,
-    ...createBaseResultObject(part),
-  }
-}
-
-function createRangeResultObject(
-  node: Range | null,
-  part?: CfiPart,
-): ResolveResult {
-  return {
-    node,
-    isRange: true,
-    ...createBaseResultObject(part),
-  }
 }
 
 /**
@@ -353,7 +273,7 @@ function resolvePath(
     if (throwOnError) {
       throw new Error("Document is not available")
     }
-    return createNodeResultObject(null)
+    return { node: null, isRange: false }
   }
 
   // Look for an element with an ID first
@@ -365,10 +285,10 @@ function resolvePath(
 
     if (asRange) {
       const range = createRangeForNode(document, nodeById, lastPart?.offset)
-      return createRangeResultObject(range, lastPart)
+      return { node: range, isRange: true, offset: lastPart?.offset }
     }
 
-    return createNodeResultObject(nodeById, lastPart)
+    return { node: nodeById, isRange: false, offset: lastPart?.offset }
   }
 
   // Start traversal from the ID node if found, otherwise start from the document root
@@ -384,7 +304,7 @@ function resolvePath(
         const range = document.createRange()
         range.setStart(currentNode, 0)
         range.setEnd(currentNode, 0)
-        return createRangeResultObject(range, lastPart)
+        return { node: range, isRange: true, offset: lastPart.offset }
       }
 
       // Handle position after last element
@@ -405,7 +325,7 @@ function resolvePath(
           const range = document.createRange()
           range.selectNodeContents(parentNode)
           range.collapse(false) // Collapse to end
-          return createRangeResultObject(range, lastPart)
+          return { node: range, isRange: true, offset: lastPart.offset }
         }
       }
     }
@@ -417,7 +337,7 @@ function resolvePath(
     if (throwOnError) {
       throw new Error("Failed to resolve CFI path")
     }
-    return createNodeResultObject(null)
+    return { node: null, isRange: false }
   }
 
   const lastPart = path.at(-1)
@@ -431,16 +351,11 @@ function resolvePath(
       target.childIndex === undefined
         ? createRangeForNode(document, located.node, located.offset)
         : createCollapsedRange(document, target.node, target.childIndex)
-    return {
-      ...createRangeResultObject(range, lastPart),
-      offset: located.offset,
-    }
+
+    return { node: range, isRange: true, offset: located.offset }
   }
 
-  return {
-    ...createNodeResultObject(located.node, lastPart),
-    offset: located.offset,
-  }
+  return { node: located.node, isRange: false, offset: located.offset }
 }
 
 /**
