@@ -172,7 +172,7 @@ describe(`Given a navigation on the second page of an item whose size did not ch
 
   it.each([
     { anchor: "a character", cfi: "epubcfi(/6/2!/4/2/1:12)" },
-    { anchor: "the element a target names", cfi: "epubcfi(/6/2!/4/2:0)" },
+    { anchor: "the element a target names", cfi: "epubcfi(/6/2!/4/2)" },
   ])(`restores to the page holding $anchor now`, async ({ cfi }) => {
     expect(
       await restoreWithAnchorNowOnFirstPage({ cfi, isPageElement: false }),
@@ -182,7 +182,7 @@ describe(`Given a navigation on the second page of an item whose size did not ch
   it(`keeps its page when its anchor is an element of the page, which can start on the page before`, async () => {
     expect(
       await restoreWithAnchorNowOnFirstPage({
-        cfi: "epubcfi(/6/2!/4/2:0)",
+        cfi: "epubcfi(/6/2!/4/2)",
         isPageElement: true,
       }),
     ).toMatchObject(new SpinePosition({ x: 50, y: 0 }))
@@ -191,7 +191,7 @@ describe(`Given a navigation on the second page of an item whose size did not ch
   it(`restores an anchor that is an element of the page once the item resized`, async () => {
     expect(
       await restoreWithAnchorNowOnFirstPage(
-        { cfi: "epubcfi(/6/2!/4/2:0)", isPageElement: true },
+        { cfi: "epubcfi(/6/2!/4/2)", isPageElement: true },
         { spineItemWidthAtNavigation: 150 },
       ),
     ).toMatchObject(new SpinePosition({ x: 0, y: 0 }))
