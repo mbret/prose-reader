@@ -73,13 +73,11 @@ const cfiWithOptions = generate(node, {
   }
 })
 
-// Generate from a position
-const positionCfi = generate({
-  node: textNode,
-  offset: 5,
-  temporal: 30,
-  spatial: [25, 75]
-})
+// Generate from a position in a text node
+const positionCfi = generate({ node: textNode, offset: 5 })
+
+// Generate from a time and a place in a video
+const videoCfi = generate({ node: videoElement, temporal: 30, spatial: [25, 75] })
 
 // Generate a range
 const rangeCfi = generate({
@@ -227,6 +225,8 @@ Generates a CFI from a DOM node or position. Options include:
 * `includeSideBias`: Whether to include a side bias assertion
 * `spatialOffset`: Spatial coordinates for image/video content
 * `extensions`: Extension parameters to include
+
+A path ends at one offset (EPUB CFI 2.2). A position in a text node, or with an `offset`, gets a character offset, and no temporal or spatial offset. In a text node, the character offset counts from the start of the chunk of character data the node is in, so a position without an `offset` gets the place the node starts at.
 
 ### Compare
 
