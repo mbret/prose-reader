@@ -224,7 +224,14 @@ A string that is only partly a CFI is not one. Every character has to be part of
 * a text assertion with more than two values
 * a range without one start and one end, or whose parent path has an offset
 
-A parameter inside an assertion that does not parse is ignored, and `parse` reads the rest of the CFI (EPUB CFI 4). That is a parameter without a name, an `=` or a value, one with a space in its name or an empty value, and a side bias other than `a` or `b`. A parameter ends at the next `;` or `]` that is not escaped, so `[x;vnd.a=;vnd.b=2]` has the text `x` and the parameter `vnd.b`. [`serialize`](#serialize-1) throws for the same parameters, so it never writes one.
+`parse` ignores a parameter inside an assertion that does not parse, and reads the rest of the CFI (EPUB CFI 4). It ignores:
+
+* a parameter without a name or an `=`, or with a space in its name
+* a parameter with an empty value, such as `;vnd.a=` or `;vnd.a=b,`
+* a parameter with a special character that is not escaped: a second `=`, a `,` in its name, or a `[`, `(` or `)`
+* a side bias other than `a` or `b`
+
+A parameter ends at the next `;` or `]` that is not escaped, so `:3[x;vnd.a=;vnd.b=2]` has the text `x` and the parameter `vnd.b`. [`serialize`](#serialize-1) never writes such an extension parameter: it escapes the special characters, and throws for the others.
 
 ### Resolve
 

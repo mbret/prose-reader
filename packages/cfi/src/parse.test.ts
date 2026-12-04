@@ -554,13 +554,28 @@ describe("EPUB CFI Parser", () => {
         "epubcfi(/6/4!,!/4:1,!/4:3)",
         'a step before "!"',
       ],
+      [
+        "a second assertion after one whose parameter does not parse",
+        "epubcfi(/4[;=x][y])",
+        "one assertion at a time",
+      ],
+      [
+        "a text assertion with three values before a parameter that does not parse",
+        "epubcfi(/4/2/1:3[a,b,c;=x])",
+        "at most",
+      ],
+      [
+        "an assertion whose last bracket is escaped",
+        "epubcfi(/4[;=x^])",
+        '"]" to close an assertion',
+      ],
     ])("should throw for %s", (_, cfi, reason) => {
       expect(() => parse(cfi)).toThrow(reason)
     })
 
     /**
      * EPUB CFI 4: a reading system ignores the parameters it cannot parse.
-     * One ends at the next `;` or `]` that is not escaped.
+     * A parameter ends at the next `;` or `]` that is not escaped.
      */
     it.each([
       ["a parameter without its value", "epubcfi(/4[;vnd.a])", "epubcfi(/4)"],
@@ -591,6 +606,41 @@ describe("EPUB CFI Parser", () => {
         "epubcfi(/4/2/1:3[x;vnd.a=1;vnd.b=2])",
       ],
       [
+        "a parameter in a range start, whose values are split by a comma",
+        "epubcfi(/6/4!/4,/2/1:1[;=a,b],/2/1:3)",
+        "epubcfi(/6/4!/4,/2/1:1,/2/1:3)",
+      ],
+      [
+        "a parameter with an escaped semicolon",
+        "epubcfi(/4[x;=a^;b;vnd.b=2])",
+        "epubcfi(/4[x;vnd.b=2])",
+      ],
+      [
+        "a parameter before a side bias",
+        "epubcfi(/4/2/1:3[;=x;s=b])",
+        "epubcfi(/4/2/1:3[;s=b])",
+      ],
+      [
+        "a parameter with a second = that is not escaped",
+        "epubcfi(/4/2/1:3[x;vnd.a=b=c;vnd.b=2])",
+        "epubcfi(/4/2/1:3[x;vnd.b=2])",
+      ],
+      [
+        "a parameter with a comma in its name that is not escaped",
+        "epubcfi(/4/2/1:3[x;vnd,a=b;vnd.b=2])",
+        "epubcfi(/4/2/1:3[x;vnd.b=2])",
+      ],
+      [
+        "a parameter with parentheses in its value that are not escaped",
+        "epubcfi(/4/2/1:3[x;vnd.a=b(c);vnd.b=2])",
+        "epubcfi(/4/2/1:3[x;vnd.b=2])",
+      ],
+      [
+        "a parameter with a bracket in its value that is not escaped",
+        "epubcfi(/4/2/1:3[x;vnd.b=2;vnd.a=b[c])",
+        "epubcfi(/4/2/1:3[x;vnd.b=2])",
+      ],
+      [
         "a side bias that is neither before nor after",
         "epubcfi(/4/2/1:3[;s=x])",
         "epubcfi(/4/2/1:3)",
@@ -602,6 +652,17 @@ describe("EPUB CFI Parser", () => {
       ],
     ])("should ignore %s, and keep the rest of the CFI", (_, cfi, readAs) => {
       expect(parse(cfi)).toEqual(parse(readAs))
+    })
+
+    it("should read the special characters that a parameter escapes", () => {
+      expect(parse("epubcfi(/4/2/1:3[x;vnd^,a^(1^)=b^=c,d^[e^]^;])")).toEqual({
+        steps: [[{ index: 4 }, { index: 2 }, { index: 1 }]],
+        offset: {
+          character: 3,
+          text: ["x"],
+          extensions: { "vnd,a(1)": ["b=c", "d[e];"] },
+        },
+      })
     })
 
     it("should read a CFI with whitespace around it", () => {
