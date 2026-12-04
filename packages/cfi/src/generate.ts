@@ -14,7 +14,6 @@ import type {
 import { serialize } from "./serialize.ts"
 import { getStepsToSpineItemref } from "./spineItemref.ts"
 import {
-  getCharacterDataStep,
   getCharacterDataStepAt,
   getElementStep,
   isCharacterData,
@@ -148,29 +147,14 @@ function getTextAssertion(
 const clampToPercent = (value: number) => Math.max(0, Math.min(100, value))
 
 /**
- * The offset that ends the path to the node of a position (EPUB CFI 2.2): a
- * character offset, or else a temporal offset, a spatial offset or both. A
- * character offset in a chunk of character data counts from the start of the
- * chunk, and a node of character data always gets one, so that it points at
- * that node and not at the start of its chunk.
+ * The temporal offset, the spatial offset or both of an element (EPUB CFI
+ * 3.1.5 and 3.1.6), with the spatial offset in percent of the width and the
+ * height.
  */
-function positionToCfiOffset(
-  { node, offset, temporal, spatial }: CfiPositionInNode,
-  options: GenerateOptions,
-): CfiOffset | undefined {
-  if (!isElement(node)) {
-    const text =
-      options.includeTextAssertions && isCharacterData(node)
-        ? getTextAssertion(node, offset ?? 0, options.textAssertionLength ?? 10)
-        : undefined
-
-    return {
-      character: getCharacterDataStep(node).base + (offset ?? 0),
-      ...(text && { text }),
-    }
-  }
-
-  // In percent of the width and the height (EPUB CFI 3.1.6)
+function getTemporalOrSpatialOffset({
+  temporal,
+  spatial,
+}: CfiPosition): CfiOffset | undefined {
   const spatialInPercent: [number, number] | undefined = spatial && [
     clampToPercent(spatial[0]),
     clampToPercent(spatial[1]),
@@ -187,94 +171,149 @@ function positionToCfiOffset(
 }
 
 /**
- * The steps from the root element of the document of a node down to the
- * node. The root element has no step: a path starts at its children (EPUB
- * CFI 3.1.1). Character data is addressed through the chunk of its parent it
- * belongs to. Any other node that is not an element (a comment) is ignored by
- * the specification, so it gets the step of the chunk it sits in.
+ * The steps from the root element of the document of an element down to the
+ * element. The root element has no step: a path starts at its children (EPUB
+ * CFI 3.1.1). It throws for a node outside the root element, such as a
+ * detached one, which no path can reach.
  */
-function getStepsToNode(node: Node): CfiStep[] {
-  if (!isElement(node) && !node.parentNode) {
-    throw new Error("Text node doesn't have a parent")
-  }
-
-  const rootElement = node.ownerDocument?.documentElement
+function getStepsToElement(element: Node): CfiStep[] {
+  const rootElement = element.ownerDocument?.documentElement
   const steps: CfiStep[] = []
 
-  for (
-    let currentNode: Node = node;
-    currentNode !== rootElement && currentNode.parentNode;
-    currentNode = currentNode.parentNode
-  ) {
-    steps.unshift(
-      isElement(currentNode)
-        ? {
-            index: getElementStep(currentNode),
-            ...(currentNode.id && { id: currentNode.id }),
-          }
-        : { index: getCharacterDataStep(currentNode).step },
-    )
+  let currentNode = element
+
+  while (currentNode !== rootElement) {
+    const parent = currentNode.parentNode
+
+    if (!parent || !isElement(currentNode)) {
+      throw new Error("Expected a node in the root element of its document")
+    }
+
+    steps.unshift({
+      index: getElementStep(currentNode),
+      ...(currentNode.id && { id: currentNode.id }),
+    })
+    currentNode = parent
   }
 
   return steps
 }
 
 /**
- * A position between two children of an element, or at an end of its
- * children: its `offset` is a child index, as in a DOM range.
+ * The character data at a boundary between the children of a parent, and the
+ * offset of the boundary in it: the first node after the boundary in its
+ * chunk, or else the last one before it. A comment between them is in the
+ * chunk too (EPUB CFI 3.1.1).
  */
-type CfiPositionAtChildBoundary = CfiPositionInNode & {
-  node: Element
-  offset: number
+function getCharacterDataAtBoundary(
+  parent: Node,
+  childIndex: number,
+): { node: CharacterData; offset: number } | undefined {
+  for (let index = childIndex; index < parent.childNodes.length; index++) {
+    const child = parent.childNodes[index]
+
+    if (!child || isElement(child)) break
+    if (isCharacterData(child)) return { node: child, offset: 0 }
+  }
+
+  for (let index = childIndex - 1; index >= 0; index--) {
+    const child = parent.childNodes[index]
+
+    if (!child || isElement(child)) break
+    if (isCharacterData(child)) {
+      return { node: child, offset: child.data.length }
+    }
+  }
+
+  return undefined
 }
 
-const isPositionAtChildBoundary = (
-  position: CfiPositionInNode,
-): position is CfiPositionAtChildBoundary =>
-  isElement(position.node) && position.offset !== undefined
+/**
+ * A position in the character data of a parent (EPUB CFI 3.1.1): a boundary
+ * between the children of the parent, as in a DOM range, the number of
+ * characters after that boundary, and the character data that holds the
+ * position, which gives its text assertion.
+ */
+type PositionInCharacterData = {
+  parent: Node
+  childIndex: number
+  charactersAfterBoundary: number
+  characterData: { node: CharacterData; offset: number } | undefined
+}
+
+const isOffsetInRange = (offset: number, length: number) =>
+  Number.isInteger(offset) && offset >= 0 && offset <= length
 
 /**
- * The same position in the character data next to it, when it is at a
- * boundary between the children of an element: the node after the boundary,
- * or else the node before it. A CFI points at that boundary with the step of
- * the chunk of character data there (EPUB CFI 3.1.1), so both are the same
- * point, and a text assertion, when one is asked for, comes from the node.
+ * Where a position is in the character data of a parent. A position in an
+ * element with an `offset` is at that boundary between its children. A
+ * position in character data is `offset` characters after the boundary before
+ * its node. Any other node, such as a comment, is at the boundary before it.
+ * `undefined` for an element without an `offset`, which is the element
+ * itself.
  */
-function toPositionInCharacterData(
-  position: CfiPositionInNode,
-): CfiPositionInNode {
-  if (!isPositionAtChildBoundary(position)) return position
+function toPositionInCharacterData({
+  node,
+  offset,
+}: CfiPositionInNode): PositionInCharacterData | undefined {
+  if (isElement(node)) {
+    if (offset === undefined) return undefined
 
-  const { node, offset } = position
+    if (!isOffsetInRange(offset, node.childNodes.length)) {
+      throw new Error(
+        `Expected the offset of a position in an element to be a child index from 0 to ${node.childNodes.length}`,
+      )
+    }
 
-  if (offset < 0 || offset > node.childNodes.length) {
+    return {
+      parent: node,
+      childIndex: offset,
+      charactersAfterBoundary: 0,
+      characterData: getCharacterDataAtBoundary(node, offset),
+    }
+  }
+
+  const parent = node.parentNode
+
+  if (!parent) {
+    throw new Error("Expected a node in the root element of its document")
+  }
+
+  const childIndex = Array.prototype.indexOf.call(parent.childNodes, node)
+
+  if (!isCharacterData(node)) {
+    return {
+      parent,
+      childIndex,
+      charactersAfterBoundary: 0,
+      characterData: undefined,
+    }
+  }
+
+  const characters = offset ?? 0
+
+  if (!isOffsetInRange(characters, node.data.length)) {
     throw new Error(
-      `Expected the offset of a position in an element to be a child index from 0 to ${node.childNodes.length}`,
+      `Expected the offset of a position in character data to be from 0 to ${node.data.length}`,
     )
   }
 
-  const nodeAfter = node.childNodes[offset]
-  const nodeBefore = node.childNodes[offset - 1]
-
-  if (nodeAfter && isCharacterData(nodeAfter)) {
-    return { ...position, node: nodeAfter, offset: 0 }
+  return {
+    parent,
+    childIndex,
+    charactersAfterBoundary: characters,
+    characterData: { node, offset: characters },
   }
-
-  if (nodeBefore && isCharacterData(nodeBefore)) {
-    return { ...position, node: nodeBefore, offset: nodeBefore.data.length }
-  }
-
-  return position
 }
 
 /**
  * The path to a position: the steps to its spine item, if it has one, then
- * the steps to its node and the offset in it. A boundary between the
- * children of an element with no character data next to it is in a chunk
- * that can be empty: the path ends at the step of that chunk, and the
- * characters it holds before the boundary. It throws for a temporal or a
- * spatial offset on the root element: a path with no step in its document
- * points at the resource itself, and `resolve` finds no node there.
+ * the steps in its document. A position in character data ends at the step of
+ * its chunk, which can be empty, and the characters of the chunk before it
+ * (EPUB CFI 3.1.1). An element ends at its own step, and its temporal or
+ * spatial offset. It throws for a temporal or a spatial offset on the root
+ * element: a path with no step in its document points at the resource
+ * itself, and `resolve` finds no node there.
  */
 function positionToCfiPath(
   position: CfiPosition,
@@ -286,35 +325,48 @@ function positionToCfiPath(
     return { steps: [...stepsToSpineItemref, []] }
   }
 
-  const positionInNode = toPositionInCharacterData(position)
+  const positionInCharacterData = toPositionInCharacterData(position)
 
-  if (isPositionAtChildBoundary(positionInNode)) {
-    const chunk = getCharacterDataStepAt(
-      positionInNode.node,
-      positionInNode.offset,
-    )
+  if (!positionInCharacterData) {
+    const stepsToElement = getStepsToElement(position.node)
+    const offset = getTemporalOrSpatialOffset(position)
+
+    if (stepsToElement.length === 0 && offset) {
+      throw new Error(
+        "Expected a position with a temporal or a spatial offset to be in a node below the root element",
+      )
+    }
 
     return {
-      steps: [
-        ...stepsToSpineItemref,
-        [...getStepsToNode(positionInNode.node), { index: chunk.step }],
-      ],
-      offset: { character: chunk.base },
+      steps: [...stepsToSpineItemref, stepsToElement],
+      ...(offset && { offset }),
     }
   }
 
-  const stepsToNode = getStepsToNode(positionInNode.node)
-  const offset = positionToCfiOffset(positionInNode, options)
-
-  if (stepsToNode.length === 0 && offset) {
-    throw new Error(
-      "Expected a position with a temporal or a spatial offset to be in a node below the root element",
-    )
-  }
+  const { parent, childIndex, charactersAfterBoundary, characterData } =
+    positionInCharacterData
+  const { step, charactersBeforeBoundary } = getCharacterDataStepAt(
+    parent,
+    childIndex,
+  )
+  const text =
+    options.includeTextAssertions && characterData
+      ? getTextAssertion(
+          characterData.node,
+          characterData.offset,
+          options.textAssertionLength ?? 10,
+        )
+      : undefined
 
   return {
-    steps: [...stepsToSpineItemref, stepsToNode],
-    ...(offset && { offset }),
+    steps: [
+      ...stepsToSpineItemref,
+      [...getStepsToElement(parent), { index: step }],
+    ],
+    offset: {
+      character: charactersBeforeBoundary + charactersAfterBoundary,
+      ...(text && { text }),
+    },
   }
 }
 
