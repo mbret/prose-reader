@@ -180,3 +180,7 @@ pre-paginated documents are by design always on one page so we don't check wheth
 ### Annotation CFI is empty (root CFI)
 
 If you get a root CFI when trying to annotate a page, it is likely because we were unable to find a node to create a CFI from. This can happen when trying to annotate a blank page. Try to filter out such pages.
+
+### An annotation shows nowhere
+
+An annotation whose `cfi` cannot be read, such as a stored string that is not a CFI, is in no spine item. The enhancer leaves it out of `reader.annotations.annotations$` and of the highlights, and logs a warning. The other annotations show. Your own list of annotations still holds it, so you can remove it from there.

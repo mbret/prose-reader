@@ -264,6 +264,24 @@ describe.each([{ appObservesTaps: false }, { appObservesTaps: true }])(
       expect(highlightElementsAfterChange[0]).toBe(highlightElementBeforeChange)
     })
 
+    it("highlights the other annotations when the cfi of one cannot be read", async () => {
+      const { reader, annotations$ } = await mountReaderWithAnnotationsSubject({
+        appObservesTaps,
+      })
+
+      annotations$.next([
+        createAnnotationAtRootOfSpineItem(reader, 0, "a0"),
+        { id: "unreadable", cfi: "not a cfi" },
+        createAnnotationAtRootOfSpineItem(reader, 1, "a1"),
+      ])
+      await vi.runAllTimersAsync()
+
+      expect(getHighlightedAnnotationIdsBySpineItem(reader)).toEqual([
+        ["a0"],
+        ["a1"],
+      ])
+    })
+
     it("removes the highlights of a spine item whose document unloads, and makes them from the latest list when it loads again", async () => {
       const { reader, annotations$ } = await mountReaderHoldingOneDocument({
         appObservesTaps,

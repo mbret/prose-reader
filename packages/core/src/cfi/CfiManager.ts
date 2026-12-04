@@ -46,7 +46,13 @@ export class CfiManager {
     return finalParams.cfi
   }
 
-  public parseCfi = (cfi: string): ProseParsedCfi & { offset: number } => {
+  /**
+   * The spine item and the kind of a cfi, `undefined` for a cfi that cannot
+   * be read, such as a stored string that is not a cfi.
+   */
+  public parseCfi = (
+    cfi: string,
+  ): (ProseParsedCfi & { offset: number }) | undefined => {
     return parseBaseCfi(this.transformForResolve(cfi))
   }
 
@@ -55,13 +61,15 @@ export class CfiManager {
    * book does not have, or a cfi that can't be read, which names nothing.
    */
   public getSpineItemFromCfi = (cfi: string) => {
-    try {
-      return this.spineItemsManager.get(this.parseCfi(cfi).itemIndex)
-    } catch {
-      return undefined
-    }
+    const parsedCfi = this.parseCfi(cfi)
+
+    return parsedCfi && this.spineItemsManager.get(parsedCfi.itemIndex)
   }
 
+  /**
+   * Whether a cfi names only its spine item. A cfi that cannot be read does
+   * not.
+   */
   public isRootCfi = (cfi: string) => {
     return isRootCfi(cfi)
   }

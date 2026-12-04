@@ -29,8 +29,12 @@ type CfiLocatableResource = {
 
 export type LocatableResource = SpineItem | CfiLocatableResource
 
+/**
+ * A located resource. A cfi that cannot be read has no spine item, so no
+ * `itemIndex` nor `isCfiRange`, and is located nowhere.
+ */
 export type ConsolidatedResource = ReturnType<Reader["cfi"]["resolveCfi"]> &
-  ProseParsedCfi &
+  Partial<ProseParsedCfi> &
   CfiLocatableResource & {
     /**
      * The page of its spine item the resource is on, once it is known: at
@@ -257,7 +261,8 @@ export class ResourcesLocator {
   ): Observable<{ resource: T; meta: ConsolidatedResource }> => {
     const cfi = getLocatableResourceCfi(this.reader, resource)
     const parsedCfi = this.reader.cfi.parseCfi(cfi)
-    const item = this.reader.spineItemsManager.get(parsedCfi.itemIndex)
+    const item =
+      parsedCfi && this.reader.spineItemsManager.get(parsedCfi.itemIndex)
     const cfiToLocate: CfiToLocate = {
       cfi,
       parsedCfi,

@@ -45,7 +45,7 @@ const recordReadingPositions = async (page: Page) => {
         recorded.map(({ cfi, status }) => ({
           cfi,
           isRootCfi: reader.cfi.isRootCfi(cfi),
-          itemIndex: reader.cfi.parseCfi(cfi).itemIndex,
+          itemIndex: reader.cfi.parseCfi(cfi)?.itemIndex,
           status,
         })),
       reader,
@@ -104,7 +104,7 @@ const navigateAndReadAtOnce = async (
         percentageEstimateOfBook,
         status,
         isRootCfi: reader.cfi.isRootCfi(cfi),
-        itemIndex: reader.cfi.parseCfi(cfi).itemIndex,
+        itemIndex: reader.cfi.parseCfi(cfi)?.itemIndex,
         wasReady,
       }
     }
@@ -481,7 +481,7 @@ test.describe("Given a page reached by turning pages", () => {
       return values.map((value) => ({
         ...value,
         isRootCfi: reader.cfi.isRootCfi(value.cfi),
-        itemIndex: reader.cfi.parseCfi(value.cfi).itemIndex,
+        itemIndex: reader.cfi.parseCfi(value.cfi)?.itemIndex,
       }))
     })
 

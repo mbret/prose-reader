@@ -51,7 +51,7 @@ describe("reading position", () => {
     const atOnce = await firstValueFrom(reader.navigation.readingPosition$)
 
     expect(reader.pagination.state.isSettled).toBe(false)
-    expect(reader.cfi.parseCfi(atOnce.cfi).itemIndex).toBe(1)
+    expect(reader.cfi.parseCfi(atOnce.cfi)?.itemIndex).toBe(1)
     expect(atOnce.percentageEstimateOfBook).toBe(itemStartProgression(1))
     expect(atOnce.status).toBe("success")
 
@@ -92,7 +92,7 @@ describe("reading position", () => {
 
     for (const { cfi, percentageEstimateOfBook } of positions) {
       expect(percentageEstimateOfBook).toBe(
-        itemStartProgression(reader.cfi.parseCfi(cfi).itemIndex ?? -1),
+        itemStartProgression(reader.cfi.parseCfi(cfi)?.itemIndex ?? -1),
       )
     }
   })

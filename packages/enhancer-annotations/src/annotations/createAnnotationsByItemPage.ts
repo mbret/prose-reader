@@ -62,7 +62,9 @@ export const createAnnotationsByItemPage$ = (
       >()
 
       for (const { resource, meta } of locatedAnnotations) {
-        if (meta.itemPageIndex === undefined) continue
+        if (meta.itemIndex === undefined || meta.itemPageIndex === undefined) {
+          continue
+        }
 
         let annotationsByPage = annotationsByItemPage.get(meta.itemIndex)
 
