@@ -1,6 +1,6 @@
 import { generate } from "@prose-reader/cfi"
 import type { Manifest } from "@prose-reader/shared"
-import type { PageEntry } from "../spine/Pages.ts"
+import type { NodePosition } from "../navigation/types.ts"
 import { isHtmlRange } from "../utils/dom.ts"
 
 export const generateRootCfi = (item: Manifest["spineItems"][number]) => {
@@ -11,9 +11,15 @@ export const generateRootCfi = (item: Manifest["spineItems"][number]) => {
 }
 
 /**
- * The CFI of a node or a range in a spine item. A node outside a document,
- * the root element, and a range with a boundary in the root element get the
- * CFI of the spine item: a CFI has no offset in the root element.
+ * Whether a node is the root element of its document or in it, where a CFI
+ * can point. The document node itself is not.
+ */
+const isInRootElement = (node: Node) =>
+  !!node.ownerDocument?.documentElement?.contains(node)
+
+/**
+ * The CFI of a node or a range in a spine item. A node or a range boundary
+ * outside the root element gets the CFI of the spine item.
  */
 const generateCfi = ({
   nodeOrRange,
@@ -27,9 +33,8 @@ const generateCfi = ({
   const nodes = isHtmlRange(nodeOrRange)
     ? [nodeOrRange.startContainer, nodeOrRange.endContainer]
     : [nodeOrRange]
-  const rootElement = nodes[0]?.ownerDocument?.documentElement
 
-  if (!rootElement || nodes.includes(rootElement)) return generateRootCfi(item)
+  if (!nodes.every(isInRootElement)) return generateRootCfi(item)
 
   if (isHtmlRange(nodeOrRange)) {
     return generate({
@@ -67,7 +72,7 @@ export const generateCfiForSpineItemPage = ({
   pageNode,
 }: {
   spineItem: Manifest["spineItems"][number]
-  pageNode: NonNullable<PageEntry["firstVisibleNode"]>
+  pageNode: NodePosition
 }) => {
   const cfiString = generateCfi({
     nodeOrRange: pageNode.node,

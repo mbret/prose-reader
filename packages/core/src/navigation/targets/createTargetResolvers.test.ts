@@ -8,7 +8,11 @@ import { SpinePosition } from "../../spine/types.ts"
 import type { DocumentLoadStatus } from "../../spineItem/renderer/DocumentRenderer.ts"
 import { createTestManifest } from "../../tests/utils.ts"
 import type { NavigationResolver } from "../resolvers/NavigationResolver.ts"
-import type { InternalNavigationEntry, NavigationTarget } from "../types.ts"
+import type {
+  InternalNavigationEntry,
+  NavigationTarget,
+  NodePosition,
+} from "../types.ts"
 import { createTargetResolvers } from "./createTargetResolvers.ts"
 import type { TargetResolution } from "./types.ts"
 
@@ -63,11 +67,12 @@ const createResolvers = ({
           : null,
     }),
     generateRootCfi: () => itemStart,
-    generateCfiForSpineItemPage: ({
-      pageNode,
-    }: {
-      pageNode: { node: Node }
-    }) => (pageNode.node === document.getElementById("note") ? text : "other"),
+    // `text` is the cfi of the note itself: an offset in it is another place.
+    generateCfiForSpineItemPage: ({ pageNode }: { pageNode: NodePosition }) =>
+      pageNode.node === document.getElementById("note") &&
+      pageNode.offset === undefined
+        ? text
+        : "other",
   }
   const spineItemsManager = { get: () => spineItem }
   const settings = { values: { computedPageTurnDirection: "horizontal" } }

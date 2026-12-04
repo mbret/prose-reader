@@ -43,7 +43,12 @@ export type NavigationTargetValues = {
   }
 }
 
-/** A node, and an offset in it when it is text. */
+/**
+ * A place in a document: a node, and an offset in it as in a DOM range. In
+ * text, the offset is the number of characters before the place. In an
+ * element, it is the index of the child the place is before. Without an
+ * offset, the place is the node itself.
+ */
 export type NodePosition = {
   node: Node
   offset?: number

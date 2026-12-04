@@ -148,7 +148,7 @@ export const createTargetResolvers = ({
           found
             ? cfi.generateCfiForSpineItemPage({
                 spineItem: item.item,
-                pageNode: { node: found.node, offset: found.offset ?? 0 },
+                pageNode: found,
               })
             : cfi.generateRootCfi(item.item),
           context,
