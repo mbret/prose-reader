@@ -130,6 +130,12 @@ type CfiToken = [string, string | number | [string, ...string[]]]
 /** The characters starting a token, outside an assertion. */
 const TOKEN_START_CHARACTERS = ["/", ":", "~", "@", "[", "!", ","]
 
+/**
+ * The state of the tokenizer while it skips a parameter that does not parse,
+ * up to the next `;` or `]`
+ */
+const DROPPED_PARAMETER_STATE = "dropped-parameter"
+
 /** The number of a step or of a character offset. */
 const INTEGER_TOKEN_VALUE = /^\d+$/
 
@@ -150,11 +156,6 @@ function tokenize(cfi: string): CfiToken[] {
   let value = ""
   let valuesBeforeComma: string[] = []
 
-  const createParameterError = () =>
-    new Error(
-      `Expected a parameter to have a name and values that are not empty, such as ";s=b" or ";vnd.x=a,b", in CFI "${cfi}"`,
-    )
-
   const push = (token: CfiToken) => {
     tokens.push(token)
     state = null
@@ -172,9 +173,31 @@ function tokenize(cfi: string): CfiToken[] {
     push([type, Number(value)])
   }
 
-  const closeAssertion = (token: CfiToken) => {
-    push(token)
+  const closeAssertion = (token: CfiToken | undefined) => {
+    if (token) push(token)
+    state = null
+    value = ""
+    valuesBeforeComma = []
     isInAssertion = false
+  }
+
+  /**
+   * Drops the parameter being read, which does not parse (EPUB CFI 4): with
+   * `;` the next one starts, with `]` the assertion ends, and any other
+   * character is skipped until one of them.
+   */
+  const dropParameter = (char: string) => {
+    value = ""
+    valuesBeforeComma = []
+    isEscaped = false
+
+    if (char === ";") {
+      state = ";"
+    } else if (char === "]") {
+      closeAssertion(undefined)
+    } else {
+      state = DROPPED_PARAMETER_STATE
+    }
   }
 
   const takeValues = (): [string, ...string[]] => {
@@ -243,13 +266,20 @@ function tokenize(cfi: string): CfiToken[] {
         continue
       }
       pushNumberToken("@")
+    } else if (state === DROPPED_PARAMETER_STATE) {
+      if ((char === ";" || char === "]") && !isEscaped) {
+        dropParameter(char)
+      } else {
+        isEscaped = false
+      }
+      continue
     } else if (state === ";") {
-      // Handle extension parameter key
-      if (char === "=" && !isEscaped && value) {
+      // The name of a parameter: not empty and without a space, then "="
+      if (char === "=" && !isEscaped && value && !value.includes(" ")) {
         state = `;${value}`
         value = ""
       } else if ((char === "=" || char === ";" || char === "]") && !isEscaped) {
-        throw createParameterError()
+        dropParameter(char)
       } else {
         cat(char)
       }
@@ -262,7 +292,8 @@ function tokenize(cfi: string): CfiToken[] {
         !isEscaped &&
         !value
       ) {
-        throw createParameterError()
+        dropParameter(char)
+        continue
       }
       if (char === "," && !isEscaped) {
         valuesBeforeComma.push(value)
@@ -389,13 +420,11 @@ class CfiPathReader {
       if (name === "s") {
         const [side, ...moreSides] = parameter[1]
 
-        if (!isCfiSideBias(side) || moreSides.length > 0) {
-          throw new Error(
-            `Expected the side bias to be "a" or "b" in CFI "${this.cfi}"`,
-          )
+        // A side bias other than "a" or "b" does not parse, and is ignored
+        // as any other parameter that does not parse (EPUB CFI 4).
+        if (isCfiSideBias(side) && moreSides.length === 0) {
+          assertion.side = side
         }
-
-        assertion.side = side
       } else {
         assertion.extensions = { ...assertion.extensions, [name]: parameter[1] }
       }
@@ -559,11 +588,14 @@ function parsePath(
  * - a step, an offset or an indirection after the offset that ends a path
  * - two assertions in a row, or an assertion without a step or an offset before
  *   it
- * - a parameter outside the brackets of an assertion, without its name, or
- *   with an empty value
- * - a side bias other than `a` or `b`, or a text assertion with more than two
- *   values
+ * - a parameter outside the brackets of an assertion
+ * - a text assertion with more than two values
  * - a range without one start and one end, or whose parent path has an offset
+ *
+ * A parameter inside an assertion that does not parse is ignored, and the
+ * rest of the CFI kept (EPUB CFI 4): one without a name, an `=` or a value,
+ * one with a space in its name or an empty value, and a side bias other than
+ * `a` or `b`.
  *
  * An assertion after a step is its ID assertion, and one after an offset its
  * text assertion.

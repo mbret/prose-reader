@@ -545,26 +545,6 @@ describe("EPUB CFI Parser", () => {
         'Unexpected character ";"',
       ],
       [
-        "a parameter without its value",
-        "epubcfi(/4[;vnd.a])",
-        "a name and values that are not empty",
-      ],
-      [
-        "a parameter without its name",
-        "epubcfi(/4[;=b])",
-        "a name and values that are not empty",
-      ],
-      [
-        "an empty parameter",
-        "epubcfi(/4[x;vnd.a=b;])",
-        "a name and values that are not empty",
-      ],
-      [
-        "a parameter with an empty value",
-        "epubcfi(/4/2:3[x;vnd.a=])",
-        "a name and values that are not empty",
-      ],
-      [
         "a comma after the end of a range",
         "epubcfi(/6/4,/2:1,/2:3,)",
         "to have one start and one end",
@@ -574,23 +554,54 @@ describe("EPUB CFI Parser", () => {
         "epubcfi(/6/4!,!/4:1,!/4:3)",
         'a step before "!"',
       ],
+    ])("should throw for %s", (_, cfi, reason) => {
+      expect(() => parse(cfi)).toThrow(reason)
+    })
+
+    /**
+     * EPUB CFI 4: a reading system ignores the parameters it cannot parse.
+     * One ends at the next `;` or `]` that is not escaped.
+     */
+    it.each([
+      ["a parameter without its value", "epubcfi(/4[;vnd.a])", "epubcfi(/4)"],
+      ["a parameter without its name", "epubcfi(/4[;=b])", "epubcfi(/4)"],
+      [
+        "an empty parameter",
+        "epubcfi(/4[x;vnd.a=b;])",
+        "epubcfi(/4[x;vnd.a=b])",
+      ],
+      [
+        "a parameter with an empty value",
+        "epubcfi(/4/2:3[x;vnd.a=])",
+        "epubcfi(/4/2:3[x])",
+      ],
       [
         "a parameter with an empty value after a comma",
         "epubcfi(/4/2:3[x;vnd.a=b,])",
-        "a name and values that are not empty",
+        "epubcfi(/4/2:3[x])",
+      ],
+      [
+        "a parameter with a space in its name",
+        "epubcfi(/4/2/1:3[x;vnd a=b;vnd.b=c])",
+        "epubcfi(/4/2/1:3[x;vnd.b=c])",
+      ],
+      [
+        "a parameter with an empty value and an escaped bracket, between two that parse",
+        "epubcfi(/4/2/1:3[x;vnd.a=1;vnd.c=,^];vnd.b=2])",
+        "epubcfi(/4/2/1:3[x;vnd.a=1;vnd.b=2])",
       ],
       [
         "a side bias that is neither before nor after",
         "epubcfi(/4/2/1:3[;s=x])",
-        '"a" or "b"',
+        "epubcfi(/4/2/1:3)",
       ],
       [
         "a side bias with more than one value",
         "epubcfi(/4/2/1:3[;s=a,b])",
-        '"a" or "b"',
+        "epubcfi(/4/2/1:3)",
       ],
-    ])("should throw for %s", (_, cfi, reason) => {
-      expect(() => parse(cfi)).toThrow(reason)
+    ])("should ignore %s, and keep the rest of the CFI", (_, cfi, readAs) => {
+      expect(parse(cfi)).toEqual(parse(readAs))
     })
 
     it("should read a CFI with whitespace around it", () => {

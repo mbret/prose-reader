@@ -220,9 +220,11 @@ A string that is only partly a CFI is not one. Every character has to be part of
 * a path that doesn't start with a step, or an indirection without a step before it
 * a step, an offset or an indirection after the offset that ends a path
 * two assertions in a row, or an assertion without a step or an offset before it
-* a parameter outside the brackets of an assertion, without its name, or with an empty value
-* a side bias other than `a` or `b`, or a text assertion with more than two values
+* a parameter outside the brackets of an assertion
+* a text assertion with more than two values
 * a range without one start and one end, or whose parent path has an offset
+
+A parameter inside an assertion that does not parse is ignored, and `parse` reads the rest of the CFI (EPUB CFI 4). That is a parameter without a name, an `=` or a value, one with a space in its name or an empty value, and a side bias other than `a` or `b`. A parameter ends at the next `;` or `]` that is not escaped, so `[x;vnd.a=;vnd.b=2]` has the text `x` and the parameter `vnd.b`. [`serialize`](#serialize-1) throws for the same parameters, so it never writes one.
 
 ### Resolve
 
