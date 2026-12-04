@@ -3,7 +3,7 @@
  * Based on the EPUB CFI 1.1 specification: https://idpf.org/epub/linking/cfi/epub-cfi.html
  */
 
-import { isCFI, isCfiSideBias, isParameter } from "./utils.ts"
+import { isCFI, isCfiSideBias, isParameterTheGrammarAllows } from "./utils.ts"
 
 /**
  * The side bias of a point (`;s=`, EPUB CFI 3.1.9): before (`b`) or after
@@ -127,8 +127,8 @@ export function unwrapCfi(cfi: string): string {
  */
 type CfiToken = [string, string | number]
 
-/** The characters starting a token. */
-const TOKEN_START_CHARACTERS = ["/", ":", "~", "@", "[", "!", ","]
+/** The characters starting a token other than an assertion. */
+const TOKEN_START_CHARACTERS = ["/", ":", "~", "@", "!", ","]
 
 /** The number of a step or of a character offset. */
 const INTEGER_TOKEN_VALUE = /^\d+$/
@@ -342,7 +342,7 @@ const parseParameter = (
     ...moreValueTexts.map(unescapeAssertionText),
   ]
 
-  return isParameter(name, values) ? [name, values] : undefined
+  return isParameterTheGrammarAllows(name, values) ? [name, values] : undefined
 }
 
 /**
@@ -430,7 +430,7 @@ class CfiPathReader {
 
     const assertion = this.takeAssertion()
     // An ID has one value, so a comma that is not escaped is part of it.
-    const id = assertion?.values?.join(",")
+    const id = assertion?.values.join(",")
 
     return {
       index,
@@ -556,10 +556,12 @@ function parsePath(
  * Parse a CFI string into a structured representation
  *
  * A string that is only partly a CFI is not one, so every character has to be
- * read as part of it, in the order of the grammar (EPUB CFI 2.2). A path can
- * also end at an indirection, such as `epubcfi(/6/4!)`, which points at the
- * resource the indirection leads to. Whitespace around the CFI is ignored, inside
- * or outside its `epubcfi()`. It throws for:
+ * read as part of it, in the order of the grammar (EPUB CFI 2.2). In an ID or
+ * a text assertion, it also reads a `[`, `(`, `)` or `=` that is not escaped,
+ * which the grammar does not allow. A path can also end at an indirection,
+ * such as `epubcfi(/6/4!)`, which points at the resource the indirection leads
+ * to. Whitespace around the CFI is ignored, inside or outside its `epubcfi()`.
+ * It throws for:
  * - an empty CFI, or a character that cannot be part of one, such as text after
  *   the closing parenthesis or a `^` outside an assertion
  * - an `epubcfi(` or an assertion that is not closed

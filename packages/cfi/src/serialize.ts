@@ -9,7 +9,7 @@ import type {
 import {
   cfiEscape,
   isCfiSideBias,
-  isParameter,
+  isParameterTheGrammarAllows,
   isParsedCfiRange,
 } from "./utils.ts"
 
@@ -23,7 +23,7 @@ function serializeParameter([name, values]: [
   string,
   CfiExtensions[string],
 ]): string {
-  if (name === "s" || !isParameter(name, values)) {
+  if (name === "s" || !isParameterTheGrammarAllows(name, values)) {
     throw new Error(
       `Expected the extension parameter "${name}" to have a name without a space other than "s", and values that are not empty`,
     )

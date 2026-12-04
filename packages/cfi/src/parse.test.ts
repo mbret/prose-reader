@@ -654,6 +654,66 @@ describe("EPUB CFI Parser", () => {
       expect(parse(cfi)).toEqual(parse(readAs))
     })
 
+    it.each([
+      [
+        "an ID that ends with an escaped caret",
+        "epubcfi(/4[a^^]/2)",
+        { steps: [[{ index: 4, id: "a^" }, { index: 2 }]] },
+      ],
+      [
+        "a parameter value that ends with an escaped caret",
+        "epubcfi(/4[x;vnd.a=b^^;vnd.b=2])",
+        {
+          steps: [
+            [
+              {
+                index: 4,
+                id: "x",
+                extensions: { "vnd.a": ["b^"], "vnd.b": ["2"] },
+              },
+            ],
+          ],
+        },
+      ],
+      [
+        "an ID with an escaped semicolon",
+        "epubcfi(/4[a^;b])",
+        { steps: [[{ index: 4, id: "a;b" }]] },
+      ],
+      [
+        "an ID before a parameter without an =",
+        "epubcfi(/4[a;b])",
+        { steps: [[{ index: 4, id: "a" }]] },
+      ],
+      [
+        "a text assertion with an escaped semicolon",
+        "epubcfi(/4/2:3[a^;b,c])",
+        {
+          steps: [[{ index: 4 }, { index: 2 }]],
+          offset: { character: 3, text: ["a;b", "c"] },
+        },
+      ],
+      [
+        "characters outside the basic plane, before, in and after assertions",
+        "epubcfi(/4[😀]/2[é😀^]x]:3[😀,😀b;vnd.😀=😀])",
+        {
+          steps: [
+            [
+              { index: 4, id: "😀" },
+              { index: 2, id: "é😀]x" },
+            ],
+          ],
+          offset: {
+            character: 3,
+            text: ["😀", "😀b"],
+            extensions: { "vnd.😀": ["😀"] },
+          },
+        },
+      ],
+    ])("should read %s", (_, cfi, parsed) => {
+      expect(parse(cfi)).toEqual(parsed)
+    })
+
     it("should read the special characters that a parameter escapes", () => {
       expect(parse("epubcfi(/4/2/1:3[x;vnd^,a^(1^)=b^=c,d^[e^]^;])")).toEqual({
         steps: [[{ index: 4 }, { index: 2 }, { index: 1 }]],

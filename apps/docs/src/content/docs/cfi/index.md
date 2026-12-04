@@ -212,7 +212,7 @@ A range has a parent path, which has no offset, then a start path and an end pat
 
 [`collapse`](#collapse-1) gives the point a range starts at and the point it ends at. [`serialize`](#serialize-1) keeps the form of a range: a start or an end that is only an offset stays an offset.
 
-A string that is only partly a CFI is not one. Every character has to be part of the CFI, in the order of the grammar (EPUB CFI 2.2). A path can also end at an indirection, such as `epubcfi(/6/4!)`, which points at the resource the indirection leads to. Whitespace around the CFI is ignored, inside or outside its `epubcfi()`. `parse` throws for:
+A string that is only partly a CFI is not one. Every character has to be part of the CFI, in the order of the grammar (EPUB CFI 2.2). In an ID or a text assertion, `parse` also reads a `[`, `(`, `)` or `=` that is not escaped, which the grammar does not allow. A path can also end at an indirection, such as `epubcfi(/6/4!)`, which points at the resource the indirection leads to. Whitespace around the CFI is ignored, inside or outside its `epubcfi()`. `parse` throws for:
 
 * an empty CFI, or a character that can't be part of one, such as text after the closing parenthesis or a `^` outside an assertion
 * an `epubcfi(` or an assertion that is not closed

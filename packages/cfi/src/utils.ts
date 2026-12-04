@@ -27,7 +27,7 @@ export const isCfiSideBias = (
  * once their escapes are read (EPUB CFI 2.2, `parameter`): a name that is
  * not empty and has no space, and values that are not empty.
  */
-export const isParameter = (name: string, values: string[]) =>
+export const isParameterTheGrammarAllows = (name: string, values: string[]) =>
   name !== "" &&
   !name.includes(" ") &&
   values.length > 0 &&
