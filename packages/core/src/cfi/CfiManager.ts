@@ -47,12 +47,11 @@ export class CfiManager {
   }
 
   /**
-   * The spine item and the kind of a cfi, `undefined` for a cfi that cannot
-   * be read, such as a stored string that is not a cfi.
+   * Reads the index of the spine item a cfi names, and whether the cfi is a
+   * range. It returns `undefined` for a cfi that cannot be read, such as a
+   * stored string that is not a cfi.
    */
-  public parseCfi = (
-    cfi: string,
-  ): (ProseParsedCfi & { offset: number }) | undefined => {
+  public parseCfi = (cfi: string): ProseParsedCfi | undefined => {
     return parseBaseCfi(this.transformForResolve(cfi))
   }
 

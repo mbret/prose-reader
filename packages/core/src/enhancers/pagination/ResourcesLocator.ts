@@ -30,12 +30,17 @@ type CfiLocatableResource = {
 export type LocatableResource = SpineItem | CfiLocatableResource
 
 /**
- * A located resource. A cfi that cannot be read has no spine item, so no
- * `itemIndex` nor `isCfiRange`, and is located nowhere.
+ * A located resource whose cfi can be read. A cfi of a spine item the book
+ * does not have is located nowhere.
  */
-export type ConsolidatedResource = ReturnType<Reader["cfi"]["resolveCfi"]> &
-  Partial<ProseParsedCfi> &
-  CfiLocatableResource & {
+type LocatedCfiResource = CfiLocatableResource &
+  ProseParsedCfi & {
+    /** The node the cfi points to, while its item is loaded. */
+    node: Node | null
+    /** The offset in `node` the cfi points to, while its item is loaded. */
+    startOffset?: number
+    /** The range the cfi resolves to, while its item is loaded. */
+    range?: Range | null
     /**
      * The page of its spine item the resource is on, once it is known: at
      * once for a pre-paginated item and for a cfi that names only its item.
@@ -51,9 +56,23 @@ export type ConsolidatedResource = ReturnType<Reader["cfi"]["resolveCfi"]> &
      * it, known with `itemPageIndex` once pages are published.
      */
     absolutePageIndex?: number
-    startOffset?: number
-    range?: Range | null
   }
+
+/**
+ * A resource whose cfi cannot be read, such as a stored string that is not a
+ * cfi. It is located nowhere.
+ */
+type UnreadableCfiResource = CfiLocatableResource & {
+  node: null
+  itemIndex?: undefined
+  isCfiRange?: undefined
+  startOffset?: undefined
+  range?: undefined
+  itemPageIndex?: undefined
+  absolutePageIndex?: undefined
+}
+
+export type ConsolidatedResource = LocatedCfiResource | UnreadableCfiResource
 
 /** A spine item is located at its start. */
 const getLocatableResourceCfi = (
@@ -73,7 +92,7 @@ const getLocatableResourceCfi = (
 
 type CfiToLocate = {
   cfi: string
-  parsedCfi: ReturnType<Reader["cfi"]["parseCfi"]>
+  parsedCfi: ProseParsedCfi | undefined
   isCfiOfItemStart: boolean
   spineItem: SpineItem | undefined
 }
@@ -115,6 +134,8 @@ const readCfi = (
   { cfi, parsedCfi, isCfiOfItemStart, spineItem }: CfiToLocate,
   reader: Reader,
 ): ConsolidatedResource => {
+  if (!parsedCfi) return { cfi, node: null }
+
   if (!spineItem) return { ...parsedCfi, cfi, node: null }
 
   const {
