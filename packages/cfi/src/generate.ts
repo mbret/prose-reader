@@ -238,7 +238,7 @@ const isPositionAtChildBoundary = (
  * boundary between the children of an element: the node after the boundary,
  * or else the node before it. A CFI points at that boundary with the step of
  * the chunk of character data there (EPUB CFI 3.1.1), so both are the same
- * point, and the node gives it a text assertion.
+ * point, and a text assertion, when one is asked for, comes from the node.
  */
 function toPositionInCharacterData(
   position: CfiPositionInNode,
