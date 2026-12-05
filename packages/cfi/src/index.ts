@@ -4,9 +4,9 @@ export * from "./constants.ts"
 export { generate } from "./generate.ts"
 export {
   type CfiOffset,
-  type CfiPart,
+  type CfiPath,
   type CfiRange,
-  type CfiSubpath,
+  type CfiStep,
   type ParsedCfi,
   parse,
 } from "./parse.ts"

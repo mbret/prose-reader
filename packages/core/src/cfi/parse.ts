@@ -29,11 +29,9 @@ export const isRootCfi = (cfi: string) => {
  */
 export const parseCfi = (cfi: string): ProseParsedCfi & { offset: number } => {
   const parsedCfi = parse(cfi)
-  const offset = collapse(parsedCfi, { to: "end" }).at(-1)?.at(-1)?.offset
-
   return {
     isCfiRange: isParsedCfiRange(parsedCfi),
     itemIndex: getEpubCfiSpineItemref(parsedCfi)?.spineIndex ?? 0,
-    offset: offset ?? 0,
+    offset: collapse(parsedCfi, { to: "end" }).offset?.character ?? 0,
   }
 }

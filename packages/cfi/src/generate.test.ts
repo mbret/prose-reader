@@ -82,18 +82,7 @@ describe("CFI Generation", () => {
       // The output should include a text assertion
       expect(cfi).toContain("[")
       expect(cfi).toContain("]")
-
-      // Make sure it parses correctly
-      const parsed = parse(cfi)
-      expect(Array.isArray(parsed)).toBe(true)
-
-      // Verify text node was properly captured
-      if (Array.isArray(parsed) && parsed[0] && parsed[0].length > 0) {
-        const lastPart = parsed[0][parsed[0].length - 1]
-        if (lastPart) {
-          expect(lastPart.text).toBeDefined()
-        }
-      }
+      expect(collapse(parse(cfi)).offset?.text).toBeDefined()
     })
 
     it("should generate a robust CFI with longer text context", () => {
@@ -128,8 +117,7 @@ describe("CFI Generation", () => {
       expect(cfi).toContain("is a longer")
 
       // Should be parseable
-      const parsed = parse(cfi)
-      expect(Array.isArray(parsed)).toBe(true)
+      expect(() => parse(cfi)).not.toThrow()
     })
 
     it("should include side bias in the CFI", () => {
@@ -172,20 +160,8 @@ describe("CFI Generation", () => {
       // Should include text and side bias
       expect(cfi2).toContain(";s=a")
 
-      // Check correct format when both text assertion and side bias are present
-      const parsed = parse(cfi2)
-      expect(Array.isArray(parsed)).toBe(true)
-      if (!Array.isArray(parsed)) return
-
       // The side param should be attached to the text assertion
-      if (parsed[0]) {
-        if (parsed[0].length > 0) {
-          const lastPart = parsed[0][parsed[0].length - 1]
-          if (lastPart) {
-            expect(lastPart.side).toBe("a")
-          }
-        }
-      }
+      expect(collapse(parse(cfi2)).offset?.side).toBe("a")
     })
 
     it("should write the side bias of an element with an ID in its ID assertion", () => {
@@ -204,7 +180,7 @@ describe("CFI Generation", () => {
       const cfi = generate(paraNode, { includeSideBias: "before" })
 
       expect(cfi).toBe("epubcfi(/2[body01]/2[para01;s=b])")
-      expect(collapse(parse(cfi)).at(-1)?.at(-1)?.side).toBe("b")
+      expect(collapse(parse(cfi)).steps.at(-1)?.at(-1)?.side).toBe("b")
     })
   })
 
@@ -233,17 +209,8 @@ describe("CFI Generation", () => {
       // The output should include the temporal marker
       expect(cfi).toContain("~45.5")
 
-      // Make sure it parses correctly
-      const parsed = parse(cfi)
-      expect(Array.isArray(parsed)).toBe(true)
-
       // Verify temporal offset was properly captured
-      if (Array.isArray(parsed) && parsed[0] && parsed[0].length > 0) {
-        const lastPart = parsed[0][parsed[0].length - 1]
-        if (lastPart) {
-          expect(lastPart.temporal).toBe(45.5)
-        }
-      }
+      expect(collapse(parse(cfi)).offset).toEqual({ temporal: 45.5 })
     })
 
     it("should generate a CFI with spatial position for an image element", () => {
@@ -270,17 +237,8 @@ describe("CFI Generation", () => {
       // The output should include the spatial marker
       expect(cfi).toContain("@25:75")
 
-      // Make sure it parses correctly
-      const parsed = parse(cfi)
-      expect(Array.isArray(parsed)).toBe(true)
-
       // Verify spatial position was properly captured
-      if (Array.isArray(parsed) && parsed[0] && parsed[0].length > 0) {
-        const lastPart = parsed[0][parsed[0].length - 1]
-        if (lastPart) {
-          expect(lastPart.spatial).toEqual([25, 75])
-        }
-      }
+      expect(collapse(parse(cfi)).offset).toEqual({ spatial: [25, 75] })
     })
 
     it("should generate a CFI with both temporal and spatial positions", () => {
@@ -308,18 +266,11 @@ describe("CFI Generation", () => {
       // The output should include both markers
       expect(cfi).toContain("~30@10:20")
 
-      // Make sure it parses correctly
-      const parsed = parse(cfi)
-      expect(Array.isArray(parsed)).toBe(true)
-
       // Verify both temporal and spatial values were properly captured
-      if (Array.isArray(parsed) && parsed[0] && parsed[0].length > 0) {
-        const lastPart = parsed[0][parsed[0].length - 1]
-        if (lastPart) {
-          expect(lastPart.temporal).toBe(30)
-          expect(lastPart.spatial).toEqual([10, 20])
-        }
-      }
+      expect(collapse(parse(cfi)).offset).toEqual({
+        temporal: 30,
+        spatial: [10, 20],
+      })
     })
 
     it("should handle temporal offset in a range CFI", () => {
@@ -363,7 +314,7 @@ describe("CFI Generation", () => {
       expect("parent" in parsed).toBe(true)
 
       // Verify temporal offset was properly captured in the range
-      expect(collapse(parsed).at(-1)?.at(-1)?.temporal).toBe(15.5)
+      expect(collapse(parsed).offset?.temporal).toBe(15.5)
     })
 
     it("should write no spatial offset on the parent path of a range", () => {
@@ -427,7 +378,7 @@ describe("CFI Generation", () => {
       const cfi = generate(textNode, { includeTextAssertions: true })
 
       expect(cfi).toBe("epubcfi(/4/2[para01]/1:0[Hello worl])")
-      expect(collapse(parse(cfi)).at(-1)?.at(-1)?.text).toEqual(["Hello worl"])
+      expect(collapse(parse(cfi)).offset?.text).toEqual(["Hello worl"])
     })
 
     it("should write the text assertions of a range in one text node after its offsets", () => {
@@ -539,8 +490,8 @@ describe("CFI Generation", () => {
       expect("parent" in parsed).toBe(true)
 
       // Should include the correct offsets
-      expect(collapse(parsed).at(-1)?.at(-1)?.offset).toBe(0)
-      expect(collapse(parsed, { to: "end" }).at(-1)?.at(-1)?.offset).toBe(8)
+      expect(collapse(parsed).offset?.character).toBe(0)
+      expect(collapse(parsed, { to: "end" }).offset?.character).toBe(8)
     })
 
     it("should generate a range CFI with text assertions", () => {
@@ -588,8 +539,8 @@ describe("CFI Generation", () => {
       expect("parent" in parsed).toBe(true)
 
       // Should include text assertions
-      expect(collapse(parsed).at(-1)?.at(-1)?.text).toBeDefined()
-      expect(collapse(parsed, { to: "end" }).at(-1)?.at(-1)?.text).toBeDefined()
+      expect(collapse(parsed).offset?.text).toBeDefined()
+      expect(collapse(parsed, { to: "end" }).offset?.text).toBeDefined()
     })
 
     it("should generate a robust range CFI with text assertions using unified generate function", () => {
@@ -634,9 +585,7 @@ describe("CFI Generation", () => {
       expect("parent" in parsed).toBe(true)
 
       // Text length should be around 15 characters (the default for generateRobust)
-      expect(
-        collapse(parsed).at(-1)?.at(-1)?.text?.[0]?.length,
-      ).toBeGreaterThan(10)
+      expect(collapse(parsed).offset?.text?.[0]?.length).toBeGreaterThan(10)
     })
   })
 
@@ -669,9 +618,10 @@ describe("CFI Generation", () => {
         "epubcfi(/2[body01]/2[para01;vnd.custom.version=1.0;vnd.custom.timestamp=2023-05-01])",
       )
 
-      // Should be parseable
-      const parsed = parse(cfi)
-      expect(Array.isArray(parsed)).toBe(true)
+      expect(collapse(parse(cfi)).steps.at(-1)?.at(-1)?.extensions).toEqual({
+        "vnd.custom.version": "1.0",
+        "vnd.custom.timestamp": "2023-05-01",
+      })
     })
 
     it("should combine extensions with text assertions", () => {
@@ -707,9 +657,11 @@ describe("CFI Generation", () => {
         "epubcfi(/2[body01]/2[para01]/1:5[This is so;vnd.custom.appVersion=2.1.3])",
       )
 
-      // Make sure it parses correctly
-      const parsed = parse(cfi)
-      expect(Array.isArray(parsed)).toBe(true)
+      expect(collapse(parse(cfi)).offset).toEqual({
+        character: 5,
+        text: ["This is so"],
+        extensions: { "vnd.custom.appVersion": "2.1.3" },
+      })
     })
 
     it("should add extensions to range CFIs", () => {

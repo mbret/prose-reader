@@ -93,6 +93,21 @@ describe("EPUB CFI Resolve", () => {
       expect(result.node).toBe(_document.getElementById("chap01ref"))
     })
 
+    /**
+     * An assertion right after the step of a text node parses as the ID of that
+     * step, and some tools write a text assertion there. Only an element has an
+     * ID.
+     */
+    it("should not look up the ID of a character data step", () => {
+      const chap01ref = _document.getElementById("chap01ref")
+      const result = resolve(
+        "epubcfi(/4/2/2[chap01ref]/1[chap02ref])",
+        _document,
+      )
+
+      expect(result.node).toBe(chap01ref?.firstChild)
+    })
+
     it("should return null for invalid CFIs", () => {
       const cfi = "epubcfi(/invalid/cfi)"
       const result = resolve(cfi, _document)
@@ -160,7 +175,7 @@ describe("EPUB CFI Resolve", () => {
 
       // CFI with extension parameters
       const cfi =
-        "epubcfi(/4[body01]/2[para01];vnd.test.timestamp=2023-05-01;vnd.test.user=test_user)"
+        "epubcfi(/4[body01]/2[para01;vnd.test.timestamp=2023-05-01;vnd.test.user=test_user])"
       const result = resolve(cfi, doc)
 
       expect(result.node).toBe(doc.getElementById("para01"))
@@ -184,6 +199,26 @@ describe("EPUB CFI Resolve", () => {
 
       expect(result.node).toBeNull()
       expect(result.isRange).toBe(false)
+    })
+
+    /**
+     * An offset right after an indirection is a point in the resource itself,
+     * such as an image, and at no node of a document.
+     */
+    it.each(["epubcfi(/6/2[cover]!:10)", "epubcfi(/6/2[cover]!@50:50)"])(
+      "should resolve %s to no node",
+      (cfi) => {
+        expect(resolve(cfi, _document)).toEqual({ node: null, isRange: false })
+      },
+    )
+
+    it("should not resolve a range that ends at the resource of an indirection", () => {
+      const cfi = "epubcfi(/4,/2[chap01ref]/1:0,/2!)"
+
+      expect(resolve(cfi, _document)).toEqual({ node: null, isRange: false })
+      expect(() => resolve(cfi, _document, { throwOnError: true })).toThrow(
+        /start or end of the CFI range/,
+      )
     })
   })
 })

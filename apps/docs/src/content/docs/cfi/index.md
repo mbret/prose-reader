@@ -22,20 +22,28 @@ Parse a CFI string into a structured object.
 ```typescript
 import { parse } from '@prose-reader/cfi'
 
-// Parse a simple CFI
+// Parse a point
 const parsed = parse('epubcfi(/6/4[chap01ref]!/4[body01]/10[para05]/2/1:3)')
+// {
+//   steps: [[{ index: 6 }, { index: 4, id: 'chap01ref' }], [{ index: 4, id: 'body01' }, { index: 10, id: 'para05' }, { index: 2 }, { index: 1 }]],
+//   offset: { character: 3 },
+// }
 
 // Parse a range CFI
 const rangeParsed = parse('epubcfi(/6/4[chap01ref]!/4[body01]/10[para05],/2/1:1,/3:4)')
 // {
 //   parent: [[{ index: 6 }, { index: 4, id: 'chap01ref' }], [{ index: 4, id: 'body01' }, { index: 10, id: 'para05' }]],
-//   start: [[{ index: 2 }, { index: 1, offset: 1 }]],
-//   end: [[{ index: 3, offset: 4 }]],
+//   start: { steps: [[{ index: 2 }, { index: 1 }]], offset: { character: 1 } },
+//   end: { steps: [[{ index: 3 }]], offset: { character: 4 } },
 // }
 
 // Parse a range whose start and end are offsets of its parent path
 const textRangeParsed = parse('epubcfi(/6/4[chap01ref]!/4[body01]/10[para05]/1,:100,:150)')
-// { parent: [...], start: { offset: 100 }, end: { offset: 150 } }
+// {
+//   parent: [...],
+//   start: { steps: [[]], offset: { character: 100 } },
+//   end: { steps: [[]], offset: { character: 150 } },
+// }
 ```
 
 ### Resolve
@@ -153,44 +161,60 @@ const cfiString = serialize(parsed)
 function parse(cfi: string): ParsedCfi
 ```
 
-Parses a CFI string into a structured object. The parsed CFI is a point or a range:
+Parses a CFI string into a structured object. The parsed CFI is a point, as its path, or a range:
 
 ```typescript
-type ParsedCfi = CfiPart[][] | CfiRange
+type ParsedCfi = CfiPath | CfiRange
 
-interface CfiOffset {
-  offset?: number // the character offset, `:`
-  temporal?: number // `~`
-  spatial?: number[] // `@`
-  text?: string[] // the values of the text assertion, split at each comma that is not escaped
+interface CfiPath {
+  steps: CfiStep[][] // the steps, split at each indirection (`!`)
+  offset?: CfiOffset // the offset that ends the path
+}
+
+interface CfiStep {
+  index: number // `/`
+  id?: string // the ID assertion
   side?: string // the side bias, `;s=`
   extensions?: Record<string, string>
 }
 
-interface CfiPart extends CfiOffset {
-  index: number // the index of the step, `/`
-  id?: string // the ID assertion
+interface CfiOffset {
+  character?: number // `:`
+  temporal?: number // `~`, in seconds
+  spatial?: [number, number] // `@x:y`
+  text?: string[] // the text assertion: the text before the point, and the text after it
+  side?: string // the side bias, `;s=`
+  extensions?: Record<string, string>
 }
 
-type CfiSubpath = CfiPart[][] | CfiOffset
-
 interface CfiRange {
-  parent: CfiPart[][]
-  start: CfiSubpath
-  end: CfiSubpath
+  parent: CfiStep[][]
+  start: CfiPath
+  end: CfiPath
 }
 ```
 
-A point is its paths, split at each indirection (`!`). Each path is its steps, and the last step holds the offset that ends the path.
+A path is its steps, then the offset that ends it, if it has one (EPUB CFI 2.2). An assertion after a step is the ID assertion of that step. An assertion after an offset is its text assertion: the text before the point and the text after it, split at the comma that is not escaped. An ID assertion has one value, so `/4[a,b]` has the ID `a,b`, which [`serialize`](#serialize-1) writes `/4[a^,b]`.
 
-A range has a parent path, then a start subpath and an end subpath. The point it starts at is the parent path followed by the start subpath, and the point it ends at is the parent path followed by the end subpath (EPUB CFI 3.4). [`collapse`](#collapse-1) gives these points. A subpath is relative to the parent path, in one of two forms:
+A range has a parent path, which has no offset, then a start path and an end path (EPUB CFI 3.4). The first steps of the start and end paths continue the last steps of the parent path:
 
-* A subpath with steps is a list of paths. `,/2/1:1` is `[[{ index: 2 }, { index: 1, offset: 1 }]]`. Its first path continues the last path of the parent, so a subpath that starts with an indirection, `,!/4/1:0`, starts with an empty path. An empty subpath is `[[]]`.
-* A subpath that is only an offset is a `CfiOffset`. `,:100` is `{ offset: 100 }`, and it ends the last step of the parent path. [`generate`](#generate-1) writes this form for a range whose start and end are in one node.
+* `,/2/1:1` is `{ steps: [[{ index: 2 }, { index: 1 }]], offset: { character: 1 } }`.
+* `,:100` is only an offset of the last step of the parent path: `{ steps: [[]], offset: { character: 100 } }`. [`generate`](#generate-1) writes this form for a range whose start and end are in one node.
+* `,!/4/1:0` starts with an indirection, so its first steps are empty: `{ steps: [[], [{ index: 4 }, { index: 1 }]], offset: { character: 0 } }`.
 
-[`serialize`](#serialize-1) writes each form back as it was written.
+[`collapse`](#collapse-1) gives the point a range starts at and the point it ends at. [`serialize`](#serialize-1) keeps the form of a range: a start or an end that is only an offset stays an offset.
 
-A string that is only partly a CFI is not one, so every character has to be read as part of it. `parse` throws for a character that can't be, such as text after the closing parenthesis, for an `epubcfi(` or an assertion never closed, for a step or an offset without its number, and for a range without one start and one end. Whitespace around the CFI is ignored. It doesn't check that the parts come in an order the specification allows.
+A string that is only partly a CFI is not one. Every character has to be part of the CFI, in the order of the grammar (EPUB CFI 2.2). A path can also end at an indirection, such as `epubcfi(/6/4!)`, which points at the resource the indirection leads to. Whitespace around the CFI is ignored, inside or outside its `epubcfi()`. `parse` throws for:
+
+* an empty CFI, or a character that can't be part of one, such as text after the closing parenthesis or a `^` outside an assertion
+* an `epubcfi(` or an assertion that is not closed
+* a step or an offset without its number, or a spatial offset without its two coordinates
+* a path that doesn't start with a step, or an indirection without a step before it
+* a step, an offset or an indirection after the offset that ends a path
+* two assertions in a row, or an assertion without a step or an offset before it
+* a parameter outside the brackets of an assertion, or without its name or its value
+* a text assertion with more than two values
+* a range without one start and one end, or whose parent path has an offset
 
 ### Resolve
 
@@ -207,7 +231,7 @@ Resolves a CFI to a DOM node or range. A range CFI resolves to a DOM range from 
 * `throwOnError`: Whether to throw an error if the CFI cannot be resolved
 * `asRange`: Whether to return a range instead of a single node
 
-The result holds `node`, a DOM range when `isRange` is `true`, and `offset`, the offset of the point in that node. In a text node, `offset` counts the characters before the point in that node. For a range CFI, `offset` is the offset in the node the range starts at. The rest of the CFI, such as its temporal offset or its side bias, is in the last step of the parsed point: `collapse(parse(cfi)).at(-1)?.at(-1)`.
+The result holds `node`, a DOM range when `isRange` is `true`, and `offset`, the offset of the point in that node. In a text node, `offset` counts the characters before the point in that node. For a range CFI, `offset` is the offset in the node the range starts at. Read the rest of the CFI from the parsed point, `collapse(parse(cfi))`: a temporal or spatial offset is in its `offset`, and a side bias in its `offset` or in its last step.
 
 ### Generate
 
@@ -242,18 +266,20 @@ Compares two CFIs according to the EPUB CFI specification sorting rules. Returns
 
 A range is compared by the point it starts at, then by the point it ends at (EPUB CFI 3.4). A point is its own start and end. A range whose start and end are offsets of its parent path is equal to the same range written with paths, such as `epubcfi(/6/4!/4/2/1,:100,:150)` and `epubcfi(/6/4!/4/2,/1:100,/1:150)`.
 
+Given the text of a CFI, it throws what [`parse`](#parse-1) throws.
+
 ### Collapse
 
 ```typescript
 function collapse(cfi: string, options?: { to?: "start" | "end" }): string
-function collapse(cfi: ParsedCfi, options?: { to?: "start" | "end" }): CfiPart[][]
+function collapse(cfi: ParsedCfi, options?: { to?: "start" | "end" }): CfiPath
 ```
 
-Gives the point a range CFI starts at, or the point it ends at with `to: "end"`: the parent path followed by the start or end subpath. A CFI that is not a range is a point already, and comes back as it is.
+Gives the point a range CFI starts at, or the point it ends at with `to: "end"`: the parent path followed by the start or end path. A CFI that is not a range is a point already, and comes back as it is.
 
 Given the text of a CFI, it gives the text of the point, as [`serialize`](#serialize-1) writes it, with the `epubcfi()` around it when the CFI has one. Given a parsed CFI, it gives the parsed point.
 
-It reads no document. It throws what [`parse`](#parse-1) throws, and for a start or end that is only an offset when the parent path ends at no step, such as `epubcfi(/6/4!,:1,:2)`.
+It reads no document. Given the text of a CFI, it throws what [`parse`](#parse-1) throws.
 
 ### Serialize
 
