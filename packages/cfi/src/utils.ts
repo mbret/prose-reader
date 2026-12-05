@@ -1,4 +1,4 @@
-import type { CfiRange, ParsedCfi } from "./parse.ts"
+import type { CfiRange, CfiSideBias, ParsedCfi } from "./parse.ts"
 
 /**
  * The characters that a CFI escapes with `^` in a value (EPUB CFI 2.2,
@@ -14,6 +14,24 @@ export const CFI_SPECIAL_CHARS = /[[\]^,();=]/g
 export function cfiEscape(str: string): string {
   return str.replace(CFI_SPECIAL_CHARS, `^$&`)
 }
+
+/**
+ * Whether a value is a side bias the grammar allows (EPUB CFI 3.1.9).
+ */
+export const isCfiSideBias = (
+  value: string | undefined,
+): value is CfiSideBias => value === "a" || value === "b"
+
+/**
+ * Whether a name and its values make a parameter that the grammar allows,
+ * once their escapes are read (EPUB CFI 2.2, `parameter`): a name that is
+ * not empty and has no space, and values that are not empty.
+ */
+export const isParameterTheGrammarAllows = (name: string, values: string[]) =>
+  name !== "" &&
+  !name.includes(" ") &&
+  values.length > 0 &&
+  !values.includes("")
 
 /**
  * Regular expression to check if a string is a valid CFI. Its values can hold

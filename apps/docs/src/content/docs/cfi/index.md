@@ -212,7 +212,7 @@ A range has a parent path, which has no offset, then a start path and an end pat
 
 [`collapse`](#collapse-1) gives the point a range starts at and the point it ends at. [`serialize`](#serialize-1) keeps the form of a range: a start or an end that is only an offset stays an offset.
 
-A string that is only partly a CFI is not one. Every character has to be part of the CFI, in the order of the grammar (EPUB CFI 2.2). A path can also end at an indirection, such as `epubcfi(/6/4!)`, which points at the resource the indirection leads to. Whitespace around the CFI is ignored, inside or outside its `epubcfi()`. `parse` throws for:
+A string that is only partly a CFI is not one. Every character has to be part of the CFI, in the order of the grammar (EPUB CFI 2.2). In an ID or a text assertion, `parse` also reads a `[`, `(`, `)` or `=` that is not escaped, which the grammar does not allow. A path can also end at an indirection, such as `epubcfi(/6/4!)`, which points at the resource the indirection leads to. Whitespace around the CFI is ignored, inside or outside its `epubcfi()`. `parse` throws for:
 
 * an empty CFI, or a character that can't be part of one, such as text after the closing parenthesis or a `^` outside an assertion
 * an `epubcfi(` or an assertion that is not closed
@@ -220,9 +220,18 @@ A string that is only partly a CFI is not one. Every character has to be part of
 * a path that doesn't start with a step, or an indirection without a step before it
 * a step, an offset or an indirection after the offset that ends a path
 * two assertions in a row, or an assertion without a step or an offset before it
-* a parameter outside the brackets of an assertion, without its name, or with an empty value
-* a side bias other than `a` or `b`, or a text assertion with more than two values
+* a parameter outside the brackets of an assertion
+* a text assertion with more than two values
 * a range without one start and one end, or whose parent path has an offset
+
+`parse` ignores a parameter inside an assertion that does not parse, and reads the rest of the CFI (EPUB CFI 4). It ignores:
+
+* a parameter without a name or an `=`, or with a space in its name
+* a parameter with an empty value, such as `;vnd.a=` or `;vnd.a=b,`
+* a parameter with a special character that is not escaped: a second `=`, a `,` in its name, or a `[`, `(` or `)`
+* a side bias other than `a` or `b`
+
+A parameter ends at the next `;` or `]` that is not escaped, so `:3[x;vnd.a=;vnd.b=2]` has the text `x` and the parameter `vnd.b`. [`serialize`](#serialize-1) never writes such a parameter: it escapes the special characters, and throws for the others.
 
 ### Resolve
 
@@ -307,4 +316,4 @@ It reads no document. Given the text of a CFI, it throws what [`parse`](#parse-1
 function serialize(parsed: ParsedCfi): string
 ```
 
-Converts a parsed CFI back to a string representation. In an ID, a text assertion and a parameter, it escapes each of `[ ] ^ , ( ) ; =` with `^` (EPUB CFI 2.2). It throws for an extension parameter that [`parse`](#parse-1) would not read back, or that the grammar does not allow: a name that is empty, is `s` (the side bias) or has a space, no value, or an empty value.
+Converts a parsed CFI back to a string representation. In an ID, a text assertion and a parameter, it escapes each of `[ ] ^ , ( ) ; =` with `^` (EPUB CFI 2.2). It throws for an extension parameter that [`parse`](#parse-1) would not read back, or that the grammar does not allow: a name that is empty, is `s` (the side bias) or has a space, no value, or an empty value. It throws for a side bias other than `a` or `b` too.

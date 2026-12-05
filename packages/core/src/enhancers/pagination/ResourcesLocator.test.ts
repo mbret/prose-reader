@@ -53,6 +53,35 @@ describe("a resource located on a reader destroyed before it is consolidated", (
   })
 })
 
+describe("a cfi that cannot be read", () => {
+  it("is located nowhere, and the other resources of the list are located", async () => {
+    vi.useFakeTimers()
+
+    const reader = createEnhancedTestReader()
+
+    mountTestReader(reader)
+    await vi.runAllTimersAsync()
+
+    const item = reader.spineItemsManager.get(1)
+
+    if (!item) throw new Error("the book has no second item")
+
+    const onLocated = vi.fn()
+
+    reader
+      .locateResource([{ cfi: "not a cfi" }, item], { mode: "shallow" })
+      .subscribe(onLocated)
+    await vi.runAllTimersAsync()
+
+    const [unreadable, located] = onLocated.mock.lastCall?.[0] ?? []
+
+    expect(unreadable?.meta).toEqual({ cfi: "not a cfi", node: null })
+    expect(located?.meta.itemIndex).toBe(1)
+
+    reader.destroy()
+  })
+})
+
 describe("a reflowable item located away from the reading position", () => {
   it("stays loaded while it is located, and for a second after", async () => {
     vi.useFakeTimers()

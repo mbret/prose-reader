@@ -3,7 +3,7 @@
  * Based on the EPUB CFI 1.1 specification: https://idpf.org/epub/linking/cfi/epub-cfi.html
  */
 
-import { isCFI } from "./utils.ts"
+import { isCFI, isCfiSideBias, isParameterTheGrammarAllows } from "./utils.ts"
 
 /**
  * The side bias of a point (`;s=`, EPUB CFI 3.1.9): before (`b`) or after
@@ -122,19 +122,40 @@ export function unwrapCfi(cfi: string): string {
 }
 
 /**
- * Token type for CFI parsing. The value of an assertion or of a parameter is
- * a list of strings, split at each comma that is not escaped.
+ * Token type for CFI parsing: a number, or the text between the brackets of
+ * an assertion, as written.
  */
-type CfiToken = [string, string | number | [string, ...string[]]]
+type CfiToken = [string, string | number]
 
-/** The characters starting a token, outside an assertion. */
-const TOKEN_START_CHARACTERS = ["/", ":", "~", "@", "[", "!", ","]
+/** The characters starting a token other than an assertion. */
+const TOKEN_START_CHARACTERS = ["/", ":", "~", "@", "!", ","]
 
 /** The number of a step or of a character offset. */
 const INTEGER_TOKEN_VALUE = /^\d+$/
 
 /** The number of a temporal or of a spatial offset. */
 const DECIMAL_TOKEN_VALUE = /^\d+(\.\d+)?$/
+
+/**
+ * The parts of a text between each `separator` that is not escaped with `^`.
+ * The escapes stay in the parts.
+ */
+const splitAtUnescaped = (text: string, separator: string) => {
+  const parts = [""]
+  let isEscaped = false
+
+  for (const char of text) {
+    if (char === separator && !isEscaped) {
+      parts.push("")
+      continue
+    }
+
+    isEscaped = char === "^" && !isEscaped
+    parts[parts.length - 1] += char
+  }
+
+  return parts
+}
 
 /**
  * Tokenize a CFI string into an array of tokens. Every character is read as
@@ -145,15 +166,7 @@ const DECIMAL_TOKEN_VALUE = /^\d+(\.\d+)?$/
 function tokenize(cfi: string): CfiToken[] {
   const tokens: CfiToken[] = []
   let state: string | null = null
-  let isEscaped = false
-  let isInAssertion = false
   let value = ""
-  let valuesBeforeComma: string[] = []
-
-  const createParameterError = () =>
-    new Error(
-      `Expected a parameter to have a name and values that are not empty, such as ";s=b" or ";vnd.x=a,b", in CFI "${cfi}"`,
-    )
 
   const push = (token: CfiToken) => {
     tokens.push(token)
@@ -172,24 +185,6 @@ function tokenize(cfi: string): CfiToken[] {
     push([type, Number(value)])
   }
 
-  const closeAssertion = (token: CfiToken) => {
-    push(token)
-    isInAssertion = false
-  }
-
-  const takeValues = (): [string, ...string[]] => {
-    const [firstValue, ...moreValues] = valuesBeforeComma
-    valuesBeforeComma = []
-    return firstValue === undefined
-      ? [value]
-      : [firstValue, ...moreValues, value]
-  }
-
-  const cat = (c: string) => {
-    value += c
-    isEscaped = false
-  }
-
   const unwrappedCfi = unwrapCfi(cfi.trim()).trim()
   const chars = Array.from(unwrappedCfi).concat("")
 
@@ -197,10 +192,6 @@ function tokenize(cfi: string): CfiToken[] {
     const char = chars[i]
 
     if (!char) {
-      if (isInAssertion) {
-        throw new Error(`Expected "]" to close an assertion in CFI "${cfi}"`)
-      }
-
       // End of string, push any pending token
       if (state === "/" || state === ":" || state === "~" || state === "@") {
         pushNumberToken(state)
@@ -210,25 +201,19 @@ function tokenize(cfi: string): CfiToken[] {
       break
     }
 
-    // A value of an assertion is the one place a character can be escaped
-    if (char === "^" && !isEscaped && isInAssertion) {
-      isEscaped = true
-      continue
-    }
-
     if (state === "!") {
       push(["!", 0])
     } else if (state === ",") {
       push([",", 0])
     } else if (state === "/" || state === ":") {
       if (/^\d$/.test(char)) {
-        cat(char)
+        value += char
         continue
       }
       pushNumberToken(state)
     } else if (state === "~") {
       if (/^\d$/.test(char) || char === ".") {
-        cat(char)
+        value += char
         continue
       }
       pushNumberToken("~")
@@ -239,48 +224,29 @@ function tokenize(cfi: string): CfiToken[] {
         continue
       }
       if (/^\d$/.test(char) || char === ".") {
-        cat(char)
+        value += char
         continue
       }
       pushNumberToken("@")
-    } else if (state === ";") {
-      // Handle extension parameter key
-      if (char === "=" && !isEscaped && value) {
-        state = `;${value}`
-        value = ""
-      } else if ((char === "=" || char === ";" || char === "]") && !isEscaped) {
-        throw createParameterError()
-      } else {
-        cat(char)
+    }
+
+    if (char === "[") {
+      const [assertionText = "", ...textsAfterAssertion] = splitAtUnescaped(
+        chars.slice(i + 1).join(""),
+        "]",
+      )
+
+      if (textsAfterAssertion.length === 0) {
+        throw new Error(`Expected "]" to close an assertion in CFI "${cfi}"`)
       }
-      continue
-    } else if (state === "[" || state?.startsWith(";")) {
-      // The values of an assertion, or of a parameter, which has no empty one
-      if (
-        state !== "[" &&
-        (char === "," || char === ";" || char === "]") &&
-        !isEscaped &&
-        !value
-      ) {
-        throw createParameterError()
-      }
-      if (char === "," && !isEscaped) {
-        valuesBeforeComma.push(value)
-        value = ""
-      } else if (char === ";" && !isEscaped) {
-        push([state, takeValues()])
-        state = ";"
-      } else if (char === "]" && !isEscaped) {
-        closeAssertion([state, takeValues()])
-      } else {
-        cat(char)
-      }
+
+      push(["[", assertionText])
+      i += Array.from(assertionText).length + 1
       continue
     }
 
     if (TOKEN_START_CHARACTERS.includes(char)) {
       state = char
-      isInAssertion = char === "["
       continue
     }
 
@@ -324,13 +290,87 @@ function splitAt<T>(arr: T[], indices: number[]): T[][] {
 const OFFSET_TOKEN_TYPES = [":", "~", "@"]
 
 type CfiAssertion = {
-  values?: string[]
+  values: string[]
   side?: CfiSideBias
   extensions?: CfiExtensions
 }
 
-const isCfiSideBias = (value: string): value is CfiSideBias =>
-  value === "a" || value === "b"
+/**
+ * Whether a text holds one of `characters` without the `^` that escapes it.
+ */
+const hasUnescaped = (text: string, characters: string[]) =>
+  characters.some((character) => splitAtUnescaped(text, character).length > 1)
+
+/** The text of an assertion as written, without its escapes. */
+const unescapeAssertionText = (text: string) =>
+  text.replace(/\^([\s\S])/gu, "$1")
+
+/**
+ * A parameter of an assertion (EPUB CFI 2.2, `parameter`), from its text
+ * after the `;`: its name and its values, without their escapes. `undefined`
+ * for a parameter that does not parse, which the CFI ignores (EPUB CFI 4).
+ */
+const parseParameter = (
+  text: string,
+): [name: string, values: [string, ...string[]]] | undefined => {
+  const [nameText = "", valuesText, ...moreValuesTexts] = splitAtUnescaped(
+    text,
+    "=",
+  )
+
+  if (valuesText === undefined || moreValuesTexts.length > 0) return undefined
+
+  const [firstValueText = "", ...moreValueTexts] = splitAtUnescaped(
+    valuesText,
+    ",",
+  )
+  const valueTexts = [firstValueText, ...moreValueTexts]
+
+  // The assertion is split at each "]" and ";", and the parameter at each "="
+  // and "," that is not escaped. The grammar has the other special characters
+  // escaped (EPUB CFI 2.2, `special-chars`).
+  if (
+    hasUnescaped(nameText, [",", "[", "(", ")"]) ||
+    valueTexts.some((valueText) => hasUnescaped(valueText, ["[", "(", ")"]))
+  ) {
+    return undefined
+  }
+
+  const name = unescapeAssertionText(nameText)
+  const values: [string, ...string[]] = [
+    unescapeAssertionText(firstValueText),
+    ...moreValueTexts.map(unescapeAssertionText),
+  ]
+
+  return isParameterTheGrammarAllows(name, values) ? [name, values] : undefined
+}
+
+/**
+ * An assertion, from the text between its brackets: its values, then its
+ * parameters. A parameter that does not parse is ignored (EPUB CFI 4), as is
+ * a side bias other than `a` or `b`.
+ */
+const parseAssertion = (text: string): CfiAssertion => {
+  const [valuesText = "", ...parameterTexts] = splitAtUnescaped(text, ";")
+  const assertion: CfiAssertion = {
+    values: splitAtUnescaped(valuesText, ",").map(unescapeAssertionText),
+  }
+
+  for (const parameter of parameterTexts.map(parseParameter)) {
+    if (!parameter) continue
+
+    const [name, values] = parameter
+    const [side, ...moreSides] = values
+
+    if (name !== "s") {
+      assertion.extensions = { ...assertion.extensions, [name]: values }
+    } else if (isCfiSideBias(side) && moreSides.length === 0) {
+      assertion.side = side
+    }
+  }
+
+  return assertion
+}
 
 class CfiPathReader {
   private position = 0
@@ -368,48 +408,19 @@ class CfiPathReader {
     return OFFSET_TOKEN_TYPES.includes(this.peekTokenType() ?? "")
   }
 
-  /**
-   * The assertion after a step or an offset: the token of its values, then
-   * its parameters
-   */
+  /** The assertion after a step or an offset. */
   takeAssertion(): CfiAssertion | undefined {
-    const assertion: CfiAssertion = {}
     const token = this.tokens[this.position]
 
-    if (token?.[0] === "[" && Array.isArray(token[1])) {
-      assertion.values = token[1]
-      this.position++
-    }
+    if (token?.[0] !== "[" || typeof token[1] !== "string") return undefined
 
-    let parameter = this.tokens[this.position]
-
-    while (parameter?.[0].startsWith(";") && Array.isArray(parameter[1])) {
-      const name = parameter[0].substring(1)
-
-      if (name === "s") {
-        const [side, ...moreSides] = parameter[1]
-
-        if (!isCfiSideBias(side) || moreSides.length > 0) {
-          throw new Error(
-            `Expected the side bias to be "a" or "b" in CFI "${this.cfi}"`,
-          )
-        }
-
-        assertion.side = side
-      } else {
-        assertion.extensions = { ...assertion.extensions, [name]: parameter[1] }
-      }
-
-      parameter = this.tokens[++this.position]
-    }
+    this.position++
 
     if (this.peekTokenType() === "[") {
       throw new Error(`Expected one assertion at a time in CFI "${this.cfi}"`)
     }
 
-    return assertion.values || assertion.side || assertion.extensions
-      ? assertion
-      : undefined
+    return parseAssertion(token[1])
   }
 
   takeStep(): CfiStep | undefined {
@@ -419,7 +430,7 @@ class CfiPathReader {
 
     const assertion = this.takeAssertion()
     // An ID has one value, so a comma that is not escaped is part of it.
-    const id = assertion?.values?.join(",")
+    const id = assertion?.values.join(",")
 
     return {
       index,
@@ -545,10 +556,12 @@ function parsePath(
  * Parse a CFI string into a structured representation
  *
  * A string that is only partly a CFI is not one, so every character has to be
- * read as part of it, in the order of the grammar (EPUB CFI 2.2). A path can
- * also end at an indirection, such as `epubcfi(/6/4!)`, which points at the
- * resource the indirection leads to. Whitespace around the CFI is ignored, inside
- * or outside its `epubcfi()`. It throws for:
+ * read as part of it, in the order of the grammar (EPUB CFI 2.2). In an ID or
+ * a text assertion, it also reads a `[`, `(`, `)` or `=` that is not escaped,
+ * which the grammar does not allow. A path can also end at an indirection,
+ * such as `epubcfi(/6/4!)`, which points at the resource the indirection leads
+ * to. Whitespace around the CFI is ignored, inside or outside its `epubcfi()`.
+ * It throws for:
  * - an empty CFI, or a character that cannot be part of one, such as text after
  *   the closing parenthesis or a `^` outside an assertion
  * - an `epubcfi(` or an assertion that is not closed
@@ -559,11 +572,17 @@ function parsePath(
  * - a step, an offset or an indirection after the offset that ends a path
  * - two assertions in a row, or an assertion without a step or an offset before
  *   it
- * - a parameter outside the brackets of an assertion, without its name, or
- *   with an empty value
- * - a side bias other than `a` or `b`, or a text assertion with more than two
- *   values
+ * - a parameter outside the brackets of an assertion
+ * - a text assertion with more than two values
  * - a range without one start and one end, or whose parent path has an offset
+ *
+ * It ignores a parameter inside an assertion that does not parse, and reads
+ * the rest of the CFI (EPUB CFI 4):
+ * - a parameter without a name or an `=`, or with a space in its name
+ * - a parameter with an empty value
+ * - a parameter with a special character that is not escaped: a second `=`, a
+ *   `,` in its name, or a `[`, `(` or `)`
+ * - a side bias other than `a` or `b`
  *
  * An assertion after a step is its ID assertion, and one after an offset its
  * text assertion.

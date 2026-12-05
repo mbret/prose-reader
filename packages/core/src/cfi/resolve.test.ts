@@ -15,6 +15,17 @@ const cfiNamingText = "epubcfi(/6/4[1]!/4/2/1:2)"
 const text = "A paragraph of text."
 
 describe("resolveCfi", () => {
+  it("resolves a cfi that cannot be read to no node, in no spine item", async () => {
+    const reader = createTestReader({ getRenderer: renderTextDocuments })
+
+    mountTestReader(reader)
+    await settledOn(reader, 0)
+
+    expect(reader.cfi.resolveCfi({ cfi: "not a cfi" })).toEqual({ node: null })
+    expect(reader.cfi.getSpineItemFromCfi("not a cfi")).toBeUndefined()
+    expect(reader.cfi.parseCfi("not a cfi")).toBeUndefined()
+  })
+
   it("resolves into its item's loaded document only, not into the one its frame holds while the item loads or unloads", async () => {
     // Item 1 loads only once the reader goes there, and leaves once it goes
     // back.

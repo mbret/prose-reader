@@ -545,26 +545,6 @@ describe("EPUB CFI Parser", () => {
         'Unexpected character ";"',
       ],
       [
-        "a parameter without its value",
-        "epubcfi(/4[;vnd.a])",
-        "a name and values that are not empty",
-      ],
-      [
-        "a parameter without its name",
-        "epubcfi(/4[;=b])",
-        "a name and values that are not empty",
-      ],
-      [
-        "an empty parameter",
-        "epubcfi(/4[x;vnd.a=b;])",
-        "a name and values that are not empty",
-      ],
-      [
-        "a parameter with an empty value",
-        "epubcfi(/4/2:3[x;vnd.a=])",
-        "a name and values that are not empty",
-      ],
-      [
         "a comma after the end of a range",
         "epubcfi(/6/4,/2:1,/2:3,)",
         "to have one start and one end",
@@ -575,22 +555,174 @@ describe("EPUB CFI Parser", () => {
         'a step before "!"',
       ],
       [
+        "a second assertion after one whose parameter does not parse",
+        "epubcfi(/4[;=x][y])",
+        "one assertion at a time",
+      ],
+      [
+        "a text assertion with three values before a parameter that does not parse",
+        "epubcfi(/4/2/1:3[a,b,c;=x])",
+        "at most",
+      ],
+      [
+        "an assertion whose last bracket is escaped",
+        "epubcfi(/4[;=x^])",
+        '"]" to close an assertion',
+      ],
+    ])("should throw for %s", (_, cfi, reason) => {
+      expect(() => parse(cfi)).toThrow(reason)
+    })
+
+    /**
+     * EPUB CFI 4: a reading system ignores the parameters it cannot parse.
+     * A parameter ends at the next `;` or `]` that is not escaped.
+     */
+    it.each([
+      ["a parameter without its value", "epubcfi(/4[;vnd.a])", "epubcfi(/4)"],
+      ["a parameter without its name", "epubcfi(/4[;=b])", "epubcfi(/4)"],
+      [
+        "an empty parameter",
+        "epubcfi(/4[x;vnd.a=b;])",
+        "epubcfi(/4[x;vnd.a=b])",
+      ],
+      [
+        "a parameter with an empty value",
+        "epubcfi(/4/2:3[x;vnd.a=])",
+        "epubcfi(/4/2:3[x])",
+      ],
+      [
         "a parameter with an empty value after a comma",
         "epubcfi(/4/2:3[x;vnd.a=b,])",
-        "a name and values that are not empty",
+        "epubcfi(/4/2:3[x])",
+      ],
+      [
+        "a parameter with a space in its name",
+        "epubcfi(/4/2/1:3[x;vnd a=b;vnd.b=c])",
+        "epubcfi(/4/2/1:3[x;vnd.b=c])",
+      ],
+      [
+        "a parameter with an empty value and an escaped bracket, between two that parse",
+        "epubcfi(/4/2/1:3[x;vnd.a=1;vnd.c=,^];vnd.b=2])",
+        "epubcfi(/4/2/1:3[x;vnd.a=1;vnd.b=2])",
+      ],
+      [
+        "a parameter in a range start, whose values are split by a comma",
+        "epubcfi(/6/4!/4,/2/1:1[;=a,b],/2/1:3)",
+        "epubcfi(/6/4!/4,/2/1:1,/2/1:3)",
+      ],
+      [
+        "a parameter with an escaped semicolon",
+        "epubcfi(/4[x;=a^;b;vnd.b=2])",
+        "epubcfi(/4[x;vnd.b=2])",
+      ],
+      [
+        "a parameter before a side bias",
+        "epubcfi(/4/2/1:3[;=x;s=b])",
+        "epubcfi(/4/2/1:3[;s=b])",
+      ],
+      [
+        "a parameter with a second = that is not escaped",
+        "epubcfi(/4/2/1:3[x;vnd.a=b=c;vnd.b=2])",
+        "epubcfi(/4/2/1:3[x;vnd.b=2])",
+      ],
+      [
+        "a parameter with a comma in its name that is not escaped",
+        "epubcfi(/4/2/1:3[x;vnd,a=b;vnd.b=2])",
+        "epubcfi(/4/2/1:3[x;vnd.b=2])",
+      ],
+      [
+        "a parameter with parentheses in its value that are not escaped",
+        "epubcfi(/4/2/1:3[x;vnd.a=b(c);vnd.b=2])",
+        "epubcfi(/4/2/1:3[x;vnd.b=2])",
+      ],
+      [
+        "a parameter with a bracket in its value that is not escaped",
+        "epubcfi(/4/2/1:3[x;vnd.b=2;vnd.a=b[c])",
+        "epubcfi(/4/2/1:3[x;vnd.b=2])",
       ],
       [
         "a side bias that is neither before nor after",
         "epubcfi(/4/2/1:3[;s=x])",
-        '"a" or "b"',
+        "epubcfi(/4/2/1:3)",
       ],
       [
         "a side bias with more than one value",
         "epubcfi(/4/2/1:3[;s=a,b])",
-        '"a" or "b"',
+        "epubcfi(/4/2/1:3)",
       ],
-    ])("should throw for %s", (_, cfi, reason) => {
-      expect(() => parse(cfi)).toThrow(reason)
+    ])("should ignore %s, and keep the rest of the CFI", (_, cfi, readAs) => {
+      expect(parse(cfi)).toEqual(parse(readAs))
+    })
+
+    it.each([
+      [
+        "an ID that ends with an escaped caret",
+        "epubcfi(/4[a^^]/2)",
+        { steps: [[{ index: 4, id: "a^" }, { index: 2 }]] },
+      ],
+      [
+        "a parameter value that ends with an escaped caret",
+        "epubcfi(/4[x;vnd.a=b^^;vnd.b=2])",
+        {
+          steps: [
+            [
+              {
+                index: 4,
+                id: "x",
+                extensions: { "vnd.a": ["b^"], "vnd.b": ["2"] },
+              },
+            ],
+          ],
+        },
+      ],
+      [
+        "an ID with an escaped semicolon",
+        "epubcfi(/4[a^;b])",
+        { steps: [[{ index: 4, id: "a;b" }]] },
+      ],
+      [
+        "an ID before a parameter without an =",
+        "epubcfi(/4[a;b])",
+        { steps: [[{ index: 4, id: "a" }]] },
+      ],
+      [
+        "a text assertion with an escaped semicolon",
+        "epubcfi(/4/2:3[a^;b,c])",
+        {
+          steps: [[{ index: 4 }, { index: 2 }]],
+          offset: { character: 3, text: ["a;b", "c"] },
+        },
+      ],
+      [
+        "characters outside the basic plane, before, in and after assertions",
+        "epubcfi(/4[😀]/2[é😀^]x]:3[😀,😀b;vnd.😀=😀])",
+        {
+          steps: [
+            [
+              { index: 4, id: "😀" },
+              { index: 2, id: "é😀]x" },
+            ],
+          ],
+          offset: {
+            character: 3,
+            text: ["😀", "😀b"],
+            extensions: { "vnd.😀": ["😀"] },
+          },
+        },
+      ],
+    ])("should read %s", (_, cfi, parsed) => {
+      expect(parse(cfi)).toEqual(parsed)
+    })
+
+    it("should read the special characters that a parameter escapes", () => {
+      expect(parse("epubcfi(/4/2/1:3[x;vnd^,a^(1^)=b^=c,d^[e^]^;])")).toEqual({
+        steps: [[{ index: 4 }, { index: 2 }, { index: 1 }]],
+        offset: {
+          character: 3,
+          text: ["x"],
+          extensions: { "vnd,a(1)": ["b=c", "d[e];"] },
+        },
+      })
     })
 
     it("should read a CFI with whitespace around it", () => {

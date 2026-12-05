@@ -165,5 +165,17 @@ describe("EPUB CFI Serializer", () => {
         ).toThrow("a name without a space other than")
       },
     )
+
+    it.each(["x", "a,b"])(
+      "should throw for the side bias %j, which parse ignores",
+      (side) => {
+        // The type allows "a" or "b" only, but JavaScript can give any string
+        const offset = JSON.parse(`{ "character": 3, "side": "${side}" }`)
+
+        expect(() =>
+          serialize({ steps: [[{ index: 4 }, { index: 2 }]], offset }),
+        ).toThrow('to be "a" or "b"')
+      },
+    )
   })
 })

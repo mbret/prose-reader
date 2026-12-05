@@ -33,7 +33,7 @@ test.describe("Given a CFI", () => {
       await reader.evaluate(
         (reader, cfi) => ({
           isRootCfi: reader.cfi.isRootCfi(cfi),
-          itemIndex: reader.cfi.parseCfi(cfi).itemIndex,
+          itemIndex: reader.cfi.parseCfi(cfi)?.itemIndex,
         }),
         cfi,
       ),
