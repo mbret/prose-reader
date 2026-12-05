@@ -6,6 +6,7 @@ export {
   type CfiOffset,
   type CfiPath,
   type CfiRange,
+  type CfiSideBias,
   type CfiStep,
   type ParsedCfi,
   parse,

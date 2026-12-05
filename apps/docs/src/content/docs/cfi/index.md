@@ -171,19 +171,22 @@ interface CfiPath {
   offset?: CfiOffset // the offset that ends the path
 }
 
+type CfiSideBias = "a" | "b" // after or before, `;s=`
+
 interface CfiStep {
   index: number // `/`
   id?: string // the ID assertion
-  side?: string // the side bias, `;s=`
+  side?: CfiSideBias
   extensions?: Record<string, string>
 }
 
-interface CfiOffset {
-  character?: number // `:`
-  temporal?: number // `~`, in seconds
-  spatial?: [number, number] // `@x:y`
-  text?: string[] // the text assertion: the text before the point, and the text after it
-  side?: string // the side bias, `;s=`
+type CfiOffset = (
+  | { character: number } // `:`
+  | { temporal: number; spatial?: [x: number, y: number] } // `~`, in seconds, then `@x:y`
+  | { spatial: [x: number, y: number] } // `@x:y`
+) & {
+  text?: [before: string, after?: string] // the text assertion
+  side?: CfiSideBias
   extensions?: Record<string, string>
 }
 
@@ -213,7 +216,7 @@ A string that is only partly a CFI is not one. Every character has to be part of
 * a step, an offset or an indirection after the offset that ends a path
 * two assertions in a row, or an assertion without a step or an offset before it
 * a parameter outside the brackets of an assertion, or without its name or its value
-* a text assertion with more than two values
+* a side bias other than `a` or `b`, or a text assertion with more than two values
 * a range without one start and one end, or whose parent path has an offset
 
 ### Resolve

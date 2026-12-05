@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { parse } from "./parse.ts"
+import { type CfiOffset, parse } from "./parse.ts"
 
 describe("EPUB CFI Parser", () => {
   describe("parse", () => {
@@ -68,6 +68,32 @@ describe("EPUB CFI Parser", () => {
         steps: [[{ index: 4 }, { index: 16 }]],
         offset: { temporal: 12.5, spatial: [10, 20] },
       })
+    })
+
+    /**
+     * A path ends at one offset (EPUB CFI 2.2): a character offset, or a
+     * temporal offset, a spatial offset or both.
+     */
+    it("should type an offset as one kind of position", () => {
+      const offsets: CfiOffset[] = [
+        { character: 3 },
+        { temporal: 12.5 },
+        { spatial: [10, 20] },
+        { temporal: 12.5, spatial: [10, 20], side: "b" },
+        // @ts-expect-error a character offset goes with no other offset
+        { character: 3, temporal: 12.5 },
+        // @ts-expect-error a character offset goes with no other offset
+        { character: 3, spatial: [10, 20] },
+        // @ts-expect-error an offset has a position
+        { side: "b" },
+        // @ts-expect-error a side bias is "a" or "b"
+        { character: 3, side: "x" },
+        // @ts-expect-error a text assertion has two values at most
+        { character: 3, text: ["before", "after", "more"] },
+      ]
+
+      // The type check is the test: the values only exist to be checked.
+      expect(offsets).toHaveLength(9)
     })
 
     it("should parse a CFI with side bias", () => {
@@ -529,6 +555,11 @@ describe("EPUB CFI Parser", () => {
         "a range start that starts with an indirection after a parent path that ends at one",
         "epubcfi(/6/4!,!/4:1,!/4:3)",
         'a step before "!"',
+      ],
+      [
+        "a side bias that is neither before nor after",
+        "epubcfi(/4/2/1:3[;s=x])",
+        '"a" or "b"',
       ],
     ])("should throw for %s", (_, cfi, reason) => {
       expect(() => parse(cfi)).toThrow(reason)

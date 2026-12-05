@@ -6,37 +6,64 @@
 import { isCFI } from "./utils.ts"
 
 /**
+ * The side bias of a point (`;s=`, EPUB CFI 3.1.9): before (`b`) or after
+ * (`a`) the place it points at.
+ */
+export type CfiSideBias = "a" | "b"
+
+/**
  * A step of a path (`/`), and the assertion after it (EPUB CFI 2.2, `step`):
  * its ID assertion, its side bias and its extension parameters.
  */
 export interface CfiStep {
   index: number
   id?: string
-  side?: string
+  side?: CfiSideBias
   extensions?: Record<string, string>
 }
+
+/**
+ * Where an offset points (EPUB CFI 2.2, `offset`): a character offset, or a
+ * temporal offset, a spatial offset or both.
+ */
+type CfiOffsetPosition =
+  | {
+      /**
+       * The character offset (`:`). It counts from the start of the chunk of
+       * character data the last step addresses (EPUB CFI 3.1.1), not from
+       * the start of one DOM node.
+       */
+      character: number
+      temporal?: never
+      spatial?: never
+    }
+  | {
+      character?: never
+      /** The temporal offset in seconds (`~`). */
+      temporal: number
+      spatial?: [x: number, y: number]
+    }
+  | {
+      character?: never
+      temporal?: never
+      /**
+       * The spatial offset (`@x:y`): x and y in percent of the width and the
+       * height (EPUB CFI 3.1.6).
+       */
+      spatial: [x: number, y: number]
+    }
 
 /**
  * What ends a path after its last step (EPUB CFI 2.2, `offset`), and the
  * assertion after it.
  */
-export interface CfiOffset {
+export type CfiOffset = CfiOffsetPosition & {
   /**
-   * The character offset (`:`). It counts from the start of the chunk of
-   * character data the last step addresses (EPUB CFI 3.1.1), not from the
-   * start of one DOM node.
+   * The text assertion: the text before the point, and the text after it.
+   * Each is as written, without its escapes and not trimmed.
    */
-  character?: number
-  /** The temporal offset in seconds (`~`). */
-  temporal?: number
-  /** The spatial offset (`@x:y`), each coordinate from 0 to 100. */
-  spatial?: [number, number]
-  /**
-   * The values of the text assertion: the text before the point, and the text
-   * after it. Each value is as written, without its escapes and not trimmed.
-   */
-  text?: string[]
-  side?: string
+  text?: [before: string, after?: string]
+  side?: CfiSideBias
   /**
    * The extension parameters of the assertion, such as
    * `{ "vnd.example.param": "value" }` for `:3[;vnd.example.param=value]`.
@@ -298,9 +325,12 @@ const OFFSET_TOKEN_TYPES = [":", "~", "@"]
 
 type CfiAssertion = {
   values?: string[]
-  side?: string
+  side?: CfiSideBias
   extensions?: Record<string, string>
 }
+
+const isCfiSideBias = (value: string): value is CfiSideBias =>
+  value === "a" || value === "b"
 
 class CfiPathReader {
   private position = 0
@@ -357,6 +387,12 @@ class CfiPathReader {
       const name = parameter[0].substring(1)
 
       if (name === "s") {
+        if (!isCfiSideBias(parameter[1])) {
+          throw new Error(
+            `Expected the side bias to be "a" or "b" in CFI "${this.cfi}"`,
+          )
+        }
+
         assertion.side = parameter[1]
       } else {
         assertion.extensions = { ...assertion.extensions, [name]: parameter[1] }
@@ -396,45 +432,58 @@ class CfiPathReader {
    * spatial offset or both, in that order. Then its text assertion.
    */
   takeOffset(): CfiOffset {
-    const offset: CfiOffset = {}
-    const character = this.takeNumber(":")
-
-    if (character !== undefined) {
-      offset.character = character
-    } else {
-      const temporal = this.takeNumber("~")
-      const x = this.takeNumber("@")
-      const y = this.takeNumber("@")
-
-      if (x !== undefined && y === undefined) {
-        throw new Error(
-          `Expected the spatial offset to have two coordinates in CFI "${this.cfi}"`,
-        )
-      }
-
-      if (temporal !== undefined) offset.temporal = temporal
-      if (x !== undefined && y !== undefined) offset.spatial = [x, y]
-    }
-
+    const position = this.takeOffsetPosition()
     const assertion = this.takeAssertion()
+    const [before = "", after, ...more] = assertion?.values ?? []
 
-    if (assertion?.values && assertion.values.length > 2) {
+    if (more.length > 0) {
       throw new Error(
         `Expected a text assertion to have the text before the point and the text after it, at most, in CFI "${this.cfi}"`,
       )
     }
 
-    // An assertion that starts with its parameters holds no text.
-    if (
-      assertion?.values &&
-      (assertion.values.length > 1 || assertion.values[0])
-    ) {
-      offset.text = assertion.values
+    return {
+      ...position,
+      // An assertion that starts with its parameters holds no text.
+      ...((before || after !== undefined) && {
+        text: after === undefined ? [before] : [before, after],
+      }),
+      ...(assertion?.side !== undefined && { side: assertion.side }),
+      ...(assertion?.extensions && { extensions: assertion.extensions }),
     }
-    if (assertion?.side !== undefined) offset.side = assertion.side
-    if (assertion?.extensions) offset.extensions = assertion.extensions
+  }
 
-    return offset
+  private takeOffsetPosition(): CfiOffsetPosition {
+    const character = this.takeNumber(":")
+
+    if (character !== undefined) return { character }
+
+    const temporal = this.takeNumber("~")
+    const spatial = this.takeSpatialOffset()
+
+    if (temporal !== undefined) {
+      return spatial ? { temporal, spatial } : { temporal }
+    }
+
+    if (spatial) return { spatial }
+
+    throw new Error(`Expected an offset in CFI "${this.cfi}"`)
+  }
+
+  private takeSpatialOffset(): [x: number, y: number] | undefined {
+    const x = this.takeNumber("@")
+
+    if (x === undefined) return undefined
+
+    const y = this.takeNumber("@")
+
+    if (y === undefined) {
+      throw new Error(
+        `Expected the spatial offset to have two coordinates in CFI "${this.cfi}"`,
+      )
+    }
+
+    return [x, y]
   }
 }
 
@@ -510,7 +559,8 @@ function parsePath(
  *   it
  * - a parameter outside the brackets of an assertion, or without its name or
  *   its value
- * - a text assertion with more than two values
+ * - a side bias other than `a` or `b`, or a text assertion with more than two
+ *   values
  * - a range without one start and one end, or whose parent path has an offset
  *
  * An assertion after a step is its ID assertion, and one after an offset its

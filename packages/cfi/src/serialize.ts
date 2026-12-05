@@ -39,7 +39,8 @@ function serializeOffset(offset: CfiOffset): string {
     result += `@${offset.spatial.join(":")}`
   }
 
-  const text = offset.text?.map(cfiEscape).join(",") ?? ""
+  const text =
+    offset.text?.map((value = "") => cfiEscape(value)).join(",") ?? ""
 
   return result + serializeAssertion(text, offset.side, offset.extensions)
 }
