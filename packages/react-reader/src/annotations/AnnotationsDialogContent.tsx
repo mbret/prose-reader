@@ -6,10 +6,10 @@ import { useAnnotationsByKind } from "./useAnnotationsByKind.ts"
 
 export const AnnotationsDialogContent = memo(
   ({
-    onAnnotationOpen,
+    onNavigate,
     defaultTab,
   }: {
-    onAnnotationOpen: () => void
+    onNavigate: () => void
     defaultTab: "bookmarks" | "annotations" | undefined
   }) => {
     const [tab, setTab] = useState(defaultTab ?? "bookmarks")
@@ -36,13 +36,13 @@ export const AnnotationsDialogContent = memo(
         <Tabs.Content value="bookmarks">
           <AnnotationsList
             annotations={annotationsByKind?.bookmarks}
-            onAnnotationOpen={onAnnotationOpen}
+            onNavigate={onNavigate}
           />
         </Tabs.Content>
         <Tabs.Content value="annotations">
           <AnnotationsList
             annotations={annotationsByKind?.highlights}
-            onAnnotationOpen={onAnnotationOpen}
+            onNavigate={onNavigate}
           />
         </Tabs.Content>
       </Tabs.Root>

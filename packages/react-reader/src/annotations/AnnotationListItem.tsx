@@ -1,28 +1,36 @@
-import { Link, List, Stack, Text } from "@chakra-ui/react"
+import { IconButton, Link, List, Menu, Stack, Text } from "@chakra-ui/react"
 import type { RuntimeAnnotation } from "@prose-reader/enhancer-annotations"
-import { LuNotebookPen } from "react-icons/lu"
+import { useMemo } from "react"
+import {
+  LuEllipsisVertical,
+  LuNotebookPen,
+  LuTriangleAlert,
+} from "react-icons/lu"
 import { useObserve } from "reactjrx"
 import { useReader } from "../context/useReader.ts"
-import { useReaderContext } from "../context/useReaderContext.ts"
-import { AnnotationNotFound } from "./AnnotationNotFound.tsx"
+import { useReaderContextValue } from "../context/useReaderContext.ts"
 
 /**
- * A row of the Annotations dialog. It navigates to its annotation, or, when
- * the annotation shows nowhere in the book, opens its drawer, where the user
- * can edit its note or remove it.
+ * A row of the Annotations dialog. It navigates to its annotation. An
+ * annotation whose cfi names no spine item of the book, such as one that
+ * cannot be read, is not found in this book: the reader would ignore the
+ * navigation, so its row is disabled. A row has a menu to delete its
+ * annotation when the app handles deletions.
  */
 export const AnnotationListItem = ({
   annotation,
-  onAnnotationOpen,
+  onNavigate,
 }: {
   annotation: RuntimeAnnotation
-  /** Called when the user opens the annotation of this row, before it opens. */
-  onAnnotationOpen: () => void
+  onNavigate: () => void
 }) => {
   const reader = useReader()
-  const context = useReaderContext()
+  const { onAnnotationDelete } = useReaderContextValue(["onAnnotationDelete"])
   const { cfi } = annotation
-  const isNotFoundInBook = annotation.itemIndex === undefined
+  const isNotFoundInBook = useMemo(
+    () => !!reader && !reader.cfi.getSpineItemFromCfi(cfi),
+    [reader, cfi],
+  )
   const { data: locatedAnnotation } = useObserve(
     () => reader?.locateResource({ cfi }),
     [reader, cfi],
@@ -36,21 +44,15 @@ export const AnnotationListItem = ({
     absolutePageIndex === undefined ? undefined : absolutePageIndex + 1
 
   return (
-    <List.Item>
-      <Link asChild textAlign="start">
+    <List.Item display="flex" alignItems="flex-start" gap={2}>
+      <Link asChild textAlign="start" flex={1}>
         <button
           type="button"
+          disabled={isNotFoundInBook}
           onClick={() => {
-            onAnnotationOpen()
+            onNavigate()
 
-            if (isNotFoundInBook) {
-              context.update((state) => ({
-                ...state,
-                selectedHighlight: { highlight: annotation },
-              }))
-            } else {
-              reader?.navigation.goToCfi(cfi)
-            }
+            reader?.navigation.goToCfi(cfi)
           }}
         >
           <List.Indicator
@@ -72,7 +74,17 @@ export const AnnotationListItem = ({
               )
             )}
             {isNotFoundInBook ? (
-              <AnnotationNotFound />
+              <Text
+                as="span"
+                display="inline-flex"
+                alignItems="center"
+                gap={1}
+                color="fg.error"
+                fontSize="sm"
+              >
+                <LuTriangleAlert aria-hidden />
+                Not found in this book
+              </Text>
             ) : (
               <Text
                 as="span"
@@ -84,6 +96,31 @@ export const AnnotationListItem = ({
           </Stack>
         </button>
       </Link>
+      {onAnnotationDelete && (
+        <Menu.Root lazyMount unmountOnExit>
+          <Menu.Trigger asChild>
+            <IconButton
+              size="xs"
+              variant="ghost"
+              aria-label="Annotation actions"
+            >
+              <LuEllipsisVertical />
+            </IconButton>
+          </Menu.Trigger>
+          {/* Not portalled: a portalled menu shows under the dialog. */}
+          <Menu.Positioner>
+            <Menu.Content>
+              <Menu.Item
+                value="delete"
+                color="fg.error"
+                onSelect={() => onAnnotationDelete(annotation.id)}
+              >
+                Delete
+              </Menu.Item>
+            </Menu.Content>
+          </Menu.Positioner>
+        </Menu.Root>
+      )}
     </List.Item>
   )
 }

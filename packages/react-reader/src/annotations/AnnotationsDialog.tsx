@@ -21,7 +21,7 @@ export const AnnotationsDialog = memo(
         bodyProps={{ flex: 1 }}
       >
         <AnnotationsDialogContent
-          onAnnotationOpen={onNavigate}
+          onNavigate={onNavigate}
           defaultTab={openWith}
         />
       </AppDialog>
