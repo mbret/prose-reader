@@ -1167,7 +1167,7 @@ const hideMarkerBeforeParagraphPastFirstPage = async (
     const cfiOf = (node: Node) =>
       reader.cfi.generateCfiForSpineItemPage({
         spineItem: spineItem.item,
-        pageNode: { node, offset: 0 },
+        pageNode: { node },
       })
 
     return {

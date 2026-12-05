@@ -234,12 +234,12 @@ function resolve(
 ): ResolveResult
 ```
 
-Resolves a CFI to a DOM node or range. A range CFI resolves to a DOM range from the point it starts at to the point it ends at. Options include:
+Resolves a CFI to a DOM node or range. A range CFI resolves to a DOM range from the point it starts at to the point it ends at. A start or an end without an offset is its node itself: the range starts before that node, or ends after it. Options include:
 
 * `throwOnError`: Whether to throw an error if the CFI cannot be resolved
 * `asRange`: Whether to return a range instead of a single node
 
-The result holds `node`, a DOM range when `isRange` is `true`, and `offset`, the offset of the point in that node. In a text node, `offset` counts the characters before the point in that node. For a range CFI, `offset` is the offset in the node the range starts at. Read the rest of the CFI from the parsed point, `collapse(parse(cfi))`: a temporal or spatial offset is in its `offset`, and a side bias in its `offset` or in its last step.
+The result holds `node`, a DOM range when `isRange` is `true`, and `offset`, the offset of the point in that node, as in a DOM range. In a text node, `offset` counts the characters before the point in that node. In an element, `offset` is the index of the child the point is before. A point lands there at an empty chunk of character data, and at the end of a chunk that an element ends: a point between two nodes is at the start of the later one. Without an `offset`, the point is the node itself. A character offset on an element, such as in the alternate text of an `img` (EPUB CFI 3.1.4), gives the element without an `offset`. For a range CFI, `offset` is the offset in the node the range starts at. Read the rest of the CFI from the parsed point, `collapse(parse(cfi))`: a temporal or spatial offset is in its `offset`, and a side bias in its `offset` or in its last step.
 
 ### Generate
 
@@ -257,14 +257,19 @@ Generates a CFI from a DOM node or position. Options include:
 * `sideBias`: The side bias of a point in a document, `before` or `after` the position (EPUB CFI 3.1.9). None by default. It is never in a range (EPUB CFI 3.4), at a spine item or its root element, or with a spatial offset
 * `extensions`: Extension parameters, as `CfiExtensions`. No name is `s`, the side bias, or has a space, and each has values that are not empty. A point has them on its offset, or else on its last step. A range has them at its start and at its end, unless one of them is empty
 
-A path ends at one offset (EPUB CFI 2.2). A position in a text node, or with an `offset`, gets a character offset, and no temporal or spatial offset. In a text node, the character offset counts from the start of the chunk of character data the node is in, so a position without an `offset` gets the place the node starts at.
+The `offset` of a position is an offset as in a DOM range: in a text node, the number of characters before the position, and in an element, the index of the child the position is before. A path ends at one offset (EPUB CFI 2.2), so a position in a text node, or with an `offset`, gets a character offset, and no temporal or spatial offset. The character offset counts from the start of the chunk of character data the position is in, so a text node without an `offset` gets the place the node starts at.
+
+A position between the children of an element is in the chunk of character data there (EPUB CFI 3.1.1). Its path ends at the step of that chunk, which can be empty, and the number of characters of the chunk before the position. With `includeTextAssertions`, its text assertion holds the text next to the position. An empty chunk gives no text assertion. Between two `<em>` elements, `{ node: paragraph, offset: 1 }` is `/3:0` below the paragraph. In `<html><head>…</head><body>…</body></html>`, a DOM range around the body element is `epubcfi(/6/4,!/3:0,!/5:0)`.
 
 `generate` writes the CFI with [`serialize`](#serialize-1), so it escapes the same characters. A range from one position to another is the steps the two points share, as its parent path, then the rest of each point (EPUB CFI 3.4). The parent path ends at a step, so the start and the end can begin with an indirection: `epubcfi(/6/4,!/2/2/1:0,!/4/2/1:2)`. The end is not empty, unless the range ends at a child of the root element, without an offset or a spine index.
 
 `generate` throws for:
 
 * a point that would have no step, such as the root element without a spine index
-* an offset in the root element, where a CFI points at the resource and at no node, such as the boundaries of a DOM range around the body element
+* a temporal or a spatial offset on the root element, where a CFI points at the resource and at no node
+* an `offset` in an element that is not one of its child indexes, from 0 to its number of children
+* an `offset` in a text node that is not from 0 to its number of characters
+* a node outside the root element of its document, such as a detached node, which no path reaches
 * a range without a spine index whose start and end share no element below the root element, or a range from one document to another
 
 ### Compare

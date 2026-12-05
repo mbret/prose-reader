@@ -3,6 +3,7 @@ import { collapse } from "./collapse.ts"
 import { generate } from "./generate.ts"
 import { parse } from "./parse.ts"
 import { resolve } from "./resolve.ts"
+import { boundariesAround, boundariesOf } from "./tests/ranges.ts"
 
 describe("CFI Generation", () => {
   describe("basic generation", () => {
@@ -494,26 +495,14 @@ describe("CFI Generation", () => {
       expect(resolved.isRange && resolved.node?.toString()).toBe("TitleTe")
     })
 
-    it("should throw for an offset in the root element, where a CFI points at no node", () => {
-      const doc = new DOMParser().parseFromString(
-        `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Title</title></head><body><p>Text</p></body></html>`,
-        "application/xhtml+xml",
-      )
-      const range = doc.createRange()
-      range.selectNode(doc.querySelector("body") ?? doc)
+    it("should throw for a temporal or a spatial offset on the root element, where a CFI points at no node", () => {
+      const doc = parseBody(`<p id="para01">Hello</p>`)
 
       expect(() =>
-        generate({
-          start: {
-            node: range.startContainer,
-            offset: range.startOffset,
-            spineIndex: 1,
-          },
-          end: { node: range.endContainer, offset: range.endOffset },
-        }),
+        generate({ node: doc.documentElement, temporal: 3, spineIndex: 1 }),
       ).toThrow("below the root element")
       expect(() =>
-        generate({ node: doc.documentElement, offset: 1, spineIndex: 1 }),
+        generate({ node: doc.documentElement, spatial: [1, 2], spineIndex: 1 }),
       ).toThrow("below the root element")
     })
 
@@ -568,16 +557,22 @@ describe("CFI Generation", () => {
       const doc = parseBody(`<p id="para01">Hello world</p>`)
       const body = doc.querySelector("body")
 
+      if (!body) throw new Error("missing body")
+
       const cfi = generate({ start: { node: body }, end: { node: body } })
       const resolved = resolve(cfi, doc)
 
       expect(cfi).toBe("epubcfi(/4,,)")
-      expect(resolved.isRange && resolved.node?.startContainer).toBe(body)
+      expect(resolved.isRange && boundariesOf(resolved.node)).toEqual(
+        boundariesAround(body),
+      )
     })
 
     it("should write no empty end of a range from the body element to itself, with a spine step", () => {
       const doc = parseBody(`<p id="para01">Hello world</p>`)
       const body = doc.querySelector("body")
+
+      if (!body) throw new Error("missing body")
 
       const cfi = generate({
         start: { node: body, spineIndex: 1 },
@@ -586,7 +581,9 @@ describe("CFI Generation", () => {
       const resolved = resolve(cfi, doc)
 
       expect(cfi).toBe("epubcfi(/6/4,!/4,!/4)")
-      expect(resolved.isRange && resolved.node?.startContainer).toBe(body)
+      expect(resolved.isRange && boundariesOf(resolved.node)).toEqual(
+        boundariesAround(body),
+      )
     })
 
     it("should write an empty start for a range that starts at an element and ends in it", () => {
@@ -928,13 +925,12 @@ describe("CFI Generation", () => {
       const para1 = doc.getElementById("para01")
 
       const cfi = generate({
-        // biome-ignore lint/style/noNonNullAssertion: TODO
-        node: para1!,
+        node: para1?.firstChild,
         offset: 5,
         spineIndex: 1,
         spineId: "chap01ref",
       })
-      expect(cfi).toBe("epubcfi(/6/4[chap01ref]!/2[body01]/2[para01]:5)")
+      expect(cfi).toBe("epubcfi(/6/4[chap01ref]!/2[body01]/2[para01]/1:5)")
     })
 
     it("should generate a range CFI with spine itemref reference", () => {

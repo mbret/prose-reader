@@ -766,8 +766,8 @@ type BoundaryOfRange = {
 
 /**
  * Generates the cfi of a DOM range in a spine item and resolves it back. It
- * gives the cfi, the text of both ranges, and whether their boundaries are
- * equal.
+ * gives the cfi, the text of both ranges, and whether they start and end at
+ * the same places.
  */
 const resolveGeneratedCfiOfRange = async (
   page: Page,
@@ -800,6 +800,30 @@ const resolveGeneratedCfiOfRange = async (
         return container
       }
 
+      /**
+       * Two boundaries are at the same place when no text and no element lie
+       * between them, such as the start of a paragraph and the start of its
+       * text: a cfi points at the place, in the text there.
+       */
+      const isAtTheSamePlace = (
+        boundary: [Node, number],
+        otherBoundary: [Node, number],
+      ) => {
+        const between = loadedDocument.createRange()
+        between.setStart(...boundary)
+
+        if (between.comparePoint(...otherBoundary) < 0) {
+          between.setStart(...otherBoundary)
+        } else {
+          between.setEnd(...otherBoundary)
+        }
+
+        return (
+          between.toString() === "" &&
+          !between.cloneContents().querySelector("*")
+        )
+      }
+
       const range = loadedDocument.createRange()
       range.setStart(getContainer(start), start.offset)
       range.setEnd(getContainer(end), end.offset)
@@ -811,11 +835,16 @@ const resolveGeneratedCfiOfRange = async (
         cfi,
         text: range.toString(),
         resolvedText: resolvedRange?.toString(),
-        hasBoundariesOfRange:
-          resolvedRange?.startContainer === range.startContainer &&
-          resolvedRange.startOffset === range.startOffset &&
-          resolvedRange.endContainer === range.endContainer &&
-          resolvedRange.endOffset === range.endOffset,
+        isAtThePlacesOfRange:
+          !!resolvedRange &&
+          isAtTheSamePlace(
+            [resolvedRange.startContainer, resolvedRange.startOffset],
+            [range.startContainer, range.startOffset],
+          ) &&
+          isAtTheSamePlace(
+            [resolvedRange.endContainer, resolvedRange.endOffset],
+            [range.endContainer, range.endOffset],
+          ),
       }
     },
     { spineItemIndex, start, end },
@@ -829,10 +858,11 @@ for (const { title, start, end, formOfCfi } of [
     formOfCfi: /,:10,:40\)$/,
   },
   {
+    // The paragraph holds one text node, which its start and end are next to
     title: "inside one element, whose cfi has offsets of its parent path",
     start: { paragraphIndex: 0, in: "paragraph", offset: 0 },
     end: { paragraphIndex: 0, in: "paragraph", offset: 1 },
-    formOfCfi: /,:0,:1\)$/,
+    formOfCfi: /\/1,:0,:\d+\)$/,
   },
   {
     title: "across the text nodes of two paragraphs",
@@ -844,7 +874,7 @@ for (const { title, start, end, formOfCfi } of [
     title: "across two paragraphs, from one element to another",
     start: { paragraphIndex: 0, in: "paragraph", offset: 0 },
     end: { paragraphIndex: 1, in: "paragraph", offset: 1 },
-    formOfCfi: /,\/\d+:0,\/\d+:1\)$/,
+    formOfCfi: /,\/\d+\/1:0,\/\d+\/1:\d+\)$/,
   },
 ] satisfies {
   title: string
@@ -856,7 +886,7 @@ for (const { title, start, end, formOfCfi } of [
     page,
   }) => {
     const chapterIndex = await openChapter(page, "ch01.xhtml")
-    const { cfi, text, resolvedText, hasBoundariesOfRange } =
+    const { cfi, text, resolvedText, isAtThePlacesOfRange } =
       await resolveGeneratedCfiOfRange(page, {
         spineItemIndex: chapterIndex,
         start,
@@ -867,8 +897,8 @@ for (const { title, start, end, formOfCfi } of [
     expect(text, "the text of the range").not.toBe("")
     expect(resolvedText, `the text of the range ${cfi} resolves to`).toBe(text)
     expect(
-      hasBoundariesOfRange,
-      `whether ${cfi} resolves to the boundaries of the range`,
+      isAtThePlacesOfRange,
+      `whether ${cfi} resolves to the places the range starts and ends at`,
     ).toBe(true)
   })
 }

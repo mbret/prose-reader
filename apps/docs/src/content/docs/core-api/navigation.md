@@ -188,10 +188,16 @@ loaded, the navigation goes to the item's start, and it looks again each time
 the book is laid out. Once found, the place is the navigation's reading
 position, like a cfi.
 
+`find` gives the place as a node and an offset in it, as in a DOM range. In
+text, the offset is the number of characters before the place. In an element,
+it is the index of the child the place is before. Without an offset, the place
+is the node itself.
+
 `find` runs synchronously inside the navigation, and may be called several
 times, or not at all when the reader navigates elsewhere first. Keep it quick
 and free of side effects, and do not modify the document. A `find` that throws
-finds nothing: the navigation stays at the item's start.
+finds nothing, as does one that gives a place no cfi names, such as an offset
+past the end of its node: the navigation stays at the item's start.
 
 `NavigationTarget` is exported by core, with `NavigationTargetType`, the union
 of its types, and `NavigationTargetValues`, the value each type carries.

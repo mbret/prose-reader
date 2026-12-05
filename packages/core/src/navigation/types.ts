@@ -35,7 +35,8 @@ export type NavigationTargetValues = {
    * `find` runs synchronously inside the navigation, and may be called
    * several times, or not at all when the reader navigates elsewhere first.
    * Keep it quick and free of side effects, and do not modify the document.
-   * One that throws finds nothing.
+   * One that throws finds nothing, as does one that gives a place no cfi
+   * names, such as an offset past the end of its node.
    */
   selector: {
     spineItem: number | string
@@ -43,7 +44,12 @@ export type NavigationTargetValues = {
   }
 }
 
-/** A node, and an offset in it when it is text. */
+/**
+ * A place in a document: a node, and an offset in it as in a DOM range. In
+ * text, the offset is the number of characters before the place. In an
+ * element, it is the index of the child the place is before. Without an
+ * offset, the place is the node itself.
+ */
 export type NodePosition = {
   node: Node
   offset?: number

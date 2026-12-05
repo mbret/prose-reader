@@ -9,7 +9,6 @@ import {
   getKoreaderProgressKind,
   parseXPointer,
   resolveXPointer,
-  toCfiPosition,
 } from "@prose-reader/koreader"
 import { type Manifest, Report } from "@prose-reader/shared"
 import { getKoreaderPages } from "./koreaderPages.ts"
@@ -80,11 +79,7 @@ const xpointerToNavigationTarget = (
     type: "selector",
     value: {
       spineItem: parsed.spineItemIndex,
-      find: (document) => {
-        const position = resolveXPointer(parsed, document)
-
-        return position && toCfiPosition(position)
-      },
+      find: (document) => resolveXPointer(parsed, document),
     },
   }
 }

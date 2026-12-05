@@ -9,6 +9,7 @@ import {
 import {
   findCharacterDataChunk,
   isCharacterData,
+  isElement,
   isNode,
   isParsedCfiRange,
   locateInCharacterDataChunk,
@@ -41,10 +42,13 @@ interface ResolveRangeResult extends ResolveResultBase {
 
 interface ResolveResultBase {
   /**
-   * The offset of the point in `node`. In a text node, it counts the
-   * characters before the point in that node. In an element, it is the child
-   * index of an empty chunk of character data, or else the character offset of
-   * the CFI. For a range, the offset it starts at.
+   * The offset of the point in `node`, as in a DOM range. In a text node, it
+   * counts the characters before the point in that node. In an element, it is
+   * the index of the child the point is before: the place of an empty chunk
+   * of character data, or of the end of a chunk that an element ends. A
+   * character offset on an element step counts in the `alt` text of an image
+   * (EPUB CFI 3.1.4), where no DOM position is: the result is the element,
+   * without an offset. For a range, the offset it starts at.
    */
   offset?: number
 }
@@ -110,8 +114,12 @@ function resolveParsed(
  * the point it ends at (EPUB CFI 3.4)
  */
 function resolveRange(range: CfiRange, document: Document): ResolveRangeResult {
-  const start = resolveRangeBoundary(collapse(range), document)
-  const end = resolveRangeBoundary(collapse(range, { to: "end" }), document)
+  const start = resolveRangeBoundary(collapse(range), document, "start")
+  const end = resolveRangeBoundary(
+    collapse(range, { to: "end" }),
+    document,
+    "end",
+  )
 
   const domRange = document.createRange()
   domRange.setStart(start.node, start.offset)
@@ -121,19 +129,34 @@ function resolveRange(range: CfiRange, document: Document): ResolveRangeResult {
 }
 
 /**
- * The DOM boundary at the point a range starts or ends at
+ * The DOM boundary at the point a range starts or ends at. A point without
+ * an offset is its node itself: the range starts before the node, or ends
+ * after it.
  */
 function resolveRangeBoundary(
   point: CfiPath,
   document: Document,
+  side: "start" | "end",
 ): { node: Node; offset: number } {
-  const resolved = resolvePoint(point, document, { throwOnError: true })
+  const { node, offset } = resolvePoint(point, document, {
+    throwOnError: true,
+  })
 
-  if (!isNode(resolved.node)) {
+  if (!isNode(node)) {
     throw new Error("Failed to resolve the start or end of the CFI range")
   }
 
-  return { node: resolved.node, offset: resolved.offset ?? 0 }
+  if (offset !== undefined) return { node, offset }
+
+  const parent = node.parentNode
+
+  if (!parent) {
+    return { node, offset: side === "start" ? 0 : node.childNodes.length }
+  }
+
+  const index = Array.prototype.indexOf.call(parent.childNodes, node)
+
+  return { node: parent, offset: side === "start" ? index : index + 1 }
 }
 
 /**
@@ -145,14 +168,23 @@ function isCharacterDataStep(step: CfiStep): boolean {
 }
 
 /**
- * Creates a DOM range for a given node with optional offset
+ * A DOM range at a point: collapsed at a boundary between the children of an
+ * element, from the offset of a point in character data to the end of its
+ * node, or around the contents of a node without an offset.
  */
-function createRangeForNode(
+function createRangeForPoint(
   document: Document,
-  node: Node,
-  offset?: number,
+  { node, offset }: { node: Node; offset: number | undefined },
 ): Range {
   const range = document.createRange()
+
+  if (offset !== undefined && isElement(node)) {
+    range.setStart(node, offset)
+    range.collapse(true)
+
+    return range
+  }
+
   range.selectNodeContents(node)
 
   if (offset !== undefined && isCharacterData(node)) {
@@ -163,15 +195,17 @@ function createRangeForNode(
 }
 
 /**
- * The node and offset a character offset lands on. An offset on a chunk step
- * counts across the whole chunk, so it can fall in a node after the first one.
+ * The DOM position a character offset lands on. An offset on a chunk step
+ * counts across the whole chunk, so it can fall in a node after the first
+ * one, or before the element that ends the chunk. An offset on an element
+ * step has no DOM position (see `ResolveResultBase.offset`).
  */
 function locate(
   node: Node,
   offset: number | undefined,
 ): { node: Node; offset: number | undefined } {
   if (offset === undefined || !isCharacterData(node)) {
-    return { node, offset }
+    return { node, offset: undefined }
   }
 
   return locateInCharacterDataChunk(node, offset)
@@ -274,12 +308,17 @@ function resolvePoint(
 
   // If there's no remaining path to process after the ID node, return the ID node
   if (nodeById && remainingPathIndex >= steps.length) {
+    const located = locate(nodeById, character)
+
     if (asRange) {
-      const range = createRangeForNode(document, nodeById, character)
-      return { node: range, isRange: true, offset: character }
+      return {
+        node: createRangeForPoint(document, located),
+        isRange: true,
+        offset: located.offset,
+      }
     }
 
-    return { node: nodeById, isRange: false, offset: character }
+    return { node: located.node, isRange: false, offset: located.offset }
   }
 
   // Start traversal from the ID node if found, otherwise start from the document root
@@ -337,29 +376,14 @@ function resolvePoint(
       : { node: target.node, offset: target.childIndex }
 
   if (asRange) {
-    const range =
-      target.childIndex === undefined
-        ? createRangeForNode(document, located.node, located.offset)
-        : createCollapsedRange(document, target.node, target.childIndex)
-
-    return { node: range, isRange: true, offset: located.offset }
+    return {
+      node: createRangeForPoint(document, located),
+      isRange: true,
+      offset: located.offset,
+    }
   }
 
   return { node: located.node, isRange: false, offset: located.offset }
-}
-
-/**
- * A range collapsed on a boundary of a node's children
- */
-function createCollapsedRange(
-  document: Document,
-  node: Node,
-  childIndex: number,
-): Range {
-  const range = document.createRange()
-  range.setStart(node, childIndex)
-  range.setEnd(node, childIndex)
-  return range
 }
 
 /**

@@ -1,5 +1,6 @@
 import type { Manifest } from "@prose-reader/shared"
 import type { HookManager } from "../hooks/HookManager.ts"
+import type { NodePosition } from "../navigation/types.ts"
 import type { PageEntry } from "../spine/Pages.ts"
 import type { SpineItemsManager } from "../spine/SpineItemsManager.ts"
 import {
@@ -77,7 +78,7 @@ export class CfiManager {
     pageNode,
   }: {
     spineItem: Manifest["spineItems"][number]
-    pageNode: NonNullable<PageEntry["firstVisibleNode"]>
+    pageNode: NodePosition
   }) => {
     return this.transformGeneratedCfi({
       cfi: generateBaseCfiForSpineItemPage({ spineItem, pageNode }),

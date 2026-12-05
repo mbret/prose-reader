@@ -67,36 +67,34 @@ export const getElementStep = (node: Node): number => {
 }
 
 /**
- * The step of the character data chunk a node belongs to, and the number of
- * characters that chunk holds before the node.
+ * The step of the chunk of character data at a boundary between the children
+ * of `parent`, before its child `childIndex` as in a DOM range, and the
+ * number of characters that chunk holds before the boundary.
  *
  * Character data between two element children forms one chunk with an odd
  * index (1 before the first element, 3 after it, and so on), whatever the
  * number of DOM nodes it spans: adjacent text nodes, CDATA sections and the
  * comments between them all belong to the same chunk, and a character offset
- * counts from its start.
+ * counts from its start. A chunk can be empty, such as the one between two
+ * elements with nothing between them (EPUB CFI 3.1.1).
  */
-export const getCharacterDataStep = (
-  node: Node,
-): { step: number; base: number } => {
-  const parent = node.parentNode
+export const getCharacterDataStepAt = (
+  parent: Node,
+  childIndex: number,
+): { step: number; charactersBeforeBoundary: number } => {
   let elementsBefore = 0
-  let base = 0
+  let charactersBeforeBoundary = 0
 
-  for (let i = 0; parent && i < parent.childNodes.length; i++) {
-    const child = parent.childNodes[i]
-
-    if (!child || child === node) break
-
+  for (const child of Array.from(parent.childNodes).slice(0, childIndex)) {
     if (isElement(child)) {
       elementsBefore++
-      base = 0
+      charactersBeforeBoundary = 0
     } else if (isCharacterData(child)) {
-      base += child.data.length
+      charactersBeforeBoundary += child.data.length
     }
   }
 
-  return { step: elementsBefore * 2 + 1, base }
+  return { step: elementsBefore * 2 + 1, charactersBeforeBoundary }
 }
 
 /**
@@ -138,14 +136,16 @@ export const findCharacterDataChunk = (
 }
 
 /**
- * The node and local offset a chunk offset lands on, counting from `first`,
- * the chunk's first node. A boundary between two nodes lands at the start of
- * the later one; an offset past the chunk keeps its excess on the last node.
+ * The DOM position a chunk offset lands on, counting from `first`, the
+ * chunk's first node. A boundary between two nodes lands at the start of the
+ * later one: at the start of the next node of character data, or, at the end
+ * of the chunk, before the element that ends it, as in a DOM range. An offset
+ * past the chunk keeps its excess on the last node.
  */
 export const locateInCharacterDataChunk = (
   first: CharacterData,
   offset: number,
-): { node: CharacterData; offset: number } => {
+): { node: Node; offset: number } => {
   let node = first
   let base = 0
   let sibling: Node | null = first
@@ -162,6 +162,15 @@ export const locateInCharacterDataChunk = (
     }
 
     sibling = sibling.nextSibling
+  }
+
+  const parent = node.parentNode
+
+  if (sibling && parent && offset === base) {
+    return {
+      node: parent,
+      offset: Array.prototype.indexOf.call(parent.childNodes, sibling),
+    }
   }
 
   return { node, offset: offset - (base - node.data.length) }
