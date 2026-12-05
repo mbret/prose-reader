@@ -87,7 +87,7 @@ describe("a row of the Annotations dialog", () => {
             <ReaderInContext reader={mountedReader} />
             <AnnotationsList
               annotations={highlights}
-              onAnnotationOpen={function openNothing() {}}
+              onNavigate={function navigateNowhere() {}}
             />
           </ReaderContextProvider>
         </ChakraProvider>,
