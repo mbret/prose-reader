@@ -264,7 +264,7 @@ describe.each([{ appObservesTaps: false }, { appObservesTaps: true }])(
       expect(highlightElementsAfterChange[0]).toBe(highlightElementBeforeChange)
     })
 
-    it("leaves out an annotation whose cfi cannot be read, and highlights the others", async () => {
+    it("keeps an annotation whose cfi cannot be read, in no spine item, and highlights the others", async () => {
       const { reader, annotations$ } = await mountReaderWithAnnotationsSubject({
         appObservesTaps,
       })
@@ -280,11 +280,20 @@ describe.each([{ appObservesTaps: false }, { appObservesTaps: true }])(
         reader.annotations.annotations$,
       )
 
-      expect(readAnnotations.map(({ id }) => id)).toEqual(["a0", "a1"])
-      expect(getHighlightedAnnotationIdsBySpineItem(reader)).toEqual([
-        ["a0"],
-        ["a1"],
-      ])
+      expect({
+        readAnnotations: readAnnotations.map(
+          ({ id, itemIndex, isCfiRange }) => ({ id, itemIndex, isCfiRange }),
+        ),
+        highlightedAnnotationIdsBySpineItem:
+          getHighlightedAnnotationIdsBySpineItem(reader),
+      }).toEqual({
+        readAnnotations: [
+          { id: "a0", itemIndex: 0, isCfiRange: false },
+          { id: "unreadable", itemIndex: undefined, isCfiRange: undefined },
+          { id: "a1", itemIndex: 1, isCfiRange: false },
+        ],
+        highlightedAnnotationIdsBySpineItem: [["a0"], ["a1"]],
+      })
     })
 
     it("removes the highlights of a spine item whose document unloads, and makes them from the latest list when it loads again", async () => {

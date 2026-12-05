@@ -156,8 +156,9 @@ destroyed.
 The enhancer does not tell bookmarks from highlights: what each kind of
 annotation means is up to your app. Each annotation it gives carries the
 `itemIndex` of its spine item and `isCfiRange`, whether its CFI is a range.
-React Reader, for example, takes the annotations of a page whose `isCfiRange`
-is `false` as the bookmarks of that page.
+Both are `undefined` when its CFI cannot be read. React Reader, for example,
+takes the annotations of a page whose `isCfiRange` is `false` as the bookmarks
+of that page.
 
 ## Blank pages and annotations
 
@@ -185,4 +186,4 @@ If you get a root CFI when trying to annotate a page, it is likely because we we
 
 ### An annotation shows nowhere
 
-An annotation whose `cfi` cannot be read, such as a stored string that is not a CFI, is in no spine item. The enhancer leaves it out of `reader.annotations.annotations$` and of the highlights, and logs a warning. The other annotations show. Your own list of annotations still holds it, so you can remove it from there.
+An annotation whose `cfi` cannot be read, such as a stored string that is not a CFI, is in no spine item. The enhancer keeps it in `reader.annotations.annotations$`, with `itemIndex` and `isCfiRange` `undefined`, and logs a warning. It has no highlight, and no page in `annotationsByItemPage$`. The other annotations show. List it in your app so that the user can remove it: React Reader lists it as not found in this book.

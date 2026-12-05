@@ -61,8 +61,9 @@ export type AnnotationsEnhancerAPI = {
   annotations: {
     update: (settings: Partial<AnnotationsEnhancerOptions>) => void
     /**
-     * The annotations the app gives, as the enhancer reads them. It leaves
-     * out an annotation whose cfi cannot be read, and logs a warning.
+     * The annotations the app gives, as the enhancer reads them. It keeps
+     * an annotation whose cfi cannot be read, with no `itemIndex`, and logs
+     * a warning. Such an annotation shows nowhere in the book.
      */
     annotations$: Observable<RuntimeAnnotation[]>
     /**

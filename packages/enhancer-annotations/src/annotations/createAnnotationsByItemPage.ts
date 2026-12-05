@@ -64,11 +64,11 @@ export const createAnnotationsByItemPage$ = (
       for (const { resource, meta } of locatedAnnotations) {
         if (meta.itemPageIndex === undefined) continue
 
-        let annotationsByPage = annotationsByItemPage.get(resource.itemIndex)
+        let annotationsByPage = annotationsByItemPage.get(meta.itemIndex)
 
         if (!annotationsByPage) {
           annotationsByPage = new Map()
-          annotationsByItemPage.set(resource.itemIndex, annotationsByPage)
+          annotationsByItemPage.set(meta.itemIndex, annotationsByPage)
         }
 
         const annotationsOfPage = annotationsByPage.get(meta.itemPageIndex)
