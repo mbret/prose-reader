@@ -1,6 +1,7 @@
 import type { Manifest } from "@prose-reader/shared"
 import type { HookManager } from "../hooks/HookManager.ts"
 import type { NodePosition } from "../navigation/types.ts"
+import { Report } from "../report.ts"
 import type { PageEntry } from "../spine/Pages.ts"
 import type { SpineItemsManager } from "../spine/SpineItemsManager.ts"
 import {
@@ -8,11 +9,7 @@ import {
   generateCfiFromRange as generateBaseCfiFromRange,
   generateRootCfi as generateBaseRootCfi,
 } from "./generate.ts"
-import {
-  isRootCfi,
-  type ProseParsedCfi,
-  parseCfi as parseBaseCfi,
-} from "./parse.ts"
+import { type ProseParsedCfi, parseCfi as parseBaseCfi } from "./parse.ts"
 import { resolveCfi as resolveBaseCfi } from "./resolve.ts"
 
 export type CfiGenerateHookParams = {
@@ -47,9 +44,12 @@ export class CfiManager {
   }
 
   /**
-   * Reads the index of the spine item a cfi names, and whether the cfi is a
-   * range. It returns `undefined` for a cfi that cannot be read, such as a
-   * stored string that is not a cfi.
+   * Reads a cfi, as the `cfi.beforeResolve` hooks transform it: its parsed
+   * form, the index of the spine item it names, whether it is a range, and
+   * whether it names only its item. It returns `undefined` for a cfi that
+   * cannot be read, such as a stored string that is not a cfi.
+   *
+   * `resolveCfi` takes what it returns, so a cfi read once is not read again.
    */
   public parseCfi = (cfi: string): ProseParsedCfi | undefined => {
     return parseBaseCfi(this.transformForResolve(cfi))
@@ -70,7 +70,7 @@ export class CfiManager {
    * not.
    */
   public isRootCfi = (cfi: string) => {
-    return isRootCfi(cfi)
+    return this.parseCfi(cfi)?.isRootCfi ?? false
   }
 
   public generateRootCfi = (item: Manifest["spineItems"][number]) => {
@@ -119,12 +119,24 @@ export class CfiManager {
     })
   }
 
-  public resolveCfi = (
-    params: Omit<Parameters<typeof resolveBaseCfi>[0], "spineItemsManager">,
-  ) => {
+  /**
+   * The node, offset and range a cfi points to, in the document of its spine
+   * item, and that spine item. It takes the cfi as a string, or as
+   * `parseCfi` reads it. A cfi resolves to no node while its item has no
+   * loaded document, and a cfi that cannot be read resolves to no node in no
+   * spine item, with a warning.
+   */
+  public resolveCfi = ({ cfi }: { cfi: string | ProseParsedCfi }) => {
+    const parsedCfi = typeof cfi === "string" ? this.parseCfi(cfi) : cfi
+
+    if (!parsedCfi) {
+      Report.warn(`Cannot read cfi: ${cfi}.`)
+
+      return { node: null }
+    }
+
     return resolveBaseCfi({
-      ...params,
-      cfi: this.transformForResolve(params.cfi),
+      cfi: parsedCfi,
       spineItemsManager: this.spineItemsManager,
     })
   }
