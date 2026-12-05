@@ -20,6 +20,7 @@ import {
   useReaderContext,
   useReaderContextValue,
 } from "../context/useReaderContext.ts"
+import { AnnotationNotFound } from "./AnnotationNotFound.tsx"
 import { useReaderWithAnnotations } from "./useReaderWithAnnotations.ts"
 
 const HIGHLIGHT_COLORS = [
@@ -117,6 +118,9 @@ export const AnnotationDrawer = memo(() => {
             : `Selection: "${truncateText(selection?.selection?.toString() ?? "", 10)}"`}
         </DrawerHeader>
         <DrawerBody gap={4} display="flex" flexDirection="column" pb={4}>
+          {!!highlight && highlight.itemIndex === undefined && (
+            <AnnotationNotFound />
+          )}
           <Stack>
             <Stack gap={2} flexDirection="row">
               {HIGHLIGHT_COLORS.map((color) => (

@@ -4,17 +4,17 @@ import { AnnotationListItem } from "./AnnotationListItem.tsx"
 
 export const AnnotationsList = ({
   annotations,
-  onNavigate,
+  onAnnotationOpen,
 }: {
   annotations: RuntimeAnnotation[] | undefined
-  onNavigate: () => void
+  onAnnotationOpen: () => void
 }) => (
   <List.Root overflowY="auto" gap={3} pt={4} variant="plain">
     {annotations?.map((annotation) => (
       <AnnotationListItem
         key={annotation.id}
         annotation={annotation}
-        onNavigate={onNavigate}
+        onAnnotationOpen={onAnnotationOpen}
       />
     ))}
   </List.Root>

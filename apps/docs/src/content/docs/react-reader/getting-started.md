@@ -212,6 +212,7 @@ See [Annotations](/enhancers/annotations) to install enhancer
 * Pass your annotations to `ReactReaderProvider` as `annotations`. Add the one that `onAnnotationCreate` reports, with an `id` of your own. Merge what `onAnnotationUpdate` reports into the annotation with that `id`. Remove the annotation whose `id` `onAnnotationDelete` reports.
 * `onAnnotationCreate` receives a `NewAnnotation`: an annotation without an `id`. Give it an `id` of your own, then store it as it is. For a highlight, it has a `cfi`, a `highlightedText`, a `highlightColor` and `notes`. See [The text of a highlight](/enhancers/annotations#the-text-of-a-highlight).
 * The Annotations tab of the Annotations dialog shows the `highlightedText` of each highlight. For a highlight without one, it shows the text at its CFI once the document of its chapter is loaded and the CFI resolves in it. When that text is empty, as for a highlight of an image, the row shows the page of the highlight.
+* The Annotations tab also lists an annotation whose CFI cannot be read, with its `highlightedText`, and says that it is not found in this book. Its row opens the annotation drawer instead of the book, where the user can edit its note or remove it.
 
 ### Audio / Audiobooks { #audio-audiobooks }
 

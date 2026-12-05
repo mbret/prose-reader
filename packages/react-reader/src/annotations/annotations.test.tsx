@@ -88,6 +88,12 @@ const createHighlight = (chapterIndex: number): Annotation => ({
   highlightColor: "yellow",
 })
 
+const unreadableHighlight: Annotation = {
+  id: "unreadable",
+  cfi: "not a cfi",
+  highlightedText: "The highlighted text",
+}
+
 const annotationsAwayFromTheFirstChapter = [
   createPageBookmark(5),
   createPageBookmark(6),
@@ -141,10 +147,12 @@ const openBook = async ({
   numberOfChapters = 10,
   renditionLayout,
   annotations,
+  onAnnotationDelete,
 }: {
   numberOfChapters?: number
   renditionLayout?: Manifest["renditionLayout"]
   annotations: Annotation[]
+  onAnnotationDelete?: (id: string) => void
 }) => {
   let reader: AppReader | undefined
 
@@ -167,6 +175,7 @@ const openBook = async ({
           <ReactReaderProvider
             createReader={createBookReader}
             annotations={annotations}
+            onAnnotationDelete={onAnnotationDelete}
           >
             <ReactReader quickMenuOpen />
           </ReactReaderProvider>
@@ -194,6 +203,14 @@ const getLoadedChapterIndexes = (reader: AppReader) =>
   reader.spineItemsManager.items
     .filter((item) => item.value.loadStatus !== "idle")
     .map((item) => item.index)
+
+const getRowTextsOfTheOpenTab = () =>
+  [...document.querySelectorAll(`[role="tabpanel"] li`)].map(
+    (row) => row.textContent,
+  )
+
+const isAnnotationsTab = (button: HTMLElement) =>
+  button.getAttribute(`role`) === `tab` && button.textContent === `Annotations`
 
 const clickButton = async (isButton: (button: HTMLElement) => boolean) => {
   const button = [...document.querySelectorAll(`button`)].find(isButton)
@@ -319,11 +336,7 @@ describe("the tabs of the Annotations dialog", () => {
     const bookmarkRows =
       document.querySelectorAll(`[role="tabpanel"] li`).length
 
-    await clickButton(
-      (button) =>
-        button.getAttribute(`role`) === `tab` &&
-        button.textContent === `Annotations`,
-    )
+    await clickButton(isAnnotationsTab)
     await letTimePass()
 
     expect({
@@ -336,6 +349,65 @@ describe("the tabs of the Annotations dialog", () => {
       bookmarkRows: 2,
       loadedForHighlights: [0, 7],
       highlightRows: 1,
+    })
+  })
+})
+
+describe("an annotation whose cfi cannot be read", () => {
+  it("is listed under Annotations, with its text, as not found in this book", async () => {
+    await openBook({ annotations: [unreadableHighlight] })
+
+    await clickButton(
+      (button) => button.getAttribute(`aria-label`) === `Bookmarks`,
+    )
+    const bookmarkRowTexts = getRowTextsOfTheOpenTab()
+    await clickButton(isAnnotationsTab)
+
+    expect({
+      bookmarkRowTexts,
+      highlightRowTexts: getRowTextsOfTheOpenTab(),
+    }).toEqual({
+      bookmarkRowTexts: [],
+      highlightRowTexts: ["The highlighted textNot found in this book"],
+    })
+  })
+
+  it("opens its drawer from its row, which says it is not found, and does not navigate, so the user can remove it", async () => {
+    const onAnnotationDelete = vi.fn()
+    const { reader } = await openBook({
+      annotations: [unreadableHighlight],
+      onAnnotationDelete,
+    })
+    const goToCfi = vi.spyOn(reader.navigation, "goToCfi")
+
+    await clickButton(
+      (button) => button.getAttribute(`aria-label`) === `Bookmarks`,
+    )
+    await clickButton(isAnnotationsTab)
+    await clickButton(
+      (button) =>
+        !!button.closest(`[role="tabpanel"] li`) &&
+        !!button.textContent?.includes(`The highlighted text`),
+    )
+    await letTimePass()
+    const openDialogTexts = [
+      ...document.querySelectorAll(`[role="dialog"]`),
+    ].map((dialog) => dialog.textContent)
+    const removeButton = [...document.querySelectorAll(`button`)].find(
+      (button) => button.textContent === `Remove`,
+    )
+    await act(async () => {
+      removeButton?.click()
+    })
+
+    expect({
+      navigatedTo: goToCfi.mock.calls,
+      openDialogTexts,
+      deletedAnnotationIds: onAnnotationDelete.mock.calls,
+    }).toEqual({
+      navigatedTo: [],
+      openDialogTexts: [expect.stringContaining(`Not found in this book`)],
+      deletedAnnotationIds: [[unreadableHighlight.id]],
     })
   })
 })
@@ -389,11 +461,7 @@ describe("a row of the Annotations dialog", () => {
     await clickButton(
       (button) => button.getAttribute(`aria-label`) === `Bookmarks`,
     )
-    await clickButton(
-      (button) =>
-        button.getAttribute(`role`) === `tab` &&
-        button.textContent === `Annotations`,
-    )
+    await clickButton(isAnnotationsTab)
 
     expect(getFirstRowOfTheOpenTab().textContent).toContain(
       highlight.highlightedText,
