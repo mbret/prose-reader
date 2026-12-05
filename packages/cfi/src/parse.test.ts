@@ -173,7 +173,7 @@ describe("EPUB CFI Parser", () => {
           [
             { index: 4 },
             { index: 2 },
-            { index: 1, extensions: { "vnd.x": "y" } },
+            { index: 1, extensions: { "vnd.x": ["y"] } },
           ],
         ],
       })
@@ -185,10 +185,10 @@ describe("EPUB CFI Parser", () => {
           [
             { index: 4 },
             { index: 2 },
-            { index: 1, extensions: { "vnd.x": "y" } },
+            { index: 1, extensions: { "vnd.x": ["y"] } },
           ],
         ],
-        offset: { character: 3, extensions: { "vnd.x": "z" } },
+        offset: { character: 3, extensions: { "vnd.x": ["z"] } },
       })
     })
 
@@ -265,7 +265,7 @@ describe("EPUB CFI Parser", () => {
       const parsed = parse("epubcfi(/6/4!/4/2/1,:3[;vnd.x=y],:9[a,b;s=b])")
 
       expect(parsed).toMatchObject({
-        start: { offset: { character: 3, extensions: { "vnd.x": "y" } } },
+        start: { offset: { character: 3, extensions: { "vnd.x": ["y"] } } },
         end: { offset: { character: 9, text: ["a", "b"], side: "b" } },
       })
     })
@@ -329,14 +329,14 @@ describe("EPUB CFI Parser", () => {
         steps: [
           [
             { index: 4, id: "body01" },
-            { index: 10, id: "para05", extensions: { "vnd.foo": "bar" } },
+            { index: 10, id: "para05", extensions: { "vnd.foo": ["bar"] } },
             { index: 3 },
           ],
         ],
         offset: {
           character: 10,
           text: ["foobar"],
-          extensions: { "vnd.foo": "bar" },
+          extensions: { "vnd.foo": ["bar"] },
         },
       })
     })
@@ -359,8 +359,8 @@ describe("EPUB CFI Parser", () => {
               index: 10,
               id: "para05",
               extensions: {
-                "vnd.test.param1": "value1",
-                "vnd.test.param2": "value2",
+                "vnd.test.param1": ["value1"],
+                "vnd.test.param2": ["value2"],
               },
             },
           ],
@@ -385,7 +385,7 @@ describe("EPUB CFI Parser", () => {
           character: 3,
           side: "b",
           extensions: {
-            "vnd.test.param": "value",
+            "vnd.test.param": ["value"],
           },
         },
       })
@@ -402,7 +402,21 @@ describe("EPUB CFI Parser", () => {
             {
               index: 10,
               id: "para05",
-              extensions: { "vnd.test.param": "value,with[special]chars" },
+              extensions: { "vnd.test.param": ["value,with[special]chars"] },
+            },
+          ],
+        ],
+      })
+    })
+
+    it("should parse the values of a parameter, split at each comma that is not escaped", () => {
+      expect(parse("epubcfi(/4[body01;vnd.test.param=a,b^,c,d^=e])")).toEqual({
+        steps: [
+          [
+            {
+              index: 4,
+              id: "body01",
+              extensions: { "vnd.test.param": ["a", "b,c", "d=e"] },
             },
           ],
         ],
@@ -533,18 +547,22 @@ describe("EPUB CFI Parser", () => {
       [
         "a parameter without its value",
         "epubcfi(/4[;vnd.a])",
-        "a name and a value",
+        "a name and values that are not empty",
       ],
       [
         "a parameter without its name",
         "epubcfi(/4[;=b])",
-        "a name and a value",
+        "a name and values that are not empty",
       ],
-      ["an empty parameter", "epubcfi(/4[x;vnd.a=b;])", "a name and a value"],
+      [
+        "an empty parameter",
+        "epubcfi(/4[x;vnd.a=b;])",
+        "a name and values that are not empty",
+      ],
       [
         "a parameter with an empty value",
         "epubcfi(/4/2:3[x;vnd.a=])",
-        "a name and a value",
+        "a name and values that are not empty",
       ],
       [
         "a comma after the end of a range",
@@ -557,8 +575,18 @@ describe("EPUB CFI Parser", () => {
         'a step before "!"',
       ],
       [
+        "a parameter with an empty value after a comma",
+        "epubcfi(/4/2:3[x;vnd.a=b,])",
+        "a name and values that are not empty",
+      ],
+      [
         "a side bias that is neither before nor after",
         "epubcfi(/4/2/1:3[;s=x])",
+        '"a" or "b"',
+      ],
+      [
+        "a side bias with more than one value",
+        "epubcfi(/4/2/1:3[;s=a,b])",
         '"a" or "b"',
       ],
     ])("should throw for %s", (_, cfi, reason) => {

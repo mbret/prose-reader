@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { parse } from "./parse.ts"
+import { type CfiExtensions, parse } from "./parse.ts"
 import { serialize } from "./serialize.ts"
 
 describe("EPUB CFI Serializer", () => {
@@ -138,5 +138,32 @@ describe("EPUB CFI Serializer", () => {
       const parsed = parse(cfi)
       expect(serialize(parsed)).toBe(cfi)
     })
+
+    it("should escape the name of a parameter", () => {
+      const cfi = serialize({
+        steps: [[{ index: 4, extensions: { "vnd.a=b,c": ["d"] } }]],
+      })
+
+      expect(cfi).toBe("epubcfi(/4[;vnd.a^=b^,c=d])")
+      expect(parse(cfi)).toEqual({
+        steps: [[{ index: 4, extensions: { "vnd.a=b,c": ["d"] } }]],
+      })
+    })
+
+    it.each([
+      ["an empty value", { "vnd.x": ["a", ""] }],
+      ["the name of the side bias", { s: ["a"] }],
+      ["an empty name", { "": ["a"] }],
+      ["a space in its name", { "vnd.a b": ["a"] }],
+      // The type refuses an empty list, but JavaScript can give one
+      ["no value", JSON.parse('{ "vnd.x": [] }')],
+    ] satisfies [string, CfiExtensions][])(
+      "should throw for a parameter with %s, which parse or the grammar refuses",
+      (_, extensions) => {
+        expect(() =>
+          serialize({ steps: [[{ index: 4, extensions }]] }),
+        ).toThrow("a name without a space other than")
+      },
+    )
   })
 })

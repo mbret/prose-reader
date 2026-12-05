@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { collapse } from "./collapse.ts"
+import { collapse, rangeBetweenPoints } from "./collapse.ts"
 import { compare } from "./compare.ts"
 import { parse } from "./parse.ts"
+import { serialize } from "./serialize.ts"
 
 describe("collapse", () => {
   it.each([
@@ -203,6 +204,33 @@ describe("collapse", () => {
           collapse(range, { to: "end" }),
         ),
       ).toBe(-1)
+    })
+  })
+
+  describe("the range between two points, its reverse", () => {
+    it.each([
+      ["in one text node", "epubcfi(/6/4!/4/2/1,:100,:150)"],
+      [
+        "across two elements",
+        "epubcfi(/6/4[chap01ref]!/4,/2[p1]/1:0,/4[p2]/1:3)",
+      ],
+      ["from an element to its text", "epubcfi(/4/2[div01],,/2[para01]/1:3)"],
+      ["from an element to itself", "epubcfi(/4,/2[para01],/2[para01])"],
+      ["from the body element to itself", "epubcfi(/4,,)"],
+      [
+        "from the body element to itself, after a spine step",
+        "epubcfi(/6/4,!/4,!/4)",
+      ],
+      ["between offsets in the root element", "epubcfi(/6/4,!:1,!:2)"],
+      ["across two spine items", "epubcfi(/6,/4!/4/1:0,/6!/4/1:0)"],
+    ])("gives back the range %s from its two points", (_, cfi) => {
+      const range = parse(cfi)
+
+      expect(
+        serialize(
+          rangeBetweenPoints(collapse(range), collapse(range, { to: "end" })),
+        ),
+      ).toBe(cfi)
     })
   })
 })

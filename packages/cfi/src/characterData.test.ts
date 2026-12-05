@@ -117,7 +117,7 @@ describe("character data steps", () => {
           start: { node: characterDataAt(paragraph, 0), offset: 1 },
           end: { node: second, offset: 1 },
         }),
-      ).toBe("epubcfi(/4/2,/1:1,/1:3)")
+      ).toBe("epubcfi(/4/2/1,:1,:3)")
     })
   })
 
@@ -286,7 +286,7 @@ describe("character data steps", () => {
         start: { node: start, offset: 2 },
         end: { node: end, offset: 2 },
       })
-      expect(cfi).toBe("epubcfi(/4/2,/3:2,/3:7)")
+      expect(cfi).toBe("epubcfi(/4/2/3,:2,:7)")
 
       const result = resolve(cfi, document)
 

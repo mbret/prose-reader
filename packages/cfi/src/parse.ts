@@ -12,6 +12,13 @@ import { isCFI } from "./utils.ts"
 export type CfiSideBias = "a" | "b"
 
 /**
+ * The extension parameters of an assertion (EPUB CFI 2.2, `parameter`): the
+ * values of each parameter, by its name. `[;vnd.example.param=a,b]` is
+ * `{ "vnd.example.param": ["a", "b"] }`.
+ */
+export type CfiExtensions = Record<string, [string, ...string[]]>
+
+/**
  * A step of a path (`/`), and the assertion after it (EPUB CFI 2.2, `step`):
  * its ID assertion, its side bias and its extension parameters.
  */
@@ -19,7 +26,7 @@ export interface CfiStep {
   index: number
   id?: string
   side?: CfiSideBias
-  extensions?: Record<string, string>
+  extensions?: CfiExtensions
 }
 
 /**
@@ -64,11 +71,7 @@ export type CfiOffset = CfiOffsetPosition & {
    */
   text?: [before: string, after?: string]
   side?: CfiSideBias
-  /**
-   * The extension parameters of the assertion, such as
-   * `{ "vnd.example.param": "value" }` for `:3[;vnd.example.param=value]`.
-   */
-  extensions?: Record<string, string>
+  extensions?: CfiExtensions
 }
 
 /**
@@ -119,10 +122,10 @@ export function unwrapCfi(cfi: string): string {
 }
 
 /**
- * Token type for CFI parsing. The value of an assertion is its values, split
- * at each comma that is not escaped.
+ * Token type for CFI parsing. The value of an assertion or of a parameter is
+ * a list of strings, split at each comma that is not escaped.
  */
-type CfiToken = [string, string | number | string[]]
+type CfiToken = [string, string | number | [string, ...string[]]]
 
 /** The characters starting a token, outside an assertion. */
 const TOKEN_START_CHARACTERS = ["/", ":", "~", "@", "[", "!", ","]
@@ -145,11 +148,11 @@ function tokenize(cfi: string): CfiToken[] {
   let isEscaped = false
   let isInAssertion = false
   let value = ""
-  let assertionValuesBeforeComma: string[] = []
+  let valuesBeforeComma: string[] = []
 
   const createParameterError = () =>
     new Error(
-      `Expected a parameter to have a name and a value, such as ";s=b", in CFI "${cfi}"`,
+      `Expected a parameter to have a name and values that are not empty, such as ";s=b" or ";vnd.x=a,b", in CFI "${cfi}"`,
     )
 
   const push = (token: CfiToken) => {
@@ -174,10 +177,12 @@ function tokenize(cfi: string): CfiToken[] {
     isInAssertion = false
   }
 
-  const takeAssertionValues = () => {
-    const assertionValues = [...assertionValuesBeforeComma, value]
-    assertionValuesBeforeComma = []
-    return assertionValues
+  const takeValues = (): [string, ...string[]] => {
+    const [firstValue, ...moreValues] = valuesBeforeComma
+    valuesBeforeComma = []
+    return firstValue === undefined
+      ? [value]
+      : [firstValue, ...moreValues, value]
   }
 
   const cat = (c: string) => {
@@ -238,19 +243,6 @@ function tokenize(cfi: string): CfiToken[] {
         continue
       }
       pushNumberToken("@")
-    } else if (state === "[") {
-      if (char === "," && !isEscaped) {
-        assertionValuesBeforeComma.push(value)
-        value = ""
-      } else if (char === ";" && !isEscaped) {
-        push(["[", takeAssertionValues()])
-        state = ";"
-      } else if (char === "]" && !isEscaped) {
-        closeAssertion(["[", takeAssertionValues()])
-      } else {
-        cat(char)
-      }
-      continue
     } else if (state === ";") {
       // Handle extension parameter key
       if (char === "=" && !isEscaped && value) {
@@ -262,16 +254,24 @@ function tokenize(cfi: string): CfiToken[] {
         cat(char)
       }
       continue
-    } else if (state?.startsWith(";")) {
-      // Handle extension parameter value
-      if ((char === ";" || char === "]") && !isEscaped && !value) {
+    } else if (state === "[" || state?.startsWith(";")) {
+      // The values of an assertion, or of a parameter, which has no empty one
+      if (
+        state !== "[" &&
+        (char === "," || char === ";" || char === "]") &&
+        !isEscaped &&
+        !value
+      ) {
         throw createParameterError()
       }
-      if (char === ";" && !isEscaped) {
-        push([state, value])
+      if (char === "," && !isEscaped) {
+        valuesBeforeComma.push(value)
+        value = ""
+      } else if (char === ";" && !isEscaped) {
+        push([state, takeValues()])
         state = ";"
       } else if (char === "]" && !isEscaped) {
-        closeAssertion([state, value])
+        closeAssertion([state, takeValues()])
       } else {
         cat(char)
       }
@@ -326,7 +326,7 @@ const OFFSET_TOKEN_TYPES = [":", "~", "@"]
 type CfiAssertion = {
   values?: string[]
   side?: CfiSideBias
-  extensions?: Record<string, string>
+  extensions?: CfiExtensions
 }
 
 const isCfiSideBias = (value: string): value is CfiSideBias =>
@@ -383,17 +383,19 @@ class CfiPathReader {
 
     let parameter = this.tokens[this.position]
 
-    while (parameter?.[0].startsWith(";") && typeof parameter[1] === "string") {
+    while (parameter?.[0].startsWith(";") && Array.isArray(parameter[1])) {
       const name = parameter[0].substring(1)
 
       if (name === "s") {
-        if (!isCfiSideBias(parameter[1])) {
+        const [side, ...moreSides] = parameter[1]
+
+        if (!isCfiSideBias(side) || moreSides.length > 0) {
           throw new Error(
             `Expected the side bias to be "a" or "b" in CFI "${this.cfi}"`,
           )
         }
 
-        assertion.side = parameter[1]
+        assertion.side = side
       } else {
         assertion.extensions = { ...assertion.extensions, [name]: parameter[1] }
       }
@@ -557,8 +559,8 @@ function parsePath(
  * - a step, an offset or an indirection after the offset that ends a path
  * - two assertions in a row, or an assertion without a step or an offset before
  *   it
- * - a parameter outside the brackets of an assertion, or without its name or
- *   its value
+ * - a parameter outside the brackets of an assertion, without its name, or
+ *   with an empty value
  * - a side bias other than `a` or `b`, or a text assertion with more than two
  *   values
  * - a range without one start and one end, or whose parent path has an offset
