@@ -2,10 +2,11 @@ import { resolve } from "@prose-reader/cfi"
 import { Report } from "../report.ts"
 import type { SpineItemsManager } from "../spine/SpineItemsManager.ts"
 import type { SpineItem } from "../spineItem/SpineItem.ts"
-import { parseCfi } from "./parse.ts"
+import type { ProseParsedCfi } from "./parse.ts"
 
 /**
- * Returns the node and offset for the given cfi.
+ * Returns the node and offset a cfi points to, in the document of its spine
+ * item.
  *
  * A CFI can only resolve if the item is loaded.
  *
@@ -17,7 +18,7 @@ export const resolveCfi = ({
   cfi,
   spineItemsManager,
 }: {
-  cfi: string
+  cfi: ProseParsedCfi
   spineItemsManager: SpineItemsManager
 }): {
   offset?: number | undefined
@@ -25,15 +26,7 @@ export const resolveCfi = ({
   range?: Range | null
   spineItem?: SpineItem
 } => {
-  const parsedCfi = parseCfi(cfi)
-
-  if (!parsedCfi) {
-    Report.warn(`Cannot read cfi: ${cfi}.`)
-
-    return { node: null }
-  }
-
-  const spineItem = spineItemsManager.get(parsedCfi.itemIndex)
+  const spineItem = spineItemsManager.get(cfi.itemIndex)
 
   if (!spineItem) return { node: null }
 
@@ -41,7 +34,7 @@ export const resolveCfi = ({
 
   if (doc) {
     try {
-      const resolved = resolve(cfi, doc, {
+      const resolved = resolve(cfi.parsed, doc, {
         throwOnError: true,
       })
 
@@ -54,7 +47,7 @@ export const resolveCfi = ({
         spineItem,
       }
     } catch (e) {
-      Report.warn(`Error resolving cfi: ${cfi}.`)
+      Report.warn(`Error resolving a cfi of spine item ${spineItem.index}.`)
       Report.warn(e)
 
       return { spineItem, node: null }

@@ -557,6 +557,35 @@ describe("a resource located without loading its item", () => {
   )
 })
 
+describe("a cfi located again on each layout", () => {
+  it("is read once, through the cfi.beforeResolve hooks", async () => {
+    vi.useFakeTimers()
+
+    const { reader } = await mountReaderWithParagraphOnSetPage()
+    const cfisReadThroughTheHooks: string[] = []
+
+    reader.hookManager.register("cfi.beforeResolve", ({ cfi }) => {
+      if (cfi === cfiInFirstItem) cfisReadThroughTheHooks.push(cfi)
+
+      return undefined
+    })
+
+    const pagesOfTheCfi: (number | undefined)[] = []
+
+    reader
+      .locateResource({ cfi: cfiInFirstItem }, { mode: "shallow" })
+      .subscribe(({ meta }) => pagesOfTheCfi.push(meta.itemPageIndex))
+    await vi.runAllTimersAsync()
+    reader.layout()
+    await vi.runAllTimersAsync()
+
+    expect({ pagesOfTheCfi, cfisReadThroughTheHooks }).toEqual({
+      pagesOfTheCfi: [1, 1],
+      cfisReadThroughTheHooks: [cfiInFirstItem],
+    })
+  })
+})
+
 describe("resources located at the same cfi", () => {
   it("share one consolidation, and each come back with their own result", async () => {
     vi.useFakeTimers()

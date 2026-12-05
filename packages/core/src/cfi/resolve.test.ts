@@ -26,6 +26,35 @@ describe("resolveCfi", () => {
     expect(reader.cfi.parseCfi("not a cfi")).toBeUndefined()
   })
 
+  it("reads a cfi through the cfi.beforeResolve hooks, as every read of reader.cfi does", async () => {
+    const reader = createTestReader({ getRenderer: renderTextDocuments })
+    const cfiOfTheHook = "the start of the second item"
+
+    reader.hookManager.register("cfi.beforeResolve", ({ cfi }) =>
+      cfi === cfiOfTheHook ? "epubcfi(/6/4[1]!)" : undefined,
+    )
+    mountTestReader(reader)
+    await settledOn(reader, 0)
+
+    const parsedCfi = reader.cfi.parseCfi(cfiOfTheHook)
+
+    expect({
+      parsedCfi: parsedCfi && {
+        itemIndex: parsedCfi.itemIndex,
+        isRootCfi: parsedCfi.isRootCfi,
+      },
+      isRootCfi: reader.cfi.isRootCfi(cfiOfTheHook),
+      spineItem: reader.cfi.getSpineItemFromCfi(cfiOfTheHook)?.index,
+      resolvedSpineItem: reader.cfi.resolveCfi({ cfi: cfiOfTheHook }).spineItem
+        ?.index,
+    }).toEqual({
+      parsedCfi: { itemIndex: 1, isRootCfi: true },
+      isRootCfi: true,
+      spineItem: 1,
+      resolvedSpineItem: 1,
+    })
+  })
+
   it("resolves into its item's loaded document only, not into the one its frame holds while the item loads or unloads", async () => {
     // Item 1 loads only once the reader goes there, and leaves once it goes
     // back.

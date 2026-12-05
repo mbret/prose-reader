@@ -34,7 +34,7 @@ export type LocatableResource = SpineItem | CfiLocatableResource
  * does not have is located nowhere.
  */
 type LocatedCfiResource = CfiLocatableResource &
-  ProseParsedCfi & {
+  Pick<ProseParsedCfi, "itemIndex" | "isCfiRange"> & {
     /** The node the cfi points to, while its item is loaded. */
     node: Node | null
     /** The offset in `node` the cfi points to, while its item is loaded. */
@@ -93,7 +93,6 @@ const getLocatableResourceCfi = (
 type CfiToLocate = {
   cfi: string
   parsedCfi: ProseParsedCfi | undefined
-  isCfiOfItemStart: boolean
   spineItem: SpineItem | undefined
 }
 
@@ -107,17 +106,17 @@ type CfiToLocate = {
 const getItemPageIndex = ({
   reader,
   spineItem,
-  isCfiOfItemStart,
+  isRootCfi,
   node,
   startOffset,
 }: {
   reader: Reader
   spineItem: SpineItem
-  isCfiOfItemStart: boolean
+  isRootCfi: boolean
   node: Node | null
   startOffset: number | undefined
 }) => {
-  if (spineItem.renditionLayout === `pre-paginated` || isCfiOfItemStart) {
+  if (spineItem.renditionLayout === `pre-paginated` || isRootCfi) {
     return 0
   }
 
@@ -131,29 +130,32 @@ const getItemPageIndex = ({
 }
 
 const readCfi = (
-  { cfi, parsedCfi, isCfiOfItemStart, spineItem }: CfiToLocate,
+  { cfi, parsedCfi, spineItem }: CfiToLocate,
   reader: Reader,
 ): ConsolidatedResource => {
   if (!parsedCfi) return { cfi, node: null }
 
-  if (!spineItem) return { ...parsedCfi, cfi, node: null }
+  const { itemIndex, isCfiRange } = parsedCfi
+
+  if (!spineItem) return { cfi, itemIndex, isCfiRange, node: null }
 
   const {
     node = null,
     offset: startOffset,
     range,
-  } = spineItem.value.isReady ? reader.cfi.resolveCfi({ cfi }) : {}
+  } = spineItem.value.isReady ? reader.cfi.resolveCfi({ cfi: parsedCfi }) : {}
   const itemPageIndex = getItemPageIndex({
     reader,
     spineItem,
-    isCfiOfItemStart,
+    isRootCfi: parsedCfi.isRootCfi,
     node,
     startOffset,
   })
 
   return {
-    ...parsedCfi,
     cfi,
+    itemIndex,
+    isCfiRange,
     node,
     startOffset,
     range,
@@ -284,12 +286,7 @@ export class ResourcesLocator {
     const parsedCfi = this.reader.cfi.parseCfi(cfi)
     const item =
       parsedCfi && this.reader.spineItemsManager.get(parsedCfi.itemIndex)
-    const cfiToLocate: CfiToLocate = {
-      cfi,
-      parsedCfi,
-      isCfiOfItemStart: this.reader.cfi.isRootCfi(cfi),
-      spineItem: item,
-    }
+    const cfiToLocate: CfiToLocate = { cfi, parsedCfi, spineItem: item }
 
     return defer(() => {
       const isReflowable = item?.renditionLayout === `reflowable`

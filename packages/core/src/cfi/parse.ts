@@ -2,12 +2,26 @@ import {
   getEpubCfiSpineItemref,
   isIndirectionOnly,
   isParsedCfiRange,
+  type ParsedCfi,
   parse,
 } from "@prose-reader/cfi"
 
+/** A cfi as core reads it: its parsed form, and what core reads from it. */
 export type ProseParsedCfi = {
-  isCfiRange: boolean
+  /** The cfi as `parse` of `@prose-reader/cfi` reads it. */
+  parsed: ParsedCfi
+  /**
+   * The index of the spine item the cfi names. A cfi without a spine itemref
+   * step names the first spine item.
+   */
   itemIndex: number
+  /** Whether the cfi is a range. */
+  isCfiRange: boolean
+  /**
+   * Whether the cfi names only its spine item, as a root cfi does: it stands
+   * for the start of the item.
+   */
+  isRootCfi: boolean
 }
 
 const parseIfReadable = (cfi: string) => {
@@ -19,29 +33,18 @@ const parseIfReadable = (cfi: string) => {
 }
 
 /**
- * Root CFI are prose specific CFI that start with /0.
- * They are used when the item is not loaded and we have no other information
- * for the CFI available but still want to generate a CFI. This is the equivalent
- * of a fake CFI.
- */
-export const isRootCfi = (cfi: string) => {
-  const parsed = parseIfReadable(cfi)
-
-  return !!parsed && isIndirectionOnly(parsed)
-}
-
-/**
- * Reads the spine item of a cfi, and whether it is a range. A cfi without a
- * spine itemref step is read as the first spine item. It returns `undefined`
- * for a cfi that cannot be read.
+ * Reads a cfi. It returns `undefined` for a cfi that cannot be read, such as
+ * a stored string that is not a cfi.
  */
 export const parseCfi = (cfi: string): ProseParsedCfi | undefined => {
-  const parsedCfi = parseIfReadable(cfi)
+  const parsed = parseIfReadable(cfi)
 
-  if (!parsedCfi) return undefined
+  if (!parsed) return undefined
 
   return {
-    isCfiRange: isParsedCfiRange(parsedCfi),
-    itemIndex: getEpubCfiSpineItemref(parsedCfi)?.spineIndex ?? 0,
+    parsed,
+    itemIndex: getEpubCfiSpineItemref(parsed)?.spineIndex ?? 0,
+    isCfiRange: isParsedCfiRange(parsed),
+    isRootCfi: isIndirectionOnly(parsed),
   }
 }
