@@ -228,8 +228,8 @@ export class PaginationController extends DestroyableClass {
   ): PaginationEdge {
     const canCarryOverCfi =
       previous.cfi !== undefined &&
-      !this.cfi.isRootCfi(previous.cfi) &&
-      previous.spineItemIndex === spineItemIndex
+      previous.spineItemIndex === spineItemIndex &&
+      !this.cfi.parseCfi(previous.cfi)?.isRootCfi
 
     return {
       cfi: canCarryOverCfi

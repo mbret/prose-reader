@@ -54,8 +54,8 @@ the moment a navigation happens, and refined as the reader finds out:
 - **Until the chapter the navigation goes to is loaded**: that chapter's start,
   the only place a cfi can name in a chapter that is not loaded, `pending`. It
   stands in for a place the reader does not know yet: its `cfi` names only the
-  chapter, which `reader.cfi.isRootCfi(cfi)` tells. Nothing shows yet where the
-  target leads in the chapter.
+  chapter, which `reader.cfi.parseCfi(cfi)?.isRootCfi` tells. Nothing shows yet
+  where the target leads in the chapter.
 - **Once the chapter is loaded**: the place the target names, when the chapter
   holds it, a cfi or the element a url's fragment names, still `pending`, kept
   as it is even once the page holding it shows. Otherwise it stands in until the

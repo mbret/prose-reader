@@ -378,7 +378,7 @@ describe("reading position", () => {
     const howMuchOfThePlaceIsFound = ({ cfi, status }: ReadingPosition) => {
       if (status === "success") return 2
 
-      return reader.cfi.isRootCfi(cfi) ? 0 : 1
+      return reader.cfi.parseCfi(cfi)?.isRootCfi ? 0 : 1
     }
 
     for (const navigationId of navigationIds) {
@@ -966,11 +966,13 @@ describe("reading position of a cfi into a document", () => {
     }[] = []
 
     reader.navigation.readingPosition$.pipe(skip(1)).subscribe(({ cfi }) => {
-      if (reader.cfi.isRootCfi(cfi)) return
+      const parsedCfi = reader.cfi.parseCfi(cfi)
+
+      if (parsedCfi?.isRootCfi) return
 
       placesNamed.push({
         cfi,
-        loadStatus: reader.cfi.getSpineItemFromCfi(cfi)?.value.loadStatus,
+        loadStatus: reader.cfi.getSpineItemFromCfi(parsedCfi)?.value.loadStatus,
       })
     })
 

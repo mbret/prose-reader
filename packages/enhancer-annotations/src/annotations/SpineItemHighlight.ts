@@ -61,7 +61,9 @@ export class SpineItemHighlight extends DestroyableClass {
 
     if (this.resolvedCfi?.cfi === cfi) return this.resolvedCfi.range
 
-    const { range } = this.reader.cfi.resolveCfi({ cfi })
+    const { range } = this.reader.cfi.resolveCfi({
+      cfi: this.reader.cfi.parseCfi(cfi),
+    })
 
     this.resolvedCfi = range ? { cfi, range } : undefined
 
