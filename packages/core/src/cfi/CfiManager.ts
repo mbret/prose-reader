@@ -11,18 +11,10 @@ import {
 import { type ProseParsedCfi, parseCfi as parseBaseCfi } from "./parse.ts"
 import { resolveCfi as resolveBaseCfi } from "./resolve.ts"
 
-export type CfiGenerateHookParams = {
+type CfiGenerateHookParams = {
   cfi: string
   spineItem: Manifest["spineItems"][number]
 }
-
-export type CfiResolveHookParams = {
-  cfi: string
-}
-
-export type CfiTransformHook<Params extends { cfi: string }> = (
-  params: Params,
-) => string | undefined
 
 export class CfiManager {
   public constructor(
