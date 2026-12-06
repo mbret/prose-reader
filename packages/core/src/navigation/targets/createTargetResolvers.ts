@@ -100,7 +100,7 @@ export const createTargetResolvers = ({
 
     cfi: (value, context) => {
       const parsedCfi = cfi.parseCfi(value)
-      const spineItem = parsedCfi && spineItemsManager.get(parsedCfi.itemIndex)
+      const spineItem = parsedCfi && cfi.getSpineItemFromCfi(parsedCfi)
 
       // Never reached: a navigation to a cfi naming nothing in the book is
       // ignored before it is resolved.

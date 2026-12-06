@@ -55,12 +55,17 @@ export class CfiManager {
     return parseBaseCfi(this.transformForResolve(cfi))
   }
 
+  /** A cfi as `parseCfi` reads it, given as a string or already read. */
+  private readCfi = (cfi: string | ProseParsedCfi) =>
+    typeof cfi === "string" ? this.parseCfi(cfi) : cfi
+
   /**
    * The spine item a cfi names, `undefined` when it names none: an item the
-   * book does not have, or a cfi that can't be read, which names nothing.
+   * book does not have, or a cfi that can't be read, which names nothing. It
+   * takes the cfi as a string, or as `parseCfi` reads it.
    */
-  public getSpineItemFromCfi = (cfi: string) => {
-    const parsedCfi = this.parseCfi(cfi)
+  public getSpineItemFromCfi = (cfi: string | ProseParsedCfi) => {
+    const parsedCfi = this.readCfi(cfi)
 
     return parsedCfi && this.spineItemsManager.get(parsedCfi.itemIndex)
   }
@@ -127,7 +132,7 @@ export class CfiManager {
    * spine item, with a warning.
    */
   public resolveCfi = ({ cfi }: { cfi: string | ProseParsedCfi }) => {
-    const parsedCfi = typeof cfi === "string" ? this.parseCfi(cfi) : cfi
+    const parsedCfi = this.readCfi(cfi)
 
     if (!parsedCfi) {
       Report.warn(`Cannot read cfi: ${cfi}.`)
