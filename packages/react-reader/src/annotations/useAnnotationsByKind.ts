@@ -19,7 +19,7 @@ export const useAnnotationsByKind = () => {
           const highlights: RuntimeAnnotation[] = []
 
           for (const annotation of annotations) {
-            if (isBookmark(reader, annotation)) {
+            if (isBookmark(annotation)) {
               bookmarks.push(annotation)
             } else {
               highlights.push(annotation)

@@ -336,8 +336,7 @@ test("draws the highlight of an annotation with nothing observing taps, draws it
 
   expect(
     await reader.evaluate(
-      (reader, cfis) =>
-        cfis.map((cfi) => reader.cfi.resolveCfi({ cfi }).isCfiRange ?? false),
+      (reader, cfis) => cfis.map((cfi) => reader.cfi.parseCfi(cfi)?.isCfiRange),
       [annotation.cfi, annotationAtRootOfChapter.cfi],
     ),
     "whether the cfi of the annotation, then the root cfi of the chapter, is a range",

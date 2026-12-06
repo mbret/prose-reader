@@ -19,22 +19,23 @@ export const resolveCfi = ({
 }: {
   cfi: string
   spineItemsManager: SpineItemsManager
-}): Omit<ReturnType<typeof parseCfi>, "offset"> & {
+}): {
   offset?: number | undefined
   node: Node | null
   range?: Range | null
   spineItem?: SpineItem
 } => {
-  const { itemIndex, ...restParsed } = parseCfi(cfi)
+  const parsedCfi = parseCfi(cfi)
 
-  const spineItem = spineItemsManager.get(itemIndex)
+  if (!parsedCfi) {
+    Report.warn(`Cannot read cfi: ${cfi}.`)
 
-  if (!spineItem)
-    return {
-      ...restParsed,
-      itemIndex,
-      node: null,
-    }
+    return { node: null }
+  }
+
+  const spineItem = spineItemsManager.get(parsedCfi.itemIndex)
+
+  if (!spineItem) return { node: null }
 
   const doc = spineItem.loadedDocument
 
@@ -45,12 +46,9 @@ export const resolveCfi = ({
       })
 
       return {
-        ...restParsed,
-        itemIndex,
         node: resolved.isRange
           ? (resolved.node?.startContainer ?? null)
           : (resolved.node ?? null),
-        isCfiRange: resolved.isRange,
         range: resolved.isRange ? resolved.node : undefined,
         offset: resolved.offset,
         spineItem,
@@ -59,19 +57,9 @@ export const resolveCfi = ({
       Report.warn(`Error resolving cfi: ${cfi}.`)
       Report.warn(e)
 
-      return {
-        ...restParsed,
-        spineItem,
-        itemIndex,
-        node: null,
-      }
+      return { spineItem, node: null }
     }
   }
 
-  return {
-    ...restParsed,
-    itemIndex,
-    spineItem,
-    node: null,
-  }
+  return { spineItem, node: null }
 }

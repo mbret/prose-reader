@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { BehaviorSubject, Subject } from "rxjs"
+import { BehaviorSubject, firstValueFrom, Subject } from "rxjs"
 import { describe, expect, it, vi } from "vitest"
 import {
   type AnnotationsReader,
@@ -262,6 +262,38 @@ describe.each([{ appObservesTaps: false }, { appObservesTaps: true }])(
 
       expect(highlightElementsAfterChange).toHaveLength(1)
       expect(highlightElementsAfterChange[0]).toBe(highlightElementBeforeChange)
+    })
+
+    it("keeps an annotation whose cfi cannot be read, in no spine item, and highlights the others", async () => {
+      const { reader, annotations$ } = await mountReaderWithAnnotationsSubject({
+        appObservesTaps,
+      })
+
+      annotations$.next([
+        createAnnotationAtRootOfSpineItem(reader, 0, "a0"),
+        { id: "unreadable", cfi: "not a cfi" },
+        createAnnotationAtRootOfSpineItem(reader, 1, "a1"),
+      ])
+      await vi.runAllTimersAsync()
+
+      const readAnnotations = await firstValueFrom(
+        reader.annotations.annotations$,
+      )
+
+      expect({
+        readAnnotations: readAnnotations.map(
+          ({ id, itemIndex, isCfiRange }) => ({ id, itemIndex, isCfiRange }),
+        ),
+        highlightedAnnotationIdsBySpineItem:
+          getHighlightedAnnotationIdsBySpineItem(reader),
+      }).toEqual({
+        readAnnotations: [
+          { id: "a0", itemIndex: 0, isCfiRange: false },
+          { id: "unreadable", itemIndex: undefined, isCfiRange: undefined },
+          { id: "a1", itemIndex: 1, isCfiRange: false },
+        ],
+        highlightedAnnotationIdsBySpineItem: [["a0"], ["a1"]],
+      })
     })
 
     it("removes the highlights of a spine item whose document unloads, and makes them from the latest list when it loads again", async () => {
@@ -529,7 +561,9 @@ describe("highlightTap$", () => {
 
     tapHighlight(reader, 0, "a0")
 
-    expect(tappedAnnotations).toEqual([{ ...a0, itemIndex: 0 }])
+    expect(tappedAnnotations).toEqual([
+      { ...a0, itemIndex: 0, isCfiRange: false },
+    ])
   })
 
   it("completes when the reader is destroyed", async () => {
@@ -560,7 +594,7 @@ describe("highlightTap$", () => {
     tapHighlight(reader, 0, "a0")
 
     expect(tappedAnnotations).toEqual([
-      { ...a0, notes: "a note", itemIndex: 0 },
+      { ...a0, notes: "a note", itemIndex: 0, isCfiRange: false },
     ])
   })
 
@@ -580,7 +614,7 @@ describe("highlightTap$", () => {
     tapHighlight(reader, 0, "a0")
 
     expect(tappedAnnotations).toEqual([
-      { ...a0, notes: "last entry", itemIndex: 0 },
+      { ...a0, notes: "last entry", itemIndex: 0, isCfiRange: false },
     ])
   })
 
@@ -610,8 +644,8 @@ describe("highlightTap$", () => {
     tapHighlight(reader, 0, "b0")
 
     expect(tappedAnnotations).toEqual([
-      { ...a1, itemIndex: 1 },
-      { ...b0, itemIndex: 0 },
+      { ...a1, itemIndex: 1, isCfiRange: false },
+      { ...b0, itemIndex: 0, isCfiRange: false },
     ])
   })
 })

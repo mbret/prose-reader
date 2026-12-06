@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { isRootCfi } from "../cfi/parse.ts"
+import { isRootCfi, parseCfi } from "../cfi/parse.ts"
 
 describe("isRootCfi", () => {
   it("should return false for a non-root CFI", () => {
@@ -12,4 +12,14 @@ describe("isRootCfi", () => {
   it("should return true for a root CFI", () => {
     expect(isRootCfi("epubcfi(/6/2!)")).toBe(true)
   })
+})
+
+describe("a cfi that cannot be read", () => {
+  it.each(["not a cfi", "", "epubcfi(/6/4!/4/2:3/1)"])(
+    "is not a root cfi, and parses to nothing: %j",
+    (cfi) => {
+      expect(isRootCfi(cfi)).toBe(false)
+      expect(parseCfi(cfi)).toBeUndefined()
+    },
+  )
 })
