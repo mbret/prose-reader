@@ -99,15 +99,16 @@ export const createTargetResolvers = ({
     }),
 
     cfi: (value, context) => {
-      const spineItem = cfi.getSpineItemFromCfi(value)
+      const parsedCfi = cfi.parseCfi(value)
+      const spineItem = parsedCfi && cfi.getSpineItemFromCfi(parsedCfi)
 
       // Never reached: a navigation to a cfi naming nothing in the book is
       // ignored before it is resolved.
-      if (!spineItem)
+      if (!parsedCfi || !spineItem)
         return resolvers.position(context.previousNavigation.position, context)
 
-      const { node, offset } = cfi.resolveCfi({ cfi: value })
-      const namesOnlyItsItem = cfi.isRootCfi(value)
+      const { node, offset } = cfi.resolveCfi({ cfi: parsedCfi })
+      const namesOnlyItsItem = parsedCfi.isRootCfi
 
       return {
         spineItem: spineItem.index,

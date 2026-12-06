@@ -1,6 +1,8 @@
+import { serialize } from "@prose-reader/cfi"
 import { describe, expect, it } from "vitest"
 import { generateCfiForSpineItemPage } from "../../cfi/generate.ts"
 import type { CfiManager } from "../../cfi/index.ts"
+import { type ProseParsedCfi, parseCfi } from "../../cfi/parse.ts"
 import type { Context } from "../../context/Context.ts"
 import type { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
 import type { SpineLocator } from "../../spine/locator/SpineLocator.ts"
@@ -57,15 +59,17 @@ const createResolvers = ({
     loadedDocument,
   }
   const cfi = {
-    isRootCfi: (value: string) => value.endsWith("!)"),
+    parseCfi,
     getSpineItemFromCfi: () => spineItem,
     // `text` names the note, in the document the item shows.
-    resolveCfi: ({ cfi }: { cfi: string }) => {
-      resolvedCfis.push(cfi)
+    resolveCfi: ({ cfi }: { cfi: ProseParsedCfi }) => {
+      const resolvedCfi = serialize(cfi.parsed)
+
+      resolvedCfis.push(resolvedCfi)
 
       return {
         node:
-          loadedDocument && cfi === text
+          loadedDocument && resolvedCfi === text
             ? loadedDocument.getElementById("note")
             : null,
       }
