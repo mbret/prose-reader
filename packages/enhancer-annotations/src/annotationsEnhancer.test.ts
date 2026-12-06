@@ -45,6 +45,17 @@ const createDocumentOfFrame = () => {
   return frameDocument
 }
 
+/**
+ * Whether a call of `resolveCfi` resolved a read of `cfi`. Each caller reads
+ * the cfi with `parseCfi` before it resolves it, so the reads are compared by
+ * value.
+ */
+const isResolutionOf = (
+  reader: AnnotationsReader,
+  [parsedCfi]: Parameters<AnnotationsReader["cfi"]["resolveCfi"]>,
+  cfi: string,
+) => JSON.stringify(parsedCfi) === JSON.stringify(reader.cfi.parseCfi(cfi))
+
 /** Records what `candidates$` emits, from one subscription. */
 const observeCandidates = (
   reader: Awaited<ReturnType<typeof mountAnnotationsReader>>,
@@ -435,14 +446,9 @@ describe("drawing", () => {
     giveRangesOfFrameOneRect(reader, 0)
 
     const resolveCfi = vi.spyOn(reader.cfi, "resolveCfi")
-    // A highlight resolves its cfi as parseCfi reads it.
-    const countResolutionsOf = (cfi: string) => {
-      const parsedCfi = JSON.stringify(reader.cfi.parseCfi(cfi))
-
-      return resolveCfi.mock.calls.filter(
-        ([params]) => JSON.stringify(params.cfi) === parsedCfi,
-      ).length
-    }
+    const countResolutionsOf = (cfi: string) =>
+      resolveCfi.mock.calls.filter((call) => isResolutionOf(reader, call, cfi))
+        .length
     const annotation = createAnnotationOverText(reader, {
       spineItemIndex: 0,
       id: "a0",
@@ -537,10 +543,8 @@ describe("drawing", () => {
 
     expect(getSpineItem(reader, 1).value.loadStatus).toBe("loading")
     expect(
-      resolveCfi.mock.calls.some(
-        ([params]) =>
-          JSON.stringify(params.cfi) ===
-          JSON.stringify(reader.cfi.parseCfi(annotation.cfi)),
+      resolveCfi.mock.calls.some((call) =>
+        isResolutionOf(reader, call, annotation.cfi),
       ),
       "whether the highlight rendered while its document loaded",
     ).toBe(true)
@@ -759,7 +763,7 @@ describe("createAnnotation", () => {
     expect({
       highlightedText: annotation?.highlightedText,
       textOfRangeAtCfi: reader.cfi
-        .resolveCfi({ cfi: reader.cfi.parseCfi(annotation?.cfi ?? "") })
+        .resolveCfi(reader.cfi.parseCfi(annotation?.cfi ?? ""))
         .range?.toString(),
     }).toEqual({
       highlightedText: "paragraph.Second",

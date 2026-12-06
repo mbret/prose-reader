@@ -61,8 +61,8 @@ export class CfiManager {
    * names none: an item the book does not have, or a cfi that can't be read,
    * which names nothing.
    */
-  public getSpineItemFromCfi = (cfi: ProseParsedCfi | undefined) =>
-    cfi && this.spineItemsManager.get(cfi.itemIndex)
+  public getSpineItemFromCfi = (parsedCfi: ProseParsedCfi | undefined) =>
+    parsedCfi && this.spineItemsManager.get(parsedCfi.itemIndex)
 
   public generateRootCfi = (item: Manifest["spineItems"][number]) => {
     return this.transformGeneratedCfi({
@@ -116,9 +116,12 @@ export class CfiManager {
    * node while its item has no loaded document, and a cfi that cannot be read
    * resolves to no node in no spine item.
    */
-  public resolveCfi = ({ cfi }: { cfi: ProseParsedCfi | undefined }) =>
-    cfi
-      ? resolveBaseCfi({ cfi, spineItemsManager: this.spineItemsManager })
+  public resolveCfi = (parsedCfi: ProseParsedCfi | undefined) =>
+    parsedCfi
+      ? resolveBaseCfi({
+          cfi: parsedCfi,
+          spineItemsManager: this.spineItemsManager,
+        })
       : { node: null }
 
   private transformGeneratedCfi(params: CfiGenerateHookParams) {

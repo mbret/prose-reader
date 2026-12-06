@@ -143,7 +143,7 @@ const readCfi = (
     node = null,
     offset: startOffset,
     range,
-  } = spineItem.value.isReady ? reader.cfi.resolveCfi({ cfi: parsedCfi }) : {}
+  } = spineItem.value.isReady ? reader.cfi.resolveCfi(parsedCfi) : {}
   const itemPageIndex = getItemPageIndex({
     reader,
     spineItem,

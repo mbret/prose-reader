@@ -79,14 +79,14 @@ export const createNavigationResolver = ({
    * names, or of its item's start when the node cannot be found.
    */
   const getNavigationForCfi = (
-    cfi: ProseParsedCfi,
+    parsedCfi: ProseParsedCfi,
   ): SpinePosition | undefined => {
-    const { node, offset, spineItem } = cfiManager.resolveCfi({ cfi })
+    const { node, offset, spineItem } = cfiManager.resolveCfi(parsedCfi)
 
     if (!spineItem) {
       Report.warn(
         NAMESPACE,
-        `The cfi names spine item ${cfi.itemIndex}, which the book does not have`,
+        `The cfi names spine item ${parsedCfi.itemIndex}, which the book does not have`,
       )
 
       return undefined

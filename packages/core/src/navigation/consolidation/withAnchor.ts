@@ -130,9 +130,9 @@ export const withAnchor =
      * node has a page, one that isn't rendered that of the content after it.
      */
     const getPageHoldingTargetAnchor = (anchorCfi: string) => {
-      const { node, offset, spineItem } = cfi.resolveCfi({
-        cfi: cfi.parseCfi(anchorCfi),
-      })
+      const { node, offset, spineItem } = cfi.resolveCfi(
+        cfi.parseCfi(anchorCfi),
+      )
 
       /**
        * The page holding a node is measured in the item's document, which a

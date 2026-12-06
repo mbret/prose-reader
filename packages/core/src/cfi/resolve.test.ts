@@ -24,7 +24,7 @@ describe("resolveCfi", () => {
     const unreadableCfi = reader.cfi.parseCfi("not a cfi")
 
     expect(unreadableCfi).toBeUndefined()
-    expect(reader.cfi.resolveCfi({ cfi: unreadableCfi })).toEqual({
+    expect(reader.cfi.resolveCfi(unreadableCfi)).toEqual({
       node: null,
     })
     expect(reader.cfi.getSpineItemFromCfi(unreadableCfi)).toBeUndefined()
@@ -48,8 +48,7 @@ describe("resolveCfi", () => {
         isRootCfi: parsedCfi.isRootCfi,
       },
       spineItem: reader.cfi.getSpineItemFromCfi(parsedCfi)?.index,
-      resolvedSpineItem: reader.cfi.resolveCfi({ cfi: parsedCfi }).spineItem
-        ?.index,
+      resolvedSpineItem: reader.cfi.resolveCfi(parsedCfi).spineItem?.index,
     }).toEqual({
       parsedCfi: { itemIndex: 1, isRootCfi: true },
       spineItem: 1,
@@ -77,7 +76,7 @@ describe("resolveCfi", () => {
       item.renderer.getDocumentFrame()?.contentDocument?.body.textContent ??
       undefined
     const getResolvedText = () =>
-      reader.cfi.resolveCfi({ cfi: reader.cfi.parseCfi(cfiNamingText) }).node
+      reader.cfi.resolveCfi(reader.cfi.parseCfi(cfiNamingText)).node
         ?.textContent ?? undefined
 
     reader.navigation.goToSpineItem({ indexOrId: 1, animation: false })

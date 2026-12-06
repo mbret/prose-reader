@@ -107,7 +107,7 @@ export const createTargetResolvers = ({
       if (!parsedCfi || !spineItem)
         return resolvers.position(context.previousNavigation.position, context)
 
-      const { node, offset } = cfi.resolveCfi({ cfi: parsedCfi })
+      const { node, offset } = cfi.resolveCfi(parsedCfi)
       const namesOnlyItsItem = parsedCfi.isRootCfi
 
       return {

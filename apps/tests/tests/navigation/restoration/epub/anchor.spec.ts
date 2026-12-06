@@ -960,9 +960,7 @@ const getChapterTitleCfi = (chapterIndex: number) =>
  */
 const measureCharacterAtCfi = async (page: Page, cfi: string) =>
   (await getReader(page)).evaluate((reader, cfi) => {
-    const { node, offset = 0 } = reader.cfi.resolveCfi({
-      cfi: reader.cfi.parseCfi(cfi),
-    })
+    const { node, offset = 0 } = reader.cfi.resolveCfi(reader.cfi.parseCfi(cfi))
 
     if (!node?.ownerDocument) return "cfi did not resolve to a node"
 
@@ -1066,9 +1064,7 @@ test.describe("Given pages without a horizontal margin", () => {
     const reader = await getReader(page)
     const pageIndexes = await reader.evaluate(
       (reader, { cfi, chapterIndex }) => {
-        const { node: title } = reader.cfi.resolveCfi({
-          cfi: reader.cfi.parseCfi(cfi),
-        })
+        const { node: title } = reader.cfi.resolveCfi(reader.cfi.parseCfi(cfi))
         const document = title?.ownerDocument
 
         if (!title || !document) throw new Error("the title is not loaded")

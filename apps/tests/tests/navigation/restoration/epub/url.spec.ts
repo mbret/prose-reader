@@ -60,9 +60,7 @@ const getReadingPositionElementId = async (page: Page) =>
       })
       .unsubscribe()
 
-    const { node } = cfi
-      ? reader.cfi.resolveCfi({ cfi: reader.cfi.parseCfi(cfi) })
-      : {}
+    const { node } = cfi ? reader.cfi.resolveCfi(reader.cfi.parseCfi(cfi)) : {}
 
     // The node is from the document's own window, so `instanceof` would not
     // recognize its Element.
