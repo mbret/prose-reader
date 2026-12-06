@@ -51,7 +51,7 @@ export const readPosition = async (page: Page) => {
 
       return {
         cfi: begin.cfi,
-        isRootCfi: reader.cfi.parseCfi(begin.cfi)?.isRootCfi ?? false,
+        isRootCfi: reader.cfi.parseCfi(begin.cfi)?.isRootCfi,
         pageIndex: begin.pageIndexInSpineItem,
         numberOfPages: begin.numberOfPagesInSpineItem,
         spineItemIndex: begin.spineItemIndex,

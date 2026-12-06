@@ -284,7 +284,7 @@ test.describe("Given a book reopened at a cfi inside a chapter not loaded yet", 
 
       return value === undefined
         ? undefined
-        : { value, isRootCfi: reader.cfi.parseCfi(value)?.isRootCfi ?? false }
+        : { value, isRootCfi: reader.cfi.parseCfi(value)?.isRootCfi }
     })
 
     // A place in the text, which only converts once its chapter has loaded.

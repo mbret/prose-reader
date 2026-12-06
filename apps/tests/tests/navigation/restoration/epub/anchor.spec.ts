@@ -42,12 +42,16 @@ const recordReadingPositions = async (page: Page) => {
   return () =>
     recorded.evaluate(
       (recorded, reader) =>
-        recorded.map(({ cfi, status }) => ({
-          cfi,
-          isRootCfi: reader.cfi.parseCfi(cfi)?.isRootCfi ?? false,
-          itemIndex: reader.cfi.parseCfi(cfi)?.itemIndex,
-          status,
-        })),
+        recorded.map(({ cfi, status }) => {
+          const parsedCfi = reader.cfi.parseCfi(cfi)
+
+          return {
+            cfi,
+            isRootCfi: parsedCfi?.isRootCfi,
+            itemIndex: parsedCfi?.itemIndex,
+            status,
+          }
+        }),
       reader,
     )
 }
@@ -98,13 +102,14 @@ const navigateAndReadAtOnce = async (
       if (readingPosition === undefined) throw new Error("no reading position")
 
       const { cfi, percentageEstimateOfBook, status } = readingPosition
+      const parsedCfi = reader.cfi.parseCfi(cfi)
 
       return {
         cfi,
         percentageEstimateOfBook,
         status,
-        isRootCfi: reader.cfi.parseCfi(cfi)?.isRootCfi ?? false,
-        itemIndex: reader.cfi.parseCfi(cfi)?.itemIndex,
+        isRootCfi: parsedCfi?.isRootCfi,
+        itemIndex: parsedCfi?.itemIndex,
         wasReady,
       }
     }
@@ -287,7 +292,8 @@ test.describe("Given a page reached by turning pages", () => {
       let letGo = () => {}
       const held = new Promise<{
         isReady: boolean
-        isRootCfi: boolean
+        // `undefined` for a cfi that cannot be read.
+        isRootCfi: boolean | undefined
         status: ReadingPosition["status"] | undefined
       }>((resolve) => {
         let isHeld = false
@@ -308,9 +314,8 @@ test.describe("Given a page reached by turning pages", () => {
 
           resolve({
             isReady: item.value.isReady,
-            isRootCfi:
-              reader.cfi.parseCfi(readingPosition?.cfi ?? "")?.isRootCfi ??
-              false,
+            isRootCfi: reader.cfi.parseCfi(readingPosition?.cfi ?? "")
+              ?.isRootCfi,
             status: readingPosition?.status,
           })
         })
@@ -480,11 +485,15 @@ test.describe("Given a page reached by turning pages", () => {
       // @ts-expect-error window.readingPositions is set by this scenario's index.tsx
       const values = window.readingPositions as ReadingPosition[]
 
-      return values.map((value) => ({
-        ...value,
-        isRootCfi: reader.cfi.parseCfi(value.cfi)?.isRootCfi ?? false,
-        itemIndex: reader.cfi.parseCfi(value.cfi)?.itemIndex,
-      }))
+      return values.map((value) => {
+        const parsedCfi = reader.cfi.parseCfi(value.cfi)
+
+        return {
+          ...value,
+          isRootCfi: parsedCfi?.isRootCfi,
+          itemIndex: parsedCfi?.itemIndex,
+        }
+      })
     })
 
     /**
@@ -594,7 +603,8 @@ test.describe("Given the chapter after the one being read laid out again", () =>
           firstItemIndexAwaitingLayout: number | undefined
           status: ReadingPosition["status"]
           cfi: string
-          isRootCfi: boolean
+          // `undefined` for a cfi that cannot be read.
+          isRootCfi: boolean | undefined
         }>((resolve, reject) => {
           const turnOnceTheNextChapterLoads = () => {
             const subscription =
@@ -629,9 +639,8 @@ test.describe("Given the chapter after the one being read laid out again", () =>
                         firstItemIndexAwaitingLayout,
                         status: readingPosition.status,
                         cfi: readingPosition.cfi,
-                        isRootCfi:
-                          reader.cfi.parseCfi(readingPosition.cfi)?.isRootCfi ??
-                          false,
+                        isRootCfi: reader.cfi.parseCfi(readingPosition.cfi)
+                          ?.isRootCfi,
                       })
                     } catch (error) {
                       reject(error)

@@ -82,7 +82,7 @@ test.describe("Given a cfi past the first page of a chapter that is not loaded, 
       spineItemIndex,
       beginPageIndex,
       isRootCfi: await reader.evaluate(
-        (reader, cfi) => reader.cfi.parseCfi(cfi)?.isRootCfi ?? false,
+        (reader, cfi) => reader.cfi.parseCfi(cfi)?.isRootCfi,
         cfi,
       ),
     }).toEqual({
@@ -316,7 +316,7 @@ test.describe("Given cfis of a chapter that a change of font size lays out again
       spineItemIndex: shownAfter.spineItemIndex,
       isRootCfi: await reader.evaluate(
         (reader, cfis) =>
-          cfis.some((cfi) => reader.cfi.parseCfi(cfi)?.isRootCfi ?? false),
+          cfis.some((cfi) => reader.cfi.parseCfi(cfi)?.isRootCfi),
         [cfiLocatedBefore, cfiLocatedMeanwhile],
       ),
       hasPageOfCfiMoved:
