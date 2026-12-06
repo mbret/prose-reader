@@ -214,17 +214,17 @@ describe(`Given a navigation on the second page of an item whose size did not ch
   })
 
   /**
-   * The restoration runs after every layout. The `cfi.beforeResolve` hooks
-   * run on each read of a cfi.
+   * The restoration runs after every layout. Each read of a cfi runs the
+   * `cfi.beforeResolve` hooks, so the calls of a hook count the reads.
    */
   it.each([
     {
-      name: "reads its anchor once to restore to the page holding it",
+      name: "reads its anchor once when it restores to it",
       isItemReady: true,
       readsOfTheAnchor: 1,
     },
     {
-      name: "does not read its anchor while the item's document is not ready, which holds no anchor to find",
+      name: "does not read its anchor while the item's document is not ready and the item kept its size",
       isItemReady: false,
       readsOfTheAnchor: 0,
     },

@@ -75,15 +75,16 @@ export const restoreNavigationForControlledPageTurnMode = ({
        * would take a turn back into a chapter that just loaded to its first
        * page rather than its last.
        */
-      const anchorCfi =
-        anchor &&
+      const isAnchorToRestoreTo =
+        anchor !== undefined &&
         ((isReady && !anchor.isPageElement) || hasSpineItemResizedOrBecameReady)
-          ? cfiManager.parseCfi(anchor.cfi)
-          : undefined
+      const parsedAnchorCfi = isAnchorToRestoreTo
+        ? cfiManager.parseCfi(anchor.cfi)
+        : undefined
 
-      if (anchorCfi && !anchorCfi.isRootCfi) {
+      if (parsedAnchorCfi && !parsedAnchorCfi.isRootCfi) {
         const cfiResultPosition =
-          navigationResolver.getNavigationForCfi(anchorCfi)
+          navigationResolver.getNavigationForCfi(parsedAnchorCfi)
 
         if (cfiResultPosition) {
           return cfiResultPosition

@@ -216,9 +216,10 @@ export class PaginationController extends DestroyableClass {
   }
 
   /**
-   * The previous cfi is kept while it still describes this edge: it exists, it
-   * is not a root target, and the item has not changed. Otherwise the item
-   * start stands in until {@link resolvePositions} resolves the real page.
+   * The previous cfi is kept while it still describes this edge: it exists,
+   * and the item has not changed. Otherwise the item start stands in until
+   * {@link resolvePositions} resolves the real page. A previous cfi that
+   * names only the item is already that item start.
    */
   private resolveEdgeMetrics(
     spineItem: SpineItem,
@@ -227,9 +228,7 @@ export class PaginationController extends DestroyableClass {
     previous: PaginationEdge,
   ): PaginationEdge {
     const canCarryOverCfi =
-      previous.cfi !== undefined &&
-      previous.spineItemIndex === spineItemIndex &&
-      !this.cfi.parseCfi(previous.cfi)?.isRootCfi
+      previous.cfi !== undefined && previous.spineItemIndex === spineItemIndex
 
     return {
       cfi: canCarryOverCfi

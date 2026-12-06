@@ -30,7 +30,7 @@ describe("resolveCfi", () => {
     expect(reader.cfi.getSpineItemFromCfi(unreadableCfi)).toBeUndefined()
   })
 
-  it("reads a cfi through the cfi.beforeResolve hooks, and finds the spine item and the node of that read", async () => {
+  it("reads a cfi through the cfi.beforeResolve hooks, and finds the spine item of that read", async () => {
     const reader = createTestReader({ getRenderer: renderTextDocuments })
     const cfiOfTheHook = "the start of the second item"
 

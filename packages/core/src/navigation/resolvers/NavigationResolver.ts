@@ -76,7 +76,8 @@ export const createNavigationResolver = ({
 
   /**
    * The position of the page holding the node a cfi that `parseCfi` read
-   * names, or of its item's start when the node cannot be found.
+   * names, or of its item's start when the node cannot be found. It is
+   * `undefined` when the book does not have the spine item the cfi names.
    */
   const getNavigationForCfi = (
     parsedCfi: ProseParsedCfi,
