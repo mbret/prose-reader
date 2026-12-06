@@ -157,7 +157,9 @@ export const recordSpineItemsUnloadedOnScreen = async (page: Page) => {
  */
 export const readCfiPositionInWindow = async (page: Page, cfi: string) =>
   (await getReader(page)).evaluate((reader, cfi) => {
-    const { node, offset } = reader.cfi.resolveCfi({ cfi })
+    const { node, offset } = reader.cfi.resolveCfi({
+      cfi: reader.cfi.parseCfi(cfi),
+    })
 
     if (!node) return "cfi did not resolve to a node"
 

@@ -44,7 +44,7 @@ const recordReadingPositions = async (page: Page) => {
       (recorded, reader) =>
         recorded.map(({ cfi, status }) => ({
           cfi,
-          isRootCfi: reader.cfi.isRootCfi(cfi),
+          isRootCfi: reader.cfi.parseCfi(cfi)?.isRootCfi ?? false,
           itemIndex: reader.cfi.parseCfi(cfi)?.itemIndex,
           status,
         })),
@@ -103,7 +103,7 @@ const navigateAndReadAtOnce = async (
         cfi,
         percentageEstimateOfBook,
         status,
-        isRootCfi: reader.cfi.isRootCfi(cfi),
+        isRootCfi: reader.cfi.parseCfi(cfi)?.isRootCfi ?? false,
         itemIndex: reader.cfi.parseCfi(cfi)?.itemIndex,
         wasReady,
       }
@@ -308,7 +308,9 @@ test.describe("Given a page reached by turning pages", () => {
 
           resolve({
             isReady: item.value.isReady,
-            isRootCfi: reader.cfi.isRootCfi(readingPosition?.cfi ?? ""),
+            isRootCfi:
+              reader.cfi.parseCfi(readingPosition?.cfi ?? "")?.isRootCfi ??
+              false,
             status: readingPosition?.status,
           })
         })
@@ -480,7 +482,7 @@ test.describe("Given a page reached by turning pages", () => {
 
       return values.map((value) => ({
         ...value,
-        isRootCfi: reader.cfi.isRootCfi(value.cfi),
+        isRootCfi: reader.cfi.parseCfi(value.cfi)?.isRootCfi ?? false,
         itemIndex: reader.cfi.parseCfi(value.cfi)?.itemIndex,
       }))
     })
@@ -627,7 +629,9 @@ test.describe("Given the chapter after the one being read laid out again", () =>
                         firstItemIndexAwaitingLayout,
                         status: readingPosition.status,
                         cfi: readingPosition.cfi,
-                        isRootCfi: reader.cfi.isRootCfi(readingPosition.cfi),
+                        isRootCfi:
+                          reader.cfi.parseCfi(readingPosition.cfi)?.isRootCfi ??
+                          false,
                       })
                     } catch (error) {
                       reject(error)
@@ -956,7 +960,9 @@ const getChapterTitleCfi = (chapterIndex: number) =>
  */
 const measureCharacterAtCfi = async (page: Page, cfi: string) =>
   (await getReader(page)).evaluate((reader, cfi) => {
-    const { node, offset = 0 } = reader.cfi.resolveCfi({ cfi })
+    const { node, offset = 0 } = reader.cfi.resolveCfi({
+      cfi: reader.cfi.parseCfi(cfi),
+    })
 
     if (!node?.ownerDocument) return "cfi did not resolve to a node"
 
@@ -1060,7 +1066,9 @@ test.describe("Given pages without a horizontal margin", () => {
     const reader = await getReader(page)
     const pageIndexes = await reader.evaluate(
       (reader, { cfi, chapterIndex }) => {
-        const { node: title } = reader.cfi.resolveCfi({ cfi })
+        const { node: title } = reader.cfi.resolveCfi({
+          cfi: reader.cfi.parseCfi(cfi),
+        })
         const document = title?.ownerDocument
 
         if (!title || !document) throw new Error("the title is not loaded")

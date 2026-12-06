@@ -67,7 +67,9 @@ const ways = [
 
       await reader.evaluate(
         (reader, { cfi, chapterIndex }) => {
-          const { node, offset } = reader.cfi.resolveCfi({ cfi })
+          const { node, offset } = reader.cfi.resolveCfi({
+            cfi: reader.cfi.parseCfi(cfi),
+          })
           const href = reader.context.manifest.spineItems[chapterIndex]?.href
 
           if (!node?.ownerDocument || !href)
@@ -92,7 +94,9 @@ const ways = [
 
       expect(
         await reader.evaluate((reader, cfi) => {
-          const { node } = reader.cfi.resolveCfi({ cfi })
+          const { node } = reader.cfi.resolveCfi({
+            cfi: reader.cfi.parseCfi(cfi),
+          })
 
           return node && "id" in node ? node.id : undefined
         }, urlReadingPosition),
@@ -271,7 +275,9 @@ test.describe("Given a layout that changes nothing", () => {
     })
     const anchor = await reader.evaluate(
       (reader, { cfi, chapterIndex }) => {
-        const { node } = reader.cfi.resolveCfi({ cfi })
+        const { node } = reader.cfi.resolveCfi({
+          cfi: reader.cfi.parseCfi(cfi),
+        })
 
         return {
           isElement: node?.nodeType === Node.ELEMENT_NODE,
