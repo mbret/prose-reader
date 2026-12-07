@@ -200,7 +200,9 @@ export const readPageOfActiveUnit = async (page: Page) =>
 
     if (!activeUnit) throw new Error("the narration has no active unit")
 
-    const { range, spineItem } = reader.cfi.resolveCfi({ cfi: activeUnit.cfi })
+    const { range, spineItem } = reader.cfi.resolveCfi(
+      reader.cfi.parseCfi(activeUnit.cfi),
+    )
 
     if (!range || !spineItem) {
       throw new Error("the active unit is not in a loaded document")

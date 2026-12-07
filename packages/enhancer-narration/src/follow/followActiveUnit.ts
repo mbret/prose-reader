@@ -1,5 +1,4 @@
-import { collapse } from "@prose-reader/cfi"
-import type { Reader } from "@prose-reader/core"
+import type { ProseParsedCfi, Reader } from "@prose-reader/core"
 import {
   EMPTY,
   filter,
@@ -14,6 +13,7 @@ import {
   tap,
 } from "rxjs"
 import type { PlaceOfPlaybackUnderWay } from "../playback/NarrationController.ts"
+import { getStartPointOfCfi } from "../playback/startPointOfCfi.ts"
 import type { NarrationActiveUnit } from "../types.ts"
 
 /**
@@ -94,43 +94,55 @@ type SettledPagination = Extract<
   { isSettled: true }
 >
 
-/** The cfis of the points a unit starts and ends at. */
-type PointsOfUnit = { startOfUnitCfi: string; endOfUnitCfi: string }
+/** What the follow reads of a unit, once, as the narration reaches it. */
+type ReadOfUnit = {
+  parsedCfi: ProseParsedCfi
+  /** The cfi of the point the unit starts at: where the reader goes. */
+  startOfUnitCfi: string
+}
 
 /** `undefined` for a unit whose cfi cannot be read. */
-const getPointsOfUnit = (
+const readUnit = (
   reader: Reader,
   { cfi }: NarrationActiveUnit,
-): PointsOfUnit | undefined => {
-  try {
-    // `collapse` gives a cfi that is not a range back as it is, readable or
-    // not: this throws for one that is not.
-    reader.cfi.parseCfi(cfi)
+): ReadOfUnit | undefined => {
+  const parsedCfi = reader.cfi.parseCfi(cfi)
+  const startOfUnitCfi = getStartPointOfCfi(cfi)
 
-    return {
-      startOfUnitCfi: collapse(cfi),
-      endOfUnitCfi: collapse(cfi, { to: "end" }),
-    }
-  } catch {
-    return undefined
-  }
+  return parsedCfi && startOfUnitCfi !== undefined
+    ? { parsedCfi, startOfUnitCfi }
+    : undefined
 }
 
 /**
- * The page of its spine item that a point of a unit is on, as the document
- * of that spine item is laid out now. `undefined` when the point is not found
- * in a document: the spine item has none, or the cfi leads to nothing in it.
+ * The pages of its spine item that a unit starts and ends on, as the
+ * document of that spine item is laid out now. `undefined` when the unit is
+ * not found in a document: the spine item has none, or the cfi leads to
+ * nothing in it.
  */
-const getPageIndexInSpineItemOfPoint = (reader: Reader, pointCfi: string) => {
-  const { node, offset, spineItem } = reader.cfi.resolveCfi({ cfi: pointCfi })
+const getPagesOfUnitInSpineItem = (
+  reader: Reader,
+  parsedCfi: ProseParsedCfi,
+) => {
+  const { node, offset, range, spineItem } = reader.cfi.resolveCfi(parsedCfi)
 
-  return node && spineItem
-    ? reader.spine.locator.getSpineItemPageIndexFromNode(
-        node,
-        offset,
-        spineItem,
-      )
-    : undefined
+  if (!node || !spineItem) return undefined
+
+  const { getSpineItemPageIndexFromNode } = reader.spine.locator
+
+  // A unit whose cfi is a point starts and ends on the page of that point.
+  return {
+    firstPage: getSpineItemPageIndexFromNode(
+      range?.startContainer ?? node,
+      range ? range.startOffset : offset,
+      spineItem,
+    ),
+    lastPage: getSpineItemPageIndexFromNode(
+      range?.endContainer ?? node,
+      range ? range.endOffset : offset,
+      spineItem,
+    ),
+  }
 }
 
 /**
@@ -147,7 +159,7 @@ const isUnitOnShownPages = (
   reader: Reader,
   { begin, end }: SettledPagination,
   { spineItemIndex }: NarrationActiveUnit,
-  { startOfUnitCfi, endOfUnitCfi }: PointsOfUnit,
+  { parsedCfi }: ReadOfUnit,
 ) => {
   if (
     begin.spineItemIndex === undefined ||
@@ -169,11 +181,10 @@ const isUnitOnShownPages = (
     spineItemIndex === end.spineItemIndex
       ? (end.pageIndexInSpineItem ?? Number.POSITIVE_INFINITY)
       : Number.POSITIVE_INFINITY
-  const firstPageOfUnit =
-    getPageIndexInSpineItemOfPoint(reader, startOfUnitCfi) ?? 0
-  const lastPageOfUnit =
-    getPageIndexInSpineItemOfPoint(reader, endOfUnitCfi) ??
-    Number.POSITIVE_INFINITY
+  const {
+    firstPage: firstPageOfUnit = 0,
+    lastPage: lastPageOfUnit = Number.POSITIVE_INFINITY,
+  } = getPagesOfUnitInSpineItem(reader, parsedCfi) ?? {}
 
   return lastPageOfUnit >= firstPageShown && firstPageOfUnit <= lastPageShown
 }
@@ -209,14 +220,14 @@ const watchIsUnitShown = (
   reader: Reader,
   paginationOfSizedReader$: PaginationOfSizedReader,
   unit: NarrationActiveUnit,
-  pointsOfUnit: PointsOfUnit,
+  readOfUnit: ReadOfUnit,
 ) =>
   paginationOfSizedReader$.pipe(
     filter(
       (pagination): pagination is SettledPagination => !!pagination?.isSettled,
     ),
     map((pagination) =>
-      isUnitOnShownPages(reader, pagination, unit, pointsOfUnit),
+      isUnitOnShownPages(reader, pagination, unit, readOfUnit),
     ),
   )
 
@@ -231,7 +242,7 @@ const watchFollowEventsAtPlace = (
   paginationOfSizedReader$: PaginationOfSizedReader,
   { unit, playbackNumber }: PlaceOfPlaybackUnderWay,
 ): Observable<FollowEvent> => {
-  const pointsOfUnit = unit && getPointsOfUnit(reader, unit)
+  const readOfUnit = unit && readUnit(reader, unit)
 
   return merge(
     reader.navigation.navigationRequest$.pipe(
@@ -240,20 +251,19 @@ const watchFollowEventsAtPlace = (
       filter(
         ({ target }) =>
           !(
-            target.type === "cfi" &&
-            target.value === pointsOfUnit?.startOfUnitCfi
+            target.type === "cfi" && target.value === readOfUnit?.startOfUnitCfi
           ),
       ),
       map((): FollowEvent => ({ type: "readerAskedToGoElsewhere" })),
     ),
     // A unit whose cfi cannot be read is not followed: the reader is not
     // taken to it, and the narration plays on.
-    unit && pointsOfUnit
+    unit && readOfUnit
       ? watchIsUnitShown(
           reader,
           paginationOfSizedReader$,
           unit,
-          pointsOfUnit,
+          readOfUnit,
         ).pipe(
           map(
             (isUnitShown): FollowEvent =>
@@ -261,7 +271,7 @@ const watchFollowEventsAtPlace = (
                 ? { type: "unitShown" }
                 : {
                     type: "unitNotShown",
-                    startOfUnitCfi: pointsOfUnit.startOfUnitCfi,
+                    startOfUnitCfi: readOfUnit.startOfUnitCfi,
                   },
           ),
         )

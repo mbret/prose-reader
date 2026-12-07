@@ -1,4 +1,3 @@
-import { collapse } from "@prose-reader/cfi"
 import {
   type Reader,
   reportRecoveredError,
@@ -41,6 +40,7 @@ import type {
   NarrationState,
   SpineItemNarration,
 } from "../types.ts"
+import { getStartPointOfCfi } from "./startPointOfCfi.ts"
 import { getIndexOfStartUnit } from "./startUnit.ts"
 
 type NarrationCommand =
@@ -174,18 +174,6 @@ const getPlaceOnStartUnit = (
         activeUnit: { cfi: unit.cfi, spineItemIndex, unitIndex },
       }
     : undefined
-}
-
-/**
- * The point a cfi starts at, as a cfi: a range starts the narration where
- * the range starts. `undefined` for a cfi that cannot be read.
- */
-const getStartPointOfCfi = (cfi: string) => {
-  try {
-    return collapse(cfi)
-  } catch {
-    return undefined
-  }
 }
 
 const isPlaybackUnderWay = (
