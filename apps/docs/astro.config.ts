@@ -131,6 +131,7 @@ export default defineConfig({
             },
             "core-api/viewport",
             "core-api/navigation",
+            "core-api/cfi",
             "core-api/pagination",
             "core-api/spine",
             "core-api/zoom",

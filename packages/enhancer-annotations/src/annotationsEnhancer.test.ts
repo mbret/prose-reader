@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { BehaviorSubject, Subject } from "rxjs"
+import { BehaviorSubject, firstValueFrom, Subject } from "rxjs"
 import { describe, expect, it, vi } from "vitest"
 import {
   type AnnotationsReader,
@@ -44,6 +44,17 @@ const createDocumentOfFrame = () => {
 
   return frameDocument
 }
+
+/**
+ * Whether a call of `resolveCfi` resolved a read of `cfi`. Each caller reads
+ * the cfi with `parseCfi` before it resolves it, so the reads are compared by
+ * value.
+ */
+const isResolutionOf = (
+  reader: AnnotationsReader,
+  [parsedCfi]: Parameters<AnnotationsReader["cfi"]["resolveCfi"]>,
+  cfi: string,
+) => JSON.stringify(parsedCfi) === JSON.stringify(reader.cfi.parseCfi(cfi))
 
 /** Records what `candidates$` emits, from one subscription. */
 const observeCandidates = (
@@ -264,6 +275,38 @@ describe.each([{ appObservesTaps: false }, { appObservesTaps: true }])(
       expect(highlightElementsAfterChange[0]).toBe(highlightElementBeforeChange)
     })
 
+    it("keeps an annotation whose cfi cannot be read, in no spine item, and highlights the others", async () => {
+      const { reader, annotations$ } = await mountReaderWithAnnotationsSubject({
+        appObservesTaps,
+      })
+
+      annotations$.next([
+        createAnnotationAtRootOfSpineItem(reader, 0, "a0"),
+        { id: "unreadable", cfi: "not a cfi" },
+        createAnnotationAtRootOfSpineItem(reader, 1, "a1"),
+      ])
+      await vi.runAllTimersAsync()
+
+      const readAnnotations = await firstValueFrom(
+        reader.annotations.annotations$,
+      )
+
+      expect({
+        readAnnotations: readAnnotations.map(
+          ({ id, itemIndex, isCfiRange }) => ({ id, itemIndex, isCfiRange }),
+        ),
+        highlightedAnnotationIdsBySpineItem:
+          getHighlightedAnnotationIdsBySpineItem(reader),
+      }).toEqual({
+        readAnnotations: [
+          { id: "a0", itemIndex: 0, isCfiRange: false },
+          { id: "unreadable", itemIndex: undefined, isCfiRange: undefined },
+          { id: "a1", itemIndex: 1, isCfiRange: false },
+        ],
+        highlightedAnnotationIdsBySpineItem: [["a0"], ["a1"]],
+      })
+    })
+
     it("removes the highlights of a spine item whose document unloads, and makes them from the latest list when it loads again", async () => {
       const { reader, annotations$ } = await mountReaderHoldingOneDocument({
         appObservesTaps,
@@ -404,7 +447,8 @@ describe("drawing", () => {
 
     const resolveCfi = vi.spyOn(reader.cfi, "resolveCfi")
     const countResolutionsOf = (cfi: string) =>
-      resolveCfi.mock.calls.filter(([params]) => params.cfi === cfi).length
+      resolveCfi.mock.calls.filter((call) => isResolutionOf(reader, call, cfi))
+        .length
     const annotation = createAnnotationOverText(reader, {
       spineItemIndex: 0,
       id: "a0",
@@ -499,7 +543,9 @@ describe("drawing", () => {
 
     expect(getSpineItem(reader, 1).value.loadStatus).toBe("loading")
     expect(
-      resolveCfi.mock.calls.some(([params]) => params.cfi === annotation.cfi),
+      resolveCfi.mock.calls.some((call) =>
+        isResolutionOf(reader, call, annotation.cfi),
+      ),
       "whether the highlight rendered while its document loaded",
     ).toBe(true)
     expect(getRectElementsOfHighlight(reader, 1, "a1")).toHaveLength(0)
@@ -529,7 +575,9 @@ describe("highlightTap$", () => {
 
     tapHighlight(reader, 0, "a0")
 
-    expect(tappedAnnotations).toEqual([{ ...a0, itemIndex: 0 }])
+    expect(tappedAnnotations).toEqual([
+      { ...a0, itemIndex: 0, isCfiRange: false },
+    ])
   })
 
   it("completes when the reader is destroyed", async () => {
@@ -560,7 +608,7 @@ describe("highlightTap$", () => {
     tapHighlight(reader, 0, "a0")
 
     expect(tappedAnnotations).toEqual([
-      { ...a0, notes: "a note", itemIndex: 0 },
+      { ...a0, notes: "a note", itemIndex: 0, isCfiRange: false },
     ])
   })
 
@@ -580,7 +628,7 @@ describe("highlightTap$", () => {
     tapHighlight(reader, 0, "a0")
 
     expect(tappedAnnotations).toEqual([
-      { ...a0, notes: "last entry", itemIndex: 0 },
+      { ...a0, notes: "last entry", itemIndex: 0, isCfiRange: false },
     ])
   })
 
@@ -610,8 +658,8 @@ describe("highlightTap$", () => {
     tapHighlight(reader, 0, "b0")
 
     expect(tappedAnnotations).toEqual([
-      { ...a1, itemIndex: 1 },
-      { ...b0, itemIndex: 0 },
+      { ...a1, itemIndex: 1, isCfiRange: false },
+      { ...b0, itemIndex: 0, isCfiRange: false },
     ])
   })
 })
@@ -715,7 +763,7 @@ describe("createAnnotation", () => {
     expect({
       highlightedText: annotation?.highlightedText,
       textOfRangeAtCfi: reader.cfi
-        .resolveCfi({ cfi: annotation?.cfi ?? "" })
+        .resolveCfi(reader.cfi.parseCfi(annotation?.cfi ?? ""))
         .range?.toString(),
     }).toEqual({
       highlightedText: "paragraph.Second",

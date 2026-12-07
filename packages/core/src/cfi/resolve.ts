@@ -2,10 +2,11 @@ import { resolve } from "@prose-reader/cfi"
 import { Report } from "../report.ts"
 import type { SpineItemsManager } from "../spine/SpineItemsManager.ts"
 import type { SpineItem } from "../spineItem/SpineItem.ts"
-import { parseCfi } from "./parse.ts"
+import type { ProseParsedCfi } from "./parse.ts"
 
 /**
- * Returns the node and offset for the given cfi.
+ * Returns the node and offset a cfi points to, in the document of its spine
+ * item.
  *
  * A CFI can only resolve if the item is loaded.
  *
@@ -17,63 +18,41 @@ export const resolveCfi = ({
   cfi,
   spineItemsManager,
 }: {
-  cfi: string
+  cfi: ProseParsedCfi
   spineItemsManager: SpineItemsManager
-}): Omit<ReturnType<typeof parseCfi>, "offset"> & {
+}): {
   offset?: number | undefined
   node: Node | null
   range?: Range | null
   spineItem?: SpineItem
 } => {
-  const { itemIndex, ...restParsed } = parseCfi(cfi)
+  const spineItem = spineItemsManager.get(cfi.itemIndex)
 
-  const spineItem = spineItemsManager.get(itemIndex)
-
-  if (!spineItem)
-    return {
-      ...restParsed,
-      itemIndex,
-      node: null,
-    }
+  if (!spineItem) return { node: null }
 
   const doc = spineItem.loadedDocument
 
   if (doc) {
     try {
-      const resolved = resolve(cfi, doc, {
+      const resolved = resolve(cfi.parsed, doc, {
         throwOnError: true,
       })
 
       return {
-        ...restParsed,
-        itemIndex,
         node: resolved.isRange
           ? (resolved.node?.startContainer ?? null)
           : (resolved.node ?? null),
-        isCfiRange: resolved.isRange,
         range: resolved.isRange ? resolved.node : undefined,
-        offset: Array.isArray(resolved.offset)
-          ? resolved.offset.at(-1)
-          : resolved.offset,
+        offset: resolved.offset,
         spineItem,
       }
     } catch (e) {
-      Report.warn(`Error resolving cfi: ${cfi}.`)
+      Report.warn(`Error resolving a cfi of spine item ${spineItem.index}.`)
       Report.warn(e)
 
-      return {
-        ...restParsed,
-        spineItem,
-        itemIndex,
-        node: null,
-      }
+      return { spineItem, node: null }
     }
   }
 
-  return {
-    ...restParsed,
-    itemIndex,
-    spineItem,
-    node: null,
-  }
+  return { spineItem, node: null }
 }
