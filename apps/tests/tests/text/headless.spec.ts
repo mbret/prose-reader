@@ -54,7 +54,9 @@ test.describe("Given a text file", () => {
           rangeInHeadlessDocument,
           spineItem.item,
         )
-        const { range: rangeOnScreen } = reader.cfi.resolveCfi({ cfi })
+        const { range: rangeOnScreen } = reader.cfi.resolveCfi(
+          reader.cfi.parseCfi(cfi),
+        )
 
         headlessDocument.release()
 
