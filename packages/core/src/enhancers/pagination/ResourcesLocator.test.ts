@@ -53,6 +53,35 @@ describe("a resource located on a reader destroyed before it is consolidated", (
   })
 })
 
+describe("a cfi that cannot be read", () => {
+  it("is located nowhere, and the other resources of the list are located", async () => {
+    vi.useFakeTimers()
+
+    const reader = createEnhancedTestReader()
+
+    mountTestReader(reader)
+    await vi.runAllTimersAsync()
+
+    const item = reader.spineItemsManager.get(1)
+
+    if (!item) throw new Error("the book has no second item")
+
+    const onLocated = vi.fn()
+
+    reader
+      .locateResource([{ cfi: "not a cfi" }, item], { mode: "shallow" })
+      .subscribe(onLocated)
+    await vi.runAllTimersAsync()
+
+    const [unreadable, located] = onLocated.mock.lastCall?.[0] ?? []
+
+    expect(unreadable?.meta).toEqual({ cfi: "not a cfi", node: null })
+    expect(located?.meta.itemIndex).toBe(1)
+
+    reader.destroy()
+  })
+})
+
 describe("a reflowable item located away from the reading position", () => {
   it("stays loaded while it is located, and for a second after", async () => {
     vi.useFakeTimers()
@@ -526,6 +555,35 @@ describe("a resource located without loading its item", () => {
       }).toEqual({ loadStatus: "idle", itemPageIndex: 0, absolutePageIndex: 2 })
     },
   )
+})
+
+describe("a cfi located again on each layout", () => {
+  it("is read once, through the cfi.beforeResolve hooks", async () => {
+    vi.useFakeTimers()
+
+    const { reader } = await mountReaderWithParagraphOnSetPage()
+    const cfisReadThroughTheHooks: string[] = []
+
+    reader.hookManager.register("cfi.beforeResolve", ({ cfi }) => {
+      if (cfi === cfiInFirstItem) cfisReadThroughTheHooks.push(cfi)
+
+      return undefined
+    })
+
+    const pagesOfTheCfi: (number | undefined)[] = []
+
+    reader
+      .locateResource({ cfi: cfiInFirstItem }, { mode: "shallow" })
+      .subscribe(({ meta }) => pagesOfTheCfi.push(meta.itemPageIndex))
+    await vi.runAllTimersAsync()
+    reader.layout()
+    await vi.runAllTimersAsync()
+
+    expect({ pagesOfTheCfi, cfisReadThroughTheHooks }).toEqual({
+      pagesOfTheCfi: [1, 1],
+      cfisReadThroughTheHooks: [cfiInFirstItem],
+    })
+  })
 })
 
 describe("resources located at the same cfi", () => {
