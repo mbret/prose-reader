@@ -1,5 +1,8 @@
+import { serialize } from "@prose-reader/cfi"
 import { describe, expect, it } from "vitest"
+import { generateCfiForSpineItemPage } from "../../cfi/generate.ts"
 import type { CfiManager } from "../../cfi/index.ts"
+import { type ProseParsedCfi, parseCfi } from "../../cfi/parse.ts"
 import type { Context } from "../../context/Context.ts"
 import type { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
 import type { SpineLocator } from "../../spine/locator/SpineLocator.ts"
@@ -35,10 +38,13 @@ const document = new DOMParser().parseFromString(
 const createResolvers = ({
   loadStatus = "loaded",
   hasDocument = true,
+  resolvedCfis = [],
 }: {
   loadStatus?: DocumentLoadStatus
   // An item rendered without a document, such as audio, has none.
   hasDocument?: boolean
+  /** Receives each cfi the resolvers resolve, in order. */
+  resolvedCfis?: string[]
 } = {}) => {
   const navigationResolver = {
     clampPositionInSpine: (position: SpinePosition) => position,
@@ -53,21 +59,32 @@ const createResolvers = ({
     loadedDocument,
   }
   const cfi = {
-    isRootCfi: (value: string) => value.endsWith("!)"),
-    getSpineItemFromCfi: () => spineItem,
+    parseCfi,
     // `text` names the note, in the document the item shows.
-    resolveCfi: ({ cfi }: { cfi: string }) => ({
-      node:
-        loadedDocument && cfi === text
-          ? loadedDocument.getElementById("note")
-          : null,
-    }),
+    resolveCfi: (parsedCfi: ProseParsedCfi) => {
+      const resolvedCfi = serialize(parsedCfi.parsed)
+
+      resolvedCfis.push(resolvedCfi)
+
+      return {
+        node:
+          loadedDocument && resolvedCfi === text
+            ? loadedDocument.getElementById("note")
+            : null,
+        spineItem,
+      }
+    },
     generateRootCfi: () => itemStart,
+    // The note itself has the cfi `text`. Any other place has the cfi core
+    // generates for it.
     generateCfiForSpineItemPage: ({
+      spineItem,
       pageNode,
-    }: {
-      pageNode: { node: Node }
-    }) => (pageNode.node === document.getElementById("note") ? text : "other"),
+    }: Parameters<typeof generateCfiForSpineItemPage>[0]) =>
+      pageNode.node === document.getElementById("note") &&
+      pageNode.offset === undefined
+        ? text
+        : generateCfiForSpineItemPage({ spineItem, pageNode }),
   }
   const spineItemsManager = { get: () => spineItem }
   const settings = { values: { computedPageTurnDirection: "horizontal" } }
@@ -226,6 +243,29 @@ describe("target resolvers", () => {
       anchor: undefined,
       awaitsDocument: false,
     })
+  })
+
+  it("take a selector that finds a place no cfi names as finding nothing, rather than failing the navigation", () => {
+    const outsideTheNote: NavigationTarget = {
+      type: "selector",
+      value: {
+        spineItem: 0,
+        find: (document) => {
+          const node = document.getElementById("note")
+
+          // The note holds one text node, so it has no child index 5
+          return node ? { node, offset: 5 } : undefined
+        },
+      },
+    }
+    const resolvedCfis: string[] = []
+
+    expect(resolve(outsideTheNote, { resolvedCfis })).toMatchObject({
+      spineItem: 0,
+      anchor: undefined,
+      awaitsDocument: false,
+    })
+    expect(resolvedCfis).toEqual([itemStart])
   })
 
   it("no longer wait for a document a selector did not find anything in", () => {

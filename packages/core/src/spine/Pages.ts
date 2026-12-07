@@ -1,4 +1,5 @@
 import { EMPTY, map, Observable, share, switchMap, takeUntil } from "rxjs"
+import type { NodePosition } from "../navigation/types.ts"
 import { DocumentFramePlacement } from "../spineItem/DocumentFramePlacement.ts"
 import type { SpineItem } from "../spineItem/SpineItem.ts"
 import { SpineItemPageLayout } from "../spineItem/types.ts"
@@ -34,7 +35,7 @@ export type PageEntry = {
   itemIndex: number
   absolutePageIndex: number
   pageIndex: number
-  firstVisibleNode: { node: Node; offset: number } | undefined
+  firstVisibleNode: NodePosition | undefined
 }
 
 export type PagesState = {
