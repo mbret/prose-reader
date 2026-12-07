@@ -1,5 +1,6 @@
 import {
   DestroyableClass,
+  type ProseParsedCfi,
   type Reader,
   type SpineItem,
   setStylePropertyIfChanged,
@@ -13,10 +14,11 @@ export class SpineItemHighlight extends DestroyableClass {
   private container: HTMLElement
   private latestAnnotation: RuntimeAnnotation
   /**
-   * The range the cfi of the annotation resolved to. The content of a loaded
-   * document does not change, so a cfi is resolved again only when it changes.
+   * The range the read of the annotation's cfi resolved to. The content of a
+   * loaded document does not change, so it is resolved again only when the
+   * read changes.
    */
-  private resolvedCfi: { cfi: string; range: Range } | undefined
+  private resolution: { parsedCfi: ProseParsedCfi; range: Range } | undefined
 
   constructor(
     private containerElement: HTMLElement,
@@ -57,13 +59,14 @@ export class SpineItemHighlight extends DestroyableClass {
    * its document still loads, when no cfi resolves.
    */
   private getRangeOfAnnotation() {
-    const { cfi, parsedCfi } = this.annotation
+    const { parsedCfi } = this.annotation
 
-    if (this.resolvedCfi?.cfi === cfi) return this.resolvedCfi.range
+    if (parsedCfi && this.resolution?.parsedCfi === parsedCfi)
+      return this.resolution.range
 
     const { range } = this.reader.cfi.resolveCfi(parsedCfi)
 
-    this.resolvedCfi = range ? { cfi, range } : undefined
+    this.resolution = parsedCfi && range ? { parsedCfi, range } : undefined
 
     return range ?? undefined
   }
@@ -138,7 +141,7 @@ export class SpineItemHighlight extends DestroyableClass {
   public destroy() {
     super.destroy()
 
-    this.resolvedCfi = undefined
+    this.resolution = undefined
     this.container.remove()
   }
 }

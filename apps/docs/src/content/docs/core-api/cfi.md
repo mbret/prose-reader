@@ -130,3 +130,16 @@ reader.hookManager.register("cfi.afterGenerate", ({ cfi, spineItem }) => {
 
 Each hook gets the CFI as the hooks registered before it left it. See
 [Hooks](/learn/hooks).
+
+A read keeps what the hooks registered when it was made gave, and a hook
+registered later does not change it. An enhancer registers its hooks once the
+enhancers it wraps have created the reader. So put an enhancer that registers
+a `cfi.beforeResolve` hook inside the enhancers that read CFIs while the reader
+is created, such as the annotations enhancer given `annotations$`:
+
+```typescript
+const reader = annotationsEnhancer(cbzEnhancer(createReader))({
+  manifest,
+  annotations: { annotations$ },
+})
+```

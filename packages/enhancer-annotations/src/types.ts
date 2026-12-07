@@ -62,8 +62,8 @@ export type AnnotationsEnhancerAPI = {
     update: (settings: Partial<AnnotationsEnhancerOptions>) => void
     /**
      * The annotations the app gives, as the enhancer reads them. It keeps
-     * an annotation whose cfi cannot be read, with no `parsedCfi`, and logs
-     * a warning. Such an annotation shows nowhere in the book.
+     * an annotation whose cfi cannot be read, with `parsedCfi` `undefined`,
+     * and logs a warning. Such an annotation shows nowhere in the book.
      */
     annotations$: Observable<RuntimeAnnotation[]>
     /**

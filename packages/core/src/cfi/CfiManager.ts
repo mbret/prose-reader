@@ -28,6 +28,9 @@ export class CfiManager {
    * whether it names only its item. It returns `undefined` for a cfi that
    * cannot be read, such as a stored string that is not a cfi.
    *
+   * A read keeps what the hooks registered when it was made gave. A hook
+   * registered later does not change it.
+   *
    * It is the only method that takes a cfi as a string. The others take what
    * it returns, so each read shows where it is made, and a caller that holds
    * a read passes it along instead of reading the cfi again.

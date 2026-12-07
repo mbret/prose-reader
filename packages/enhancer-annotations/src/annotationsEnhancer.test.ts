@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { BehaviorSubject, firstValueFrom, Subject } from "rxjs"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, onTestFinished, vi } from "vitest"
+import { report } from "./report.ts"
 import {
   type AnnotationsReader,
   createAnnotationAtRootOfSpineItem,
@@ -45,15 +46,14 @@ const createDocumentOfFrame = () => {
   return frameDocument
 }
 
-/**
- * Whether a call of `resolveCfi` resolved a read of `cfi`. The test reads
- * `cfi` again, so the reads are compared by value.
- */
-const isResolutionOf = (
+/** The read of an annotation's cfi that the latest list of the enhancer holds. */
+const getParsedCfiOfAnnotation = async (
   reader: AnnotationsReader,
-  [parsedCfi]: Parameters<AnnotationsReader["cfi"]["resolveCfi"]>,
-  cfi: string,
-) => JSON.stringify(parsedCfi) === JSON.stringify(reader.cfi.parseCfi(cfi))
+  annotationId: string,
+) =>
+  (await firstValueFrom(reader.annotations.annotations$)).find(
+    ({ id }) => id === annotationId,
+  )?.parsedCfi
 
 /** Records what `candidates$` emits, from one subscription. */
 const observeCandidates = (
@@ -308,7 +308,7 @@ describe.each([{ appObservesTaps: false }, { appObservesTaps: true }])(
       })
     })
 
-    it("reads the cfi of an annotation once, while the lists hold it", async () => {
+    it("annotations$ reads the cfi of an annotation once, while the lists hold it", async () => {
       const { reader, annotations$ } = await mountReaderWithAnnotationsSubject({
         appObservesTaps,
       })
@@ -328,6 +328,59 @@ describe.each([{ appObservesTaps: false }, { appObservesTaps: true }])(
 
       expect(readsOfA0).toHaveLength(1)
       expect(readA0?.parsedCfi).toBe(readsOfA0[0])
+    })
+
+    it("reads a cfi that cannot be read, and warns of it, once while the lists hold it", async () => {
+      const { reader, annotations$ } = await mountReaderWithAnnotationsSubject({
+        appObservesTaps,
+      })
+      const parseCfi = vi.spyOn(reader.cfi, "parseCfi")
+      const warn = vi.spyOn(report, "warn").mockImplementation(() => {})
+
+      onTestFinished(() => warn.mockRestore())
+
+      const unreadable: Annotation = { id: "unreadable", cfi: "not a cfi" }
+
+      annotations$.next([unreadable])
+      await vi.runAllTimersAsync()
+      annotations$.next([{ ...unreadable, notes: "a note" }])
+      await vi.runAllTimersAsync()
+
+      expect(
+        parseCfi.mock.calls.filter(([cfi]) => cfi === unreadable.cfi),
+      ).toHaveLength(1)
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining(unreadable.cfi),
+      )
+    })
+
+    it("gives the annotations that share a cfi one read of it, which the next lists keep", async () => {
+      const { reader, annotations$ } = await mountReaderWithAnnotationsSubject({
+        appObservesTaps,
+      })
+      const parseCfi = vi.spyOn(reader.cfi, "parseCfi")
+      const a0 = createAnnotationAtRootOfSpineItem(reader, 0, "a0")
+      const b0 = { ...a0, id: "b0" }
+
+      annotations$.next([a0, b0])
+      await vi.runAllTimersAsync()
+
+      const firstList = await firstValueFrom(reader.annotations.annotations$)
+
+      annotations$.next([{ ...a0 }, { ...b0 }])
+      await vi.runAllTimersAsync()
+
+      const nextList = await firstValueFrom(reader.annotations.annotations$)
+      const [read] = parseCfi.mock.results.flatMap(({ value }, index) =>
+        parseCfi.mock.calls[index]?.[0] === a0.cfi ? [value] : [],
+      )
+
+      expect(
+        parseCfi.mock.calls.filter(([cfi]) => cfi === a0.cfi),
+      ).toHaveLength(1)
+      expect(
+        [...firstList, ...nextList].map(({ parsedCfi }) => parsedCfi === read),
+      ).toEqual([true, true, true, true])
     })
 
     it("removes the highlights of a spine item whose document unloads, and makes them from the latest list when it loads again", async () => {
@@ -469,9 +522,15 @@ describe("drawing", () => {
     giveRangesOfFrameOneRect(reader, 0)
 
     const resolveCfi = vi.spyOn(reader.cfi, "resolveCfi")
-    const countResolutionsOf = (cfi: string) =>
-      resolveCfi.mock.calls.filter((call) => isResolutionOf(reader, call, cfi))
-        .length
+    /**
+     * The resolutions of the read the enhancer holds of the cfi of `a0`. A
+     * highlight that read the cfi again would resolve another object.
+     */
+    const countResolutionsOfReadOfA0 = async () => {
+      const parsedCfi = await getParsedCfiOfAnnotation(reader, "a0")
+
+      return resolveCfi.mock.calls.filter(([call]) => call === parsedCfi).length
+    }
     const annotation = createAnnotationOverText(reader, {
       spineItemIndex: 0,
       id: "a0",
@@ -511,45 +570,13 @@ describe("drawing", () => {
       rectElementOfLastRender,
       "the rect element of the last render, which draws a new one",
     ).not.toBe(rectElementOfFirstRender)
-    expect(countResolutionsOf(annotation.cfi)).toBe(1)
+    expect(await countResolutionsOfReadOfA0()).toBe(1)
 
     annotations$.next([annotationOverOtherText])
     await vi.runAllTimersAsync()
 
-    expect(countResolutionsOf(annotationOverOtherText.cfi)).toBe(1)
+    expect(await countResolutionsOfReadOfA0()).toBe(1)
     expect(getRectElementsOfHighlight(reader, 0, "a0")).toHaveLength(1)
-  })
-
-  it("resolves the read the enhancer made of the cfi of its annotation, rather than reading the cfi again", async () => {
-    const annotations$ = new BehaviorSubject<Annotation[]>([])
-    const reader = await mountAnnotationsReader({
-      Renderer: TextDocumentRenderer,
-      annotations$,
-    })
-
-    giveRangesOfFrameOneRect(reader, 0)
-
-    const resolveCfi = vi.spyOn(reader.cfi, "resolveCfi")
-    const annotation = createAnnotationOverText(reader, {
-      spineItemIndex: 0,
-      id: "a0",
-      start: 2,
-      end: 11,
-    })
-
-    annotations$.next([annotation])
-    await vi.runAllTimersAsync()
-
-    const [readAnnotation] = await firstValueFrom(
-      reader.annotations.annotations$,
-    )
-    const resolvedParsedCfis = resolveCfi.mock.calls
-      .filter((call) => isResolutionOf(reader, call, annotation.cfi))
-      .map(([parsedCfi]) => parsedCfi)
-
-    expect(getRectElementsOfHighlight(reader, 0, "a0")).toHaveLength(1)
-    expect(resolvedParsedCfis).toHaveLength(1)
-    expect(resolvedParsedCfis[0]).toBe(readAnnotation?.parsedCfi)
   })
 
   /**
@@ -597,10 +624,11 @@ describe("drawing", () => {
     await vi.runAllTimersAsync()
 
     expect(getSpineItem(reader, 1).value.loadStatus).toBe("loading")
+
+    const parsedCfi = await getParsedCfiOfAnnotation(reader, "a1")
+
     expect(
-      resolveCfi.mock.calls.some((call) =>
-        isResolutionOf(reader, call, annotation.cfi),
-      ),
+      resolveCfi.mock.calls.some(([call]) => call === parsedCfi),
       "whether the highlight rendered while its document loaded",
     ).toBe(true)
     expect(getRectElementsOfHighlight(reader, 1, "a1")).toHaveLength(0)

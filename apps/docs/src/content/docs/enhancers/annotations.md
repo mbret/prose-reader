@@ -154,20 +154,32 @@ page moves to another page, comes, goes or changes. It completes when the reader
 destroyed.
 
 The enhancer does not tell bookmarks from highlights: what each kind of
-annotation means is up to your app. Each annotation it gives carries
-`parsedCfi`, the read of its CFI that [`reader.cfi.parseCfi`](/core-api/cfi#parsecfi)
-makes: the `itemIndex` of its spine item, and `isCfiRange`, whether its CFI is
-a range. It is `undefined` when its CFI cannot be read. React Reader, for
-example, takes the annotations of a page whose `parsedCfi.isCfiRange` is
-`false` as the bookmarks of that page.
+annotation means is up to your app. React Reader, for example, takes the
+annotations of a page whose `parsedCfi.isCfiRange` is `false` as the bookmarks
+of that page.
 
-The enhancer reads a CFI once, and keeps the read while the list of
-annotations holds that CFI. Pass `parsedCfi` to `reader.cfi.resolveCfi`
-rather than reading `cfi` again:
+## The read of an annotation's CFI
+
+Each annotation that `reader.annotations.annotations$` gives carries
+`parsedCfi`, the read of its CFI that
+[`reader.cfi.parseCfi`](/core-api/cfi#parsecfi) makes. Its fields include
+`itemIndex`, the index of the spine item of the CFI, and `isCfiRange`, whether
+the CFI is a range. `parsedCfi` is `undefined` when the CFI cannot be read.
+
+`annotations$` reads a CFI once, and keeps the read from the first list that
+holds that CFI to the first list that does not. The highlights use that read.
+Pass `parsedCfi` to `reader.cfi.resolveCfi` rather than reading `cfi` again:
 
 ```typescript
 const { range } = reader.cfi.resolveCfi(annotation.parsedCfi)
 ```
+
+`annotationsByItemPage$` locates the annotations with `locateResource()`,
+which reads each CFI again each time it locates a new list.
+
+A read keeps the `cfi.beforeResolve` hooks registered when it was made. Put an
+enhancer that registers one, such as the cbz enhancer, inside the annotations
+enhancer: see [Hooks](/core-api/cfi#hooks).
 
 ## Blank pages and annotations
 

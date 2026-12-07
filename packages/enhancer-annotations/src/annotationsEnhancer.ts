@@ -5,7 +5,9 @@ import {
   map,
   merge,
   NEVER,
+  ReplaySubject,
   scan,
+  share,
   shareReplay,
   switchMap,
   takeUntil,
@@ -57,30 +59,35 @@ export const annotationsEnhancer =
 
     /**
      * A cfi that the previous list held keeps its read, so an annotation that
-     * did not change is shallowly equal to the one it replaces.
+     * did not change is shallowly equal to the one it replaces. Annotations
+     * that share a cfi share its read. The list and its reads are kept for
+     * the reader's whole life, whoever subscribes.
      */
     const runtimeAnnotations$ = annotations$.pipe(
       distinctUntilChanged(isShallowEqual),
       scan((previousAnnotations: RuntimeAnnotation[], annotations) => {
-        const previousParsedCfis = new Map(
+        const parsedCfiByCfi = new Map(
           previousAnnotations.map(({ cfi, parsedCfi }) => [cfi, parsedCfi]),
         )
 
-        return annotations.map(
-          (annotation): RuntimeAnnotation => ({
+        return annotations.map((annotation): RuntimeAnnotation => {
+          if (!parsedCfiByCfi.has(annotation.cfi)) {
+            parsedCfiByCfi.set(annotation.cfi, readAnnotationCfi(annotation))
+          }
+
+          return {
             ...annotation,
-            parsedCfi: previousParsedCfis.has(annotation.cfi)
-              ? previousParsedCfis.get(annotation.cfi)
-              : readAnnotationCfi(annotation),
-          }),
-        )
+            parsedCfi: parsedCfiByCfi.get(annotation.cfi),
+          }
+        })
       }, []),
       tap((annotations) => {
         report.debug("annotations", annotations)
       }),
-      shareReplay({
-        refCount: true,
-        bufferSize: 1,
+      takeUntil(reader.$.destroy$),
+      share({
+        connector: () => new ReplaySubject(1),
+        resetOnRefCountZero: false,
       }),
     )
 
@@ -178,8 +185,8 @@ export const annotationsEnhancer =
     )
 
     /**
-     * `runtimeAnnotations$` stays subscribed for the reader's whole life, so a
-     * spine item that loads later gets the latest list from its replay.
+     * Subscribes `runtimeAnnotations$` at the reader's creation, so a spine
+     * item that loads later gets the latest list from its replay.
      */
     merge(renderAnnotations$, runtimeAnnotations$)
       .pipe(takeUntil(reader.$.destroy$))

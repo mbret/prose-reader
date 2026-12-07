@@ -8,9 +8,10 @@ import type { Annotation } from "../types.ts"
  */
 export type RuntimeAnnotation = Annotation & {
   /**
-   * The read of `cfi` that `reader.cfi.parseCfi` makes when `cfi` first
-   * reaches the enhancer. The next lists keep it while they hold `cfi`. Pass
-   * it to `reader.cfi.resolveCfi` rather than reading `cfi` again.
+   * The read of `cfi` that `reader.cfi.parseCfi` makes. The enhancer keeps it
+   * from the first list that holds `cfi` to the first list that does not, so
+   * it keeps what the `cfi.beforeResolve` hooks registered at that first list
+   * gave. Pass it to `reader.cfi.resolveCfi` rather than reading `cfi` again.
    * `undefined` when `cfi` cannot be read.
    */
   parsedCfi: ProseParsedCfi | undefined
