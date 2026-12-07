@@ -200,7 +200,7 @@ describe("cbzEnhancer", () => {
     expect(spineItemref?.spineId).toBe(createXmlSafeId(secondSpreadUri))
     expect(
       decodeURIComponent(
-        spineItemref?.extensions?.[VIRTUAL_SPINE_ID_EXTENSION] ?? "",
+        spineItemref?.extensions?.[VIRTUAL_SPINE_ID_EXTENSION]?.[0] ?? "",
       ),
     ).toBe(secondSpreadLeft.id)
   })

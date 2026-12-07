@@ -1,3 +1,4 @@
+import type { NodePosition } from "../navigation/types.ts"
 import { Report } from "../report.ts"
 
 export function setAttributeIfChanged(
@@ -101,86 +102,91 @@ const getStartOfLineBox = (lineBox: DOMRect, element: Element) => {
 }
 
 /**
+ * The offset in `node` of the caret at the start of a line box of `element`,
+ * or `undefined` when the caret there is in another node.
+ *
+ * @important
+ * When using float value it looks like sometime when at the begin of the book
+ * the returned range will be the last offset of the page. It can be tested
+ * with moby-dick.txt by using different font size. Whenever using something
+ * different than default font size we might have floating point for font and
+ * we start having issue. Using ceil "make sure" to be inside the point.
+ * Hopefully.
+ */
+const getCaretOffsetAtStartOfLine = (
+  documentToSearch: Document,
+  node: Node,
+  lineBox: DOMRect,
+  element: Element,
+) => {
+  const startOfLineBox = getStartOfLineBox(lineBox, element)
+  const rangeOrCaret = createRangeOrCaretFromPoint(
+    documentToSearch,
+    startOfLineBox.x,
+    startOfLineBox.y,
+  )
+
+  if (!rangeOrCaret) return undefined
+
+  if (`offsetNode` in rangeOrCaret) {
+    return rangeOrCaret.offsetNode === node ? rangeOrCaret.offset : undefined
+  }
+
+  return rangeOrCaret.startContainer === node
+    ? rangeOrCaret.startOffset
+    : undefined
+}
+
+/**
  * The first node, in document order, with a box in `box`, and the offset in
  * it of the first character there. `box` is in the coordinates of the
  * document's own viewport, as `getClientRects()` measures them.
  *
+ * When no caret gives the offset, text gets offset 0, and an element gets no
+ * offset: the place is the element itself.
+ *
  * @todo optimize
  */
-export const getFirstNodeInBox = (documentToSearch: Document, box: Box) => {
+export const getFirstNodeInBox = (
+  documentToSearch: Document,
+  box: Box,
+): NodePosition | undefined => {
   const element = getFirstElementInBox(documentToSearch.body, box)
 
-  if (element) {
-    let lastValidRange: Range | undefined
-    let lastValidOffset = 0
-    const range = documentToSearch.createRange()
+  if (!element) return undefined
 
-    /**
-     * We iterate through children to ensure we match the writing mode (direction)
-     * of the document (This is easier than having to do some heuristics to match the direction)
-     * Although probably not perfect ?
-     */
-    Array.from(element.childNodes).some((childNode) => {
-      range.selectNodeContents(childNode)
+  const range = documentToSearch.createRange()
 
-      const rects = range.getClientRects() // this forces layout ? needs to find better approach
+  /**
+   * We iterate through children to ensure we match the writing mode (direction)
+   * of the document (This is easier than having to do some heuristics to match the direction)
+   * Although probably not perfect ?
+   */
+  for (const childNode of Array.from(element.childNodes)) {
+    range.selectNodeContents(childNode)
 
-      const visibleRect = Array.from(rects).find((rect) =>
-        isRectInBox(rect, box),
+    // this forces layout ? needs to find better approach
+    const visibleRect = Array.from(range.getClientRects()).find((rect) =>
+      isRectInBox(rect, box),
+    )
+
+    if (visibleRect) {
+      const offset = getCaretOffsetAtStartOfLine(
+        documentToSearch,
+        childNode,
+        visibleRect,
+        element,
       )
 
-      // At this point we know the range is valid and contains visible rect.
-      // This means we have a valid Node. We still need to know the visible offset to be 100% accurate
-      if (visibleRect) {
-        lastValidRange = range.cloneRange()
+      if (offset !== undefined) return { node: childNode, offset }
 
-        /**
-         * Now we will try to refine the search to get the offset
-         * this is an incredibly expensive operation so we will try to
-         * use native functions to get something
-         * @important
-         * when using float value it looks like sometime when at the begin of the book the returned range will be the last offset of the page
-         * it can be tested with moby-dick.txt by using different font size. Whenever using something different than default font size we might
-         * have floating point for font and we start having issue. Using ceil "make sure" to be inside the point. Hopefully.
-         */
-        const startOfLineBox = getStartOfLineBox(visibleRect, element)
-        const rangeOrCaret = createRangeOrCaretFromPoint(
-          documentToSearch,
-          startOfLineBox.x,
-          startOfLineBox.y,
-        )
-
-        // good news we found something with same node so we can assume the offset is already better than nothing
-        if (
-          rangeOrCaret &&
-          `startContainer` in rangeOrCaret &&
-          rangeOrCaret.startContainer === lastValidRange.startContainer
-        ) {
-          lastValidOffset = rangeOrCaret.startOffset
-        }
-        if (
-          rangeOrCaret &&
-          `offsetNode` in rangeOrCaret &&
-          rangeOrCaret.offsetNode === lastValidRange.startContainer
-        ) {
-          lastValidOffset = rangeOrCaret.offset
-        }
-        return true
-      }
-      return false
-    })
-
-    if (lastValidRange) {
-      return {
-        node: lastValidRange.startContainer,
-        offset: lastValidOffset,
-      }
+      return childNode.nodeType === Node.ELEMENT_NODE
+        ? { node: childNode }
+        : { node: childNode, offset: 0 }
     }
-
-    return { node: element, offset: 0 }
   }
 
-  return undefined
+  return { node: element }
 }
 
 const getFirstElementInBox = (
