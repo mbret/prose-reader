@@ -128,8 +128,8 @@ export type NavigationConsolidation = {
 export type ReadingPosition = {
   /**
    * While the value is not a `success`, a cfi naming only its spine item,
-   * which `reader.cfi.isRootCfi` tells, is that item's start, standing in for
-   * a place the reader does not know.
+   * which `reader.cfi.parseCfi(cfi)?.isRootCfi` tells, is that item's start,
+   * standing in for a place the reader does not know.
    */
   cfi: string
   /**

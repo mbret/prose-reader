@@ -143,7 +143,7 @@ const readCfi = (
     node = null,
     offset: startOffset,
     range,
-  } = spineItem.value.isReady ? reader.cfi.resolveCfi({ cfi: parsedCfi }) : {}
+  } = spineItem.value.isReady ? reader.cfi.resolveCfi(parsedCfi) : {}
   const itemPageIndex = getItemPageIndex({
     reader,
     spineItem,
@@ -284,7 +284,7 @@ export class ResourcesLocator {
   ): Observable<{ resource: T; meta: ConsolidatedResource }> => {
     const cfi = getLocatableResourceCfi(this.reader, resource)
     const parsedCfi = this.reader.cfi.parseCfi(cfi)
-    const item = parsedCfi && this.reader.cfi.getSpineItemFromCfi(parsedCfi)
+    const item = this.reader.cfi.getSpineItemFromCfi(parsedCfi)
     const cfiToLocate: CfiToLocate = { cfi, parsedCfi, spineItem: item }
 
     return defer(() => {

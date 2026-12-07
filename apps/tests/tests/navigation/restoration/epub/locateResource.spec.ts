@@ -82,7 +82,7 @@ test.describe("Given a cfi past the first page of a chapter that is not loaded, 
       spineItemIndex,
       beginPageIndex,
       isRootCfi: await reader.evaluate(
-        (reader, cfi) => reader.cfi.isRootCfi(cfi),
+        (reader, cfi) => reader.cfi.parseCfi(cfi)?.isRootCfi,
         cfi,
       ),
     }).toEqual({
@@ -96,7 +96,7 @@ test.describe("Given a cfi past the first page of a chapter that is not loaded, 
     await waitForSpineItemUnloaded(page, [chapterIndex])
 
     const locatedPages = await reader.evaluateHandle((reader, cfi) => {
-      const chapter = reader.cfi.getSpineItemFromCfi(cfi)
+      const chapter = reader.cfi.getSpineItemFromCfi(reader.cfi.parseCfi(cfi))
       const pages: {
         isChapterReady: boolean | undefined
         itemPageIndex?: number
@@ -236,8 +236,9 @@ test.describe("Given cfis of a chapter that a change of font size lays out again
           if (located.isChapterLayoutCurrentAsLocatedMeanwhile !== undefined)
             return
 
-          const chapterLocatedMeanwhile =
-            reader.cfi.getSpineItemFromCfi(cfiLocatedMeanwhile)
+          const chapterLocatedMeanwhile = reader.cfi.getSpineItemFromCfi(
+            reader.cfi.parseCfi(cfiLocatedMeanwhile),
+          )
 
           if (!chapterLocatedMeanwhile) {
             throw new Error("The cfi located meanwhile has no spine item")
@@ -314,7 +315,8 @@ test.describe("Given cfis of a chapter that a change of font size lays out again
     expect({
       spineItemIndex: shownAfter.spineItemIndex,
       isRootCfi: await reader.evaluate(
-        (reader, cfis) => cfis.some((cfi) => reader.cfi.isRootCfi(cfi)),
+        (reader, cfis) =>
+          cfis.some((cfi) => reader.cfi.parseCfi(cfi)?.isRootCfi),
         [cfiLocatedBefore, cfiLocatedMeanwhile],
       ),
       hasPageOfCfiMoved:

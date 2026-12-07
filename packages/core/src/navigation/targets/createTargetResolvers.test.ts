@@ -60,10 +60,9 @@ const createResolvers = ({
   }
   const cfi = {
     parseCfi,
-    getSpineItemFromCfi: () => spineItem,
     // `text` names the note, in the document the item shows.
-    resolveCfi: ({ cfi }: { cfi: ProseParsedCfi }) => {
-      const resolvedCfi = serialize(cfi.parsed)
+    resolveCfi: (parsedCfi: ProseParsedCfi) => {
+      const resolvedCfi = serialize(parsedCfi.parsed)
 
       resolvedCfis.push(resolvedCfi)
 
@@ -72,6 +71,7 @@ const createResolvers = ({
           loadedDocument && resolvedCfi === text
             ? loadedDocument.getElementById("note")
             : null,
+        spineItem,
       }
     },
     generateRootCfi: () => itemStart,

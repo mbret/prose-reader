@@ -31,7 +31,9 @@ export const readKoreaderReadingPosition = async (page: Page) =>
 
       if (!position) throw new Error("no reading position")
 
-      const spineItem = reader.cfi.getSpineItemFromCfi(position.cfi)
+      const spineItem = reader.cfi.getSpineItemFromCfi(
+        reader.cfi.parseCfi(position.cfi),
+      )
 
       return {
         status: position.status,

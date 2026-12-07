@@ -21,12 +21,16 @@ describe("resolveCfi", () => {
     mountTestReader(reader)
     await settledOn(reader, 0)
 
-    expect(reader.cfi.resolveCfi({ cfi: "not a cfi" })).toEqual({ node: null })
-    expect(reader.cfi.getSpineItemFromCfi("not a cfi")).toBeUndefined()
-    expect(reader.cfi.parseCfi("not a cfi")).toBeUndefined()
+    const unreadableCfi = reader.cfi.parseCfi("not a cfi")
+
+    expect(unreadableCfi).toBeUndefined()
+    expect(reader.cfi.resolveCfi(unreadableCfi)).toEqual({
+      node: null,
+    })
+    expect(reader.cfi.getSpineItemFromCfi(unreadableCfi)).toBeUndefined()
   })
 
-  it("reads a cfi through the cfi.beforeResolve hooks, as every read of reader.cfi does", async () => {
+  it("reads a cfi through the cfi.beforeResolve hooks, and finds the spine item of that read", async () => {
     const reader = createTestReader({ getRenderer: renderTextDocuments })
     const cfiOfTheHook = "the start of the second item"
 
@@ -43,13 +47,10 @@ describe("resolveCfi", () => {
         itemIndex: parsedCfi.itemIndex,
         isRootCfi: parsedCfi.isRootCfi,
       },
-      isRootCfi: reader.cfi.isRootCfi(cfiOfTheHook),
-      spineItem: reader.cfi.getSpineItemFromCfi(cfiOfTheHook)?.index,
-      resolvedSpineItem: reader.cfi.resolveCfi({ cfi: cfiOfTheHook }).spineItem
-        ?.index,
+      spineItem: reader.cfi.getSpineItemFromCfi(parsedCfi)?.index,
+      resolvedSpineItem: reader.cfi.resolveCfi(parsedCfi).spineItem?.index,
     }).toEqual({
       parsedCfi: { itemIndex: 1, isRootCfi: true },
-      isRootCfi: true,
       spineItem: 1,
       resolvedSpineItem: 1,
     })
@@ -75,8 +76,8 @@ describe("resolveCfi", () => {
       item.renderer.getDocumentFrame()?.contentDocument?.body.textContent ??
       undefined
     const getResolvedText = () =>
-      reader.cfi.resolveCfi({ cfi: cfiNamingText }).node?.textContent ??
-      undefined
+      reader.cfi.resolveCfi(reader.cfi.parseCfi(cfiNamingText)).node
+        ?.textContent ?? undefined
 
     reader.navigation.goToSpineItem({ indexOrId: 1, animation: false })
     await vi.waitFor(() => expect(getFrameText()).toBe(text))

@@ -62,6 +62,3 @@ export const generateCfiFromRange = (
   range: Range,
   item: Manifest[`spineItems`][number],
 ) => generateCfi(range, item)
-
-export const getItemAnchor = (item: Manifest["spineItems"][number]) =>
-  item.index.toString()

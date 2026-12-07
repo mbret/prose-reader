@@ -650,7 +650,7 @@ test("paints an image that a highlight covers whole with the boxes of the image"
 
         return {
           isInHighlight: !!reader.cfi
-            .resolveCfi({ cfi })
+            .resolveCfi(reader.cfi.parseCfi(cfi))
             .range?.intersectsNode(image),
           boxes: Array.from(
             image.getClientRects(),
@@ -735,7 +735,7 @@ test("gives a new annotation of a selection the text of the range its cfi resolv
         secondParagraphStart: secondText.textContent?.slice(0, 20) ?? "",
         highlightedText: annotation?.highlightedText,
         textOfRangeAtCfi: reader.cfi
-          .resolveCfi({ cfi: annotation?.cfi ?? "" })
+          .resolveCfi(reader.cfi.parseCfi(annotation?.cfi ?? ""))
           .range?.toString(),
         textOfSelection: selection.toString(),
       }
@@ -828,7 +828,9 @@ const resolveGeneratedCfiOfRange = async (
       range.setEnd(getContainer(end), end.offset)
 
       const cfi = reader.cfi.generateCfiFromRange(range, spineItem.item)
-      const resolvedRange = reader.cfi.resolveCfi({ cfi }).range
+      const resolvedRange = reader.cfi.resolveCfi(
+        reader.cfi.parseCfi(cfi),
+      ).range
 
       return {
         cfi,

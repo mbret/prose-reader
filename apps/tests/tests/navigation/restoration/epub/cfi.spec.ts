@@ -30,13 +30,14 @@ test.describe("Given a CFI", () => {
 
     // A cfi naming only its item would open on the item's first page.
     expect(
-      await reader.evaluate(
-        (reader, cfi) => ({
-          isRootCfi: reader.cfi.isRootCfi(cfi),
-          itemIndex: reader.cfi.parseCfi(cfi)?.itemIndex,
-        }),
-        cfi,
-      ),
+      await reader.evaluate((reader, cfi) => {
+        const parsedCfi = reader.cfi.parseCfi(cfi)
+
+        return {
+          isRootCfi: parsedCfi?.isRootCfi,
+          itemIndex: parsedCfi?.itemIndex,
+        }
+      }, cfi),
     ).toEqual({ isRootCfi: false, itemIndex: tableOfContentsSpineItemIndex })
 
     // Its character in view alone could be the first page's, before the font
