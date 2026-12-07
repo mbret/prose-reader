@@ -336,8 +336,7 @@ test("draws the highlight of an annotation with nothing observing taps, draws it
 
   expect(
     await reader.evaluate(
-      (reader, cfis) =>
-        cfis.map((cfi) => reader.cfi.resolveCfi({ cfi }).isCfiRange ?? false),
+      (reader, cfis) => cfis.map((cfi) => reader.cfi.parseCfi(cfi)?.isCfiRange),
       [annotation.cfi, annotationAtRootOfChapter.cfi],
     ),
     "whether the cfi of the annotation, then the root cfi of the chapter, is a range",
@@ -651,7 +650,7 @@ test("paints an image that a highlight covers whole with the boxes of the image"
 
         return {
           isInHighlight: !!reader.cfi
-            .resolveCfi({ cfi })
+            .resolveCfi(reader.cfi.parseCfi(cfi))
             .range?.intersectsNode(image),
           boxes: Array.from(
             image.getClientRects(),
@@ -736,7 +735,7 @@ test("gives a new annotation of a selection the text of the range its cfi resolv
         secondParagraphStart: secondText.textContent?.slice(0, 20) ?? "",
         highlightedText: annotation?.highlightedText,
         textOfRangeAtCfi: reader.cfi
-          .resolveCfi({ cfi: annotation?.cfi ?? "" })
+          .resolveCfi(reader.cfi.parseCfi(annotation?.cfi ?? ""))
           .range?.toString(),
         textOfSelection: selection.toString(),
       }
@@ -753,3 +752,154 @@ test("gives a new annotation of a selection the text of the range its cfi resolv
   ).not.toBe(texts.textOfRangeAtCfi)
   expect(texts.highlightedText).toBe(texts.textOfRangeAtCfi)
 })
+
+/**
+ * Where a boundary of a DOM range is: in the first text node of a paragraph,
+ * at a character offset, or in a paragraph, at a child index.
+ */
+type BoundaryOfRange = {
+  paragraphIndex: number
+  in: "text" | "paragraph"
+  offset: number
+}
+
+/**
+ * Generates the cfi of a DOM range in a spine item and resolves it back. It
+ * gives the cfi, the text of both ranges, and whether they start and end at
+ * the same places.
+ */
+const resolveGeneratedCfiOfRange = async (
+  page: Page,
+  {
+    spineItemIndex,
+    start,
+    end,
+  }: { spineItemIndex: number; start: BoundaryOfRange; end: BoundaryOfRange },
+) =>
+  (await getReader<HighlightsReader>(page)).evaluate(
+    (reader, { spineItemIndex, start, end }) => {
+      const loadedDocument =
+        reader.spineItemsManager.get(spineItemIndex)?.loadedDocument
+      const spineItem = reader.spineItemsManager.get(spineItemIndex)
+
+      if (!loadedDocument || !spineItem) {
+        throw new Error(`spine item ${spineItemIndex} has no document`)
+      }
+
+      const getContainer = (boundary: BoundaryOfRange) => {
+        const paragraph =
+          loadedDocument.querySelectorAll("p")[boundary.paragraphIndex]
+        const container =
+          boundary.in === "text" ? paragraph?.firstChild : paragraph
+
+        if (!container) {
+          throw new Error(`no paragraph ${boundary.paragraphIndex}`)
+        }
+
+        return container
+      }
+
+      /**
+       * Two boundaries are at the same place when no text and no element lie
+       * between them, such as the start of a paragraph and the start of its
+       * text: a cfi points at the place, in the text there.
+       */
+      const isAtTheSamePlace = (
+        boundary: [Node, number],
+        otherBoundary: [Node, number],
+      ) => {
+        const between = loadedDocument.createRange()
+        between.setStart(...boundary)
+
+        if (between.comparePoint(...otherBoundary) < 0) {
+          between.setStart(...otherBoundary)
+        } else {
+          between.setEnd(...otherBoundary)
+        }
+
+        return (
+          between.toString() === "" &&
+          !between.cloneContents().querySelector("*")
+        )
+      }
+
+      const range = loadedDocument.createRange()
+      range.setStart(getContainer(start), start.offset)
+      range.setEnd(getContainer(end), end.offset)
+
+      const cfi = reader.cfi.generateCfiFromRange(range, spineItem.item)
+      const resolvedRange = reader.cfi.resolveCfi(
+        reader.cfi.parseCfi(cfi),
+      ).range
+
+      return {
+        cfi,
+        text: range.toString(),
+        resolvedText: resolvedRange?.toString(),
+        isAtThePlacesOfRange:
+          !!resolvedRange &&
+          isAtTheSamePlace(
+            [resolvedRange.startContainer, resolvedRange.startOffset],
+            [range.startContainer, range.startOffset],
+          ) &&
+          isAtTheSamePlace(
+            [resolvedRange.endContainer, resolvedRange.endOffset],
+            [range.endContainer, range.endOffset],
+          ),
+      }
+    },
+    { spineItemIndex, start, end },
+  )
+
+for (const { title, start, end, formOfCfi } of [
+  {
+    title: "inside one text node, whose cfi has offsets of its parent path",
+    start: { paragraphIndex: 0, in: "text", offset: 10 },
+    end: { paragraphIndex: 0, in: "text", offset: 40 },
+    formOfCfi: /,:10,:40\)$/,
+  },
+  {
+    // The paragraph holds one text node, which its start and end are next to
+    title: "inside one element, whose cfi has offsets of its parent path",
+    start: { paragraphIndex: 0, in: "paragraph", offset: 0 },
+    end: { paragraphIndex: 0, in: "paragraph", offset: 1 },
+    formOfCfi: /\/1,:0,:\d+\)$/,
+  },
+  {
+    title: "across the text nodes of two paragraphs",
+    start: { paragraphIndex: 0, in: "text", offset: 10 },
+    end: { paragraphIndex: 1, in: "text", offset: 20 },
+    formOfCfi: /,\/\d+\/1:10,\/\d+\/1:20\)$/,
+  },
+  {
+    title: "across two paragraphs, from one element to another",
+    start: { paragraphIndex: 0, in: "paragraph", offset: 0 },
+    end: { paragraphIndex: 1, in: "paragraph", offset: 1 },
+    formOfCfi: /,\/\d+\/1:0,\/\d+\/1:\d+\)$/,
+  },
+] satisfies {
+  title: string
+  start: BoundaryOfRange
+  end: BoundaryOfRange
+  formOfCfi: RegExp
+}[]) {
+  test(`resolves the cfi of a range ${title} to that range`, async ({
+    page,
+  }) => {
+    const chapterIndex = await openChapter(page, "ch01.xhtml")
+    const { cfi, text, resolvedText, isAtThePlacesOfRange } =
+      await resolveGeneratedCfiOfRange(page, {
+        spineItemIndex: chapterIndex,
+        start,
+        end,
+      })
+
+    expect(cfi, "the form of the cfi of the range").toMatch(formOfCfi)
+    expect(text, "the text of the range").not.toBe("")
+    expect(resolvedText, `the text of the range ${cfi} resolves to`).toBe(text)
+    expect(
+      isAtThePlacesOfRange,
+      `whether ${cfi} resolves to the places the range starts and ends at`,
+    ).toBe(true)
+  })
+}

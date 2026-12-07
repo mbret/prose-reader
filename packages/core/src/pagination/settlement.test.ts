@@ -45,7 +45,7 @@ describe("pagination settlement", () => {
      * root cfi; what settlement rules out is a root cfi standing in for content
      * that has not loaded.
      */
-    expect(reader.cfi.parseCfi(state.begin.cfi).itemIndex).toBe(0)
+    expect(reader.cfi.parseCfi(state.begin.cfi)?.itemIndex).toBe(0)
   })
 
   it("never settles while the visible content is not ready", async () => {

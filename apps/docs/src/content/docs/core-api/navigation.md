@@ -33,7 +33,7 @@ is not a `success` is saved all the same.
 
 | Field | Meaning |
 | --- | --- |
-| `cfi` | The place in the text: the place the target names once its spine item's document shows it, or the first character of the page landed on, or the element that page starts with when no text does. While no place is known, such as while the spine item the navigation goes to loads, it stands in: it is that item's start, a cfi naming only the item, which `reader.cfi.isRootCfi(cfi)` tells |
+| `cfi` | The place in the text: the place the target names once its spine item's document shows it, or the first character of the page landed on, or the element that page starts with when no text does. While no place is known, such as while the spine item the navigation goes to loads, it stands in: it is that item's start, a cfi naming only the item, which [`reader.cfi.parseCfi(cfi)?.isRootCfi`](/core-api/cfi#parsecfi) tells |
 | `percentageEstimateOfBook` | How far into the book `cfi` is, from `0` to `1`: where the page holding it starts, estimated from the `progressionWeight` of each spine item in the manifest and the pages of its own. A position on the last page is short of `1`. While the value is not a `success`, it is the start of its spine item. When a spine item has no `progressionWeight`, or the weights add up to nothing, every item counts as an even share |
 | `status` | Whether the reader has found the place the navigation goes to: `pending` while it is still finding it, `success` once the page holding the place the target names is laid out, or once the page landed on is when the target names no place, and `error` once the spine item the navigation goes to has failed to load, at its start or at the place the target names if the item showed it first. Every navigation ends in `success` or `error`, which stays until the next navigation |
 
@@ -188,10 +188,16 @@ loaded, the navigation goes to the item's start, and it looks again each time
 the book is laid out. Once found, the place is the navigation's reading
 position, like a cfi.
 
+`find` gives the place as a node and an offset in it, as in a DOM range. In
+text, the offset is the number of characters before the place. In an element,
+it is the index of the child the place is before. Without an offset, the place
+is the node itself.
+
 `find` runs synchronously inside the navigation, and may be called several
 times, or not at all when the reader navigates elsewhere first. Keep it quick
 and free of side effects, and do not modify the document. A `find` that throws
-finds nothing: the navigation stays at the item's start.
+finds nothing, as does one that gives a place no cfi names, such as an offset
+past the end of its node: the navigation stays at the item's start.
 
 `NavigationTarget` is exported by core, with `NavigationTargetType`, the union
 of its types, and `NavigationTargetValues`, the value each type carries.

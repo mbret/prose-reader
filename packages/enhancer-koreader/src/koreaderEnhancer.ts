@@ -9,7 +9,6 @@ import {
   getKoreaderProgressKind,
   parseXPointer,
   resolveXPointer,
-  toCfiPosition,
 } from "@prose-reader/koreader"
 import { type Manifest, Report } from "@prose-reader/shared"
 import { getKoreaderPages } from "./koreaderPages.ts"
@@ -80,11 +79,7 @@ const xpointerToNavigationTarget = (
     type: "selector",
     value: {
       spineItem: parsed.spineItemIndex,
-      find: (document) => {
-        const position = resolveXPointer(parsed, document)
-
-        return position && toCfiPosition(position)
-      },
+      find: (document) => resolveXPointer(parsed, document),
     },
   }
 }
@@ -219,7 +214,9 @@ export const koreaderEnhancer =
     const cfiToPageProgress = (manifest: Manifest, cfi: string) => {
       // Through the reader, so the cfi hooks apply: the cbz enhancer's cfis
       // name a panorama's record rather than the half shown.
-      const spineItem = reader.cfi.getSpineItemFromCfi(cfi)
+      const spineItem = reader.spineItemsManager.get(
+        reader.cfi.parseCfi(cfi)?.itemIndex,
+      )
 
       if (!spineItem) return undefined
 

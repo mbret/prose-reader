@@ -1,3 +1,4 @@
+import type { Manifest } from "@prose-reader/shared"
 import type { CfiManager } from "../../cfi/index.ts"
 import type { Context } from "../../context/Context.ts"
 import { getSpineItemProgression } from "../../pagination/progression.ts"
@@ -12,15 +13,33 @@ import type { NavigationTargetResolvers } from "./types.ts"
 
 const report = Report.namespace(`navigation/targets`)
 
-/** A selector is the enhancer's or the app's code: one bug must not stop navigation. */
-const tryFind = (
-  find: NavigationTargetValues["selector"]["find"],
-  document: Document,
-) => {
+/**
+ * The cfi of the place a selector finds. A selector is the enhancer's or the
+ * app's code: one bug must not stop navigation, so a selector that throws, or
+ * that finds a place no cfi names, finds nothing.
+ */
+const tryFindCfi = ({
+  find,
+  document,
+  spineItem,
+  cfi,
+}: {
+  find: NavigationTargetValues["selector"]["find"]
+  document: Document
+  spineItem: Manifest["spineItems"][number]
+  cfi: CfiManager
+}) => {
   try {
-    return find(document)
+    const found = find(document)
+
+    return (
+      found && cfi.generateCfiForSpineItemPage({ spineItem, pageNode: found })
+    )
   } catch (error) {
-    report.error(`A selector threw, and finds nothing`, error)
+    report.error(
+      `A selector threw, or found a place no cfi names, and finds nothing`,
+      error,
+    )
 
     return undefined
   }
@@ -80,15 +99,15 @@ export const createTargetResolvers = ({
     }),
 
     cfi: (value, context) => {
-      const spineItem = cfi.getSpineItemFromCfi(value)
+      const parsedCfi = cfi.parseCfi(value)
+      const { node, offset, spineItem } = cfi.resolveCfi(parsedCfi)
 
       // Never reached: a navigation to a cfi naming nothing in the book is
       // ignored before it is resolved.
-      if (!spineItem)
+      if (!parsedCfi || !spineItem)
         return resolvers.position(context.previousNavigation.position, context)
 
-      const { node, offset } = cfi.resolveCfi({ cfi: value })
-      const namesOnlyItsItem = cfi.isRootCfi(value)
+      const namesOnlyItsItem = parsedCfi.isRootCfi
 
       return {
         spineItem: spineItem.index,
@@ -134,7 +153,14 @@ export const createTargetResolvers = ({
         return resolvers.position(context.previousNavigation.position, context)
 
       const loadedDocument = item.loadedDocument
-      const found = loadedDocument ? tryFind(find, loadedDocument) : undefined
+      const foundCfi = loadedDocument
+        ? tryFindCfi({
+            find,
+            document: loadedDocument,
+            spineItem: item.item,
+            cfi,
+          })
+        : undefined
 
       /**
        * Found, it is the cfi of what was found. Otherwise it is the item
@@ -144,15 +170,7 @@ export const createTargetResolvers = ({
        * on instead of waiting for good.
        */
       return {
-        ...resolvers.cfi(
-          found
-            ? cfi.generateCfiForSpineItemPage({
-                spineItem: item.item,
-                pageNode: { node: found.node, offset: found.offset ?? 0 },
-              })
-            : cfi.generateRootCfi(item.item),
-          context,
-        ),
+        ...resolvers.cfi(foundCfi ?? cfi.generateRootCfi(item.item), context),
         awaitsDocument: item.value.loadStatus !== "loaded",
       }
     },
