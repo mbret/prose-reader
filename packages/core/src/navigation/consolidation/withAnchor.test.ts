@@ -73,13 +73,9 @@ const createSpine = ({
     },
     locator: {
       getSpineItemPageIndexFromNode: () => 3,
-      getVisibleSpineItemsFromPosition: () => ({
-        beginIndex: 0,
-        endIndex: 0,
-      }),
-      getVisiblePagesFromViewportPosition: () => ({
-        beginPageIndex: 1,
-        endPageIndex: 1,
+      getVisiblePageEdgesFromPosition: () => ({
+        begin: { spineItem, pageIndex: 1 },
+        end: { spineItem, pageIndex: 1 },
       }),
     },
     pages: {

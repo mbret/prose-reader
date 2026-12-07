@@ -26,11 +26,10 @@ export type SpineItemPage = {
  * How much of a page has to be in view for it to count as visible: half of
  * the page, or half of the viewport.
  */
-export const PAGE_VISIBILITY_THRESHOLD: { type: "percentage"; value: number } =
-  {
-    type: "percentage",
-    value: 0.5,
-  }
+const PAGE_VISIBILITY_THRESHOLD: { type: "percentage"; value: number } = {
+  type: "percentage",
+  value: 0.5,
+}
 
 export const createSpineLocator = ({
   spineItemsManager,
@@ -204,8 +203,13 @@ export const createSpineLocator = ({
    * The first and last pages the absolute viewport shows at a position: the
    * begin and end edges of what a navigation there shows. They are in the
    * first and last spine items that show enough of themselves to count, and
-   * a page counts once half of it, or half of the viewport, shows it. When
-   * no page of an edge's item counts, the edge is the item's first page.
+   * a page counts once half of it, or half of the viewport, shows it.
+   *
+   * When no page of an edge's item counts, the edge is the page of that item
+   * holding the position, or its page nearest the position, as the items
+   * fall back to the item the position is in. In a book that scrolls, the
+   * pages of an item are as tall as the viewport, at the item's top. Further
+   * down, the item fills the viewport and none of its pages counts.
    */
   const getVisiblePageEdgesFromPosition = (
     position: SpinePosition | UnboundSpinePosition,
@@ -239,14 +243,23 @@ export const createSpineLocator = ({
             viewport,
           })
 
+    const getPageIndexHoldingPosition = (spineItem: SpineItem) =>
+      spineItem.pageGeometry.getPageIndexFromPosition(
+        getSpineItemPositionFromSpinePosition(position, spineItem),
+      )
+
     return {
       begin: {
         spineItem: beginSpineItem,
-        pageIndex: visiblePagesOfBeginSpineItem?.beginPageIndex ?? 0,
+        pageIndex:
+          visiblePagesOfBeginSpineItem?.beginPageIndex ??
+          getPageIndexHoldingPosition(beginSpineItem),
       },
       end: {
         spineItem: endSpineItem,
-        pageIndex: visiblePagesOfEndSpineItem?.endPageIndex ?? 0,
+        pageIndex:
+          visiblePagesOfEndSpineItem?.endPageIndex ??
+          getPageIndexHoldingPosition(endSpineItem),
       },
     }
   }

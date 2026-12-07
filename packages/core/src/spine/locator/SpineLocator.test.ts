@@ -90,4 +90,22 @@ describe("getVisiblePageEdgesFromPosition", () => {
       end: { spineItem: spineItemsManager.get(0), pageIndex: 1 },
     })
   })
+
+  it("is on the page holding the position where no page of its item shows enough to count", async () => {
+    /**
+     * The viewport shows a pixel less than its width, so at 150.5 it shows
+     * 49.5 of the second page and 49.5 of the third.
+     */
+    const { spineLocator, spineItemsManager } =
+      await createSpineLocatorOverLaidOutItems()
+
+    expect(
+      spineLocator.getVisiblePageEdgesFromPosition(
+        new SpinePosition({ x: 150.5, y: 0 }),
+      ),
+    ).toEqual({
+      begin: { spineItem: spineItemsManager.get(0), pageIndex: 1 },
+      end: { spineItem: spineItemsManager.get(0), pageIndex: 1 },
+    })
+  })
 })

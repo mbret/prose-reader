@@ -6,7 +6,6 @@ import {
   getPageStartProgression,
   getSpineItemProgression,
 } from "../../pagination/progression.ts"
-import { PAGE_VISIBILITY_THRESHOLD } from "../../spine/locator/SpineLocator.ts"
 import type { PageEntry } from "../../spine/Pages.ts"
 import type { Spine } from "../../spine/Spine.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
@@ -87,16 +86,12 @@ export const withAnchor =
       if (!position) return undefined
 
       /**
-       * The item that shows first, as pagination picks its begin edge. The
-       * navigation's own item can be a sliver at the top of a scrolled
-       * viewport, with no page of it visible enough to count.
+       * The begin edge of what shows at the position, which pagination
+       * reports too. The navigation's own item can be a sliver at the top of
+       * a scrolled viewport, with no page of it visible enough to count.
        */
-      const { beginIndex } =
-        spine.locator.getVisibleSpineItemsFromPosition({
-          position,
-          threshold: PAGE_VISIBILITY_THRESHOLD,
-        }) ?? {}
-      const spineItem = spine.spineItemsManager.get(beginIndex)
+      const { spineItem, pageIndex } =
+        spine.locator.getVisiblePageEdgesFromPosition(position)?.begin ?? {}
 
       /**
        * The pages describe the item as the reader last laid it out, and still
@@ -106,22 +101,13 @@ export const withAnchor =
        */
       if (
         !spineItem ||
+        pageIndex === undefined ||
         !spine.isLayoutCurrentFor(spineItem) ||
         !spineItem.value.isReady
       )
         return undefined
 
-      const { beginPageIndex } =
-        spine.locator.getVisiblePagesFromViewportPosition({
-          spineItem,
-          position,
-          threshold: PAGE_VISIBILITY_THRESHOLD,
-        }) ?? {}
-
-      const page =
-        beginPageIndex === undefined
-          ? undefined
-          : spine.pages.fromSpineItemPageIndex(spineItem, beginPageIndex)
+      const page = spine.pages.fromSpineItemPageIndex(spineItem, pageIndex)
 
       return page && { spineItem, page }
     }
