@@ -100,8 +100,16 @@ export const paintActiveUnitOfNarration = (
               return EMPTY
             }
 
+            const parsedCfi = reader.cfi.parseCfi(activeUnit.cfi)
+
+            if (!parsedCfi) {
+              throw new Error(
+                `The cfi of a unit of the narration cannot be read: "${activeUnit.cfi}"`,
+              )
+            }
+
             // A cfi resolves in a loaded document only.
-            const { range } = reader.cfi.resolveCfi({ cfi: activeUnit.cfi })
+            const { range } = reader.cfi.resolveCfi(parsedCfi)
 
             return range
               ? paintRangeAsActiveUnit(range, frame, windowOfFrame)

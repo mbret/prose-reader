@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { collapse } from "./collapse.ts"
+import { collapse, rangeBetweenPoints } from "./collapse.ts"
 import { compare } from "./compare.ts"
+import { parse } from "./parse.ts"
+import { serialize } from "./serialize.ts"
 
 describe("collapse", () => {
   it.each([
@@ -29,10 +31,23 @@ describe("collapse", () => {
       end: "epubcfi(/6/4!/4/4/1:5)",
     },
     {
-      title: "extensions",
-      range: "epubcfi(/6/4!/4/2[p1]/1[;vnd.x=y],:3[;vnd.x=y],:9[;vnd.x=y])",
-      start: "epubcfi(/6/4!/4/2[p1]/1[;vnd.x=y]:3[;vnd.x=y])",
-      end: "epubcfi(/6/4!/4/2[p1]/1[;vnd.x=y]:9[;vnd.x=y])",
+      title:
+        "the parameters of the last step of its parent path, and of its offsets, each in its own assertion",
+      range: "epubcfi(/6/4!/4/2[p1]/1[;vnd.x=y],:3[;vnd.x=z],:9[;vnd.x=w])",
+      start: "epubcfi(/6/4!/4/2[p1]/1[;vnd.x=y]:3[;vnd.x=z])",
+      end: "epubcfi(/6/4!/4/2[p1]/1[;vnd.x=y]:9[;vnd.x=w])",
+    },
+    {
+      title: "a parent path that ends at an indirection",
+      range: "epubcfi(/6/4!,/4/1:0,/4/1:5)",
+      start: "epubcfi(/6/4!/4/1:0)",
+      end: "epubcfi(/6/4!/4/1:5)",
+    },
+    {
+      title: "offsets of the resource an indirection leads to",
+      range: "epubcfi(/6/4!,:1,:2)",
+      start: "epubcfi(/6/4!:1)",
+      end: "epubcfi(/6/4!:2)",
     },
     {
       title: "no step into another document",
@@ -67,9 +82,11 @@ describe("collapse", () => {
       start: "epubcfi(/6/4[a^,b]!/4/2/1:3)",
     },
     {
-      title: "an id that holds an escaped bracket before a comma",
+      title: "an ID that holds an escaped bracket before a comma",
       range: "epubcfi(/6/4[a^]b,c]!/4/2/1,:3,:9)",
-      start: "epubcfi(/6/4[a^]b,c]!/4/2/1:3)",
+      // The comma is part of the ID, and the point escapes it, as EPUB CFI 2.2
+      // requires.
+      start: "epubcfi(/6/4[a^]b^,c]!/4/2/1:3)",
     },
   ])(
     "does not read as a boundary a comma in an assertion: $title",
@@ -100,6 +117,33 @@ describe("collapse", () => {
       expect(collapse(cfi)).toBe(expected)
     },
   )
+
+  it("gives the point of a parsed range, which is the parsed point", () => {
+    const range = parse("epubcfi(/6/4!/4/2/1,:100[;vnd.x=y],:150)")
+
+    expect(collapse(range)).toEqual(parse("epubcfi(/6/4!/4/2/1:100[;vnd.x=y])"))
+    expect(collapse(range, { to: "end" })).toEqual(
+      parse("epubcfi(/6/4!/4/2/1:150)"),
+    )
+    expect(collapse(parse("epubcfi(/6/4!/4,/2[p1]/1:0,/4[p2]:0)"))).toEqual(
+      parse("epubcfi(/6/4!/4/2[p1]/1:0)"),
+    )
+    expect(collapse(parse("epubcfi(/6/4,!/4/4/1:0,!/4/4/1:5)"))).toEqual(
+      parse("epubcfi(/6/4!/4/4/1:0)"),
+    )
+  })
+
+  it("gives a parsed point as it is", () => {
+    const point = parse("epubcfi(/6/4!/4/2/1:100)")
+
+    expect(collapse(point, { to: "end" })).toBe(point)
+  })
+
+  it("keeps a text assertion as it was written, with its escaped commas and spaces", () => {
+    expect(collapse("epubcfi(/6/4!/4/2/1,:3[ said^, then ,next],:9)")).toBe(
+      "epubcfi(/6/4!/4/2/1:3[ said^, then ,next])",
+    )
+  })
 
   it("gives a point as it is", () => {
     const point = "epubcfi(/6/4[chap01ref]!/4/2/1:100[one,two])"
@@ -160,6 +204,33 @@ describe("collapse", () => {
           collapse(range, { to: "end" }),
         ),
       ).toBe(-1)
+    })
+  })
+
+  describe("the range between two points, its reverse", () => {
+    it.each([
+      ["in one text node", "epubcfi(/6/4!/4/2/1,:100,:150)"],
+      [
+        "across two elements",
+        "epubcfi(/6/4[chap01ref]!/4,/2[p1]/1:0,/4[p2]/1:3)",
+      ],
+      ["from an element to its text", "epubcfi(/4/2[div01],,/2[para01]/1:3)"],
+      ["from an element to itself", "epubcfi(/4,/2[para01],/2[para01])"],
+      ["from the body element to itself", "epubcfi(/4,,)"],
+      [
+        "from the body element to itself, after a spine step",
+        "epubcfi(/6/4,!/4,!/4)",
+      ],
+      ["between offsets in the root element", "epubcfi(/6/4,!:1,!:2)"],
+      ["across two spine items", "epubcfi(/6,/4!/4/1:0,/6!/4/1:0)"],
+    ])("gives back the range %s from its two points", (_, cfi) => {
+      const range = parse(cfi)
+
+      expect(
+        serialize(
+          rangeBetweenPoints(collapse(range), collapse(range, { to: "end" })),
+        ),
+      ).toBe(cfi)
     })
   })
 })
