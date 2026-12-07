@@ -1,5 +1,6 @@
+import { collapse } from "./collapse.ts"
 import { EPUB_CFI_PACKAGE_SPINE_STEP_INDEX } from "./constants.ts"
-import type { CfiPart, ParsedCfi } from "./parse.ts"
+import type { CfiExtensions, CfiStep, ParsedCfi } from "./parse.ts"
 import { parse } from "./parse.ts"
 import { serialize } from "./serialize.ts"
 import { isParsedCfiRange } from "./utils.ts"
@@ -7,13 +8,13 @@ import { isParsedCfiRange } from "./utils.ts"
 export type EpubCfiSpineItemref = {
   spineIndex: number
   spineId?: string
-  extensions?: Record<string, string>
+  extensions?: CfiExtensions
 }
 
 export type EpubCfiSpineItemrefUpdate = {
   spineIndex?: number
   spineId?: string
-  extensions?: Record<string, string | undefined>
+  extensions?: Record<string, CfiExtensions[string] | undefined>
 }
 
 export const spineIndexToEpubCfiItemrefStepIndex = (spineIndex: number) =>
@@ -22,21 +23,40 @@ export const spineIndexToEpubCfiItemrefStepIndex = (spineIndex: number) =>
 export const epubCfiItemrefStepIndexToSpineIndex = (stepIndex: number) =>
   stepIndex / 2 - 1
 
-const getFirstPackageDocumentPath = (parsed: ParsedCfi) => {
-  return isParsedCfiRange(parsed) ? parsed.parent[0] : parsed[0]
-}
+/**
+ * The steps to the itemref of a spine item, in the spine of the package
+ * document, as the first steps of a path that an indirection then continues
+ * (EPUB CFI 3.1.1). None without a spine index.
+ */
+export const getStepsToSpineItemref = ({
+  spineIndex,
+  spineId,
+}: Pick<EpubCfiSpineItemrefUpdate, "spineIndex" | "spineId">): CfiStep[][] =>
+  spineIndex === undefined
+    ? []
+    : [
+        [
+          { index: EPUB_CFI_PACKAGE_SPINE_STEP_INDEX },
+          {
+            index: spineIndexToEpubCfiItemrefStepIndex(spineIndex),
+            ...(spineId && { id: spineId }),
+          },
+        ],
+      ]
 
-const getSpineItemrefPart = (parsed: ParsedCfi): CfiPart | undefined => {
-  const path = getFirstPackageDocumentPath(parsed)
+const findSpineItemrefStep = (
+  packageDocumentSteps: CfiStep[] = [],
+): CfiStep | undefined => {
+  if (packageDocumentSteps[0]?.index !== EPUB_CFI_PACKAGE_SPINE_STEP_INDEX) {
+    return undefined
+  }
 
-  if (path?.[0]?.index !== EPUB_CFI_PACKAGE_SPINE_STEP_INDEX) return undefined
-
-  return path[1]
+  return packageDocumentSteps[1]
 }
 
 const mergeExtensions = (
-  currentExtensions: Record<string, string> | undefined,
-  extensionUpdates: Record<string, string | undefined>,
+  currentExtensions: CfiExtensions | undefined,
+  extensionUpdates: NonNullable<EpubCfiSpineItemrefUpdate["extensions"]>,
 ) => {
   const nextExtensions = { ...currentExtensions }
 
@@ -52,65 +72,60 @@ const mergeExtensions = (
 }
 
 /**
- * Per the EPUB CFI 1.1 spec, the bracket assertion attached to the spine
- * itemref step is unambiguously an `id_assertion` (the IDREF of the
- * `<itemref>` element) — `text_assertion`s only appear at leaf/character
- * steps. The shared CFI parser however uses heuristics (no spaces, short
- * length) to disambiguate id vs text assertions, so a spineId that
- * contains spaces or is long can end up classified as `text`. At this
- * position-known step we recover the intended id from the text fallback.
+ * The spine item a CFI is in, from its spine itemref step. A range is read
+ * from the point it starts at, as its parent path can end before that step,
+ * such as `epubcfi(/6,/4!/4/1:0,/6!/4/1:0)`.
  */
-const readSpineIdFromPart = (part: CfiPart): string | undefined => {
-  if (part.id !== undefined) return part.id
-
-  if (!part.text || part.text.length === 0) return undefined
-
-  return part.text.join(",")
-}
-
 export const getEpubCfiSpineItemref = (
-  cfi: string,
+  cfi: string | ParsedCfi,
 ): EpubCfiSpineItemref | undefined => {
   try {
-    const spineItemPart = getSpineItemrefPart(parse(cfi))
+    const parsed = typeof cfi === "string" ? parse(cfi) : cfi
+    const spineItemrefStep = findSpineItemrefStep(collapse(parsed).steps[0])
 
-    if (!spineItemPart) return undefined
+    if (!spineItemrefStep) return undefined
 
     return {
-      spineIndex: epubCfiItemrefStepIndexToSpineIndex(spineItemPart.index),
-      spineId: readSpineIdFromPart(spineItemPart),
-      extensions: spineItemPart.extensions,
+      spineIndex: epubCfiItemrefStepIndexToSpineIndex(spineItemrefStep.index),
+      spineId: spineItemrefStep.id,
+      extensions: spineItemrefStep.extensions,
     }
   } catch {
     return undefined
   }
 }
 
+/**
+ * The CFI with its spine itemref step updated. `undefined` for a CFI without
+ * one, and for a range whose parent path ends before that step, such as
+ * `epubcfi(/6,/4!/4/1:0,/6!/4/1:0)`: its start and its end each have one, and
+ * they can differ.
+ */
 export const updateEpubCfiSpineItemref = (
   cfi: string,
   update: EpubCfiSpineItemrefUpdate,
 ) => {
   try {
     const parsed = parse(cfi)
-    const spineItemPart = getSpineItemrefPart(parsed)
+    const spineItemrefStep = findSpineItemrefStep(
+      isParsedCfiRange(parsed) ? parsed.parent[0] : parsed.steps[0],
+    )
 
-    if (!spineItemPart) return undefined
+    if (!spineItemrefStep) return undefined
 
     if (update.spineIndex !== undefined) {
-      spineItemPart.index = spineIndexToEpubCfiItemrefStepIndex(
+      spineItemrefStep.index = spineIndexToEpubCfiItemrefStepIndex(
         update.spineIndex,
       )
     }
 
     if (update.spineId !== undefined) {
-      spineItemPart.id = update.spineId
-      spineItemPart.text = undefined
-      spineItemPart.side = undefined
+      spineItemrefStep.id = update.spineId
     }
 
     if (update.extensions !== undefined) {
-      spineItemPart.extensions = mergeExtensions(
-        spineItemPart.extensions,
+      spineItemrefStep.extensions = mergeExtensions(
+        spineItemrefStep.extensions,
         update.extensions,
       )
     }

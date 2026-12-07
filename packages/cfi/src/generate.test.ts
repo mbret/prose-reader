@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
+import { collapse } from "./collapse.ts"
 import { generate } from "./generate.ts"
 import { parse } from "./parse.ts"
+import { resolve } from "./resolve.ts"
+import { boundariesAround, boundariesOf } from "./tests/ranges.ts"
 
 describe("CFI Generation", () => {
   describe("basic generation", () => {
@@ -77,21 +80,7 @@ describe("CFI Generation", () => {
         },
       )
 
-      // The output should include a text assertion
-      expect(cfi).toContain("[")
-      expect(cfi).toContain("]")
-
-      // Make sure it parses correctly
-      const parsed = parse(cfi)
-      expect(Array.isArray(parsed)).toBe(true)
-
-      // Verify text node was properly captured
-      if (Array.isArray(parsed) && parsed[0] && parsed[0].length > 0) {
-        const lastPart = parsed[0][parsed[0].length - 1]
-        if (lastPart) {
-          expect(lastPart.text).toBeDefined()
-        }
-      }
+      expect(collapse(parse(cfi)).offset?.text).toEqual(["This ", "is so"])
     })
 
     it("should generate a robust CFI with longer text context", () => {
@@ -120,14 +109,7 @@ describe("CFI Generation", () => {
         },
       )
 
-      // Should include text context (checking for actual pattern)
-      expect(cfi).toContain("[")
-      // The text will be centered around position 10, which is "a" in "is a longer"
-      expect(cfi).toContain("is a longer")
-
-      // Should be parseable
-      const parsed = parse(cfi)
-      expect(Array.isArray(parsed)).toBe(true)
+      expect(collapse(parse(cfi)).offset?.text).toEqual(["s is a ", "longer p"])
     })
 
     it("should include side bias in the CFI", () => {
@@ -151,7 +133,7 @@ describe("CFI Generation", () => {
       const cfi1 = generate(
         { node: textNode, offset: 15 },
         {
-          includeSideBias: "before",
+          sideBias: "before",
         },
       )
 
@@ -163,27 +145,78 @@ describe("CFI Generation", () => {
         { node: textNode, offset: 15 },
         {
           includeTextAssertions: true,
-          includeSideBias: "after",
+          sideBias: "after",
         },
       )
 
       // Should include text and side bias
       expect(cfi2).toContain(";s=a")
 
-      // Check correct format when both text assertion and side bias are present
-      const parsed = parse(cfi2)
-      expect(Array.isArray(parsed)).toBe(true)
-      if (!Array.isArray(parsed)) return
-
       // The side param should be attached to the text assertion
-      if (parsed[0]) {
-        if (parsed[0].length > 0) {
-          const lastPart = parsed[0][parsed[0].length - 1]
-          if (lastPart) {
-            expect(lastPart.side).toBe("a")
-          }
-        }
-      }
+      expect(collapse(parse(cfi2)).offset?.side).toBe("a")
+    })
+
+    it("should write no side bias at a spine item without a node", () => {
+      expect(
+        generate(
+          { spineIndex: 1, spineId: "chap01ref" },
+          { sideBias: "after" },
+        ),
+      ).toBe("epubcfi(/6/4[chap01ref]!)")
+    })
+
+    it("should write no side bias at the root element of a spine item", () => {
+      const doc = new DOMParser().parseFromString(
+        `<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Text</p></body></html>`,
+        "application/xhtml+xml",
+      )
+
+      expect(
+        generate(
+          { node: doc.documentElement, spineIndex: 1, spineId: "chap01ref" },
+          { sideBias: "after" },
+        ),
+      ).toBe("epubcfi(/6/4[chap01ref]!)")
+    })
+
+    it("should write no side bias with a spatial offset", () => {
+      const doc = new DOMParser().parseFromString(
+        `<html xmlns="http://www.w3.org/1999/xhtml"><body><img id="img01"/></body></html>`,
+        "application/xhtml+xml",
+      )
+      const image = doc.getElementById("img01")
+
+      expect(
+        generate({ node: image, spatial: [10, 20] }, { sideBias: "after" }),
+      ).toBe("epubcfi(/2/2[img01]@10:20)")
+      expect(
+        generate(
+          { node: image, temporal: 3, spatial: [10, 20] },
+          { sideBias: "before" },
+        ),
+      ).toBe("epubcfi(/2/2[img01]~3@10:20)")
+      expect(
+        generate({ node: image, temporal: 3 }, { sideBias: "before" }),
+      ).toBe("epubcfi(/2/2[img01]~3[;s=b])")
+    })
+
+    it("should write the side bias of an element with an ID in its ID assertion", () => {
+      const doc = new DOMParser().parseFromString(
+        `<html xmlns="http://www.w3.org/1999/xhtml">
+          <body id="body01">
+            <p id="para01">Text</p>
+          </body>
+        </html>`,
+        "application/xhtml+xml",
+      )
+      const paraNode = doc.getElementById("para01")
+
+      if (!paraNode) throw new Error("No paragraph")
+
+      const cfi = generate(paraNode, { sideBias: "before" })
+
+      expect(cfi).toBe("epubcfi(/2[body01]/2[para01;s=b])")
+      expect(collapse(parse(cfi)).steps.at(-1)?.at(-1)?.side).toBe("b")
     })
   })
 
@@ -212,17 +245,8 @@ describe("CFI Generation", () => {
       // The output should include the temporal marker
       expect(cfi).toContain("~45.5")
 
-      // Make sure it parses correctly
-      const parsed = parse(cfi)
-      expect(Array.isArray(parsed)).toBe(true)
-
       // Verify temporal offset was properly captured
-      if (Array.isArray(parsed) && parsed[0] && parsed[0].length > 0) {
-        const lastPart = parsed[0][parsed[0].length - 1]
-        if (lastPart) {
-          expect(lastPart.temporal).toBe(45.5)
-        }
-      }
+      expect(collapse(parse(cfi)).offset).toEqual({ temporal: 45.5 })
     })
 
     it("should generate a CFI with spatial position for an image element", () => {
@@ -249,17 +273,8 @@ describe("CFI Generation", () => {
       // The output should include the spatial marker
       expect(cfi).toContain("@25:75")
 
-      // Make sure it parses correctly
-      const parsed = parse(cfi)
-      expect(Array.isArray(parsed)).toBe(true)
-
       // Verify spatial position was properly captured
-      if (Array.isArray(parsed) && parsed[0] && parsed[0].length > 0) {
-        const lastPart = parsed[0][parsed[0].length - 1]
-        if (lastPart) {
-          expect(lastPart.spatial).toEqual([25, 75])
-        }
-      }
+      expect(collapse(parse(cfi)).offset).toEqual({ spatial: [25, 75] })
     })
 
     it("should generate a CFI with both temporal and spatial positions", () => {
@@ -287,18 +302,11 @@ describe("CFI Generation", () => {
       // The output should include both markers
       expect(cfi).toContain("~30@10:20")
 
-      // Make sure it parses correctly
-      const parsed = parse(cfi)
-      expect(Array.isArray(parsed)).toBe(true)
-
       // Verify both temporal and spatial values were properly captured
-      if (Array.isArray(parsed) && parsed[0] && parsed[0].length > 0) {
-        const lastPart = parsed[0][parsed[0].length - 1]
-        if (lastPart) {
-          expect(lastPart.temporal).toBe(30)
-          expect(lastPart.spatial).toEqual([10, 20])
-        }
-      }
+      expect(collapse(parse(cfi)).offset).toEqual({
+        temporal: 30,
+        spatial: [10, 20],
+      })
     })
 
     it("should handle temporal offset in a range CFI", () => {
@@ -342,17 +350,270 @@ describe("CFI Generation", () => {
       expect("parent" in parsed).toBe(true)
 
       // Verify temporal offset was properly captured in the range
-      if ("parent" in parsed) {
-        if (parsed.start?.[0] && parsed.start[0].length > 0) {
-          const startParts = parsed.start[0]
-          for (const part of startParts) {
-            if (part.temporal) {
-              expect(part.temporal).toBe(15.5)
-              break
-            }
-          }
-        }
-      }
+      expect(collapse(parsed).offset?.temporal).toBe(15.5)
+    })
+  })
+
+  /**
+   * A path ends at one offset, and the parent path of a range at a step (EPUB
+   * CFI 2.2 and 3.4). A text assertion comes after a character offset.
+   */
+  describe("the grammar of the CFIs it writes", () => {
+    const parseBody = (body: string) =>
+      new DOMParser().parseFromString(
+        `<html xmlns="http://www.w3.org/1999/xhtml"><head></head><body>${body}</body></html>`,
+        "application/xhtml+xml",
+      )
+
+    it("should write only the character offset of a position in a text node", () => {
+      const doc = parseBody(`<p id="para01">Hello world</p>`)
+      const textNode = doc.getElementById("para01")?.firstChild
+
+      expect(
+        generate({
+          node: textNode,
+          offset: 5,
+          temporal: 30,
+          spatial: [25, 75],
+        }),
+      ).toBe("epubcfi(/4/2[para01]/1:5)")
+    })
+
+    it("should write the text assertion of a text node after its character offset", () => {
+      const doc = parseBody(`<p id="para01">Hello world</p>`)
+      const textNode = doc.getElementById("para01")?.firstChild
+      if (!textNode) throw new Error("No text node")
+
+      const cfi = generate(textNode, { includeTextAssertions: true })
+
+      expect(cfi).toBe("epubcfi(/4/2[para01]/1:0[,Hello])")
+      expect(collapse(parse(cfi)).offset?.text).toEqual(["", "Hello"])
+    })
+
+    it("should write the text before the point and the text after it in a text assertion", () => {
+      const doc = parseBody(`<p id="para01">Hello world</p>`)
+      const textNode = doc.getElementById("para01")?.firstChild
+
+      const cfi = generate(
+        { node: textNode, offset: 5 },
+        { includeTextAssertions: true },
+      )
+
+      expect(cfi).toBe("epubcfi(/4/2[para01]/1:5[Hello, worl])")
+      expect(collapse(parse(cfi)).offset?.text).toEqual(["Hello", " worl"])
+    })
+
+    it("should write the text assertions of a range in one text node after its offsets", () => {
+      const doc = parseBody(`<p id="para01">Hello world</p>`)
+      const textNode = doc.getElementById("para01")?.firstChild
+
+      expect(
+        generate(
+          {
+            start: { node: textNode, offset: 2 },
+            end: { node: textNode, offset: 5 },
+          },
+          { includeTextAssertions: true },
+        ),
+      ).toBe("epubcfi(/4/2[para01]/1,:2[He,llo w],:5[Hello, worl])")
+    })
+
+    it("should write each run of white space as one space in a text assertion", () => {
+      const doc = parseBody(`<p id="para01">Hello\n        world and more</p>`)
+      const textNode = doc.getElementById("para01")?.firstChild
+
+      const cfi = generate(
+        { node: textNode, offset: 5 },
+        { includeTextAssertions: true },
+      )
+
+      expect(collapse(parse(cfi)).offset?.text).toEqual(["Hello", " worl"])
+    })
+
+    it("should write a run of white space around the point once, before it, in a text assertion", () => {
+      const doc = parseBody(`<p id="para01">a  <em>b</em>   c</p>`)
+      const textNode = doc.getElementById("para01")?.lastChild
+
+      const cfi = generate(
+        { node: textNode, offset: 2 },
+        { includeTextAssertions: true },
+      )
+
+      expect(collapse(parse(cfi)).offset?.text).toEqual([" ", "c"])
+    })
+
+    it("should cut no character in two in a text assertion", () => {
+      const doc = parseBody(`<p id="para01">a😀😀b</p>`)
+      const textNode = doc.getElementById("para01")?.firstChild
+
+      const cfi = generate(
+        { node: textNode, offset: 5 },
+        { includeTextAssertions: true, textAssertionLength: 3 },
+      )
+
+      expect(collapse(parse(cfi)).offset?.text).toEqual(["😀", "b"])
+    })
+
+    it("should write the steps from the root element of a document that is not HTML", () => {
+      const doc = new DOMParser().parseFromString(
+        `<svg xmlns="http://www.w3.org/2000/svg"><g><rect/><circle/></g><text>hi</text></svg>`,
+        "image/svg+xml",
+      )
+      const circle = doc.querySelector("circle")
+
+      const cfi = generate({ node: circle, spineIndex: 1 })
+
+      expect(cfi).toBe("epubcfi(/6/4!/2/4)")
+      expect(resolve(cfi, doc).node).toBe(circle)
+    })
+
+    it("should throw for a point that would have no step", () => {
+      const doc = parseBody(`<p id="para01">Hello</p>`)
+
+      expect(() => generate(doc.documentElement)).toThrow("a spine index")
+      expect(() => generate({})).toThrow("a spine index")
+      expect(generate({ node: doc.documentElement, spineIndex: 1 })).toBe(
+        "epubcfi(/6/4!)",
+      )
+    })
+
+    it("should end the parent path at the spine step of a range in two children of the root element", () => {
+      const doc = new DOMParser().parseFromString(
+        `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Title</title></head><body><p>Text</p></body></html>`,
+        "application/xhtml+xml",
+      )
+      const titleText = doc.querySelector("title")?.firstChild
+      const paragraphText = doc.querySelector("p")?.firstChild
+
+      const cfi = generate({
+        start: { node: titleText, offset: 0, spineIndex: 1 },
+        end: { node: paragraphText, offset: 2 },
+      })
+      const resolved = resolve(cfi, doc)
+
+      expect(cfi).toBe("epubcfi(/6/4,!/2/2/1:0,!/4/2/1:2)")
+      expect(resolved.isRange && resolved.node?.toString()).toBe("TitleTe")
+    })
+
+    it("should throw for a temporal or a spatial offset on the root element, where a CFI points at no node", () => {
+      const doc = parseBody(`<p id="para01">Hello</p>`)
+
+      expect(() =>
+        generate({ node: doc.documentElement, temporal: 3, spineIndex: 1 }),
+      ).toThrow("below the root element")
+      expect(() =>
+        generate({ node: doc.documentElement, spatial: [1, 2], spineIndex: 1 }),
+      ).toThrow("below the root element")
+    })
+
+    it("should throw for a range whose parent path would have no step", () => {
+      const doc = new DOMParser().parseFromString(
+        `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Title</title></head><body><p>Text</p></body></html>`,
+        "application/xhtml+xml",
+      )
+      const titleText = doc.querySelector("title")?.firstChild
+      const paragraphText = doc.querySelector("p")?.firstChild
+
+      expect(() =>
+        generate({
+          start: { node: titleText, offset: 0 },
+          end: { node: paragraphText, offset: 2 },
+        }),
+      ).toThrow("a spine index")
+    })
+
+    it("should write no side bias in a range", () => {
+      const doc = parseBody(`<p id="para01">Hello world</p>`)
+      const textNode = doc.getElementById("para01")?.firstChild
+
+      const parsed = parse(
+        generate(
+          {
+            start: { node: textNode, offset: 2 },
+            end: { node: textNode, offset: 5 },
+          },
+          { sideBias: "after", includeTextAssertions: true },
+        ),
+      )
+
+      expect(collapse(parsed).offset?.side).toBeUndefined()
+      expect(collapse(parsed, { to: "end" }).offset?.side).toBeUndefined()
+    })
+
+    it("should write no empty end of a range that starts and ends at one element", () => {
+      const doc = parseBody(`<p id="para01">Hello world</p>`)
+      const paragraph = doc.getElementById("para01")
+
+      const cfi = generate({
+        start: { node: paragraph },
+        end: { node: paragraph },
+      })
+
+      expect(cfi).toBe("epubcfi(/4,/2[para01],/2[para01])")
+      expect(() => parse(cfi)).not.toThrow()
+    })
+
+    it("should keep the parent path of a range below the root element", () => {
+      const doc = parseBody(`<p id="para01">Hello world</p>`)
+      const body = doc.querySelector("body")
+
+      if (!body) throw new Error("missing body")
+
+      const cfi = generate({ start: { node: body }, end: { node: body } })
+      const resolved = resolve(cfi, doc)
+
+      expect(cfi).toBe("epubcfi(/4,,)")
+      expect(resolved.isRange && boundariesOf(resolved.node)).toEqual(
+        boundariesAround(body),
+      )
+    })
+
+    it("should write no empty end of a range from the body element to itself, with a spine step", () => {
+      const doc = parseBody(`<p id="para01">Hello world</p>`)
+      const body = doc.querySelector("body")
+
+      if (!body) throw new Error("missing body")
+
+      const cfi = generate({
+        start: { node: body, spineIndex: 1 },
+        end: { node: body },
+      })
+      const resolved = resolve(cfi, doc)
+
+      expect(cfi).toBe("epubcfi(/6/4,!/4,!/4)")
+      expect(resolved.isRange && boundariesOf(resolved.node)).toEqual(
+        boundariesAround(body),
+      )
+    })
+
+    it("should write an empty start for a range that starts at an element and ends in it", () => {
+      const doc = parseBody(`<div id="div01"><p id="para01">Hello</p></div>`)
+      const division = doc.getElementById("div01")
+      const textNode = doc.getElementById("para01")?.firstChild
+
+      const cfi = generate({
+        start: { node: division },
+        end: { node: textNode, offset: 3 },
+      })
+
+      expect(cfi).toBe("epubcfi(/4/2[div01],,/2[para01]/1:3)")
+      expect(() => parse(cfi)).not.toThrow()
+    })
+
+    it("should point the start of a range at its text node, when it is not the first of its chunk", () => {
+      const doc = parseBody(`<p id="para01">Hello</p>`)
+      const paragraph = doc.getElementById("para01")
+      const secondTextNode = doc.createTextNode("world")
+      paragraph?.appendChild(secondTextNode)
+
+      const cfi = generate({
+        start: { node: secondTextNode },
+        end: { node: secondTextNode, offset: 3 },
+      })
+      const resolved = resolve(cfi, doc)
+
+      expect(cfi).toBe("epubcfi(/4/2[para01]/1,:5,:8)")
+      expect(resolved.isRange && resolved.node?.toString()).toBe("wor")
     })
   })
 
@@ -395,27 +656,8 @@ describe("CFI Generation", () => {
       expect("parent" in parsed).toBe(true)
 
       // Should include the correct offsets
-      if ("parent" in parsed) {
-        if (parsed.start?.[0]) {
-          const startParts = parsed.start[0]
-          if (startParts.length > 0) {
-            const lastStartPart = startParts[startParts.length - 1]
-            if (lastStartPart) {
-              expect(lastStartPart.offset).toBe(0)
-            }
-          }
-        }
-
-        if (parsed.end?.[0]) {
-          const endParts = parsed.end[0]
-          if (endParts.length > 0) {
-            const lastEndPart = endParts[endParts.length - 1]
-            if (lastEndPart) {
-              expect(lastEndPart.offset).toBe(8)
-            }
-          }
-        }
-      }
+      expect(collapse(parsed).offset?.character).toBe(0)
+      expect(collapse(parsed, { to: "end" }).offset?.character).toBe(8)
     })
 
     it("should generate a range CFI with text assertions", () => {
@@ -451,39 +693,13 @@ describe("CFI Generation", () => {
         },
       )
 
-      // Should include text context from both paragraphs
-      expect(rangeCfi).toContain("[")
-      // "irst" is at position 6 in "First paragraph..."
-      expect(rangeCfi).toContain("irst")
-      // "d" is at position 10 in "Second paragraph..."
-      expect(rangeCfi).toContain("d paragrap")
-
-      // Should be properly formatted
       const parsed = parse(rangeCfi)
-      expect("parent" in parsed).toBe(true)
 
-      // Should include text assertions
-      if ("parent" in parsed) {
-        if (parsed.start?.[0]) {
-          const startParts = parsed.start[0]
-          if (startParts.length > 0) {
-            const lastStartPart = startParts[startParts.length - 1]
-            if (lastStartPart) {
-              expect(lastStartPart.text).toBeDefined()
-            }
-          }
-        }
-
-        if (parsed.end?.[0]) {
-          const endParts = parsed.end[0]
-          if (endParts.length > 0) {
-            const lastEndPart = endParts[endParts.length - 1]
-            if (lastEndPart) {
-              expect(lastEndPart.text).toBeDefined()
-            }
-          }
-        }
-      }
+      expect(collapse(parsed).offset?.text).toEqual(["irst ", "parag"])
+      expect(collapse(parsed, { to: "end" }).offset?.text).toEqual([
+        "d par",
+        "agrap",
+      ])
     })
 
     it("should generate a robust range CFI with text assertions using unified generate function", () => {
@@ -520,26 +736,14 @@ describe("CFI Generation", () => {
         },
       )
 
-      // Should include text assertions
-      expect(robustRangeCfi).toContain("[")
-
-      // Should be parseable
+      // 7 characters before each point at most, and 8 after it
       const parsed = parse(robustRangeCfi)
-      expect("parent" in parsed).toBe(true)
 
-      // Skip further tests if the parsed result doesn't have the expected structure
-      if (!("parent" in parsed)) return
-      if (!parsed.start?.[0]) return
-
-      // Check text assertions in the start part
-      const startParts = parsed.start[0]
-      if (startParts?.length > 0) {
-        const lastStartPart = startParts[startParts.length - 1]
-        if (lastStartPart?.text?.[0]) {
-          // Text length should be around 15 characters (the default for generateRobust)
-          expect(lastStartPart.text[0].length).toBeGreaterThan(10)
-        }
-      }
+      expect(collapse(parsed).offset?.text).toEqual(["First", " paragra"])
+      expect(collapse(parsed, { to: "end" }).offset?.text).toEqual([
+        "d parag",
+        "raph wit",
+      ])
     })
   })
 
@@ -562,8 +766,8 @@ describe("CFI Generation", () => {
       // Generate CFI with extension parameters
       const cfi = generate(paraNode, {
         extensions: {
-          "vnd.custom.version": "1.0",
-          "vnd.custom.timestamp": "2023-05-01",
+          "vnd.custom.version": ["1.0"],
+          "vnd.custom.timestamp": ["2023-05-01"],
         },
       })
 
@@ -572,9 +776,10 @@ describe("CFI Generation", () => {
         "epubcfi(/2[body01]/2[para01;vnd.custom.version=1.0;vnd.custom.timestamp=2023-05-01])",
       )
 
-      // Should be parseable
-      const parsed = parse(cfi)
-      expect(Array.isArray(parsed)).toBe(true)
+      expect(collapse(parse(cfi)).steps.at(-1)?.at(-1)?.extensions).toEqual({
+        "vnd.custom.version": ["1.0"],
+        "vnd.custom.timestamp": ["2023-05-01"],
+      })
     })
 
     it("should combine extensions with text assertions", () => {
@@ -600,19 +805,21 @@ describe("CFI Generation", () => {
         {
           includeTextAssertions: true,
           extensions: {
-            "vnd.custom.appVersion": "2.1.3",
+            "vnd.custom.appVersion": ["2.1.3"],
           },
         },
       )
 
       // Should include both text assertion and extension
       expect(cfi).toBe(
-        "epubcfi(/2[body01]/2[para01]/1:5[This is so;vnd.custom.appVersion=2.1.3])",
+        "epubcfi(/2[body01]/2[para01]/1:5[This ,is so;vnd.custom.appVersion=2.1.3])",
       )
 
-      // Make sure it parses correctly
-      const parsed = parse(cfi)
-      expect(Array.isArray(parsed)).toBe(true)
+      expect(collapse(parse(cfi)).offset).toEqual({
+        character: 5,
+        text: ["This ", "is so"],
+        extensions: { "vnd.custom.appVersion": ["2.1.3"] },
+      })
     })
 
     it("should add extensions to range CFIs", () => {
@@ -645,21 +852,39 @@ describe("CFI Generation", () => {
         },
         {
           extensions: {
-            "vnd.test.reason": "bookmark",
-            "vnd.test.created": "2023-06-15T12:30:45Z",
+            "vnd.test.reason": ["bookmark"],
+            "vnd.test.created": ["2023-06-15T12:30:45Z"],
           },
         },
       )
 
-      expect(rangeCfi).toContain("vnd.test.reason=bookmark")
-      expect(rangeCfi).toContain("vnd.test.created=2023-06-15T12%3A30%3A45Z")
       expect(rangeCfi).toBe(
-        "epubcfi(/2[body01;vnd.test.reason=bookmark;vnd.test.created=2023-06-15T12%3A30%3A45Z],/2[para01]/1:0[;vnd.test.reason=bookmark;vnd.test.created=2023-06-15T12%3A30%3A45Z],/4[para02]/1:8[;vnd.test.reason=bookmark;vnd.test.created=2023-06-15T12%3A30%3A45Z])",
+        "epubcfi(/2[body01],/2[para01]/1:0[;vnd.test.reason=bookmark;vnd.test.created=2023-06-15T12:30:45Z],/4[para02]/1:8[;vnd.test.reason=bookmark;vnd.test.created=2023-06-15T12:30:45Z])",
       )
+      expect(
+        collapse(parse(rangeCfi), { to: "end" }).offset?.extensions,
+      ).toEqual({
+        "vnd.test.reason": ["bookmark"],
+        "vnd.test.created": ["2023-06-15T12:30:45Z"],
+      })
+    })
 
-      // Should be parseable
-      const parsed = parse(rangeCfi)
-      expect("parent" in parsed).toBe(true)
+    it("should escape the special characters of a parameter, and write its values as a list", () => {
+      const doc = new DOMParser().parseFromString(
+        `<html xmlns="http://www.w3.org/1999/xhtml"><body><p id="para01">Text</p></body></html>`,
+        "application/xhtml+xml",
+      )
+      const paragraph = doc.getElementById("para01")
+      if (!paragraph) throw new Error("No paragraph")
+
+      const cfi = generate(paragraph, {
+        extensions: { "vnd.test.query": ["a=b,c", "100%", "d"] },
+      })
+
+      expect(cfi).toBe("epubcfi(/2/2[para01;vnd.test.query=a^=b^,c,100%,d])")
+      expect(collapse(parse(cfi)).steps.at(-1)?.at(-1)?.extensions).toEqual({
+        "vnd.test.query": ["a=b,c", "100%", "d"],
+      })
     })
   })
 
@@ -700,13 +925,12 @@ describe("CFI Generation", () => {
       const para1 = doc.getElementById("para01")
 
       const cfi = generate({
-        // biome-ignore lint/style/noNonNullAssertion: TODO
-        node: para1!,
+        node: para1?.firstChild,
         offset: 5,
         spineIndex: 1,
         spineId: "chap01ref",
       })
-      expect(cfi).toBe("epubcfi(/6/4[chap01ref]!/2[body01]/2[para01]:5)")
+      expect(cfi).toBe("epubcfi(/6/4[chap01ref]!/2[body01]/2[para01]/1:5)")
     })
 
     it("should generate a range CFI with spine itemref reference", () => {
@@ -761,7 +985,7 @@ describe("CFI Generation", () => {
         },
         {
           extensions: {
-            "vnd.example.param": "value",
+            "vnd.example.param": ["value"],
           },
         },
       )
@@ -796,7 +1020,7 @@ describe("CFI Generation", () => {
         },
         {
           extensions: {
-            "vnd.example": "test",
+            "vnd.example": ["test"],
           },
         },
       )
@@ -811,7 +1035,7 @@ describe("CFI Generation", () => {
         },
         {
           extensions: {
-            "vnd.example": "test",
+            "vnd.example": ["test"],
           },
         },
       )

@@ -1,4 +1,4 @@
-import type { CfiManager } from "../../cfi/index.ts"
+import type { CfiManager, ProseParsedCfi } from "../../cfi/index.ts"
 import type { Context } from "../../context/Context.ts"
 import { Report } from "../../report.ts"
 import type { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
@@ -75,14 +75,20 @@ export const createNavigationResolver = ({
   }
 
   /**
-   * The position of the page holding the node a cfi names, or of its item's
-   * start when the node cannot be found.
+   * The position of the page holding the node a cfi that `parseCfi` read
+   * names, or of its item's start when the node cannot be found. It is
+   * `undefined` when the book does not have the spine item the cfi names.
    */
-  const getNavigationForCfi = (cfi: string): SpinePosition | undefined => {
-    const { node, offset, spineItem } = cfiManager.resolveCfi({ cfi })
+  const getNavigationForCfi = (
+    parsedCfi: ProseParsedCfi,
+  ): SpinePosition | undefined => {
+    const { node, offset, spineItem } = cfiManager.resolveCfi(parsedCfi)
 
     if (!spineItem) {
-      Report.warn(NAMESPACE, `unable to detect item id from cfi ${cfi}`)
+      Report.warn(
+        NAMESPACE,
+        `The cfi names spine item ${parsedCfi.itemIndex}, which the book does not have`,
+      )
 
       return undefined
     }
