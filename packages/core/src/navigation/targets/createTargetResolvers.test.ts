@@ -21,16 +21,12 @@ const text = "epubcfi(/6/2[0]!/4/8/1:0)"
 // changed.
 const nothing = "epubcfi(/6/2[0]!/4/999/1:0)"
 
-/**
- * The note's place, in the book's first item, whose start is its own, with
- * the read of its cfi.
- */
+/** The note's place, in the book's first item, whose start is its own. */
 const notePlace = {
   cfi: text,
   percentageEstimateOfBook: 0,
   state: "targetPlace",
-  isPageElement: false,
-  place: parseCfi(text),
+  place: { parsedCfi: parseCfi(text), isPageElement: false },
 }
 
 /** The item's document, holding the element a selector finds. */

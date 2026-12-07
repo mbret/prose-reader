@@ -6,11 +6,12 @@ import {
   getPageStartProgression,
   getSpineItemProgression,
 } from "../../pagination/progression.ts"
-import { PAGE_VISIBILITY_THRESHOLD } from "../../spine/Pages.ts"
+import { PAGE_VISIBILITY_THRESHOLD, type PageEntry } from "../../spine/Pages.ts"
 import type { Spine } from "../../spine/Spine.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import type {
   InternalNavigationAnchor,
+  InternalNavigationAnchorPlace,
   InternalNavigationEntry,
   InternalNavigationInput,
 } from "../types.ts"
@@ -35,8 +36,8 @@ type Navigation = {
 /**
  * The navigation's anchor: where it takes the reader in the text, as a cfi,
  * and how far into the book that is, refined as the reader finds out. The
- * reader exposes it as its reading position, and restoration returns to it
- * after a relayout once it is a place.
+ * reader exposes it as its reading position. Once it is a place, restoration
+ * in controlled page turn mode returns to it after a relayout.
  *
  * - A target that names a place in the text, a cfi or what a selector found,
  *   comes with it once its document shows the place: its resolver sets it,
@@ -69,11 +70,6 @@ type Navigation = {
  * Restorations land on the page holding a final one; taking that page's own
  * first character instead would restore to the page before at the next
  * relayout, and every resize would walk the reader back.
- *
- * An anchor holds the read of the place its cfi names. The target's resolver
- * reads the cfi of a target's place, and this step reads the cfi of a page
- * when it anchors there. Neither this step nor a restoration reads the cfi of
- * an anchor again.
  */
 export const withAnchor =
   ({
@@ -136,9 +132,9 @@ export const withAnchor =
      * rendered that of the content after it.
      */
     const getPageHoldingTargetPlace = (
-      targetPlace: ProseParsedCfi | undefined,
+      parsedTargetPlaceCfi: ProseParsedCfi,
     ) => {
-      const { node, offset, spineItem } = cfi.resolveCfi(targetPlace)
+      const { node, offset, spineItem } = cfi.resolveCfi(parsedTargetPlaceCfi)
 
       /**
        * The page holding a node is measured in the item's document, which a
@@ -195,19 +191,23 @@ export const withAnchor =
           spineItem.index,
         ).start,
         state: "standIn",
-        isPageElement: false,
         place: undefined,
       }
     }
 
-    /**
-     * The place the cfi of a page names, read once for the rest of the
-     * navigation. The cfi of a page that shows no node names only its item.
-     */
-    const readPlaceOfPageCfi = (pageCfi: string) => {
+    const getPagePlace = (
+      { firstVisibleNode }: PageEntry,
+      pageCfi: string,
+    ): InternalNavigationAnchorPlace | undefined => {
       const parsedPageCfi = cfi.parseCfi(pageCfi)
 
-      return parsedPageCfi?.isRootCfi ? undefined : parsedPageCfi
+      return parsedPageCfi && !parsedPageCfi.isRootCfi
+        ? {
+            parsedCfi: parsedPageCfi,
+            isPageElement:
+              firstVisibleNode?.node.nodeType === Node.ELEMENT_NODE,
+          }
+        : undefined
     }
 
     /**
@@ -233,16 +233,16 @@ export const withAnchor =
       if (anchor?.state === "final" || anchor?.state === "error") return anchor
 
       if (anchor?.state === "targetPlace") {
-        const targetPlacePage = getPageHoldingTargetPlace(anchor.place)
+        const targetPlacePage = getPageHoldingTargetPlace(
+          anchor.place.parsedCfi,
+        )
 
         return targetPlacePage
           ? {
-              cfi: anchor.cfi,
+              ...anchor,
               percentageEstimateOfBook:
                 getAnchorPageStartProgression(targetPlacePage),
               state: "final",
-              isPageElement: false,
-              place: anchor.place,
             }
           : endInErrorOnLoadFailure(anchor, navigation)
       }
@@ -263,9 +263,7 @@ export const withAnchor =
           pageIndex: page.page.pageIndex,
         }),
         state: "final",
-        isPageElement:
-          page.page.firstVisibleNode?.node.nodeType === Node.ELEMENT_NODE,
-        place: readPlaceOfPageCfi(pageCfi),
+        place: getPagePlace(page.page, pageCfi),
       }
     }
 

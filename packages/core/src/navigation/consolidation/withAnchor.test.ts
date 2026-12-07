@@ -8,9 +8,11 @@ import type { DocumentLoadStatus } from "../../spineItem/renderer/DocumentRender
 import {
   createTestManifest,
   createTestManifestSpineItems,
+  parseTestCfi,
 } from "../../tests/utils.ts"
 import type {
   InternalNavigationAnchor,
+  InternalNavigationAnchorPlace,
   InternalNavigationEntry,
 } from "../types.ts"
 import { withAnchor } from "./withAnchor.ts"
@@ -18,7 +20,10 @@ import { withAnchor } from "./withAnchor.ts"
 const itemStart = "epubcfi(/6/2[0]!)"
 const pageText = "epubcfi(/6/2[0]!/4/2/1:0)"
 const textElsewhere = "epubcfi(/6/2[0]!/4/8/1:0)"
-const textElsewherePlace = parseCfi(textElsewhere)
+const textElsewherePlace: InternalNavigationAnchorPlace = {
+  parsedCfi: parseTestCfi(textElsewhere),
+  isPageElement: false,
+}
 
 /**
  * Two items holding half the book each. The page at any position is the
@@ -37,9 +42,9 @@ const expectedCfiPageStartProgression = 0.375
 /**
  * The spine and pages this step reads, held in whatever state a test needs:
  * a pending layout that can change the item or none that can, an item ready
- * or not, or in error. The page at any position has a first visible node,
- * unless a test removes it, so only the step's own guards can keep it from
- * being read.
+ * or not, or in error. The page at any position has a first visible node
+ * unless `hasFirstVisibleNode` is false, so only the step's own guards can
+ * keep the page from being read.
  */
 const createSpine = ({
   isLayoutCurrentForItem = true,
@@ -87,7 +92,6 @@ const createSpine = ({
     },
   }
   const cfi = {
-    // A page that shows no node has the cfi of its item.
     generateCfiForPage: (
       _item: unknown,
       page: { firstVisibleNode: unknown },
@@ -135,18 +139,17 @@ const standIn: InternalNavigationAnchor = {
   cfi: itemStart,
   percentageEstimateOfBook: 0,
   state: "standIn",
-  isPageElement: false,
   place: undefined,
 }
 
 /** The place a cfi target names in the first item, as its resolver read it. */
-const targetPlace: InternalNavigationAnchor = {
-  cfi: textElsewhere,
-  percentageEstimateOfBook: 0,
-  state: "targetPlace",
-  isPageElement: false,
-  place: textElsewherePlace,
-}
+const targetPlace: Extract<InternalNavigationAnchor, { state: "targetPlace" }> =
+  {
+    cfi: textElsewhere,
+    percentageEstimateOfBook: 0,
+    state: "targetPlace",
+    place: textElsewherePlace,
+  }
 
 describe("withAnchor", () => {
   it("is the first character of the page at the navigation's position, and where that page starts in the book", async () => {
@@ -154,9 +157,19 @@ describe("withAnchor", () => {
       cfi: pageText,
       percentageEstimateOfBook: expectedPageStartProgression,
       state: "final",
-      isPageElement: false,
-      place: parseCfi(pageText),
+      place: { parsedCfi: parseCfi(pageText), isPageElement: false },
     })
+  })
+
+  it("holds the read that the cfi manager, which runs the cfi hooks, makes of the cfi of the page", async () => {
+    const spine = createSpine()
+
+    const anchor = await consolidateAnchor({}, spine)
+
+    expect(spine.readsOfCfi).toHaveBeenCalledExactlyOnceWith(pageText)
+    expect(anchor?.place?.parsedCfi).toBe(
+      spine.readsOfCfi.mock.results[0]?.value,
+    )
   })
 
   it("names no place on a page that shows no node, whose cfi names only its item", async () => {
@@ -166,7 +179,6 @@ describe("withAnchor", () => {
       cfi: itemStart,
       percentageEstimateOfBook: expectedPageStartProgression,
       state: "final",
-      isPageElement: false,
       place: undefined,
     })
   })
@@ -181,8 +193,7 @@ describe("withAnchor", () => {
       cfi: pageText,
       percentageEstimateOfBook: expectedPageStartProgression,
       state: "final",
-      isPageElement: true,
-      place: parseCfi(pageText),
+      place: { parsedCfi: parseCfi(pageText), isPageElement: true },
     })
   })
 
@@ -240,7 +251,6 @@ describe("withAnchor", () => {
       cfi: textElsewhere,
       percentageEstimateOfBook: 0.25,
       state: "final",
-      isPageElement: false,
       place: textElsewherePlace,
     }
 
@@ -257,7 +267,6 @@ describe("withAnchor", () => {
       cfi: itemStart,
       percentageEstimateOfBook: 0,
       state: "final",
-      isPageElement: false,
       place: undefined,
     }
 
@@ -284,14 +293,14 @@ describe("withAnchor", () => {
       cfi: textElsewhere,
       percentageEstimateOfBook: expectedCfiPageStartProgression,
       state: "final",
-      isPageElement: false,
       place: textElsewherePlace,
     })
   })
 
   it("finds the page holding a target's place from the read the anchor holds, and reads no cfi", async () => {
     /**
-     * Each consolidation runs after a layout until that page is laid out.
+     * A restoration after each layout consolidates the anchor again, until
+     * the page holding the target's place is laid out.
      */
     const spine = createSpine()
 
@@ -299,7 +308,9 @@ describe("withAnchor", () => {
 
     expect(spine.readsOfCfi).not.toHaveBeenCalled()
     expect(spine.resolutionsOfCfi).toHaveBeenCalledTimes(1)
-    expect(spine.resolutionsOfCfi.mock.calls[0]?.[0]).toBe(targetPlace.place)
+    expect(spine.resolutionsOfCfi.mock.calls[0]?.[0]).toBe(
+      targetPlace.place.parsedCfi,
+    )
   })
 
   describe("once the item the navigation goes to has failed to load", () => {

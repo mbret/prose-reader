@@ -179,27 +179,41 @@ export type ReadingPosition = {
  * - `error`: the spine item the navigation goes to failed to load while the
  *   anchor stood in or was the target's place, which it keeps. It stays until
  *   the next navigation.
+ *
+ * An anchor whose `cfi` names a place in the text holds that place in
+ * `place`. One whose `cfi` names only its spine item, as a stand-in's does or
+ * a page's that shows no node, has none: it names no place to return to, only
+ * the start of the item.
  */
 export type InternalNavigationAnchor = Pick<
   ReadingPosition,
   "cfi" | "percentageEstimateOfBook"
-> & {
-  state: "standIn" | "targetPlace" | "final" | "error"
+> &
+  (
+    | { state: "standIn"; place: undefined }
+    | { state: "targetPlace"; place: InternalNavigationAnchorPlace }
+    | {
+        state: "final" | "error"
+        place: InternalNavigationAnchorPlace | undefined
+      }
+  )
+
+/** The place in the text that the `cfi` of an anchor names. */
+export type InternalNavigationAnchorPlace = {
   /**
-   * Whether `cfi` is an element of the page the navigation lands on, rather
-   * than a character: the node the page starts with when no text shows first
-   * there. Such an element can start on an earlier page. The place a target
-   * names is never one: the navigation went to where it starts.
+   * The read of `cfi`, made once when `cfi` is set: by the target's resolver,
+   * or by `withAnchor` for a page. It keeps what the `cfi.beforeResolve` hooks
+   * gave then. Restoration in controlled page turn mode returns to it, and
+   * `withAnchor` finds the page holding a target's place from it.
+   */
+  parsedCfi: ProseParsedCfi
+  /**
+   * Whether the place is an element of the page the navigation lands on,
+   * rather than a character: the node the page starts with when no text shows
+   * first there. Such an element can start on an earlier page. The place a
+   * target names is never one: the navigation went to where it starts.
    */
   isPageElement: boolean
-  /**
-   * The place `cfi` names in the document of its spine item, read once, when
-   * the anchor is made. Restoration returns to it, and `withAnchor` finds the
-   * page holding a target's place from it. `undefined` when `cfi` names only
-   * its item, as a stand-in's does, or a page's that shows no node: it names
-   * no place to return to, only the start of the item.
-   */
-  place: ProseParsedCfi | undefined
 }
 
 /**

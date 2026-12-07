@@ -53,7 +53,7 @@ export const restoreNavigationForControlledPageTurnMode = ({
       const hasSpineItemResizedOrBecameReady =
         hasSpineItemGrewOrShrink || (isReady && !navigation.spineItemIsReady)
 
-      const { anchor } = navigation
+      const anchorPlace = navigation.anchor?.place
 
       /**
        * Restoration from the anchor: the place the navigation's target named,
@@ -67,21 +67,20 @@ export const restoreNavigationForControlledPageTurnMode = ({
        * item resized or became ready: it can start on an earlier page, and
        * resolving it after every layout would take the reader back there.
        *
-       * An anchor without a place names only its item: a stand-in, or a page
-       * that shows no node. Restoring to it would go to the item's start, and
+       * An anchor without a place is not restored to. Its item's start would
        * take a turn back into a chapter that just loaded to its first page
        * rather than its last.
        */
-      const anchorPlaceToRestoreTo =
-        anchor &&
-        ((isReady && !anchor.isPageElement) || hasSpineItemResizedOrBecameReady)
-          ? anchor.place
+      const parsedCfiToRestoreTo =
+        anchorPlace &&
+        ((isReady && !anchorPlace.isPageElement) ||
+          hasSpineItemResizedOrBecameReady)
+          ? anchorPlace.parsedCfi
           : undefined
 
-      if (anchorPlaceToRestoreTo) {
-        const cfiResultPosition = navigationResolver.getNavigationForCfi(
-          anchorPlaceToRestoreTo,
-        )
+      if (parsedCfiToRestoreTo) {
+        const cfiResultPosition =
+          navigationResolver.getNavigationForCfi(parsedCfiToRestoreTo)
 
         if (cfiResultPosition) {
           return cfiResultPosition
