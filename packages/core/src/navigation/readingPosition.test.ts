@@ -972,7 +972,8 @@ describe("reading position of a cfi into a document", () => {
 
       placesNamed.push({
         cfi,
-        loadStatus: reader.cfi.getSpineItemFromCfi(parsedCfi)?.value.loadStatus,
+        loadStatus: reader.spineItemsManager.get(parsedCfi?.itemIndex)?.value
+          .loadStatus,
       })
     })
 

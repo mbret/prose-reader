@@ -20,7 +20,10 @@ export const isTargetInBook = (
     case "spineItem":
       return spineItemsManager.get(target.value) !== undefined
     case "cfi":
-      return cfi.getSpineItemFromCfi(cfi.parseCfi(target.value)) !== undefined
+      return (
+        spineItemsManager.get(cfi.parseCfi(target.value)?.itemIndex) !==
+        undefined
+      )
     case "selector":
       return spineItemsManager.get(target.value.spineItem) !== undefined
   }

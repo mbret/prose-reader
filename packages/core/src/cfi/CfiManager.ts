@@ -44,14 +44,6 @@ export class CfiManager {
     return parseBaseCfi(finalParams.cfi)
   }
 
-  /**
-   * The spine item a cfi that `parseCfi` read names. It is `undefined` when
-   * the book does not have that item, and for `undefined`, which `parseCfi`
-   * returns for a cfi it cannot read.
-   */
-  public getSpineItemFromCfi = (parsedCfi: ProseParsedCfi | undefined) =>
-    parsedCfi && this.spineItemsManager.get(parsedCfi.itemIndex)
-
   public generateRootCfi = (item: Manifest["spineItems"][number]) => {
     return this.transformGeneratedCfi({
       cfi: generateBaseRootCfi(item),
