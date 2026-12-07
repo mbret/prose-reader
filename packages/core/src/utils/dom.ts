@@ -1,3 +1,4 @@
+import type { NodePosition } from "../navigation/types.ts"
 import { Report } from "../report.ts"
 
 export function setAttributeIfChanged(
@@ -147,33 +148,54 @@ const getOffsetOfFirstCharacterInBox = (
 
   if (!lineBoxInBox) return undefined
 
-  /**
-   * The text is in the box. Finding which of its characters is the first one
-   * there by measuring them is an incredibly expensive operation, so we ask
-   * the browser for the caret at the start of the line.
-   * @important
-   * when using float value it looks like sometime when at the begin of the book the returned range will be the last offset of the page
-   * it can be tested with moby-dick.txt by using different font size. Whenever using something different than default font size we might
-   * have floating point for font and we start having issue. Using ceil "make sure" to be inside the point. Hopefully.
-   */
-  const startOfLineBox = getStartOfLineBox(lineBoxInBox, parentElement)
+  // Finding which character of the text is the first one in the box by
+  // measuring them costs a lot, so the browser is asked for the caret at the
+  // start of the line. A caret in another node says nothing about this one:
+  // the text still starts in the box, at an offset that is not known.
+  return (
+    getCaretOffsetAtStartOfLine(
+      text.ownerDocument,
+      text,
+      lineBoxInBox,
+      parentElement,
+    ) ?? 0
+  )
+}
+
+/**
+ * The offset in `node` of the caret at the start of a line box of `element`,
+ * or `undefined` when the caret there is in another node.
+ *
+ * @important
+ * When using float value it looks like sometime when at the begin of the book
+ * the returned range will be the last offset of the page. It can be tested
+ * with moby-dick.txt by using different font size. Whenever using something
+ * different than default font size we might have floating point for font and
+ * we start having issue. Using ceil "make sure" to be inside the point.
+ * Hopefully.
+ */
+const getCaretOffsetAtStartOfLine = (
+  documentToSearch: Document,
+  node: Node,
+  lineBox: DOMRect,
+  element: Element,
+) => {
+  const startOfLineBox = getStartOfLineBox(lineBox, element)
   const rangeOrCaret = createRangeOrCaretFromPoint(
-    text.ownerDocument,
+    documentToSearch,
     startOfLineBox.x,
     startOfLineBox.y,
   )
 
-  // A caret in another node says nothing about this one: the text still
-  // starts in the box, at an offset we do not know.
-  if (rangeOrCaret && `startContainer` in rangeOrCaret) {
-    return rangeOrCaret.startContainer === text ? rangeOrCaret.startOffset : 0
+  if (!rangeOrCaret) return undefined
+
+  if (`offsetNode` in rangeOrCaret) {
+    return rangeOrCaret.offsetNode === node ? rangeOrCaret.offset : undefined
   }
 
-  if (rangeOrCaret && `offsetNode` in rangeOrCaret) {
-    return rangeOrCaret.offsetNode === text ? rangeOrCaret.offset : 0
-  }
-
-  return 0
+  return rangeOrCaret.startContainer === node
+    ? rangeOrCaret.startOffset
+    : undefined
 }
 
 /**
@@ -184,14 +206,20 @@ const getOffsetOfFirstCharacterInBox = (
  * A text comes before the elements that follow it in its parent: for
  * `<p>One <em>two</em></p>` at the start of the box, the node is `One `.
  *
+ * When no caret gives the offset, text gets offset 0, and an element gets no
+ * offset: the place is the element itself.
+ *
  * @todo optimize
  */
-export const getFirstNodeInBox = (documentToSearch: Document, box: Box) => {
+export const getFirstNodeInBox = (
+  documentToSearch: Document,
+  box: Box,
+): NodePosition | undefined => {
   const range = documentToSearch.createRange()
 
   const getFirstNodeInBoxOfElement = (
     element: Element,
-  ): { node: Node; offset: number } | undefined => {
+  ): NodePosition | undefined => {
     const elementRect = element.getBoundingClientRect()
     const isElementInBox = isRectInBox(elementRect, box)
     /**
@@ -241,7 +269,7 @@ export const getFirstNodeInBox = (documentToSearch: Document, box: Box) => {
       if (offset !== undefined) return { node: childNode, offset }
     }
 
-    return isElementInBox ? { node: element, offset: 0 } : undefined
+    return isElementInBox ? { node: element } : undefined
   }
 
   return getFirstNodeInBoxOfElement(documentToSearch.body)

@@ -139,12 +139,13 @@ export const readFirstShownNode = async (page: Page) => {
     if (!isSettled) return undefined
 
     const { cfi } = begin
+    const parsedCfi = cfi ? reader.cfi.parseCfi(cfi) : undefined
 
-    if (!cfi || reader.cfi.isRootCfi(cfi)) {
+    if (!parsedCfi || parsedCfi.isRootCfi) {
       throw new Error(`the first page shown has no node cfi: ${cfi}`)
     }
 
-    const { node, offset, spineItem } = reader.cfi.resolveCfi({ cfi })
+    const { node, offset, spineItem } = reader.cfi.resolveCfi(parsedCfi)
 
     if (!node || !spineItem) throw new Error(`${cfi} names no node`)
 
@@ -215,8 +216,8 @@ export const startShownChapterWithBlankLinesOfPreformattedText = async (
   })
 
 /**
- * The text of the node the first page shown starts in, which is the node its
- * cfi names, read with the settled result.
+ * The text of the node the first page shown starts in, as the reader lists
+ * it for that page, read with the settled result.
  */
 export const readTextOfFirstNodeOfFirstShownPage = async (page: Page) => {
   const reader = await getReader(page)
@@ -225,11 +226,15 @@ export const readTextOfFirstNodeOfFirstShownPage = async (page: Page) => {
 
     if (!isSettled) return undefined
 
-    const { node } = reader.cfi.resolveCfi({ cfi: begin.cfi })
+    const firstNode = reader.spine.pages.value.pages.find(
+      ({ itemIndex, pageIndex }) =>
+        itemIndex === begin.spineItemIndex &&
+        pageIndex === begin.pageIndexInSpineItem,
+    )?.firstVisibleNode
 
-    if (!node) throw new Error(`${begin.cfi} names no node`)
+    if (!firstNode) throw new Error("the first page shown starts in no node")
 
-    return { text: node.textContent }
+    return { text: firstNode.node.textContent }
   }, reader)
   const firstNode = await handle.jsonValue()
 

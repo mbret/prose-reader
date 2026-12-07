@@ -164,12 +164,11 @@ describe("getFirstNodeInBox, the order of the nodes of an element", () => {
     expect(getFirstNodeInBox(document, box)?.node).toBe(getTextOf("p"))
   })
 
-  it("gives an element in the box that has nothing in it to find", () => {
+  it("gives an element in the box that has nothing in it to find, with no offset", () => {
     layOutBody(`<p><img /></p>`, () => rectInBox)
 
     expect(getFirstNodeInBox(document, box)).toEqual({
       node: document.querySelector("img"),
-      offset: 0,
     })
   })
 
@@ -282,5 +281,63 @@ describe("getFirstNodeInBox, the offset in the first node", () => {
     getFirstNodeInBox(document, box)
 
     expect(points).toEqual([{ x: 101, y: 10 }])
+  })
+})
+
+describe("getFirstNodeInBox, a first node without a caret in it", () => {
+  const box = { left: 0, right: 600, top: 0, bottom: 800 }
+
+  /** Answers every point with a caret in `offsetNode`, not in the first node. */
+  const stubCaretInOtherNode = (offsetNode: Node) => {
+    Object.defineProperty(document, "caretPositionFromPoint", {
+      configurable: true,
+      value: () => ({ offsetNode, offset: 0 }),
+    })
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, "caretPositionFromPoint")
+    })
+  }
+
+  it("gives text the offset of its start", () => {
+    const [paragraph] = createDocumentOfParagraphs([
+      { x: 0, y: 0, width: 600, height: 20 },
+    ])
+    const text = paragraph?.firstChild
+
+    if (!paragraph || !text) throw new Error("the paragraph has no text")
+
+    stubCaretInOtherNode(paragraph)
+
+    expect(getFirstNodeInBox(document, box)).toEqual({ node: text, offset: 0 })
+  })
+
+  it("gives an element no offset, so the place is the element itself", () => {
+    const [paragraph] = createDocumentOfParagraphs([
+      { x: 0, y: 0, width: 600, height: 20 },
+    ])
+    const image = document.createElement("img")
+
+    if (!paragraph) throw new Error("no paragraph")
+
+    paragraph.replaceChildren(image)
+    stubCaretInOtherNode(paragraph)
+
+    expect(getFirstNodeInBox(document, box)).toEqual({ node: image })
+  })
+
+  it("gives the element in the box no offset when none of its children has a box in it", () => {
+    const [paragraph] = createDocumentOfParagraphs([
+      { x: 0, y: 0, width: 600, height: 20 },
+    ])
+
+    if (!paragraph) throw new Error("no paragraph")
+
+    // The text of the paragraph is laid out below the box, on the next page.
+    vi.mocked(Range.prototype.getClientRects).mockReturnValue(
+      // Cast: the lookup reads the rects of the list as an array.
+      [new DOMRect(0, 900, 600, 20)] as unknown as DOMRectList,
+    )
+
+    expect(getFirstNodeInBox(document, box)).toEqual({ node: paragraph })
   })
 })

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest"
 import { generate } from "./generate.ts"
 import { resolve } from "./resolve.ts"
+import { boundariesAround, boundariesOf } from "./tests/ranges.ts"
 
 describe("CFI Range handling", () => {
-  it("should resolve a basic range CFI", () => {
+  it("should resolve a range from one element to another to a range around both", () => {
     const parser = new DOMParser()
     const doc = parser.parseFromString(
       `<html xmlns="http://www.w3.org/1999/xhtml">
@@ -24,8 +25,15 @@ describe("CFI Range handling", () => {
 
     if (!(result.node instanceof Range)) throw new Error("Not range")
 
-    expect(result.node.startContainer).toBe(doc.getElementById("para01"))
-    expect(result.node.endContainer).toBe(doc.getElementById("para02"))
+    const para01 = doc.getElementById("para01")
+    const para02 = doc.getElementById("para02")
+
+    if (!para01 || !para02) throw new Error("missing paragraphs")
+
+    expect(boundariesOf(result.node)).toEqual({
+      start: boundariesAround(para01)?.start,
+      end: boundariesAround(para02)?.end,
+    })
   })
 
   it("should resolve a range CFI with character offsets", () => {
@@ -115,10 +123,62 @@ describe("CFI Range handling", () => {
     expect(result.isRange).toBe(true)
     expect(result.node).toBeInstanceOf(Range)
 
-    if (result.node instanceof Range) {
-      expect(result.node.startContainer).toBe(doc.getElementById("para01"))
-      expect(result.node.endContainer).toBe(doc.getElementById("para02"))
+    const para01 = doc.getElementById("para01")
+    const para02 = doc.getElementById("para02")
+
+    if (!(result.node instanceof Range) || !para01 || !para02) {
+      throw new Error("missing range or paragraphs")
     }
+
+    expect(boundariesOf(result.node)).toEqual({
+      start: boundariesAround(para01)?.start,
+      end: boundariesAround(para02)?.end,
+    })
+  })
+
+  it("should resolve a range in the alternate text of an image to a range around the image", () => {
+    const doc = new DOMParser().parseFromString(
+      `<html xmlns="http://www.w3.org/1999/xhtml"><body id="body01"><p id="para01">ab<img id="img01" alt="hello"/>cd</p></body></html>`,
+      "application/xhtml+xml",
+    )
+    const image = doc.getElementById("img01")
+
+    if (!image) throw new Error("missing image")
+
+    const result = resolve(
+      "epubcfi(/2[body01]/2[para01],/2[img01]:1,/2[img01]:3)",
+      doc,
+      { throwOnError: true },
+    )
+
+    if (!(result.node instanceof Range)) throw new Error("Not range")
+
+    expect(boundariesOf(result.node)).toEqual(boundariesAround(image))
+  })
+
+  it("should round-trip a generated range from one element to another, around both", () => {
+    const doc = new DOMParser().parseFromString(
+      `<html xmlns="http://www.w3.org/1999/xhtml"><body id="body01"><p id="para01">a<i>X</i>cd<b>Y</b>e</p></body></html>`,
+      "application/xhtml+xml",
+    )
+    const italic = doc.querySelector("i")
+    const bold = doc.querySelector("b")
+
+    if (!italic || !bold) throw new Error("missing elements")
+
+    const cfi = generate({ start: { node: italic }, end: { node: bold } })
+
+    expect(cfi).toBe("epubcfi(/2[body01]/2[para01],/2,/4)")
+
+    const result = resolve(cfi, doc, { throwOnError: true })
+
+    if (!(result.node instanceof Range)) throw new Error("Not range")
+
+    expect(boundariesOf(result.node)).toEqual({
+      start: boundariesAround(italic)?.start,
+      end: boundariesAround(bold)?.end,
+    })
+    expect(result.node.toString()).toBe("XcdY")
   })
 
   it("should resolve single-step start/end paths as children of the parent", () => {
@@ -198,6 +258,40 @@ describe("CFI Range handling", () => {
       expect(result.node.endOffset).toBe(5)
       expect(result.node.toString()).toBe("234")
     }
+  })
+
+  /**
+   * A DOM range whose boundaries are in one element counts them in child
+   * nodes, and `generate` writes each one in the chunk of character data
+   * there. A boundary resolves to the start of what comes after it.
+   */
+  it("should round-trip a generated range whose boundaries are between the children of one element", () => {
+    const parser = new DOMParser()
+    const doc = parser.parseFromString(
+      `<html xmlns="http://www.w3.org/1999/xhtml"><body id="body01"><p id="para01">abc<i>X</i>def<b>Y</b>ghi</p></body></html>`,
+      "application/xhtml+xml",
+    )
+
+    const para01 = doc.getElementById("para01")
+
+    if (!para01) throw new Error("missing paragraph")
+
+    const cfi = generate({
+      start: { node: para01, offset: 1 },
+      end: { node: para01, offset: 4 },
+    })
+
+    expect(cfi).toBe("epubcfi(/2[body01]/2[para01],/1:3,/5:0)")
+
+    const result = resolve(cfi, doc, { throwOnError: true })
+
+    if (!(result.node instanceof Range)) throw new Error("Not range")
+
+    expect(result.node.startContainer).toBe(para01)
+    expect(result.node.startOffset).toBe(1)
+    expect(result.node.endContainer).toBe(para01.childNodes[4])
+    expect(result.node.endOffset).toBe(0)
+    expect(result.node.toString()).toBe("XdefY")
   })
 
   it("should handle non-existent nodes in range CFIs", () => {
