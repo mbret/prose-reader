@@ -44,22 +44,29 @@ export const annotationsEnhancer =
 
     const runtimeAnnotations$ = annotations$.pipe(
       distinctUntilChanged(isShallowEqual),
-      map((annotations) => {
-        const runtimeAnnotations: RuntimeAnnotation[] = annotations.map(
-          (annotation) => {
-            const { itemIndex = 0 } = reader.cfi.parseCfi(annotation.cfi ?? "")
+      map((annotations) =>
+        annotations.map((annotation): RuntimeAnnotation => {
+          const parsedCfi = reader.cfi.parseCfi(annotation.cfi)
 
-            const highlight = {
+          if (!parsedCfi) {
+            report.warn(
+              `The cfi of annotation ${annotation.id} cannot be read: ${annotation.cfi}`,
+            )
+
+            return {
               ...annotation,
-              itemIndex,
-            } satisfies RuntimeAnnotation
+              itemIndex: undefined,
+              isCfiRange: undefined,
+            }
+          }
 
-            return highlight
-          },
-        )
-
-        return runtimeAnnotations
-      }),
+          return {
+            ...annotation,
+            itemIndex: parsedCfi.itemIndex,
+            isCfiRange: parsedCfi.isCfiRange,
+          }
+        }),
+      ),
       tap((annotations) => {
         report.debug("annotations", annotations)
       }),

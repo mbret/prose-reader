@@ -284,7 +284,9 @@ export class NarrationController {
   }
 
   public playFromCfi(cfi: string) {
-    const spineItem = this.reader.cfi.getSpineItemFromCfi(cfi)
+    const spineItem = this.reader.spineItemsManager.get(
+      this.reader.cfi.parseCfi(cfi)?.itemIndex,
+    )
     const pointCfi = getStartPointOfCfi(cfi)
 
     // A cfi of no spine item of the book, or one that cannot be read: there
