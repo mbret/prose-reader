@@ -1,5 +1,6 @@
 import { map, type Observable } from "rxjs"
 import type { CfiManager } from "../../cfi/index.ts"
+import type { ProseParsedCfi } from "../../cfi/parse.ts"
 import type { Context } from "../../context/Context.ts"
 import {
   getPageStartProgression,
@@ -68,6 +69,11 @@ type Navigation = {
  * Restorations land on the page holding a final one; taking that page's own
  * first character instead would restore to the page before at the next
  * relayout, and every resize would walk the reader back.
+ *
+ * An anchor holds the read of the place its cfi names. The target's resolver
+ * reads the cfi of a target's place, and this step reads the cfi of a page
+ * when it anchors there. Neither this step nor a restoration reads the cfi of
+ * an anchor again.
  */
 export const withAnchor =
   ({
@@ -124,15 +130,15 @@ export const withAnchor =
     }
 
     /**
-     * The page holding a target's anchor, resolved from the anchor itself,
-     * once its item is ready on a current layout. Its item is the one
-     * resolving the cfi gives, which an enhancer can map onto another. Every
-     * node has a page, one that isn't rendered that of the content after it.
+     * The page holding a target's place, once its item is ready on a current
+     * layout. Its item is the one the read of the cfi names, which an
+     * enhancer can map onto another. Every node has a page, one that isn't
+     * rendered that of the content after it.
      */
-    const getPageHoldingTargetAnchor = (anchorCfi: string) => {
-      const { node, offset, spineItem } = cfi.resolveCfi(
-        cfi.parseCfi(anchorCfi),
-      )
+    const getPageHoldingTargetPlace = (
+      targetPlace: ProseParsedCfi | undefined,
+    ) => {
+      const { node, offset, spineItem } = cfi.resolveCfi(targetPlace)
 
       /**
        * The page holding a node is measured in the item's document, which a
@@ -190,7 +196,18 @@ export const withAnchor =
         ).start,
         state: "standIn",
         isPageElement: false,
+        place: undefined,
       }
+    }
+
+    /**
+     * The place the cfi of a page names, read once for the rest of the
+     * navigation. The cfi of a page that shows no node names only its item.
+     */
+    const readPlaceOfPageCfi = (pageCfi: string) => {
+      const parsedPageCfi = cfi.parseCfi(pageCfi)
+
+      return parsedPageCfi?.isRootCfi ? undefined : parsedPageCfi
     }
 
     /**
@@ -216,7 +233,7 @@ export const withAnchor =
       if (anchor?.state === "final" || anchor?.state === "error") return anchor
 
       if (anchor?.state === "targetPlace") {
-        const targetPlacePage = getPageHoldingTargetAnchor(anchor.cfi)
+        const targetPlacePage = getPageHoldingTargetPlace(anchor.place)
 
         return targetPlacePage
           ? {
@@ -225,6 +242,7 @@ export const withAnchor =
                 getAnchorPageStartProgression(targetPlacePage),
               state: "final",
               isPageElement: false,
+              place: anchor.place,
             }
           : endInErrorOnLoadFailure(anchor, navigation)
       }
@@ -236,8 +254,10 @@ export const withAnchor =
       if (!page)
         return endInErrorOnLoadFailure(getStandInAnchor(navigation), navigation)
 
+      const pageCfi = cfi.generateCfiForPage(page.spineItem.item, page.page)
+
       return {
-        cfi: cfi.generateCfiForPage(page.spineItem.item, page.page),
+        cfi: pageCfi,
         percentageEstimateOfBook: getAnchorPageStartProgression({
           spineItem: page.spineItem,
           pageIndex: page.page.pageIndex,
@@ -245,6 +265,7 @@ export const withAnchor =
         state: "final",
         isPageElement:
           page.page.firstVisibleNode?.node.nodeType === Node.ELEMENT_NODE,
+        place: readPlaceOfPageCfi(pageCfi),
       }
     }
 

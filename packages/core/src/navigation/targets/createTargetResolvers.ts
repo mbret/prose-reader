@@ -135,6 +135,7 @@ export const createTargetResolvers = ({
               ).start,
               state: "targetPlace",
               isPageElement: false,
+              place: parsedCfi,
             }
           : undefined,
         directionFromLastNavigation: "forward",

@@ -1,3 +1,4 @@
+import type { ProseParsedCfi } from "../cfi/parse.ts"
 import type { SpinePosition, UnboundSpinePosition } from "../spine/types.ts"
 import type {
   SpineItemPosition,
@@ -191,6 +192,14 @@ export type InternalNavigationAnchor = Pick<
    * names is never one: the navigation went to where it starts.
    */
   isPageElement: boolean
+  /**
+   * The place `cfi` names in the document of its spine item, read once, when
+   * the anchor is made. Restoration returns to it, and `withAnchor` finds the
+   * page holding a target's place from it. `undefined` when `cfi` names only
+   * its item, as a stand-in's does, or a page's that shows no node: it names
+   * no place to return to, only the start of the item.
+   */
+  place: ProseParsedCfi | undefined
 }
 
 /**
