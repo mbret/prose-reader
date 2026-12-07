@@ -284,7 +284,7 @@ export class ResourcesLocator {
   ): Observable<{ resource: T; meta: ConsolidatedResource }> => {
     const cfi = getLocatableResourceCfi(this.reader, resource)
     const parsedCfi = this.reader.cfi.parseCfi(cfi)
-    const item = this.reader.cfi.getSpineItemFromCfi(parsedCfi)
+    const item = this.reader.spineItemsManager.get(parsedCfi?.itemIndex)
     const cfiToLocate: CfiToLocate = { cfi, parsedCfi, spineItem: item }
 
     return defer(() => {

@@ -220,7 +220,7 @@ type OpenedReader = ReturnType<typeof openReader>
 const getSpineItemIndexes = ({ reader, positions }: OpenedReader) =>
   positions.map(
     ({ cfi }) =>
-      reader.cfi.getSpineItemFromCfi(reader.cfi.parseCfi(cfi))?.index,
+      reader.spineItemsManager.get(reader.cfi.parseCfi(cfi)?.itemIndex)?.index,
   )
 
 /**

@@ -96,7 +96,9 @@ test.describe("Given a cfi past the first page of a chapter that is not loaded, 
     await waitForSpineItemUnloaded(page, [chapterIndex])
 
     const locatedPages = await reader.evaluateHandle((reader, cfi) => {
-      const chapter = reader.cfi.getSpineItemFromCfi(reader.cfi.parseCfi(cfi))
+      const chapter = reader.spineItemsManager.get(
+        reader.cfi.parseCfi(cfi)?.itemIndex,
+      )
       const pages: {
         isChapterReady: boolean | undefined
         itemPageIndex?: number
@@ -236,8 +238,8 @@ test.describe("Given cfis of a chapter that a change of font size lays out again
           if (located.isChapterLayoutCurrentAsLocatedMeanwhile !== undefined)
             return
 
-          const chapterLocatedMeanwhile = reader.cfi.getSpineItemFromCfi(
-            reader.cfi.parseCfi(cfiLocatedMeanwhile),
+          const chapterLocatedMeanwhile = reader.spineItemsManager.get(
+            reader.cfi.parseCfi(cfiLocatedMeanwhile)?.itemIndex,
           )
 
           if (!chapterLocatedMeanwhile) {

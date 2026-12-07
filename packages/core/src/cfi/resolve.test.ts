@@ -27,7 +27,6 @@ describe("resolveCfi", () => {
     expect(reader.cfi.resolveCfi(unreadableCfi)).toEqual({
       node: null,
     })
-    expect(reader.cfi.getSpineItemFromCfi(unreadableCfi)).toBeUndefined()
   })
 
   it("reads a cfi through the cfi.beforeResolve hooks, and finds the spine item of that read", async () => {
@@ -47,11 +46,9 @@ describe("resolveCfi", () => {
         itemIndex: parsedCfi.itemIndex,
         isRootCfi: parsedCfi.isRootCfi,
       },
-      spineItem: reader.cfi.getSpineItemFromCfi(parsedCfi)?.index,
       resolvedSpineItem: reader.cfi.resolveCfi(parsedCfi).spineItem?.index,
     }).toEqual({
       parsedCfi: { itemIndex: 1, isRootCfi: true },
-      spineItem: 1,
       resolvedSpineItem: 1,
     })
   })
