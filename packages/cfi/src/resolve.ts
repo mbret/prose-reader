@@ -1,8 +1,15 @@
-import { type CfiPart, type CfiRange, type ParsedCfi, parse } from "./parse.ts"
+import { collapse } from "./collapse.ts"
+import {
+  type CfiPath,
+  type CfiRange,
+  type CfiStep,
+  type ParsedCfi,
+  parse,
+} from "./parse.ts"
 import {
   findCharacterDataChunk,
   isCharacterData,
-  isIndirectionOnly,
+  isElement,
   isNode,
   isParsedCfiRange,
   locateInCharacterDataChunk,
@@ -34,27 +41,16 @@ interface ResolveRangeResult extends ResolveResultBase {
 }
 
 interface ResolveResultBase {
-  offset?: number[] | number
-
   /**
-   * The temporal offset if applicable
+   * The offset of the point in `node`, as in a DOM range. In a text node, it
+   * counts the characters before the point in that node. In an element, it is
+   * the index of the child the point is before: the place of an empty chunk
+   * of character data, or of the end of a chunk that an element ends. A
+   * character offset on an element step counts in the `alt` text of an image
+   * (EPUB CFI 3.1.4), where no DOM position is: the result is the element,
+   * without an offset. For a range, the offset it starts at.
    */
-  temporal?: number
-
-  /**
-   * The spatial offset if applicable
-   */
-  spatial?: number[]
-
-  /**
-   * The side bias if applicable
-   */
-  side?: string
-
-  /**
-   * Any extension parameters in the CFI
-   */
-  extensions?: Record<string, string>
+  offset?: number
 }
 
 interface ResolveNodeResult extends ResolveResultBase {
@@ -110,266 +106,109 @@ function resolveParsed(
     return resolveRange(parsed, document)
   }
 
-  // Check if this is a CFI with only indirection (e.g., "epubcfi(/6/2[cover]!)")
-  if (isIndirectionOnly(parsed)) {
-    // According to the spec, we cannot resolve beyond the indirection point
-    // so we return null for the node
-    return createNodeResultObject(null)
-  }
-
-  const nonIndirectionPart = parsed.at(-1)
-
-  // Handle path CFI (indirection)
-  if (nonIndirectionPart) {
-    return resolvePath(nonIndirectionPart, document, options)
-  }
-
-  throw new Error("Invalid CFI structure")
+  return resolvePoint(parsed, document, options)
 }
 
 /**
- * Resolves a CFI range to a DOM range
+ * Resolves a CFI range to a DOM range, from the point the range starts at and
+ * the point it ends at (EPUB CFI 3.4)
  */
-function resolveRange(range: CfiRange, document: Document): ResolveResult {
-  // Get the parent paths and start/end paths
-  const parentPaths = range.parent
-  const startPath = range.start[0] || []
-  const endPath = range.end[0] || []
+function resolveRange(range: CfiRange, document: Document): ResolveRangeResult {
+  const start = resolveRangeBoundary(collapse(range), document, "start")
+  const end = resolveRangeBoundary(
+    collapse(range, { to: "end" }),
+    document,
+    "end",
+  )
 
-  // Find the parent node
-  let parentNode: Node | null = document.documentElement
-
-  if (parentPaths.length > 0) {
-    // If there's indirection (multiple parent paths), resolve the indirection first
-    if (parentPaths.length > 1) {
-      const indirectionPath = parentPaths[0]
-      if (indirectionPath) {
-        const indirectionResult = resolvePath(indirectionPath, document)
-        if (isNode(indirectionResult.node)) {
-          parentNode = indirectionResult.node
-        }
-      }
-      if (parentPaths.length > 1 && parentNode) {
-        const actualParentPath = parentPaths[1]
-        if (actualParentPath) {
-          const actualParentResult = resolvePath(actualParentPath, document)
-          if (isNode(actualParentResult.node)) {
-            parentNode = actualParentResult.node
-          }
-        }
-      }
-    } else {
-      const parentPath = parentPaths[0]
-      if (parentPath) {
-        const parentResult = resolvePath(parentPath, document)
-        if (isNode(parentResult.node)) {
-          parentNode = parentResult.node
-        }
-      }
-    }
-  }
-
-  if (!parentNode) {
-    throw new Error("Failed to resolve parent node in CFI range")
-  }
-
-  // If parentNode is a text node, use it directly for start/end
-  const isParentTextNode = isCharacterData(parentNode)
-
-  let startNode: Node
-  let endNode: Node
-  let startOffset = 0
-  let endOffset = 0
-
-  if (isParentTextNode) {
-    startNode = parentNode
-    endNode = parentNode
-    // Use offsets from the last part of startPath/endPath
-    const lastStartPart = startPath[startPath.length - 1]
-    const lastEndPart = endPath[endPath.length - 1]
-    startOffset =
-      (Array.isArray(lastStartPart?.offset)
-        ? lastStartPart.offset[0]
-        : lastStartPart?.offset) ?? 0
-    endOffset =
-      (Array.isArray(lastEndPart?.offset)
-        ? lastEndPart.offset[0]
-        : lastEndPart?.offset) ?? 0
-  } else {
-    // Offset-only local paths (`,:5`) are attached to the parent path during
-    // parsing, so a non-empty path here always carries real steps that must be
-    // traversed — a single step with an offset (`/1:2`) is a path to a child
-    // node, not an offset on the parent.
-    const isStartOffsetOnly = startPath.length === 0
-    const isEndOffsetOnly = endPath.length === 0
-
-    if (isStartOffsetOnly) {
-      if (!parentNode)
-        throw new Error("Failed to resolve parent node in CFI range (start)")
-      startNode = parentNode
-      startOffset = startPath[0]?.offset ?? 0
-    } else {
-      const traversed = traverseNodePath(parentNode, startPath, 0, true)
-      if (!traversed)
-        throw new Error("Failed to resolve start node in CFI range")
-      startNode = traversed.node
-      const lastStartPart = startPath[startPath.length - 1]
-      startOffset =
-        traversed.childIndex ??
-        (Array.isArray(lastStartPart?.offset)
-          ? lastStartPart.offset[0]
-          : lastStartPart?.offset) ??
-        0
-    }
-
-    if (isEndOffsetOnly) {
-      if (!parentNode)
-        throw new Error("Failed to resolve parent node in CFI range (end)")
-      endNode = parentNode
-      endOffset = endPath[0]?.offset ?? 0
-    } else {
-      const traversed = traverseNodePath(parentNode, endPath, 0, true)
-      if (!traversed) throw new Error("Failed to resolve end node in CFI range")
-      endNode = traversed.node
-      const lastEndPart = endPath[endPath.length - 1]
-      endOffset =
-        traversed.childIndex ??
-        (Array.isArray(lastEndPart?.offset)
-          ? lastEndPart.offset[0]
-          : lastEndPart?.offset) ??
-        0
-    }
-  }
-
-  // A chunk offset can fall in a node after the chunk's first one
-  const start = locate(startNode, startOffset)
-  const end = locate(endNode, endOffset)
-
-  // Create and return a DOM range
   const domRange = document.createRange()
-  domRange.setStart(start.node, start.offset ?? 0)
-  domRange.setEnd(end.node, end.offset ?? 0)
+  domRange.setStart(start.node, start.offset)
+  domRange.setEnd(end.node, end.offset)
 
-  return {
-    ...createBaseResultObject(startPath[startPath.length - 1]),
-    node: domRange,
-    isRange: true,
-    offset: start.offset,
-  }
+  return { node: domRange, isRange: true, offset: start.offset }
 }
 
 /**
- * Extracts side bias from a CFI part
+ * The DOM boundary at the point a range starts or ends at. A point without
+ * an offset is its node itself: the range starts before the node, or ends
+ * after it.
  */
-function extractSideBias(part: CfiPart | undefined): string | undefined {
-  // Return the side if it exists
-  if (part?.side) return part.side
+function resolveRangeBoundary(
+  point: CfiPath,
+  document: Document,
+  side: "start" | "end",
+): { node: Node; offset: number } {
+  const { node, offset } = resolvePoint(point, document, {
+    throwOnError: true,
+  })
 
-  // Look for side bias in text assertions
-  if (part?.text && part.text.length > 0) {
-    const text = part.text[0]
-    // The CFI spec says side bias can be a=after or b=before
-    if (text) {
-      const sideBiasMatch = text.match(/^([ab])$/)
-      if (sideBiasMatch) {
-        return sideBiasMatch[1]
-      }
-    }
+  if (!isNode(node)) {
+    throw new Error("Failed to resolve the start or end of the CFI range")
   }
 
-  return undefined
+  if (offset !== undefined) return { node, offset }
+
+  const parent = node.parentNode
+
+  if (!parent) {
+    return { node, offset: side === "start" ? 0 : node.childNodes.length }
+  }
+
+  const index = Array.prototype.indexOf.call(parent.childNodes, node)
+
+  return { node: parent, offset: side === "start" ? index : index + 1 }
 }
 
 /**
  * Whether a step addresses a chunk of character data: per the CFI spec,
  * element steps are even and character data steps odd.
  */
-function isCharacterDataStep(part: CfiPart): boolean {
-  return part.index % 2 !== 0
+function isCharacterDataStep(step: CfiStep): boolean {
+  return step.index % 2 !== 0
 }
 
 /**
- * Returns the extensions from the last valid part of a parsed CFI
+ * A DOM range at a point: collapsed at a boundary between the children of an
+ * element, from the offset of a point in character data to the end of its
+ * node, or around the contents of a node without an offset.
  */
-export function resolveExtensions(parsedCfi: ParsedCfi) {
-  const parts = isParsedCfiRange(parsedCfi) ? parsedCfi.end : parsedCfi
-  const lastPart = parts.at(-1)
-  const lastPartPath = lastPart?.at(-1)
-
-  return lastPartPath?.extensions
-}
-
-function createBaseResultObject(part?: CfiPart) {
-  const sideBias = extractSideBias(part)
-  const extensions = part?.extensions
-
-  return {
-    offset: part?.offset,
-    temporal: part?.temporal,
-    spatial: part?.spatial,
-    side: sideBias,
-    extensions,
-  }
-}
-
-function createNodeResultObject(
-  node: Node | null,
-  part?: CfiPart,
-): ResolveResult {
-  return {
-    node,
-    isRange: false,
-    ...createBaseResultObject(part),
-  }
-}
-
-function createRangeResultObject(
-  node: Range | null,
-  part?: CfiPart,
-): ResolveResult {
-  return {
-    node,
-    isRange: true,
-    ...createBaseResultObject(part),
-  }
-}
-
-/**
- * Creates a DOM range for a given node with optional offset
- */
-function createRangeForNode(
+function createRangeForPoint(
   document: Document,
-  node: Node,
-  offset?: number | number[],
+  { node, offset }: { node: Node; offset: number | undefined },
 ): Range {
   const range = document.createRange()
+
+  if (offset !== undefined && isElement(node)) {
+    range.setStart(node, offset)
+    range.collapse(true)
+
+    return range
+  }
+
   range.selectNodeContents(node)
 
-  if (offset !== undefined) {
-    const offsetValue = Array.isArray(offset) ? offset[0] : offset
-    if (isCharacterData(node)) {
-      range.setStart(node, offsetValue || 0)
-    }
+  if (offset !== undefined && isCharacterData(node)) {
+    range.setStart(node, offset)
   }
 
   return range
 }
 
 /**
- * The node and offset a character offset lands on. An offset on a chunk step
- * counts across the whole chunk, so it can fall in a node after the first one.
+ * The DOM position a character offset lands on. An offset on a chunk step
+ * counts across the whole chunk, so it can fall in a node after the first
+ * one, or before the element that ends the chunk. An offset on an element
+ * step has no DOM position (see `ResolveResultBase.offset`).
  */
 function locate(
   node: Node,
-  offset: number | number[] | undefined,
+  offset: number | undefined,
 ): { node: Node; offset: number | undefined } {
-  const offsetValue = Array.isArray(offset) ? offset[0] : offset
-
-  if (offsetValue === undefined || !isCharacterData(node)) {
-    return { node, offset: offsetValue }
+  if (offset === undefined || !isCharacterData(node)) {
+    return { node, offset: undefined }
   }
 
-  return locateInCharacterDataChunk(node, offsetValue)
+  return locateInCharacterDataChunk(node, offset)
 }
 
 /**
@@ -378,27 +217,24 @@ function locate(
  */
 type PathTarget = { node: Node; childIndex?: number }
 
-/**
- * Traverses the DOM tree based on CFI path parts
- */
 function traverseNodePath(
   currentNode: Node | null,
-  path: CfiPart[],
+  steps: CfiStep[],
   startIndex: number,
   throwOnError: boolean,
 ): PathTarget | null {
   let _currentNode = currentNode
 
-  for (let i = startIndex; i < path.length; i++) {
-    const part = path[i]
-    if (!_currentNode || !part) break
+  for (let i = startIndex; i < steps.length; i++) {
+    const step = steps[i]
+    if (!_currentNode || !step) break
 
-    if (isCharacterDataStep(part)) {
-      const chunk = findCharacterDataChunk(_currentNode, part.index)
+    if (isCharacterDataStep(step)) {
+      const chunk = findCharacterDataChunk(_currentNode, step.index)
 
       if (!chunk) {
         if (throwOnError) {
-          throw new Error(`No character data chunk: ${part.index}`)
+          throw new Error(`No character data chunk: ${step.index}`)
         }
         _currentNode = null
         break
@@ -406,9 +242,9 @@ function traverseNodePath(
 
       if (chunk.kind === "boundary") {
         // Nothing lies below an empty chunk
-        if (i < path.length - 1) {
+        if (i < steps.length - 1) {
           if (throwOnError) {
-            throw new Error(`Empty character data chunk: ${part.index}`)
+            throw new Error(`Empty character data chunk: ${step.index}`)
           }
           _currentNode = null
           break
@@ -422,7 +258,7 @@ function traverseNodePath(
       const childElements: Node[] = Array.from(_currentNode.childNodes).filter(
         (node) => node.nodeType === Node.ELEMENT_NODE,
       )
-      const index = Math.floor(part.index / 2) - 1
+      const index = Math.floor(step.index / 2) - 1
 
       if (index >= 0 && index < childElements.length) {
         const nextNode = childElements[index]
@@ -431,7 +267,7 @@ function traverseNodePath(
         }
       } else {
         if (throwOnError) {
-          throw new Error(`Invalid element step index: ${part.index}`)
+          throw new Error(`Invalid element step index: ${step.index}`)
         }
         _currentNode = null
         break
@@ -443,35 +279,46 @@ function traverseNodePath(
 }
 
 /**
- * Resolves a CFI path to a DOM node
+ * Resolves a point to a DOM node or range, from the steps after its last
+ * indirection, which are the path inside `document`
  */
-function resolvePath(
-  path: CfiPart[],
+function resolvePoint(
+  point: CfiPath,
   document: Document,
   options: ResolveOptions = {},
 ): ResolveResult {
   const { throwOnError = false, asRange = false } = options
+  const steps = point.steps.at(-1) ?? []
+  const character = point.offset?.character
 
   if (!document) {
     if (throwOnError) {
       throw new Error("Document is not available")
     }
-    return createNodeResultObject(null)
+    return { node: null, isRange: false }
   }
 
+  // Without steps after the last indirection, such as in
+  // "epubcfi(/6/2[cover]!)", the CFI points at the resource itself, and at no
+  // node in it.
+  if (steps.length === 0) return { node: null, isRange: false }
+
   // Look for an element with an ID first
-  const { node: nodeById, remainingPathIndex } = findNodeById(document, path)
+  const { node: nodeById, remainingPathIndex } = findNodeById(document, steps)
 
   // If there's no remaining path to process after the ID node, return the ID node
-  if (nodeById && remainingPathIndex >= path.length) {
-    const lastPart = path.at(-1)
+  if (nodeById && remainingPathIndex >= steps.length) {
+    const located = locate(nodeById, character)
 
     if (asRange) {
-      const range = createRangeForNode(document, nodeById, lastPart?.offset)
-      return createRangeResultObject(range, lastPart)
+      return {
+        node: createRangeForPoint(document, located),
+        isRange: true,
+        offset: located.offset,
+      }
     }
 
-    return createNodeResultObject(nodeById, lastPart)
+    return { node: located.node, isRange: false, offset: located.offset }
   }
 
   // Start traversal from the ID node if found, otherwise start from the document root
@@ -479,21 +326,21 @@ function resolvePath(
   const startIndex = nodeById ? remainingPathIndex : 0
 
   // Handle virtual positions
-  if (asRange && path.length > 0) {
-    const lastPart = path[path.length - 1]
-    if (lastPart && !isCharacterDataStep(lastPart)) {
+  if (asRange && steps.length > 0) {
+    const lastStep = steps[steps.length - 1]
+    if (lastStep && !isCharacterDataStep(lastStep)) {
       // Handle position before first element (index 0)
-      if (lastPart.index === 0 && currentNode) {
+      if (lastStep.index === 0 && currentNode) {
         const range = document.createRange()
         range.setStart(currentNode, 0)
         range.setEnd(currentNode, 0)
-        return createRangeResultObject(range, lastPart)
+        return { node: range, isRange: true, offset: character }
       }
 
       // Handle position after last element
       const parentNode = traverseNodePath(
         currentNode,
-        path.slice(0, -1),
+        steps.slice(0, -1),
         startIndex,
         throwOnError,
       )?.node
@@ -501,78 +348,58 @@ function resolvePath(
         const childElements: Node[] = Array.from(parentNode.childNodes).filter(
           (node) => node.nodeType === Node.ELEMENT_NODE,
         )
-        const index = Math.floor(lastPart.index / 2) - 1
+        const index = Math.floor(lastStep.index / 2) - 1
 
         // If the index is equal to the number of child elements, it's a position after the last element
         if (index === childElements.length) {
           const range = document.createRange()
           range.selectNodeContents(parentNode)
           range.collapse(false) // Collapse to end
-          return createRangeResultObject(range, lastPart)
+          return { node: range, isRange: true, offset: character }
         }
       }
     }
   }
 
-  const target = traverseNodePath(currentNode, path, startIndex, throwOnError)
+  const target = traverseNodePath(currentNode, steps, startIndex, throwOnError)
 
   if (!target) {
     if (throwOnError) {
       throw new Error("Failed to resolve CFI path")
     }
-    return createNodeResultObject(null)
+    return { node: null, isRange: false }
   }
 
-  const lastPart = path.at(-1)
   const located =
     target.childIndex === undefined
-      ? locate(target.node, lastPart?.offset)
+      ? locate(target.node, character)
       : { node: target.node, offset: target.childIndex }
 
   if (asRange) {
-    const range =
-      target.childIndex === undefined
-        ? createRangeForNode(document, located.node, located.offset)
-        : createCollapsedRange(document, target.node, target.childIndex)
     return {
-      ...createRangeResultObject(range, lastPart),
+      node: createRangeForPoint(document, located),
+      isRange: true,
       offset: located.offset,
     }
   }
 
-  return {
-    ...createNodeResultObject(located.node, lastPart),
-    offset: located.offset,
-  }
+  return { node: located.node, isRange: false, offset: located.offset }
 }
 
 /**
- * A range collapsed on a boundary of a node's children
- */
-function createCollapsedRange(
-  document: Document,
-  node: Node,
-  childIndex: number,
-): Range {
-  const range = document.createRange()
-  range.setStart(node, childIndex)
-  range.setEnd(node, childIndex)
-  return range
-}
-
-/**
- * Find a node by ID from a CFI path.
- * Starting from the last part and working backwards.
- * Returns the node and the remaining path that needs to be processed.
+ * Find a node by ID from the steps of a CFI path, starting from the last step
+ * and working backwards. Only an element step has an ID: an assertion after a
+ * character data step is not one.
+ * Returns the node and the index of the first step left to process.
  */
 function findNodeById(
   document: Document,
-  parts: CfiPart[],
+  steps: CfiStep[],
 ): { node: Node | null; remainingPathIndex: number } {
-  for (let i = parts.length - 1; i >= 0; i--) {
-    const part = parts[i]
-    if (part?.id) {
-      const node = document.getElementById(part.id)
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const step = steps[i]
+    if (step?.id && !isCharacterDataStep(step)) {
+      const node = document.getElementById(step.id)
       if (node) return { node, remainingPathIndex: i + 1 }
     }
   }
