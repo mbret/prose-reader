@@ -16,7 +16,7 @@ import {
 import type { CfiManager } from "../cfi/index.ts"
 import type { Context } from "../context/Context.ts"
 import type { NavigationAgainstCurrentLayout } from "../navigation/types.ts"
-import { PAGE_VISIBILITY_THRESHOLD } from "../spine/Pages.ts"
+import type { SpineItemPage } from "../spine/locator/SpineLocator.ts"
 import type { Spine } from "../spine/Spine.ts"
 import type { SpineItemsManager } from "../spine/SpineItemsManager.ts"
 import type { SpinePosition, UnboundSpinePosition } from "../spine/types.ts"
@@ -161,17 +161,6 @@ export class PaginationController extends DestroyableClass {
     )
   }
 
-  private getVisiblePages(
-    spineItem: SpineItem,
-    position: SpinePosition | UnboundSpinePosition,
-  ) {
-    return this.spine.locator.getVisiblePagesFromViewportPosition({
-      spineItem,
-      position,
-      threshold: PAGE_VISIBILITY_THRESHOLD,
-    })
-  }
-
   /**
    * Cheap pass: which items and pages are visible. Positions are carried over
    * from the previous result, or fall back to the item start, and are only
@@ -181,37 +170,15 @@ export class PaginationController extends DestroyableClass {
     position: SpinePosition | UnboundSpinePosition,
   ): PaginationInfo | undefined {
     const previous = this.pagination.value
+    const visiblePageEdges =
+      this.spine.locator.getVisiblePageEdgesFromPosition(position)
 
-    const { beginIndex, endIndex } =
-      this.spine.locator.getVisibleSpineItemsFromPosition({
-        position,
-        threshold: PAGE_VISIBILITY_THRESHOLD,
-      }) ?? {}
-
-    const beginSpineItem = this.spineItemsManager.get(beginIndex)
-    const endSpineItem = this.spineItemsManager.get(endIndex)
-
-    if (!beginSpineItem || !endSpineItem) return undefined
-
-    const { beginPageIndex = 0 } =
-      this.getVisiblePages(beginSpineItem, position) ?? {}
-    const { endPageIndex = 0 } =
-      this.getVisiblePages(endSpineItem, position) ?? {}
+    if (!visiblePageEdges) return undefined
 
     return {
       isSettled: false,
-      begin: this.resolveEdgeMetrics(
-        beginSpineItem,
-        beginIndex,
-        beginPageIndex,
-        previous.begin,
-      ),
-      end: this.resolveEdgeMetrics(
-        endSpineItem,
-        endIndex,
-        endPageIndex,
-        previous.end,
-      ),
+      begin: this.resolveEdgeMetrics(visiblePageEdges.begin, previous.begin),
+      end: this.resolveEdgeMetrics(visiblePageEdges.end, previous.end),
     }
   }
 
@@ -222,20 +189,18 @@ export class PaginationController extends DestroyableClass {
    * names only the item is already that item start.
    */
   private resolveEdgeMetrics(
-    spineItem: SpineItem,
-    spineItemIndex: number | undefined,
-    pageIndexInSpineItem: number,
+    { spineItem, pageIndex }: SpineItemPage,
     previous: PaginationEdge,
   ): PaginationEdge {
     const canCarryOverCfi =
-      previous.cfi !== undefined && previous.spineItemIndex === spineItemIndex
+      previous.cfi !== undefined && previous.spineItemIndex === spineItem.index
 
     return {
       cfi: canCarryOverCfi
         ? previous.cfi
         : this.cfi.generateRootCfi(spineItem.item),
-      spineItemIndex,
-      pageIndexInSpineItem,
+      spineItemIndex: spineItem.index,
+      pageIndexInSpineItem: pageIndex,
       numberOfPagesInSpineItem: spineItem.pageGeometry.numberOfPages,
     }
   }

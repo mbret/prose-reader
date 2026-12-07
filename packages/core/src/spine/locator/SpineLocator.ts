@@ -16,6 +16,22 @@ import {
 
 export type SpineLocator = ReturnType<typeof createSpineLocator>
 
+/** A page of a spine item, by its index in the item. */
+export type SpineItemPage = {
+  spineItem: SpineItem
+  pageIndex: number
+}
+
+/**
+ * How much of a page has to be in view for it to count as visible: half of
+ * the page, or half of the viewport.
+ */
+export const PAGE_VISIBILITY_THRESHOLD: { type: "percentage"; value: number } =
+  {
+    type: "percentage",
+    value: 0.5,
+  }
+
 export const createSpineLocator = ({
   spineItemsManager,
   spineLayout,
@@ -184,6 +200,57 @@ export const createSpineLocator = ({
     }
   }
 
+  /**
+   * The first and last pages the absolute viewport shows at a position: the
+   * begin and end edges of what a navigation there shows. They are in the
+   * first and last spine items that show enough of themselves to count, and
+   * a page counts once half of it, or half of the viewport, shows it. When
+   * no page of an edge's item counts, the edge is the item's first page.
+   */
+  const getVisiblePageEdgesFromPosition = (
+    position: SpinePosition | UnboundSpinePosition,
+  ): { begin: SpineItemPage; end: SpineItemPage } | undefined => {
+    const { beginIndex, endIndex } =
+      getVisibleSpineItemsFromPosition({
+        position,
+        threshold: PAGE_VISIBILITY_THRESHOLD,
+        spineItemsManager,
+        spineLayout,
+        viewport,
+      }) ?? {}
+    const beginSpineItem = spineItemsManager.get(beginIndex)
+    const endSpineItem = spineItemsManager.get(endIndex)
+
+    if (!beginSpineItem || !endSpineItem) return undefined
+
+    const visiblePagesOfBeginSpineItem = getVisiblePagesFromViewportPosition({
+      position,
+      spineItem: beginSpineItem,
+      threshold: PAGE_VISIBILITY_THRESHOLD,
+      viewport,
+    })
+    const visiblePagesOfEndSpineItem =
+      endSpineItem === beginSpineItem
+        ? visiblePagesOfBeginSpineItem
+        : getVisiblePagesFromViewportPosition({
+            position,
+            spineItem: endSpineItem,
+            threshold: PAGE_VISIBILITY_THRESHOLD,
+            viewport,
+          })
+
+    return {
+      begin: {
+        spineItem: beginSpineItem,
+        pageIndex: visiblePagesOfBeginSpineItem?.beginPageIndex ?? 0,
+      },
+      end: {
+        spineItem: endSpineItem,
+        pageIndex: visiblePagesOfEndSpineItem?.endPageIndex ?? 0,
+      },
+    }
+  }
+
   const isPositionWithinSpineItem = (
     position: ViewportSlicePosition | SpinePosition | UnboundSpinePosition,
     spineItem: SpineItem,
@@ -284,6 +351,7 @@ export const createSpineLocator = ({
         spineLayout,
         ...params,
       }),
+    getVisiblePageEdgesFromPosition,
     getVisiblePagesFromViewportPosition: (
       params: Omit<
         Parameters<typeof getVisiblePagesFromViewportPosition>[0],

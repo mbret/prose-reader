@@ -6,7 +6,8 @@ import {
   getPageStartProgression,
   getSpineItemProgression,
 } from "../../pagination/progression.ts"
-import { PAGE_VISIBILITY_THRESHOLD, type PageEntry } from "../../spine/Pages.ts"
+import { PAGE_VISIBILITY_THRESHOLD } from "../../spine/locator/SpineLocator.ts"
+import type { PageEntry } from "../../spine/Pages.ts"
 import type { Spine } from "../../spine/Spine.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import type {
