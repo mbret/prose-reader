@@ -5,6 +5,7 @@ import {
   map,
   merge,
   NEVER,
+  scan,
   shareReplay,
   switchMap,
   takeUntil,
@@ -42,31 +43,38 @@ export const annotationsEnhancer =
       .watch("annotations$")
       .pipe(switchMap((annotations) => annotations ?? NEVER))
 
+    const readAnnotationCfi = (annotation: Annotation) => {
+      const parsedCfi = reader.cfi.parseCfi(annotation.cfi)
+
+      if (!parsedCfi) {
+        report.warn(
+          `The cfi of annotation ${annotation.id} cannot be read: ${annotation.cfi}`,
+        )
+      }
+
+      return parsedCfi
+    }
+
+    /**
+     * A cfi that the previous list held keeps its read, so an annotation that
+     * did not change is shallowly equal to the one it replaces.
+     */
     const runtimeAnnotations$ = annotations$.pipe(
       distinctUntilChanged(isShallowEqual),
-      map((annotations) =>
-        annotations.map((annotation): RuntimeAnnotation => {
-          const parsedCfi = reader.cfi.parseCfi(annotation.cfi)
+      scan((previousAnnotations: RuntimeAnnotation[], annotations) => {
+        const previousParsedCfis = new Map(
+          previousAnnotations.map(({ cfi, parsedCfi }) => [cfi, parsedCfi]),
+        )
 
-          if (!parsedCfi) {
-            report.warn(
-              `The cfi of annotation ${annotation.id} cannot be read: ${annotation.cfi}`,
-            )
-
-            return {
-              ...annotation,
-              itemIndex: undefined,
-              isCfiRange: undefined,
-            }
-          }
-
-          return {
+        return annotations.map(
+          (annotation): RuntimeAnnotation => ({
             ...annotation,
-            itemIndex: parsedCfi.itemIndex,
-            isCfiRange: parsedCfi.isCfiRange,
-          }
-        }),
-      ),
+            parsedCfi: previousParsedCfis.has(annotation.cfi)
+              ? previousParsedCfis.get(annotation.cfi)
+              : readAnnotationCfi(annotation),
+          }),
+        )
+      }, []),
       tap((annotations) => {
         report.debug("annotations", annotations)
       }),

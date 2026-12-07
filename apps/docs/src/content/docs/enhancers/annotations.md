@@ -154,11 +154,20 @@ page moves to another page, comes, goes or changes. It completes when the reader
 destroyed.
 
 The enhancer does not tell bookmarks from highlights: what each kind of
-annotation means is up to your app. Each annotation it gives carries the
-`itemIndex` of its spine item and `isCfiRange`, whether its CFI is a range.
-Both are `undefined` when its CFI cannot be read. React Reader, for example,
-takes the annotations of a page whose `isCfiRange` is `false` as the bookmarks
-of that page.
+annotation means is up to your app. Each annotation it gives carries
+`parsedCfi`, the read of its CFI that [`reader.cfi.parseCfi`](/core-api/cfi#parsecfi)
+makes: the `itemIndex` of its spine item, and `isCfiRange`, whether its CFI is
+a range. It is `undefined` when its CFI cannot be read. React Reader, for
+example, takes the annotations of a page whose `parsedCfi.isCfiRange` is
+`false` as the bookmarks of that page.
+
+The enhancer reads a CFI once, and keeps the read while the list of
+annotations holds that CFI. Pass `parsedCfi` to `reader.cfi.resolveCfi`
+rather than reading `cfi` again:
+
+```typescript
+const { range } = reader.cfi.resolveCfi(annotation.parsedCfi)
+```
 
 ## Blank pages and annotations
 
@@ -186,4 +195,4 @@ If you get a root CFI when trying to annotate a page, it is likely because we we
 
 ### An annotation shows nowhere
 
-An annotation whose `cfi` cannot be read, such as a stored string that is not a CFI, is in no spine item. The enhancer keeps it in `reader.annotations.annotations$`, with `itemIndex` and `isCfiRange` `undefined`, and logs a warning. It has no highlight, and no page in `annotationsByItemPage$`. The other annotations show. An annotation whose `cfi` names a spine item the book does not have shows nowhere either: `reader.spineItemsManager.get(annotation.itemIndex)` is `undefined` for both. List such an annotation in your app so that the user can remove it: React Reader lists it as not found in this book.
+An annotation whose `cfi` cannot be read, such as a stored string that is not a CFI, is in no spine item. The enhancer keeps it in `reader.annotations.annotations$`, with `parsedCfi` `undefined`, and logs a warning. It has no highlight, and no page in `annotationsByItemPage$`. The other annotations show. An annotation whose `cfi` names a spine item the book does not have shows nowhere either: `reader.spineItemsManager.get(annotation.parsedCfi?.itemIndex)` is `undefined` for both. List such an annotation in your app so that the user can remove it: React Reader lists it as not found in this book.

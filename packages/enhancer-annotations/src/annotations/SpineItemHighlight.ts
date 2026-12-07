@@ -57,11 +57,11 @@ export class SpineItemHighlight extends DestroyableClass {
    * its document still loads, when no cfi resolves.
    */
   private getRangeOfAnnotation() {
-    const { cfi } = this.annotation
+    const { cfi, parsedCfi } = this.annotation
 
     if (this.resolvedCfi?.cfi === cfi) return this.resolvedCfi.range
 
-    const { range } = this.reader.cfi.resolveCfi(this.reader.cfi.parseCfi(cfi))
+    const { range } = this.reader.cfi.resolveCfi(parsedCfi)
 
     this.resolvedCfi = range ? { cfi, range } : undefined
 

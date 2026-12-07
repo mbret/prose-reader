@@ -46,9 +46,8 @@ const createDocumentOfFrame = () => {
 }
 
 /**
- * Whether a call of `resolveCfi` resolved a read of `cfi`. Each caller reads
- * the cfi with `parseCfi` before it resolves it, so the reads are compared by
- * value.
+ * Whether a call of `resolveCfi` resolved a read of `cfi`. The test reads
+ * `cfi` again, so the reads are compared by value.
  */
 const isResolutionOf = (
   reader: AnnotationsReader,
@@ -292,9 +291,11 @@ describe.each([{ appObservesTaps: false }, { appObservesTaps: true }])(
       )
 
       expect({
-        readAnnotations: readAnnotations.map(
-          ({ id, itemIndex, isCfiRange }) => ({ id, itemIndex, isCfiRange }),
-        ),
+        readAnnotations: readAnnotations.map(({ id, parsedCfi }) => ({
+          id,
+          itemIndex: parsedCfi?.itemIndex,
+          isCfiRange: parsedCfi?.isCfiRange,
+        })),
         highlightedAnnotationIdsBySpineItem:
           getHighlightedAnnotationIdsBySpineItem(reader),
       }).toEqual({
@@ -305,6 +306,28 @@ describe.each([{ appObservesTaps: false }, { appObservesTaps: true }])(
         ],
         highlightedAnnotationIdsBySpineItem: [["a0"], ["a1"]],
       })
+    })
+
+    it("reads the cfi of an annotation once, while the lists hold it", async () => {
+      const { reader, annotations$ } = await mountReaderWithAnnotationsSubject({
+        appObservesTaps,
+      })
+      const parseCfi = vi.spyOn(reader.cfi, "parseCfi")
+      const a0 = createAnnotationAtRootOfSpineItem(reader, 0, "a0")
+      const a1 = createAnnotationAtRootOfSpineItem(reader, 1, "a1")
+
+      annotations$.next([a0])
+      await vi.runAllTimersAsync()
+      annotations$.next([{ ...a0, notes: "a note" }, a1])
+      await vi.runAllTimersAsync()
+
+      const [readA0] = await firstValueFrom(reader.annotations.annotations$)
+      const readsOfA0 = parseCfi.mock.calls.flatMap(([cfi], index) =>
+        cfi === a0.cfi ? [parseCfi.mock.results[index]?.value] : [],
+      )
+
+      expect(readsOfA0).toHaveLength(1)
+      expect(readA0?.parsedCfi).toBe(readsOfA0[0])
     })
 
     it("removes the highlights of a spine item whose document unloads, and makes them from the latest list when it loads again", async () => {
@@ -497,6 +520,38 @@ describe("drawing", () => {
     expect(getRectElementsOfHighlight(reader, 0, "a0")).toHaveLength(1)
   })
 
+  it("resolves the read the enhancer made of the cfi of its annotation, rather than reading the cfi again", async () => {
+    const annotations$ = new BehaviorSubject<Annotation[]>([])
+    const reader = await mountAnnotationsReader({
+      Renderer: TextDocumentRenderer,
+      annotations$,
+    })
+
+    giveRangesOfFrameOneRect(reader, 0)
+
+    const resolveCfi = vi.spyOn(reader.cfi, "resolveCfi")
+    const annotation = createAnnotationOverText(reader, {
+      spineItemIndex: 0,
+      id: "a0",
+      start: 2,
+      end: 11,
+    })
+
+    annotations$.next([annotation])
+    await vi.runAllTimersAsync()
+
+    const [readAnnotation] = await firstValueFrom(
+      reader.annotations.annotations$,
+    )
+    const resolvedParsedCfis = resolveCfi.mock.calls
+      .filter((call) => isResolutionOf(reader, call, annotation.cfi))
+      .map(([parsedCfi]) => parsedCfi)
+
+    expect(getRectElementsOfHighlight(reader, 0, "a0")).toHaveLength(1)
+    expect(resolvedParsedCfis).toHaveLength(1)
+    expect(resolvedParsedCfis[0]).toBe(readAnnotation?.parsedCfi)
+  })
+
   /**
    * The highlights of a spine item are created while its document loads,
    * when no cfi resolves. A render in that time finds no range.
@@ -576,7 +631,7 @@ describe("highlightTap$", () => {
     tapHighlight(reader, 0, "a0")
 
     expect(tappedAnnotations).toEqual([
-      { ...a0, itemIndex: 0, isCfiRange: false },
+      { ...a0, parsedCfi: reader.cfi.parseCfi(a0.cfi) },
     ])
   })
 
@@ -608,7 +663,7 @@ describe("highlightTap$", () => {
     tapHighlight(reader, 0, "a0")
 
     expect(tappedAnnotations).toEqual([
-      { ...a0, notes: "a note", itemIndex: 0, isCfiRange: false },
+      { ...a0, notes: "a note", parsedCfi: reader.cfi.parseCfi(a0.cfi) },
     ])
   })
 
@@ -628,7 +683,7 @@ describe("highlightTap$", () => {
     tapHighlight(reader, 0, "a0")
 
     expect(tappedAnnotations).toEqual([
-      { ...a0, notes: "last entry", itemIndex: 0, isCfiRange: false },
+      { ...a0, notes: "last entry", parsedCfi: reader.cfi.parseCfi(a0.cfi) },
     ])
   })
 
@@ -658,8 +713,8 @@ describe("highlightTap$", () => {
     tapHighlight(reader, 0, "b0")
 
     expect(tappedAnnotations).toEqual([
-      { ...a1, itemIndex: 1, isCfiRange: false },
-      { ...b0, itemIndex: 0, isCfiRange: false },
+      { ...a1, parsedCfi: reader.cfi.parseCfi(a1.cfi) },
+      { ...b0, parsedCfi: reader.cfi.parseCfi(b0.cfi) },
     ])
   })
 })
