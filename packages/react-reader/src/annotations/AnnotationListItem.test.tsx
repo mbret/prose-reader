@@ -44,6 +44,7 @@ const createHighlightWithNoText = (
     id,
     cfi: reader.cfi.generateCfiFromRange(collapsedRange, spineItem.item),
     itemIndex: 0,
+    isCfiRange: true,
   }
 }
 

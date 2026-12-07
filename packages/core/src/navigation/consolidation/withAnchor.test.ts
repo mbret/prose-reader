@@ -1,6 +1,7 @@
 import { firstValueFrom, of } from "rxjs"
 import { describe, expect, it } from "vitest"
 import type { CfiManager } from "../../cfi/index.ts"
+import { parseCfi } from "../../cfi/parse.ts"
 import type { Context } from "../../context/Context.ts"
 import type { Spine } from "../../spine/Spine.ts"
 import type { DocumentLoadStatus } from "../../spineItem/renderer/DocumentRenderer.ts"
@@ -85,6 +86,7 @@ const createSpine = ({
   const cfi = {
     generateCfiForPage: () => pageText,
     generateRootCfi: () => itemStart,
+    parseCfi,
     resolveCfi: () => ({ node: {}, offset: 0, spineItem }),
   }
 
