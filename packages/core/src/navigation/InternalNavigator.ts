@@ -567,7 +567,6 @@ export class InternalNavigator extends DestroyableClass {
         navigationResolver,
         settings,
         spine,
-        cfiManager,
       }),
       /**
        * Before the pages are published, there is nothing to tell unless the
