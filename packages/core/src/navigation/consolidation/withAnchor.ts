@@ -1,15 +1,17 @@
 import { map, type Observable } from "rxjs"
 import type { CfiManager } from "../../cfi/index.ts"
+import type { ProseParsedCfi } from "../../cfi/parse.ts"
 import type { Context } from "../../context/Context.ts"
 import {
   getPageStartProgression,
   getSpineItemProgression,
 } from "../../pagination/progression.ts"
-import { PAGE_VISIBILITY_THRESHOLD } from "../../spine/Pages.ts"
+import { PAGE_VISIBILITY_THRESHOLD, type PageEntry } from "../../spine/Pages.ts"
 import type { Spine } from "../../spine/Spine.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import type {
   InternalNavigationAnchor,
+  InternalNavigationAnchorPlace,
   InternalNavigationEntry,
   InternalNavigationInput,
 } from "../types.ts"
@@ -34,8 +36,8 @@ type Navigation = {
 /**
  * The navigation's anchor: where it takes the reader in the text, as a cfi,
  * and how far into the book that is, refined as the reader finds out. The
- * reader exposes it as its reading position, and restoration returns to it
- * after a relayout once it is a place.
+ * reader exposes it as its reading position. Once it is a place, restoration
+ * in controlled page turn mode returns to it after a relayout.
  *
  * - A target that names a place in the text, a cfi or what a selector found,
  *   comes with it once its document shows the place: its resolver sets it,
@@ -124,15 +126,15 @@ export const withAnchor =
     }
 
     /**
-     * The page holding a target's anchor, resolved from the anchor itself,
-     * once its item is ready on a current layout. Its item is the one
-     * resolving the cfi gives, which an enhancer can map onto another. Every
-     * node has a page, one that isn't rendered that of the content after it.
+     * The page holding a target's place, once its item is ready on a current
+     * layout. Its item is the one the read of the cfi names, which an
+     * enhancer can map onto another. Every node has a page, one that isn't
+     * rendered that of the content after it.
      */
-    const getPageHoldingTargetAnchor = (anchorCfi: string) => {
-      const { node, offset, spineItem } = cfi.resolveCfi(
-        cfi.parseCfi(anchorCfi),
-      )
+    const getPageHoldingTargetPlace = (
+      parsedTargetPlaceCfi: ProseParsedCfi,
+    ) => {
+      const { node, offset, spineItem } = cfi.resolveCfi(parsedTargetPlaceCfi)
 
       /**
        * The page holding a node is measured in the item's document, which a
@@ -189,8 +191,23 @@ export const withAnchor =
           spineItem.index,
         ).start,
         state: "standIn",
-        isPageElement: false,
+        place: undefined,
       }
+    }
+
+    const getPagePlace = (
+      { firstVisibleNode }: PageEntry,
+      pageCfi: string,
+    ): InternalNavigationAnchorPlace | undefined => {
+      const parsedPageCfi = cfi.parseCfi(pageCfi)
+
+      return parsedPageCfi && !parsedPageCfi.isRootCfi
+        ? {
+            parsedCfi: parsedPageCfi,
+            isPageElement:
+              firstVisibleNode?.node.nodeType === Node.ELEMENT_NODE,
+          }
+        : undefined
     }
 
     /**
@@ -216,15 +233,16 @@ export const withAnchor =
       if (anchor?.state === "final" || anchor?.state === "error") return anchor
 
       if (anchor?.state === "targetPlace") {
-        const targetPlacePage = getPageHoldingTargetAnchor(anchor.cfi)
+        const targetPlacePage = getPageHoldingTargetPlace(
+          anchor.place.parsedCfi,
+        )
 
         return targetPlacePage
           ? {
-              cfi: anchor.cfi,
+              ...anchor,
               percentageEstimateOfBook:
                 getAnchorPageStartProgression(targetPlacePage),
               state: "final",
-              isPageElement: false,
             }
           : endInErrorOnLoadFailure(anchor, navigation)
       }
@@ -236,15 +254,16 @@ export const withAnchor =
       if (!page)
         return endInErrorOnLoadFailure(getStandInAnchor(navigation), navigation)
 
+      const pageCfi = cfi.generateCfiForPage(page.spineItem.item, page.page)
+
       return {
-        cfi: cfi.generateCfiForPage(page.spineItem.item, page.page),
+        cfi: pageCfi,
         percentageEstimateOfBook: getAnchorPageStartProgression({
           spineItem: page.spineItem,
           pageIndex: page.page.pageIndex,
         }),
         state: "final",
-        isPageElement:
-          page.page.firstVisibleNode?.node.nodeType === Node.ELEMENT_NODE,
+        place: getPagePlace(page.page, pageCfi),
       }
     }
 

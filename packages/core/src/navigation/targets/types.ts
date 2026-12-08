@@ -20,7 +20,7 @@ export type TargetResolution = {
    * The place the target names, once its document shows it. It is final only
    * once the page holding it is laid out, which `withAnchor` finds.
    */
-  anchor?: InternalNavigationAnchor & { state: "targetPlace" }
+  anchor?: Extract<InternalNavigationAnchor, { state: "targetPlace" }>
   directionFromLastNavigation: "forward" | "backward"
   snapToPage: boolean
   /**
