@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { resolve } from "@prose-reader/cfi"
 import { config, of } from "rxjs"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   createControlledEngine,
-  createHeadlessDocument,
+  type HtmlDocumentsOfBook,
   installNarrationReaderTestEnvironment,
   mountNarrationReader,
+  type NarrationReader,
 } from "../tests/narrationReader.ts"
 import { speech } from "./speech.ts"
 
@@ -54,15 +54,9 @@ const mountReaderWithSpeech = async () => {
   return { reader, utterances }
 }
 
-/** The text a cfi of the first spine item points to, in its document. */
-const getTextAtCfiOfFirstSpineItem = (cfi: string) => {
-  const resolved = resolve(
-    cfi,
-    createHeadlessDocument(bodyHtmlOfSpineItems[0] ?? ""),
-  )
-
-  return resolved.node?.toString()
-}
+/** The text a cfi points to, in the document the reader has loaded. */
+const getTextAtCfi = (reader: NarrationReader, cfi: string) =>
+  reader.cfi.resolveCfi(reader.cfi.parseCfi(cfi)).range?.toString()
 
 describe("speech source", () => {
   it("tells its engine of a requested playback, in the same call", () => {
@@ -118,7 +112,7 @@ describe("speech source", () => {
     const { activeUnit } = reader.narration.state
 
     expect(activeUnit?.unitIndex).toBe(2)
-    expect(getTextAtCfiOfFirstSpineItem(activeUnit?.cfi ?? "")).toBe(
+    expect(getTextAtCfi(reader, activeUnit?.cfi ?? "")).toBe(
       "The second sentence.",
     )
   })
@@ -132,9 +126,7 @@ describe("speech source", () => {
     getLatest(utterances).start()
     const cfiOfSecondUnit = reader.narration.state.activeUnit?.cfi ?? ""
 
-    expect(getTextAtCfiOfFirstSpineItem(cfiOfSecondUnit)).toBe(
-      "The first sentence.",
-    )
+    expect(getTextAtCfi(reader, cfiOfSecondUnit)).toBe("The first sentence.")
 
     reader.narration.stop()
     reader.narration.playFromCfi(cfiOfSecondUnit)
@@ -186,7 +178,7 @@ describe("speech source", () => {
     ])
   })
 
-  it("has nothing for a book whose spine items have no headless document", async () => {
+  it("has nothing for a book whose spine items have no document", async () => {
     const { engine, utterances } = createControlledEngine()
     const reader = await mountNarrationReader([speech({ engine })])
 
@@ -194,6 +186,92 @@ describe("speech source", () => {
 
     expect(utterances).toHaveLength(0)
     expect(reader.narration.state.status).toBe("idle")
+  })
+
+  describe("with a spine item that the reader has not loaded", () => {
+    /** Far enough from the first spine item for the reader not to load it. */
+    const FAR_SPINE_ITEM_INDEX = 9
+
+    const mountReaderOfLongBookWithSpeech = async (
+      htmlDocuments: Partial<HtmlDocumentsOfBook> = {},
+    ) => {
+      const { engine, utterances } = createControlledEngine()
+      const reader = await mountNarrationReader([speech({ engine })], {
+        numberOfSpineItems: FAR_SPINE_ITEM_INDEX + 1,
+        htmlDocuments: {
+          getBodyHtmlOfSpineItem: (spineItemIndex) =>
+            `<p>Sentence of spine item ${spineItemIndex}.</p>`,
+          ...htmlDocuments,
+        },
+      })
+      const farSpineItem = reader.spineItemsManager.get(FAR_SPINE_ITEM_INDEX)
+
+      if (!farSpineItem) throw new Error("the book has no such spine item")
+
+      return { reader, utterances, farSpineItem }
+    }
+
+    it("makes the reader load it, narrates it once its document is there, and holds it no longer", async () => {
+      const { reader, utterances, farSpineItem } =
+        await mountReaderOfLongBookWithSpeech()
+      const loadStatusBeforePlay = farSpineItem.value.loadStatus
+
+      reader.narration.playFromCfi(
+        reader.cfi.generateRootCfi(farSpineItem.item),
+      )
+      const stateWhileItLoads = reader.narration.state
+      const numberOfUtterancesWhileItLoads = utterances.length
+      await vi.runAllTimersAsync()
+
+      expect(loadStatusBeforePlay).toBe("idle")
+      expect(stateWhileItLoads).toMatchObject({ status: "loading" })
+      expect(numberOfUtterancesWhileItLoads).toBe(0)
+      expect(getLatest(utterances).text).toBe(
+        `Sentence of spine item ${FAR_SPINE_ITEM_INDEX}.`,
+      )
+
+      // The reader is on its first page, far from that spine item: with no
+      // hold left, the reader unloads it.
+      reader.navigation.goToSpineItem({ indexOrId: 0 })
+      await vi.runAllTimersAsync()
+
+      expect(farSpineItem.value.loadStatus).toBe("idle")
+    })
+
+    it("releases it when the narration stops before its document is there", async () => {
+      const { reader, utterances, farSpineItem } =
+        await mountReaderOfLongBookWithSpeech()
+
+      reader.narration.playFromCfi(
+        reader.cfi.generateRootCfi(farSpineItem.item),
+      )
+      reader.narration.stop()
+      await vi.runAllTimersAsync()
+
+      expect(utterances).toHaveLength(0)
+      expect(farSpineItem.value.loadStatus).toBe("idle")
+    })
+
+    it("pauses with the error of a document that fails to load", async () => {
+      const loadError = new Error("no such file")
+      const { reader, utterances, farSpineItem } =
+        await mountReaderOfLongBookWithSpeech({
+          getLoadErrorOfSpineItem: (spineItemIndex) =>
+            spineItemIndex === FAR_SPINE_ITEM_INDEX ? loadError : undefined,
+        })
+
+      reader.narration.playFromCfi(
+        reader.cfi.generateRootCfi(farSpineItem.item),
+      )
+      await vi.runAllTimersAsync()
+
+      expect(utterances).toHaveLength(0)
+      expect(reader.narration.state).toMatchObject({
+        status: "paused",
+        hasError: true,
+      })
+      expect(reportedErrors).toContain(loadError)
+    })
   })
 
   it("stops the voice on pause, and speaks the sentence again on play", async () => {
