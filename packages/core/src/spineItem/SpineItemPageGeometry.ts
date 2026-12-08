@@ -16,7 +16,6 @@ export type SpineItemPageGeometryParams = {
   isUsingVerticalWriting: () => boolean
   isRTL: boolean
   pageTurnDirection: "horizontal" | "vertical"
-  pageTurnMode: "controlled" | "scrollable"
 }
 
 export const clampPositionInSpineItem = (
@@ -58,9 +57,10 @@ const getPageStartAlongAxis = (
  * How a spine item divides into pages of `pageSize`, and where a position in
  * the item falls among them.
  *
- * Pages are placed from the top down for vertical writing, and across the
- * item otherwise, from its right edge in a right-to-left book. Positions are
- * in the item's own coordinates, from its top-left corner.
+ * Pages are placed from the top down for vertical writing and for a vertical
+ * page turn, and across the item otherwise, from its right edge in a
+ * right-to-left book. Positions are in the item's own coordinates, from its
+ * top-left corner.
  */
 export class SpineItemPageGeometry {
   private isUsingVerticalWritingValue: boolean | undefined
@@ -74,29 +74,27 @@ export class SpineItemPageGeometry {
   }
 
   /**
-   * At least one. It counts a blank page laid out before or after the item
-   * in a spread.
-   *
-   * It is one when the `pageTurnMode` setting is `scrollable` with a
-   * vertical page turn. Otherwise the pages are counted down the item's
-   * height for vertical writing or a vertical page turn, and across its width
-   * for the rest. So with a vertical page turn and horizontal writing, the
-   * count reads the height while the methods below place the pages across the
-   * width.
+   * Whether the pages go down the item rather than across it. A book that
+   * scrolls has a vertical page turn, so an item taller than the viewport has
+   * a page for each viewport of its height.
+   */
+  private get arePagesDownTheItem() {
+    return (
+      this.params.pageTurnDirection === "vertical" ||
+      this.isUsingVerticalWriting
+    )
+  }
+
+  /**
+   * At least one, and only whole pages. It counts a blank page laid out
+   * before or after the item in a spread.
    */
   get numberOfPages() {
-    const { itemSize, viewportPageSize, pageTurnDirection, pageTurnMode } =
-      this.params
+    const { itemSize, viewportPageSize } = this.params
 
-    if (pageTurnDirection === "vertical" && pageTurnMode === "scrollable") {
-      return 1
-    }
-
-    if (this.isUsingVerticalWriting || pageTurnDirection === "vertical") {
-      return getNumberOfPagesAlongAxis(itemSize.height, viewportPageSize.height)
-    }
-
-    return getNumberOfPagesAlongAxis(itemSize.width, viewportPageSize.width)
+    return this.arePagesDownTheItem
+      ? getNumberOfPagesAlongAxis(itemSize.height, viewportPageSize.height)
+      : getNumberOfPagesAlongAxis(itemSize.width, viewportPageSize.width)
   }
 
   /**
@@ -112,15 +110,15 @@ export class SpineItemPageGeometry {
   }
 
   /**
-   * The index of the page holding a position. A position outside the item is
-   * on its nearest page.
+   * The index of the page holding a position. A position outside the item, or
+   * after its last whole page, is on its nearest page.
    */
   getPageIndexFromPosition(position: SpineItemPosition) {
     const { itemSize, viewportPageSize, isRTL } = this.params
     const positionInItem = clampPositionInSpineItem(position, itemSize)
     const { numberOfPages } = this
 
-    if (this.isUsingVerticalWriting) {
+    if (this.arePagesDownTheItem) {
       return getPageIndexAlongAxis(
         positionInItem.y,
         viewportPageSize.height,
@@ -144,7 +142,7 @@ export class SpineItemPageGeometry {
   getPositionFromPageIndex(pageIndex: number) {
     const { itemSize, viewportPageSize, isRTL } = this.params
 
-    if (this.isUsingVerticalWriting) {
+    if (this.arePagesDownTheItem) {
       return new SpineItemPosition({
         x: 0,
         y: getPageStartAlongAxis(
@@ -231,5 +229,4 @@ export const createSpineItemPageGeometry = ({
     isUsingVerticalWriting,
     isRTL: context.isRTL(),
     pageTurnDirection: settings.values.computedPageTurnDirection,
-    pageTurnMode: settings.values.pageTurnMode,
   })
