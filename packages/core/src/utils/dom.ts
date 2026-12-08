@@ -82,7 +82,7 @@ const hasDisplayContents = (element: Element, elementRect: DOMRect) =>
  * does not know reads as one that collapses white space.
  */
 const keepsWhiteSpace = (element: Element) =>
-  /^(?:pre|break-spaces)|preserve/.test(
+  /^(?:pre|break-spaces)/.test(
     element.ownerDocument.defaultView?.getComputedStyle(element).whiteSpace ??
       ``,
   )
@@ -96,8 +96,7 @@ const hasArea = (rect: DOMRect) => rect.width > 0 && rect.height > 0
  */
 const CODE_UNITS_READ_BEFORE_OFFSET = 32
 
-/** A code point is two code units at most, which are a surrogate pair. */
-const LONGEST_CODE_POINT = 2
+const CODE_UNITS_OF_LONGEST_CODE_POINT = 2
 
 /**
  * The offset where the character that holds the code unit at `offset`
@@ -110,7 +109,9 @@ const LONGEST_CODE_POINT = 2
 const getStartOfCharacterAt = (text: string, offset: number) => {
   const startOfSearch = Math.max(0, offset - CODE_UNITS_READ_BEFORE_OFFSET)
   const character = new Intl.Segmenter(undefined, { granularity: `grapheme` })
-    .segment(text.slice(startOfSearch, offset + LONGEST_CODE_POINT))
+    .segment(
+      text.slice(startOfSearch, offset + CODE_UNITS_OF_LONGEST_CODE_POINT),
+    )
     .containing(offset - startOfSearch)
 
   return character ? startOfSearch + character.index : offset
