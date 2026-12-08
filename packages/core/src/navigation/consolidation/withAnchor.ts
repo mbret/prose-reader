@@ -6,9 +6,9 @@ import {
   getPageStartProgression,
   getSpineItemProgression,
 } from "../../pagination/progression.ts"
-import { PAGE_VISIBILITY_THRESHOLD, type PageEntry } from "../../spine/Pages.ts"
+import type { SpineItemPage } from "../../spine/locator/SpineLocator.ts"
+import type { PageEntry } from "../../spine/Pages.ts"
 import type { Spine } from "../../spine/Spine.ts"
-import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import type {
   InternalNavigationAnchor,
   InternalNavigationAnchorPlace,
@@ -44,10 +44,10 @@ type Navigation = {
  *   and this step makes it final once the page holding it is laid out. That
  *   page is not the one at the navigation's position, which is a spread's
  *   first page while the anchor can be on the second.
- * - Otherwise it is the first character of the page that shows first at the
- *   navigation's position, the begin edge of what is visible, final as soon
- *   as that page is laid out. That includes a target whose document shows it
- *   names nothing. Where no text shows first on that page, it is the element
+ * - Otherwise it is the first character of the begin edge of what shows at
+ *   the navigation's position, the page pagination reports first, final as
+ *   soon as that page is laid out. That includes a target whose document
+ *   shows it names nothing. Where no text shows first on that page, it is the element
  *   that does, which can start on an earlier page: `isPageElement` says so.
  * - Until then it stands in: the start of the item the navigation goes to.
  *   Restoration works from the navigation's position, and the first
@@ -86,16 +86,12 @@ export const withAnchor =
       if (!position) return undefined
 
       /**
-       * The item that shows first, as pagination picks its begin edge. The
+       * Pagination reports the same begin edge for the position. The
        * navigation's own item can be a sliver at the top of a scrolled
        * viewport, with no page of it visible enough to count.
        */
-      const { beginIndex } =
-        spine.locator.getVisibleSpineItemsFromPosition({
-          position,
-          threshold: PAGE_VISIBILITY_THRESHOLD,
-        }) ?? {}
-      const spineItem = spine.spineItemsManager.get(beginIndex)
+      const begin =
+        spine.locator.getVisiblePageEdgesFromPosition(position)?.begin
 
       /**
        * The pages describe the item as the reader last laid it out, and still
@@ -104,25 +100,18 @@ export const withAnchor =
        * is ready.
        */
       if (
-        !spineItem ||
-        !spine.isLayoutCurrentFor(spineItem) ||
-        !spineItem.value.isReady
+        !begin ||
+        !spine.isLayoutCurrentFor(begin.spineItem) ||
+        !begin.spineItem.value.isReady
       )
         return undefined
 
-      const { beginPageIndex } =
-        spine.locator.getVisiblePagesFromViewportPosition({
-          spineItem,
-          position,
-          threshold: PAGE_VISIBILITY_THRESHOLD,
-        }) ?? {}
+      const page = spine.pages.fromSpineItemPageIndex(
+        begin.spineItem,
+        begin.pageIndex,
+      )
 
-      const page =
-        beginPageIndex === undefined
-          ? undefined
-          : spine.pages.fromSpineItemPageIndex(spineItem, beginPageIndex)
-
-      return page && { spineItem, page }
+      return page && { spineItem: begin.spineItem, page }
     }
 
     /**
@@ -133,7 +122,7 @@ export const withAnchor =
      */
     const getPageHoldingTargetPlace = (
       parsedTargetPlaceCfi: ProseParsedCfi,
-    ) => {
+    ): SpineItemPage | undefined => {
       const { node, offset, spineItem } = cfi.resolveCfi(parsedTargetPlaceCfi)
 
       /**
@@ -162,10 +151,7 @@ export const withAnchor =
     const getAnchorPageStartProgression = ({
       spineItem,
       pageIndex,
-    }: {
-      spineItem: SpineItem
-      pageIndex: number
-    }) =>
+    }: SpineItemPage) =>
       getPageStartProgression({
         manifest: context.manifest,
         spineItemIndex: spineItem.index,
