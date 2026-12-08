@@ -153,8 +153,12 @@ const PARAGRAPHS_THAT_QUOTE_AGAINST_THEIR_DIRECTION = [
  * a box with an area, and an empty line has a box with none.
  */
 const BLANK_LINES_OF_PREFORMATTED_TEXT = [
-  { name: "blank lines that hold spaces", blankLine: "    \n" },
-  { name: "empty lines", blankLine: "\n" },
+  {
+    name: "blank lines that hold spaces",
+    blankLine: "    \n",
+    hasBoxWithArea: true,
+  },
+  { name: "empty lines", blankLine: "\n", hasBoxWithArea: false },
 ]
 
 for (const {
@@ -280,6 +284,10 @@ for (const {
           startOfSecondPage.offset,
           "the offset the second page starts at",
         ).toBe(offsetOfFirstCodeUnitOnScreen)
+        expect(
+          (await readFirstShownNode(page)).pageIndex,
+          "the page that the cfi of the second page resolves to",
+        ).toBe(1)
       })
     }
 
@@ -288,7 +296,11 @@ for (const {
      * of those pages starts in the text of blank lines, not in the block
      * that holds it, which would give them all the same cfi.
      */
-    for (const { name, blankLine } of BLANK_LINES_OF_PREFORMATTED_TEXT) {
+    for (const {
+      name,
+      blankLine,
+      hasBoxWithArea,
+    } of BLANK_LINES_OF_PREFORMATTED_TEXT) {
       test(`starts a page of ${name} of preformatted text at the first of those lines`, async ({
         page,
       }) => {
@@ -311,7 +323,7 @@ for (const {
 
         const offsetOfFirstCodeUnitOnScreen =
           await readOffsetOfFirstCodeUnitOnScreen(startOfSecondPage.node, {
-            countsBoxWithNoArea: blankLine === "\n",
+            countsBoxWithNoArea: !hasBoxWithArea,
           })
 
         expect(
@@ -323,9 +335,18 @@ for (const {
           "the offset the second page starts at",
         ).toBe(offsetOfFirstCodeUnitOnScreen)
         expect(
-          (startOfSecondPage.offset ?? 0) % blankLine.length,
-          "the offset of the start of the second page in its line",
-        ).toBe(0)
+          (await readFirstShownNode(page)).pageIndex,
+          "the page that the cfi of the second page resolves to",
+        ).toBe(1)
+
+        const canOffsetBeInsideLine = blankLine.length > 1
+
+        if (canOffsetBeInsideLine) {
+          expect(
+            (startOfSecondPage.offset ?? 0) % blankLine.length,
+            "the offset of the start of the second page in its line",
+          ).toBe(0)
+        }
       })
     }
 

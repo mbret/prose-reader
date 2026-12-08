@@ -217,6 +217,10 @@ export const readOffsetOfFirstCodeUnitOnScreen = async (
   { countsBoxWithNoArea = false }: { countsBoxWithNoArea?: boolean } = {},
 ) => {
   const { boxesOfCodeUnits, windowSize } = await text.evaluate((text) => {
+    if (text.nodeType !== Node.TEXT_NODE) {
+      throw new Error("the node to measure is not a text")
+    }
+
     const frame = text.ownerDocument?.defaultView?.frameElement
     const range = text.ownerDocument?.createRange()
 
