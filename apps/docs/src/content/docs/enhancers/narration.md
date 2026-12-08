@@ -154,14 +154,9 @@ reader.narration.state$.subscribe(({ status, activeUnit }) => {
 Speaks the text of the book with a voice: text-to-speech. A unit is a sentence.
 
 ```typescript
-import { narrationEnhancer, speech } from "@prose-reader/enhancer-narration"
+import { browserVoices, speech } from "@prose-reader/enhancer-narration"
 
-const reader = narrationEnhancer(createReader)({
-  manifest,
-  narration: {
-    sources: [speech({ engine })],
-  },
-})
+const source = speech({ engine: browserVoices() })
 ```
 
 * **`engine`** makes a text heard: [`browserVoices()`](#browservoices), or [an engine you write](#writing-a-speech-engine). It is required.
@@ -183,19 +178,14 @@ What it narrates:
 
 A speech engine that speaks with the voices of the browser, through the Web Speech API. It needs no key. Most voices are those of the device. Chrome and Edge also list voices that a server makes: they need the network, and their `localService` is `false`.
 
-```typescript
-import { browserVoices, speech } from "@prose-reader/enhancer-narration"
-
-const engine = browserVoices()
-const source = speech({ engine })
-```
-
 * **`getVoice`** (option) picks the voice of a text among the voices of the browser. It is called for each text, so the voice can change while the narration plays. Without it, or when it gives `undefined`, the browser picks a voice for the language of the text. `voices` can be empty for the first texts, until the browser has loaded its voices.
 * **`.voices$`** emits the voices of the browser, and each change of them. A browser can load its voices after the page: the list is then empty at first.
 
 A voice that the user picks:
 
 ```typescript
+import { browserVoices } from "@prose-reader/enhancer-narration"
+
 let pickedVoiceURI: string | undefined
 
 const engine = browserVoices({
@@ -245,7 +235,7 @@ An engine that plays the audio a voice service makes for a text:
 import type { SpeechEngine } from "@prose-reader/enhancer-narration"
 import { Observable } from "rxjs"
 
-const voiceServiceEngine: SpeechEngine = {
+export const voiceServiceEngine: SpeechEngine = {
   speak: ({ text, language }) =>
     new Observable((subscriber) => {
       const query = new URLSearchParams({ text, language: language ?? "" })
