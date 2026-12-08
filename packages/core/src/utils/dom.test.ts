@@ -159,14 +159,24 @@ describe("getFirstNodeInBox, the order of the nodes of an element", () => {
     )
   })
 
-  it("finds a blank text of an element that keeps white space, as blank lines of a pre fill pages", () => {
-    layOutBody(
-      `<div style="white-space: pre">   <span>One</span></div>`,
-      () => rectInBox,
-    )
+  it.each([
+    `pre`,
+    `pre-wrap`,
+    `pre-line`,
+    `break-spaces`,
+    `preserve-breaks nowrap`,
+    `preserve-spaces`,
+  ])(
+    "finds a blank text of an element with white-space %s, which keeps white space or line feeds",
+    (whiteSpace) => {
+      layOutBody(
+        `<div style="white-space: ${whiteSpace}">   <span>One</span></div>`,
+        () => rectInBox,
+      )
 
-    expect(getFirstNodeInBox(document, box)?.node).toBe(getTextOf("div"))
-  })
+      expect(getFirstNodeInBox(document, box)?.node).toBe(getTextOf("div"))
+    },
+  )
 
   it("skips a blank text, which a page never starts with", () => {
     layOutBody(`<div> <p>One</p></div>`, () => rectInBox)
