@@ -11,6 +11,7 @@ import { SpineItemPosition } from "../../spineItem/types.ts"
 import {
   createTestManifest,
   createTestManifestSpineItems,
+  parseTestCfi,
 } from "../../tests/utils.ts"
 import { Viewport } from "../../viewport/Viewport.ts"
 import { createNavigationResolver } from "../resolvers/NavigationResolver.ts"
@@ -84,11 +85,10 @@ const createLaidOutTwoPageItems = async ({
         spineItemsManager,
         spineLocator: spine.locator,
         spine,
-        cfiManager,
       }),
     )
 
-  return { hooksManager, navigationResolver, restore }
+  return { navigationResolver, restore }
 }
 
 describe(`Given a backward navigation to a new item`, () => {
@@ -133,8 +133,18 @@ describe(`Given a backward navigation to a new item`, () => {
  * navigation was made, and is on the first now.
  */
 describe(`Given a navigation on the second page of an item whose size did not change`, () => {
+  type AnchorOnSecondPage = Pick<InternalNavigationAnchor, "cfi" | "place">
+
+  const createAnchorAtPlace = (
+    cfi: string,
+    { isPageElement = false } = {},
+  ): AnchorOnSecondPage => ({
+    cfi,
+    place: { parsedCfi: parseTestCfi(cfi), isPageElement },
+  })
+
   const createNavigationOnSecondPage = (
-    anchor: Pick<InternalNavigationAnchor, "cfi" | "isPageElement">,
+    anchor: AnchorOnSecondPage,
     { spineItemWidthAtNavigation = 100 } = {},
   ): InternalNavigationEntry & NavigationConsolidation => ({
     target: { type: "cfi", value: anchor.cfi },
@@ -155,7 +165,7 @@ describe(`Given a navigation on the second page of an item whose size did not ch
   })
 
   const restoreWithAnchorNowOnFirstPage = async (
-    anchor: Pick<InternalNavigationAnchor, "cfi" | "isPageElement">,
+    anchor: AnchorOnSecondPage,
     {
       isItemReady = true,
       spineItemWidthAtNavigation = 100,
@@ -182,23 +192,22 @@ describe(`Given a navigation on the second page of an item whose size did not ch
     { anchor: "the element a target names", cfi: "epubcfi(/6/2!/4/2)" },
   ])(`restores to the page holding $anchor now`, async ({ cfi }) => {
     expect(
-      await restoreWithAnchorNowOnFirstPage({ cfi, isPageElement: false }),
+      await restoreWithAnchorNowOnFirstPage(createAnchorAtPlace(cfi)),
     ).toMatchObject(new SpinePosition({ x: 0, y: 0 }))
   })
 
   it(`keeps its page when its anchor is an element of the page, which can start on the page before`, async () => {
     expect(
-      await restoreWithAnchorNowOnFirstPage({
-        cfi: "epubcfi(/6/2!/4/2)",
-        isPageElement: true,
-      }),
+      await restoreWithAnchorNowOnFirstPage(
+        createAnchorAtPlace("epubcfi(/6/2!/4/2)", { isPageElement: true }),
+      ),
     ).toMatchObject(new SpinePosition({ x: 50, y: 0 }))
   })
 
   it(`restores an anchor that is an element of the page once the item resized`, async () => {
     expect(
       await restoreWithAnchorNowOnFirstPage(
-        { cfi: "epubcfi(/6/2!/4/2)", isPageElement: true },
+        createAnchorAtPlace("epubcfi(/6/2!/4/2)", { isPageElement: true }),
         { spineItemWidthAtNavigation: 150 },
       ),
     ).toMatchObject(new SpinePosition({ x: 0, y: 0 }))
@@ -207,46 +216,33 @@ describe(`Given a navigation on the second page of an item whose size did not ch
   it(`keeps its page while the item's document is not ready, which holds no anchor to find`, async () => {
     expect(
       await restoreWithAnchorNowOnFirstPage(
-        { cfi: "epubcfi(/6/2!/4/2/1:12)", isPageElement: false },
+        createAnchorAtPlace("epubcfi(/6/2!/4/2/1:12)"),
         { isItemReady: false },
       ),
     ).toMatchObject(new SpinePosition({ x: 50, y: 0 }))
   })
 
-  /**
-   * The restoration runs after every layout. Each read of a cfi runs the
-   * `cfi.beforeResolve` hooks, so the calls of a hook count the reads.
-   */
-  it.each([
-    {
-      name: "reads its anchor once when it restores to it",
-      isItemReady: true,
-      readsOfTheAnchor: 1,
-    },
-    {
-      name: "does not read its anchor while the item's document is not ready and the item kept its size",
-      isItemReady: false,
-      readsOfTheAnchor: 0,
-    },
-  ])(`$name`, async ({ isItemReady, readsOfTheAnchor }) => {
-    const anchorCfi = "epubcfi(/6/2!/4/2/1:12)"
-    const { hooksManager, restore } = await createLaidOutTwoPageItems({
-      isFirstItemReady: isItemReady,
+  it(`keeps its page when its anchor names only its item, which is no place to return to`, async () => {
+    expect(
+      await restoreWithAnchorNowOnFirstPage({
+        cfi: "epubcfi(/6/2!)",
+        place: undefined,
+      }),
+    ).toMatchObject(new SpinePosition({ x: 50, y: 0 }))
+  })
+
+  it(`restores to the read of its anchor's place that the anchor holds, rather than reading its cfi`, async () => {
+    const anchor = createAnchorAtPlace("epubcfi(/6/2!/4/2/1:12)")
+    const { navigationResolver, restore } = await createLaidOutTwoPageItems({
+      isFirstItemReady: true,
     })
-    const cfisRead: string[] = []
+    const getNavigationForCfi = vi
+      .spyOn(navigationResolver, "getNavigationForCfi")
+      .mockReturnValue(new SpinePosition({ x: 0, y: 0 }))
 
-    hooksManager.register("cfi.beforeResolve", ({ cfi }) => {
-      cfisRead.push(cfi)
+    await restore(createNavigationOnSecondPage(anchor))
 
-      return undefined
-    })
-
-    await restore(
-      createNavigationOnSecondPage({ cfi: anchorCfi, isPageElement: false }),
-    )
-
-    expect(cfisRead.filter((cfi) => cfi === anchorCfi)).toHaveLength(
-      readsOfTheAnchor,
-    )
+    expect(getNavigationForCfi).toHaveBeenCalledTimes(1)
+    expect(getNavigationForCfi.mock.calls[0]?.[0]).toBe(anchor.place?.parsedCfi)
   })
 })
