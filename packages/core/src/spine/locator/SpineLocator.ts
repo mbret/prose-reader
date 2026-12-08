@@ -5,7 +5,7 @@ import { ViewportSlicePosition } from "../../viewport/types.ts"
 import type { Viewport } from "../../viewport/Viewport.ts"
 import type { SpineItemsManager } from "../SpineItemsManager.ts"
 import type { SpineLayout } from "../SpineLayout.ts"
-import type { SpinePosition, UnboundSpinePosition } from "../types.ts"
+import { type SpinePosition, UnboundSpinePosition } from "../types.ts"
 import { getItemVisibilityForPosition } from "./getItemVisibilityForPosition.ts"
 import { getSpineItemFromPosition } from "./getSpineItemFromPosition.ts"
 import { getSpinePositionFromSpineItemPosition } from "./getSpinePositionFromSpineItemPosition.ts"
@@ -15,6 +15,23 @@ import {
 } from "./getVisibleSpineItemsFromPosition.ts"
 
 export type SpineLocator = ReturnType<typeof createSpineLocator>
+
+/** A page of a spine item, by its index in the item. */
+export type SpineItemPage = {
+  spineItem: SpineItem
+  pageIndex: number
+}
+
+/** The first and last pages that a position shows, in reading order. */
+export type VisiblePageEdges = {
+  begin: SpineItemPage
+  end: SpineItemPage
+}
+
+const VISIBILITY_THRESHOLD: { type: "percentage"; value: number } = {
+  type: "percentage",
+  value: 0.5,
+}
 
 export const createSpineLocator = ({
   spineItemsManager,
@@ -108,7 +125,6 @@ export const createSpineLocator = ({
     threshold,
     spineItem,
     restrictToScreen,
-    viewport,
   }: {
     position: SpinePosition | UnboundSpinePosition
     threshold:
@@ -116,7 +132,6 @@ export const createSpineLocator = ({
       | { type: "pixels"; value: number }
     spineItem: SpineItem
     restrictToScreen?: boolean
-    viewport: Viewport
   }):
     | {
         beginPageIndex: number
@@ -181,6 +196,91 @@ export const createSpineLocator = ({
     return {
       beginPageIndex,
       endPageIndex,
+    }
+  }
+
+  /**
+   * The pages of a spine item under the first and last pixels the absolute
+   * viewport shows at a position, in reading order. The last pixel is where
+   * `getItemVisibilityForPosition` ends the viewport. A pixel outside the
+   * item is on the item's nearest page.
+   */
+  const getPagesUnderViewportCorners = (
+    position: SpinePosition | UnboundSpinePosition,
+    spineItem: SpineItem,
+  ) => {
+    const { x, y, width, height } = ViewportSlicePosition.from(
+      position,
+      viewport.absoluteViewport,
+    )
+    const getPageIndexUnderPixel = (pixel: { x: number; y: number }) =>
+      spineItem.pageGeometry.getPageIndexFromPosition(
+        getSpineItemPositionFromSpinePosition(
+          new UnboundSpinePosition(pixel),
+          spineItem,
+        ),
+      )
+    const pageIndexUnderFirstPixel = getPageIndexUnderPixel({ x, y })
+    const pageIndexUnderLastPixel = getPageIndexUnderPixel({
+      x: x + width - 1,
+      y: y + height - 1,
+    })
+
+    return {
+      beginPageIndex: Math.min(
+        pageIndexUnderFirstPixel,
+        pageIndexUnderLastPixel,
+      ),
+      endPageIndex: Math.max(pageIndexUnderFirstPixel, pageIndexUnderLastPixel),
+    }
+  }
+
+  /**
+   * The first and last pages the absolute viewport shows at a position: the
+   * begin and end edges of what a navigation there shows. An item or a page
+   * counts when half of it is in view, or when it fills half of the
+   * viewport. The edges are in the first and last items that count. When no
+   * item counts, both are in the item the position is in, or else in the
+   * first item.
+   *
+   * When no page of an edge's item counts, the begin edge is the earlier of
+   * the item's pages under the viewport's first and last pixels in reading
+   * order, and the end edge the later. That happens when the viewport is
+   * split evenly between two pages: `getItemVisibilityForPosition` measures
+   * the viewport one pixel short, so neither page shows half of itself.
+   */
+  const getVisiblePageEdgesFromPosition = (
+    position: SpinePosition | UnboundSpinePosition,
+  ): VisiblePageEdges | undefined => {
+    const { beginIndex, endIndex } =
+      getVisibleSpineItemsFromPosition({
+        position,
+        threshold: VISIBILITY_THRESHOLD,
+        spineItemsManager,
+        spineLayout,
+        viewport,
+      }) ?? {}
+    const beginSpineItem = spineItemsManager.get(beginIndex)
+    const endSpineItem = spineItemsManager.get(endIndex)
+
+    if (!beginSpineItem || !endSpineItem) return undefined
+
+    const getPagesShown = (spineItem: SpineItem) =>
+      getVisiblePagesFromViewportPosition({
+        position,
+        spineItem,
+        threshold: VISIBILITY_THRESHOLD,
+      }) ?? getPagesUnderViewportCorners(position, spineItem)
+
+    return {
+      begin: {
+        spineItem: beginSpineItem,
+        pageIndex: getPagesShown(beginSpineItem).beginPageIndex,
+      },
+      end: {
+        spineItem: endSpineItem,
+        pageIndex: getPagesShown(endSpineItem).endPageIndex,
+      },
     }
   }
 
@@ -284,16 +384,8 @@ export const createSpineLocator = ({
         spineLayout,
         ...params,
       }),
-    getVisiblePagesFromViewportPosition: (
-      params: Omit<
-        Parameters<typeof getVisiblePagesFromViewportPosition>[0],
-        "viewport"
-      >,
-    ) =>
-      getVisiblePagesFromViewportPosition({
-        ...params,
-        viewport,
-      }),
+    getVisiblePageEdgesFromPosition,
+    getVisiblePagesFromViewportPosition,
     isPositionWithinSpineItem,
   }
 }
