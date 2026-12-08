@@ -52,15 +52,14 @@ a CFI.
 | `isCfiRange` | Whether the CFI is written as a range |
 | `isRootCfi` | Whether the CFI names only its spine item, and no place in it. It stands for the start of the item |
 
-### `.getSpineItemFromCfi()` { #getspineitemfromcfi }
+The spine item a CFI names is the one at its `itemIndex`:
 
 ```typescript
-getSpineItemFromCfi(parsedCfi: ProseParsedCfi | undefined): SpineItem | undefined
+const spineItem = reader.spineItemsManager.get(parsedCfi?.itemIndex)
 ```
 
-The spine item a read CFI names. It is `undefined` when the book does not have
-that item, and for `undefined`, which `parseCfi` returns for a CFI it cannot
-read.
+It is `undefined` when the book does not have that item, and for a CFI that
+cannot be read.
 
 ### `.resolveCfi()` { #resolvecfi }
 
