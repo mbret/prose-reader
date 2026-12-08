@@ -239,9 +239,9 @@ export const createSpineLocator = ({
    *
    * When no page of an edge's item counts, the begin edge is the earlier of
    * the item's pages under the viewport's first and last pixels in reading
-   * order, and the end edge the later. In an item taller than the viewport
-   * of a book that scrolls, that is the part after the item's last whole
-   * page.
+   * order, and the end edge the later. That happens when the viewport is
+   * split evenly between two pages: `getItemVisibilityForPosition` measures
+   * the viewport one pixel short, so neither page shows half of itself.
    */
   const getVisiblePageEdgesFromPosition = (
     position: SpinePosition | UnboundSpinePosition,

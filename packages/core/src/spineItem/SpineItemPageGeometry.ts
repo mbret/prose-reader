@@ -27,26 +27,22 @@ export const clampPositionInSpineItem = (
     y: Math.min(Math.max(0, position.y), itemSize.height),
   })
 
+/**
+ * A page for each page length of the item, the last one ending with the item.
+ * A part shorter than a pixel after the last whole page is a rounding of the
+ * layout, not a page.
+ */
 const getNumberOfPagesAlongAxis = (itemLength: number, pageLength: number) => {
   if (!itemLength || !pageLength) return 1
 
-  return Math.floor(Math.max(1, itemLength / pageLength))
+  return Math.max(1, Math.ceil((itemLength - 1) / pageLength))
 }
 
-const getPageIndexAlongAxis = (
-  offset: number,
-  pageLength: number,
-  numberOfPages: number,
-) => {
-  if (offset <= 0) return 0
-
-  for (let pageIndex = 0; pageIndex < numberOfPages - 1; pageIndex += 1) {
-    if (offset < pageIndex * pageLength + pageLength) return pageIndex
-  }
-
-  return numberOfPages - 1
-}
-
+/**
+ * Where a page starts. Each page starts a page length after the one before,
+ * except the last, which ends with the item: in an item that is not a whole
+ * number of pages long, it overlaps the page before it.
+ */
 const getPageStartAlongAxis = (
   pageIndex: number,
   pageLength: number,
@@ -54,13 +50,30 @@ const getPageStartAlongAxis = (
 ) => Math.max(0, Math.min(itemLength - pageLength, pageIndex * pageLength))
 
 /**
+ * The page holding an offset: the page that starts last at or before it. Where
+ * the last page overlaps the page before it, that is the last page.
+ */
+const getPageIndexAlongAxis = (
+  offset: number,
+  pageLength: number,
+  itemLength: number,
+) => {
+  const lastPageIndex = getNumberOfPagesAlongAxis(itemLength, pageLength) - 1
+
+  if (offset >= getPageStartAlongAxis(lastPageIndex, pageLength, itemLength))
+    return lastPageIndex
+
+  return Math.max(0, Math.floor(offset / pageLength))
+}
+
+/**
  * How a spine item divides into pages of `pageSize`, and where a position in
  * the item falls among them.
  *
  * Pages are placed from the top down for vertical writing and for a vertical
  * page turn, and across the item otherwise, from its right edge in a
- * right-to-left book. Positions are in the item's own coordinates, from its
- * top-left corner.
+ * right-to-left book. The last page ends with the item. Positions are in the
+ * item's own coordinates, from its top-left corner.
  */
 export class SpineItemPageGeometry {
   private isUsingVerticalWritingValue: boolean | undefined
@@ -86,8 +99,8 @@ export class SpineItemPageGeometry {
   }
 
   /**
-   * At least one, and only whole pages. It counts a blank page laid out
-   * before or after the item in a spread.
+   * At least one. It counts a blank page laid out before or after the item
+   * in a spread.
    */
   get numberOfPages() {
     const { itemSize, viewportPageSize } = this.params
@@ -110,29 +123,48 @@ export class SpineItemPageGeometry {
   }
 
   /**
-   * The index of the page holding a position. A position outside the item, or
-   * after its last whole page, is on its nearest page.
+   * The index of the page holding a position: of the pages it is on, the one
+   * whose top-left corner is last at or before it, up or to its left. A
+   * position outside the item is on its nearest page.
    */
   getPageIndexFromPosition(position: SpineItemPosition) {
     const { itemSize, viewportPageSize, isRTL } = this.params
     const positionInItem = clampPositionInSpineItem(position, itemSize)
-    const { numberOfPages } = this
 
     if (this.arePagesDownTheItem) {
       return getPageIndexAlongAxis(
         positionInItem.y,
         viewportPageSize.height,
-        numberOfPages,
+        itemSize.height,
       )
     }
 
-    const pageIndexFromLeft = getPageIndexAlongAxis(
-      positionInItem.x,
-      viewportPageSize.width,
-      numberOfPages,
+    if (!isRTL) {
+      return getPageIndexAlongAxis(
+        positionInItem.x,
+        viewportPageSize.width,
+        itemSize.width,
+      )
+    }
+
+    const lastPageIndex = this.numberOfPages - 1
+
+    if (lastPageIndex === 0) return 0
+
+    /**
+     * The pages go from the item's right edge: their left edges are a page
+     * width apart, leftward from `itemSize.width - pageWidth`, and the last
+     * page's left edge is the item's.
+     */
+    const { width: pageWidth } = viewportPageSize
+    const pageIndexOfNearestLeftEdgeAtOrBefore = Math.ceil(
+      (itemSize.width - pageWidth - positionInItem.x) / pageWidth,
     )
 
-    return isRTL ? numberOfPages - 1 - pageIndexFromLeft : pageIndexFromLeft
+    return Math.min(
+      lastPageIndex,
+      Math.max(0, pageIndexOfNearestLeftEdgeAtOrBefore),
+    )
   }
 
   /**
@@ -183,29 +215,27 @@ export class SpineItemPageGeometry {
   }
 
   /**
-   * Each axis of a position moved back to a multiple of the page size, and
-   * held within the item: a grid of pages laid from the item's top-left
-   * corner, whatever the writing mode and the page count. A navigation to the
+   * Each axis of a position moved back to the start of the page holding it
+   * along that axis, and held within the item: a grid of pages laid from the
+   * item's top-left corner, whatever the writing mode. A navigation to the
    * position shows the item from there.
    */
   snapPositionToPageGrid(position: SpineItemPosition) {
     const { itemSize, viewportPageSize } = this.params
+    const snapAlongAxis = (
+      offset: number,
+      pageLength: number,
+      itemLength: number,
+    ) =>
+      getPageStartAlongAxis(
+        getPageIndexAlongAxis(offset, pageLength, itemLength),
+        pageLength,
+        itemLength,
+      )
 
     return new SpineItemPosition({
-      x:
-        viewportPageSize.width *
-        getPageIndexAlongAxis(
-          position.x,
-          viewportPageSize.width,
-          getNumberOfPagesAlongAxis(itemSize.width, viewportPageSize.width),
-        ),
-      y:
-        viewportPageSize.height *
-        getPageIndexAlongAxis(
-          position.y,
-          viewportPageSize.height,
-          getNumberOfPagesAlongAxis(itemSize.height, viewportPageSize.height),
-        ),
+      x: snapAlongAxis(position.x, viewportPageSize.width, itemSize.width),
+      y: snapAlongAxis(position.y, viewportPageSize.height, itemSize.height),
     })
   }
 }

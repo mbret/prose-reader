@@ -97,8 +97,8 @@ positions have resolved.
 A spine item or a page is visible when half of it is in view, or when it fills
 half of the viewport. When no page of an edge's spine item is, `begin` is the
 earlier of the pages under the viewport's first and last pixels, in reading
-order, and `end` the later. In a book that scrolls, that happens past the last
-whole page of a spine item taller than the viewport.
+order, and `end` the later. That happens when the viewport is split evenly
+between two pages.
 
 Settlement is the only thing the two variants differ in, and it is expressed on
 the edges: a settled result's edges have resolved positions, so their `cfi` is

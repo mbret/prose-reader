@@ -160,8 +160,11 @@ describe("getVisiblePageEdgesFromPosition", () => {
     )
   })
 
-  /** The item has two whole pages, and 50 after them. */
-  it("is on the last page of an item of a book that scrolls after its last whole page", async () => {
+  /**
+   * The item is two pages and a half long: its last page starts at 150 and
+   * overlaps the page before it.
+   */
+  it("is on the last page at the end of an item of a book that scrolls, past its last whole page", async () => {
     const { getEdgesInFirstSpineItem, onPagesOfFirstSpineItem } =
       await createSpineLocatorOverLaidOutItems({
         itemSizes: [
@@ -172,7 +175,7 @@ describe("getVisiblePageEdgesFromPosition", () => {
       })
 
     expect(getEdgesInFirstSpineItem(0, 160)).toEqual(
-      onPagesOfFirstSpineItem(1, 1),
+      onPagesOfFirstSpineItem(2, 2),
     )
   })
 })
