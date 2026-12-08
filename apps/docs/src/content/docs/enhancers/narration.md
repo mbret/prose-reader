@@ -182,21 +182,20 @@ reader.hookManager.register("item.onDocumentLoad", ({ itemId }) => {
 Speaks the text of the book with a voice: text-to-speech. A unit is a sentence.
 
 ```typescript
-import { narrationEnhancer, speech } from "@prose-reader/enhancer-narration"
+import { browserVoices, speech } from "@prose-reader/enhancer-narration"
 
-const reader = narrationEnhancer(createReader)({
-  manifest,
-  narration: {
-    sources: [speech({ engine })],
-  },
-})
+const source = speech({ engine: browserVoices() })
 ```
 
 * **`engine`** makes a text heard: [`browserVoices()`](#browservoices), or [an engine you write](#writing-a-speech-engine). It is required.
 
 What it narrates:
 
-* It reads a spine item through `reader.renderHeadless()`, so the spine item does not have to be loaded. It narrates an HTML or XHTML document, and the text layer of a PDF page. It has nothing for a spine item with no text, such as an image: the narration goes on with the next one.
+* It reads the document that the reader loads for a spine item: an HTML or XHTML document, or the text layer of a PDF page. It has nothing for a spine item with no document or no text, such as an image: the narration goes on with the next one.
+  * It makes the reader load a spine item that is not loaded, and holds it until its document is there. The narration is `loading` meanwhile.
+  * The reader loads a document only while its container has a size. Under `display: none`, the narration waits at the first spine item that is not loaded.
+  * A document that fails to load pauses the narration: see [Errors](#errors).
+  * It reads the tags and the attributes of the document, not its style sheets. Text that only a style hides is spoken.
 * A sentence is cut with `Intl.Segmenter`, in the language of its block of text. It can go through inline elements, and it ends where a block element starts or ends: a paragraph, a heading, a list item, a table cell.
   * A sentence does not end after a title such as "Mr." or "Mme.", nor after an initial. The titles are those of English and of French.
   * An acronym at the end of a sentence, such as "U.S.", reads as an initial: that sentence and the next one are one unit.
@@ -211,19 +210,14 @@ What it narrates:
 
 A speech engine that speaks with the voices of the browser, through the Web Speech API. It needs no key. Most voices are those of the device. Chrome and Edge also list voices that a server makes: they need the network, and their `localService` is `false`.
 
-```typescript
-import { browserVoices, speech } from "@prose-reader/enhancer-narration"
-
-const engine = browserVoices()
-const source = speech({ engine })
-```
-
 * **`getVoice`** (option) picks the voice of a text among the voices of the browser. It is called for each text, so the voice can change while the narration plays. Without it, or when it gives `undefined`, the browser picks a voice for the language of the text. `voices` can be empty for the first texts, until the browser has loaded its voices.
 * **`.voices$`** emits the voices of the browser, and each change of them. A browser can load its voices after the page: the list is then empty at first.
 
 A voice that the user picks:
 
 ```typescript
+import { browserVoices } from "@prose-reader/enhancer-narration"
+
 let pickedVoiceURI: string | undefined
 
 const engine = browserVoices({
@@ -273,7 +267,7 @@ An engine that plays the audio a voice service makes for a text:
 import type { SpeechEngine } from "@prose-reader/enhancer-narration"
 import { Observable } from "rxjs"
 
-const voiceServiceEngine: SpeechEngine = {
+export const voiceServiceEngine: SpeechEngine = {
   speak: ({ text, language }) =>
     new Observable((subscriber) => {
       const query = new URLSearchParams({ text, language: language ?? "" })
