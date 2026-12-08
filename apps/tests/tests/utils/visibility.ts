@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test"
+import { expect, type JSHandle, type Page } from "@playwright/test"
 import { getReader, type SettingsSentIntoPage } from "./reader"
 
 /** An element's box as the page renders it, and the window it is drawn in. */
@@ -198,6 +198,61 @@ export const isCfiPositionVisible = async (page: Page, cfi: string) => {
   const { x, y, window } = position
 
   return x >= 0 && x < window.width && y >= 0 && y < window.height
+}
+
+/**
+ * The offset of the first code unit of a text with a box on screen, in the
+ * order of the text. Each code unit is measured on its own. `undefined` when
+ * none has such a box.
+ *
+ * A box with no area counts only with `countsBoxWithNoArea`, which a text of
+ * empty lines needs. White space collapsed between two lines has such a box
+ * too.
+ *
+ * Use it for text of one code unit per character: a browser can give the
+ * box of a longer character to its last code unit.
+ */
+export const readOffsetOfFirstCodeUnitOnScreen = async (
+  text: JSHandle<Node>,
+  { countsBoxWithNoArea = false }: { countsBoxWithNoArea?: boolean } = {},
+) => {
+  const { boxesOfCodeUnits, windowSize } = await text.evaluate((text) => {
+    const frame = text.ownerDocument?.defaultView?.frameElement
+    const range = text.ownerDocument?.createRange()
+
+    if (!frame || !range) throw new Error("the text is not inside a frame")
+
+    const frameRect = frame.getBoundingClientRect()
+
+    return {
+      windowSize: { width: window.innerWidth, height: window.innerHeight },
+      boxesOfCodeUnits: Array.from(
+        { length: text.textContent?.length ?? 0 },
+        (_, offset) => {
+          range.setStart(text, offset)
+          range.setEnd(text, offset + 1)
+
+          return Array.from(range.getClientRects()).map((rect) => ({
+            top: frameRect.top + rect.top,
+            right: frameRect.left + rect.right,
+            bottom: frameRect.top + rect.bottom,
+            left: frameRect.left + rect.left,
+          }))
+        },
+      ),
+    }
+  })
+  const hasArea = (box: BoxInWindow["box"]) =>
+    box.right > box.left && box.bottom > box.top
+  const offset = boxesOfCodeUnits.findIndex((boxes) =>
+    boxes.some(
+      (box) =>
+        (countsBoxWithNoArea || hasArea(box)) &&
+        isBoxOnScreen({ box, window: windowSize }),
+    ),
+  )
+
+  return offset === -1 ? undefined : offset
 }
 
 /** Whether the start of an element of a spine item is inside the window. */
