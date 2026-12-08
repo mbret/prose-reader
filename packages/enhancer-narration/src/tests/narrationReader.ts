@@ -1,6 +1,6 @@
 import { createReader, DocumentRenderer, type Reader } from "@prose-reader/core"
 import type { Manifest } from "@prose-reader/shared"
-import { EMPTY, type Observable, of, Subject } from "rxjs"
+import { EMPTY, type Observable, of, Subject, throwError } from "rxjs"
 import { afterEach, beforeAll, vi } from "vitest"
 import { narrationEnhancer } from "../narrationEnhancer.ts"
 import type { SpeechEngine, SpeechEvent } from "../speech/types.ts"
@@ -102,30 +102,44 @@ export const installNarrationReaderTestEnvironment = () => {
   })
 }
 
-type HeadlessDocumentsOfBook = {
-  /** The body of the headless document of a spine item, if it has one. */
+/** The HTML documents of a book, which the reader loads in frames. */
+export type HtmlDocumentsOfBook = {
+  /** The body of the document of a spine item. */
   getBodyHtmlOfSpineItem: (spineItemIndex: number) => string | undefined
+  /** A spine item whose document fails to load, with this error. */
+  getLoadErrorOfSpineItem?: (spineItemIndex: number) => Error | undefined
 }
 
-/** A document as the reader gives it headless: parsed, and never laid out. */
-export const createHeadlessDocument = (bodyHtml: string) => {
-  const headlessDocument = document.implementation.createHTMLDocument()
-
-  headlessDocument.body.innerHTML = bodyHtml
-
-  return headlessDocument
-}
-
-const createRendererOfHeadlessDocuments = ({
+const createRendererOfHtmlDocuments = ({
   getBodyHtmlOfSpineItem,
-}: HeadlessDocumentsOfBook) =>
-  class RendererOfHeadlessDocuments extends EmptyRenderer {
-    onRenderHeadless(): Observable<Document | undefined> {
-      const bodyHtml = getBodyHtmlOfSpineItem(this.item.index)
+  getLoadErrorOfSpineItem,
+}: HtmlDocumentsOfBook) =>
+  class RendererOfHtmlDocuments extends EmptyRenderer {
+    onCreateDocument() {
+      return of(this.context.document.createElement("iframe"))
+    }
 
-      return bodyHtml === undefined
-        ? EMPTY
-        : of(createHeadlessDocument(bodyHtml))
+    onLoadDocument() {
+      const loadError = getLoadErrorOfSpineItem?.(this.item.index)
+
+      if (loadError) return throwError(() => loadError)
+
+      this.attach()
+
+      const frameDocument = this.getDocumentFrame()?.contentDocument
+
+      if (!frameDocument) throw new Error("the frame has no document")
+
+      frameDocument.body.innerHTML =
+        getBodyHtmlOfSpineItem(this.item.index) ?? ""
+
+      return EMPTY
+    }
+
+    getDocumentFrame() {
+      const frame = this.documentContainer
+
+      return frame instanceof HTMLIFrameElement ? frame : undefined
     }
   }
 
@@ -134,17 +148,17 @@ export const mountNarrationReader = async (
   sources: readonly NarrationSource[],
   {
     numberOfSpineItems = 3,
-    headlessDocuments,
+    htmlDocuments,
   }: {
     numberOfSpineItems?: number
-    /** No spine item has a headless document without it. */
-    headlessDocuments?: HeadlessDocumentsOfBook
+    /** No spine item has a document without it. */
+    htmlDocuments?: HtmlDocumentsOfBook
   } = {},
 ): Promise<NarrationReader> => {
   vi.useFakeTimers()
 
-  const Renderer = headlessDocuments
-    ? createRendererOfHeadlessDocuments(headlessDocuments)
+  const Renderer = htmlDocuments
+    ? createRendererOfHtmlDocuments(htmlDocuments)
     : EmptyRenderer
 
   const reader = narrationEnhancer(createReader)({
