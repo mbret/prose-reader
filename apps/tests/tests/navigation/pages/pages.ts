@@ -216,10 +216,36 @@ export const startShownChapterWithBlankLinesOfPreformattedText = async (
   })
 
 /**
- * The text of the node the first page shown starts in, as the reader lists
- * it for that page, read with the settled result.
+ * Puts a paragraph of `text` at the start of the chapter shown, written in
+ * `direction`. The first page of the chapter then starts with `text`, once
+ * the reader has laid out.
  */
-export const readTextOfFirstNodeOfFirstShownPage = async (page: Page) => {
+export const startShownChapterWithParagraph = async (
+  page: Page,
+  paragraph: { text: string; direction: "ltr" | "rtl" },
+) =>
+  (await getReader(page)).evaluate((reader, { text, direction }) => {
+    const chapterDocument = reader.spineItemsManager.get(
+      reader.pagination.state.begin.spineItemIndex,
+    )?.loadedDocument
+
+    if (!chapterDocument) throw new Error("the chapter shown has no document")
+
+    const paragraph = chapterDocument.createElement("p")
+
+    paragraph.dir = direction
+    paragraph.textContent = text
+    chapterDocument.body.prepend(paragraph)
+  }, paragraph)
+
+/**
+ * Where the first page shown starts, as the reader lists it for that page:
+ * the text of its first node, and the offset in it. With them, the offset of
+ * the first character of that node on screen, in the order of the text: the
+ * first one with a box in the window, which has to show one page. Read with
+ * the settled result.
+ */
+export const readStartOfFirstShownPage = async (page: Page) => {
   const reader = await getReader(page)
   const handle = await page.waitForFunction((reader) => {
     const { isSettled, begin } = reader.pagination.state
@@ -234,13 +260,47 @@ export const readTextOfFirstNodeOfFirstShownPage = async (page: Page) => {
 
     if (!firstNode) throw new Error("the first page shown starts in no node")
 
-    return { text: firstNode.node.textContent }
+    const { node, offset } = firstNode
+    const text = node.textContent ?? ""
+    const frame = node.ownerDocument?.defaultView?.frameElement
+    const range = node.ownerDocument?.createRange()
+
+    if (!frame || !range) throw new Error("the first node is in no frame")
+
+    const frameRect = frame.getBoundingClientRect()
+    const hasBoxInWindow = (offsetOfCharacter: number) => {
+      range.setStart(node, offsetOfCharacter)
+      range.setEnd(node, offsetOfCharacter + 1)
+
+      return Array.from(range.getClientRects()).some(
+        (rect) =>
+          rect.width > 0 &&
+          rect.height > 0 &&
+          frameRect.left + rect.right > 0 &&
+          frameRect.left + rect.left < window.innerWidth &&
+          frameRect.top + rect.bottom > 0 &&
+          frameRect.top + rect.top < window.innerHeight,
+      )
+    }
+    const offsetsOfCharacters = Array.from(
+      { length: text.length },
+      (_, index) => index,
+    )
+
+    return {
+      text,
+      offset,
+      offsetOfFirstCharacterOnScreen:
+        node.nodeType === Node.TEXT_NODE
+          ? offsetsOfCharacters.find(hasBoxInWindow)
+          : undefined,
+    }
   }, reader)
-  const firstNode = await handle.jsonValue()
+  const startOfFirstShownPage = await handle.jsonValue()
 
-  if (!firstNode) throw new Error("no settled pagination result")
+  if (!startOfFirstShownPage) throw new Error("no settled pagination result")
 
-  return firstNode.text
+  return startOfFirstShownPage
 }
 
 /**

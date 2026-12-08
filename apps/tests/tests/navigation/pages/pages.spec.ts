@@ -20,8 +20,9 @@ import {
   openBook,
   readFirstShownNode,
   readPagesOfShownSpineItem,
-  readTextOfFirstNodeOfFirstShownPage,
+  readStartOfFirstShownPage,
   startShownChapterWithBlankLinesOfPreformattedText,
+  startShownChapterWithParagraph,
   startShownChapterWithTextBeforeInlineElement,
   tapAndReadTappedPage,
   turnScreensOfChapter,
@@ -90,6 +91,58 @@ const WINDOWS = [
 
 const TAP_POINT = { x: 200, y: 300 }
 
+const LATIN_WORD = "Reader"
+const LATIN_SENTENCE = "The quick brown fox jumps over the lazy dog."
+const HEBREW_WORD = "קורא"
+const HEBREW_SENTENCE = "השועל החום המהיר קופץ מעל הכלב העצלן."
+
+/** Paragraphs whose first word runs against the direction of the rest. */
+const PARAGRAPHS_THAT_START_AGAINST_THEIR_DIRECTION = [
+  {
+    name: "a Latin word that starts a Hebrew paragraph",
+    direction: "rtl",
+    text: `${LATIN_WORD} ${HEBREW_SENTENCE}`,
+  },
+  {
+    name: "a Hebrew word that starts a Latin paragraph",
+    direction: "ltr",
+    text: `${HEBREW_WORD} ${LATIN_SENTENCE}`,
+  },
+] as const
+
+/**
+ * Characters made of several code units. Some browsers give the box of such
+ * a character to its last code unit only.
+ */
+const CHARACTERS_OF_SEVERAL_CODE_UNITS = [
+  { name: "an emoji", character: "\u{1F44D}" },
+  { name: "a letter and its accent", character: "e\u0301" },
+]
+
+/** Sentences enough to fill several pages of a single page window. */
+const NUMBER_OF_SENTENCES_IN_LONG_QUOTE = 200
+
+/**
+ * Paragraphs that quote, between two of their own sentences, a text of
+ * several pages that runs against their direction.
+ */
+const PARAGRAPHS_THAT_QUOTE_AGAINST_THEIR_DIRECTION = [
+  {
+    name: "a Latin quote in a Hebrew paragraph",
+    direction: "rtl",
+    textBeforeQuote: `${HEBREW_SENTENCE} `,
+    quote: `${LATIN_SENTENCE} `.repeat(NUMBER_OF_SENTENCES_IN_LONG_QUOTE),
+    textAfterQuote: HEBREW_SENTENCE,
+  },
+  {
+    name: "a Hebrew quote in a Latin paragraph",
+    direction: "ltr",
+    textBeforeQuote: `${LATIN_SENTENCE} `,
+    quote: `${HEBREW_SENTENCE} `.repeat(NUMBER_OF_SENTENCES_IN_LONG_QUOTE),
+    textAfterQuote: LATIN_SENTENCE,
+  },
+] as const
+
 for (const {
   book,
   turnToNextPage,
@@ -137,10 +190,111 @@ for (const {
       await layOutAndSettle(page)
 
       expect((await readSettledPagination(page)).beginPageIndex).toBe(0)
-      expect(await readTextOfFirstNodeOfFirstShownPage(page)).toBe(
-        textBeforeInlineElement,
-      )
+      expect(await readStartOfFirstShownPage(page)).toMatchObject({
+        text: textBeforeInlineElement,
+        offset: 0,
+      })
     })
+
+    /**
+     * A word can run against the direction of its paragraph, as a Latin word
+     * does in Hebrew text. Its line then starts at the other edge of the
+     * word, and the page starts at the first character of the word.
+     */
+    for (const {
+      name,
+      direction,
+      text,
+    } of PARAGRAPHS_THAT_START_AGAINST_THEIR_DIRECTION) {
+      test(`starts its first page at the first character of ${name}`, async ({
+        page,
+      }) => {
+        await openBook(page, book, SINGLE_PAGE_WINDOW)
+        await goToLongChapterOfTextDirectionBook(page, book)
+        await startShownChapterWithParagraph(page, { text, direction })
+        await layOutAndSettle(page)
+
+        expect((await readSettledPagination(page)).beginPageIndex).toBe(0)
+        expect(await readStartOfFirstShownPage(page)).toMatchObject({
+          text,
+          offset: 0,
+        })
+      })
+    }
+
+    for (const { name, character } of CHARACTERS_OF_SEVERAL_CODE_UNITS) {
+      test(`starts its first page at the first code unit of ${name}`, async ({
+        page,
+      }) => {
+        const text = `${character} ${LATIN_SENTENCE}`
+
+        await openBook(page, book, SINGLE_PAGE_WINDOW)
+        await goToLongChapterOfTextDirectionBook(page, book)
+        await startShownChapterWithParagraph(page, { text, direction: "ltr" })
+        await layOutAndSettle(page)
+
+        expect((await readSettledPagination(page)).beginPageIndex).toBe(0)
+        expect(await readStartOfFirstShownPage(page)).toMatchObject({
+          text,
+          offset: 0,
+        })
+      })
+    }
+
+    /**
+     * A page that starts inside the quote starts with a line that runs
+     * against the direction of its paragraph, from the other edge of the
+     * page.
+     */
+    for (const {
+      name,
+      direction,
+      textBeforeQuote,
+      quote,
+      textAfterQuote,
+    } of PARAGRAPHS_THAT_QUOTE_AGAINST_THEIR_DIRECTION) {
+      test(`starts a later page at the first character on screen of ${name}`, async ({
+        page,
+      }) => {
+        const text = `${textBeforeQuote}${quote}${textAfterQuote}`
+
+        await openBook(page, book, SINGLE_PAGE_WINDOW)
+        const { chapterIndex } = await goToLongChapterOfTextDirectionBook(
+          page,
+          book,
+        )
+
+        await startShownChapterWithParagraph(page, { text, direction })
+        await layOutAndSettle(page)
+        await navigateToPageOfSpineItem({
+          page,
+          spineItemIndex: chapterIndex,
+          pageIndex: 1,
+        })
+        await expect
+          .poll(() => readSettledPagination(page))
+          .toMatchObject({ spineItemIndex: chapterIndex, beginPageIndex: 1 })
+
+        const startOfSecondPage = await readStartOfFirstShownPage(page)
+
+        expect(
+          startOfSecondPage.text,
+          "the text the second page starts in",
+        ).toBe(text)
+        expect(
+          startOfSecondPage.offsetOfFirstCharacterOnScreen,
+          "the second page starts inside the quote",
+        ).toBeGreaterThan(textBeforeQuote.length)
+        expect(
+          startOfSecondPage.offsetOfFirstCharacterOnScreen,
+          "the second page starts inside the quote",
+        ).toBeLessThan(textBeforeQuote.length + quote.length)
+        expect(
+          startOfSecondPage.offset,
+          "the offset the second page starts at",
+        ).toBe(startOfSecondPage.offsetOfFirstCharacterOnScreen)
+      })
+    }
 
     /**
      * Blank lines of preformatted text have boxes, and can fill pages. Each
@@ -167,10 +321,16 @@ for (const {
         .poll(() => readSettledPagination(page))
         .toMatchObject({ spineItemIndex: chapterIndex, beginPageIndex: 1 })
 
+      const startOfSecondPage = await readStartOfFirstShownPage(page)
+
       expect(
-        await readTextOfFirstNodeOfFirstShownPage(page),
+        startOfSecondPage.text,
         "the text of the node the second page starts in",
       ).toMatch(/^\s+$/)
+      expect(
+        startOfSecondPage.offset,
+        "the offset the second page starts at",
+      ).toBe(startOfSecondPage.offsetOfFirstCharacterOnScreen)
     })
 
     test("gives a tap on its first page, and where in it, to the beforeTapGesture hooks", async ({

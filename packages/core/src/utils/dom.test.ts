@@ -72,12 +72,15 @@ describe("getFirstNodeInBox, the order of the nodes of an element", () => {
 
   /**
    * Lays `html` out in the body. `getRectOfNode` gives the rect of each
-   * element and of each text, and nothing for a node with no box.
+   * element and of each text, and nothing for a node with no box. Returns a
+   * mock that is called with each text the lookup measures.
    */
   const layOutBody = (
     html: string,
     getRectOfNode: (node: Node) => DOMRect | undefined,
   ) => {
+    const onTextMeasured = vi.fn<(text: Node) => void>()
+
     document.body.innerHTML = html
     onTestFinished(() => document.body.replaceChildren())
 
@@ -86,15 +89,18 @@ describe("getFirstNodeInBox, the order of the nodes of an element", () => {
         return getRectOfNode(this) ?? new DOMRect()
       },
     )
+    vi.spyOn(Range.prototype, "getClientRects").mockImplementation(function (
+      this: Range,
+    ) {
+      const rect = getRectOfNode(this.startContainer)
 
-    return vi
-      .spyOn(Range.prototype, "getClientRects")
-      .mockImplementation(function (this: Range) {
-        const rect = getRectOfNode(this.startContainer)
+      onTextMeasured(this.startContainer)
 
-        // Cast: the lookup reads the rects of the list as an array.
-        return (rect ? [rect] : []) as unknown as DOMRectList
-      })
+      // Cast: the lookup reads the rects of the list as an array.
+      return (rect ? [rect] : []) as unknown as DOMRectList
+    })
+
+    return onTextMeasured
   }
 
   const getTextOf = (selector: string) => {
@@ -133,7 +139,7 @@ describe("getFirstNodeInBox, the order of the nodes of an element", () => {
   })
 
   it("does not measure the text of an element that is not laid out", () => {
-    const getClientRects = layOutBody(
+    const onTextMeasured = layOutBody(
       `<p id="not-laid-out">One</p><p id="laid-out">Two</p>`,
       (node) => {
         const element =
@@ -146,7 +152,9 @@ describe("getFirstNodeInBox, the order of the nodes of an element", () => {
     )
 
     expect(getFirstNodeInBox(document, box)?.node).toBe(getTextOf("#laid-out"))
-    expect(getClientRects).toHaveBeenCalledTimes(1)
+    expect(onTextMeasured.mock.calls.flat()).not.toContain(
+      getTextOf("#not-laid-out"),
+    )
   })
 
   it("finds a blank text of an element that keeps white space, as blank lines of a pre fill pages", () => {
@@ -181,7 +189,7 @@ describe("getFirstNodeInBox, the order of the nodes of an element", () => {
   })
 
   it("does not measure the text of the elements that are out of the box", () => {
-    const getClientRects = layOutBody(
+    const onTextMeasured = layOutBody(
       `<p id="before-1">One</p><p id="before-2">Two</p><p id="in-box">Three</p>`,
       (node) => {
         const element =
@@ -194,121 +202,202 @@ describe("getFirstNodeInBox, the order of the nodes of an element", () => {
     )
 
     expect(getFirstNodeInBox(document, box)?.node).toBe(getTextOf("#in-box"))
-    expect(getClientRects).toHaveBeenCalledTimes(1)
+    expect(new Set(onTextMeasured.mock.calls.flat())).toEqual(
+      new Set([getTextOf("#in-box")]),
+    )
   })
 })
 
 describe("getFirstNodeInBox, the offset in the first node", () => {
+  const box = { left: 0, right: 600, top: 0, bottom: 800 }
+  const CHARACTER_WIDTH = 10
+  const LINE_HEIGHT = 20
+
+  /** The rect of a character whose left edge is at `x`. */
+  const createCharacterRect = (
+    x: number,
+    { y = 0, width = CHARACTER_WIDTH }: { y?: number; width?: number } = {},
+  ) => new DOMRect(x, y, width, LINE_HEIGHT)
+
   /**
-   * Records each point the lookup asks a caret for, and answers every one
-   * with a caret at `offset` in `offsetNode`.
+   * Lays a paragraph of `characters` out in the body, each code unit at the
+   * rects `getRectsOfCodeUnit` gives for its offset. A range measures the
+   * rects of the code units it holds, line after line and from left to right
+   * in a line, as Chromium lists them: the first rect of a line written
+   * right to left is the one of its last character. Returns the text, and a
+   * mock that is called each time the lookup measures some of it.
    */
-  const stubCaretPositionFromPoint = (offsetNode: Node, offset: number) => {
-    const points: { x: number; y: number }[] = []
+  const layOutParagraphOfCharacters = (
+    characters: string,
+    getRectsOfCodeUnit: (offset: number) => DOMRect[],
+  ) => {
+    const paragraph = document.createElement("p")
+    const onCharactersMeasured = vi.fn()
 
-    Object.defineProperty(document, "caretPositionFromPoint", {
-      configurable: true,
-      value: (x: number, y: number) => {
-        points.push({ x, y })
+    paragraph.textContent = characters
+    document.body.replaceChildren(paragraph)
+    onTestFinished(() => document.body.replaceChildren())
 
-        return { offsetNode, offset }
-      },
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(box.left, box.top, box.right, box.bottom),
+    )
+    vi.spyOn(Range.prototype, "getClientRects").mockImplementation(function (
+      this: Range,
+    ) {
+      const offsets = Array.from(
+        { length: this.endOffset - this.startOffset },
+        (_, index) => this.startOffset + index,
+      )
+
+      onCharactersMeasured()
+
+      // Cast: the lookup reads the rects of the list as an array.
+      return offsets
+        .flatMap(getRectsOfCodeUnit)
+        .sort(
+          (rect, otherRect) =>
+            rect.top - otherRect.top || rect.left - otherRect.left,
+        ) as unknown as DOMRectList
     })
-    onTestFinished(() => {
-      Reflect.deleteProperty(document, "caretPositionFromPoint")
-    })
 
-    return points
-  }
-
-  const box = { left: 0, right: 600, top: 0, bottom: 800 }
-
-  it("reads the caret at the left edge of a line written left to right", () => {
-    const [paragraph] = createDocumentOfParagraphs([
-      { x: 100, y: 10, width: 400, height: 20 },
-    ])
-    const text = paragraph?.firstChild
+    const text = paragraph.firstChild
 
     if (!text) throw new Error("the paragraph has no text")
 
-    const points = stubCaretPositionFromPoint(text, 3)
-
-    expect(getFirstNodeInBox(document, box)).toEqual({ node: text, offset: 3 })
-    expect(points).toEqual([{ x: 100, y: 10 }])
-  })
-
-  it("gives the start of the node when the caret at the start of its line is in another node", () => {
-    const [paragraph] = createDocumentOfParagraphs([
-      { x: 100, y: 10, width: 400, height: 20 },
-    ])
-    const text = paragraph?.firstChild
-
-    if (!text) throw new Error("the paragraph has no text")
-
-    stubCaretPositionFromPoint(document.body, 3)
-
-    expect(getFirstNodeInBox(document, box)).toEqual({ node: text, offset: 0 })
-  })
-
-  it("reads the caret at the right edge of a line written right to left, where it starts", () => {
-    const [paragraph] = createDocumentOfParagraphs([
-      { x: 100, y: 10, width: 400, height: 20 },
-    ])
-    const text = paragraph?.firstChild
-
-    if (!paragraph || !text) throw new Error("the paragraph has no text")
-
-    paragraph.style.direction = "rtl"
-
-    const points = stubCaretPositionFromPoint(text, 3)
-
-    expect(getFirstNodeInBox(document, box)).toEqual({ node: text, offset: 3 })
-    expect(points).toEqual([{ x: 499, y: 10 }])
-  })
-
-  it("reads the caret inside a line written right to left that is under two pixels wide", () => {
-    const [paragraph] = createDocumentOfParagraphs([
-      { x: 100.5, y: 10, width: 1.2, height: 20 },
-    ])
-    const text = paragraph?.firstChild
-
-    if (!paragraph || !text) throw new Error("the paragraph has no text")
-
-    paragraph.style.direction = "rtl"
-
-    const points = stubCaretPositionFromPoint(text, 0)
-
-    getFirstNodeInBox(document, box)
-
-    expect(points).toEqual([{ x: 101, y: 10 }])
-  })
-})
-
-describe("getFirstNodeInBox, a first node without a caret in it", () => {
-  const box = { left: 0, right: 600, top: 0, bottom: 800 }
-
-  /** Answers every point with a caret in `offsetNode`, not in the first node. */
-  const stubCaretInOtherNode = (offsetNode: Node) => {
-    Object.defineProperty(document, "caretPositionFromPoint", {
-      configurable: true,
-      value: () => ({ offsetNode, offset: 0 }),
-    })
-    onTestFinished(() => {
-      Reflect.deleteProperty(document, "caretPositionFromPoint")
-    })
+    return { text, onCharactersMeasured }
   }
 
-  it("gives text the offset of its start", () => {
-    const [paragraph] = createDocumentOfParagraphs([
-      { x: 0, y: 0, width: 600, height: 20 },
+  it("gives the first character in the box of a text that starts on the page before", () => {
+    // Five characters are on the page before, which ends where the box starts.
+    const { text } = layOutParagraphOfCharacters("0123456789", (offset) => [
+      createCharacterRect((offset - 5) * CHARACTER_WIDTH),
     ])
-    const text = paragraph?.firstChild
 
-    if (!paragraph || !text) throw new Error("the paragraph has no text")
+    expect(getFirstNodeInBox(document, box)).toEqual({ node: text, offset: 5 })
+  })
 
-    stubCaretInOtherNode(paragraph)
+  it("gives the first character in the order of the text when the line is written right to left", () => {
+    // The line starts at its right edge. Three characters are on the page
+    // before, which starts where the box ends.
+    const { text } = layOutParagraphOfCharacters("0123456789", (offset) => [
+      createCharacterRect(box.right + 20 - offset * CHARACTER_WIDTH),
+    ])
 
-    expect(getFirstNodeInBox(document, box)).toEqual({ node: text, offset: 0 })
+    expect(getFirstNodeInBox(document, box)).toEqual({ node: text, offset: 3 })
+  })
+
+  it("leaves out white space collapsed between two lines, which has an empty rect at the end of the first line and one at the start of the second", () => {
+    // "ab" ends the page before. "cd" starts the box, after its margin.
+    const rectsOfCodeUnits = [
+      [createCharacterRect(-40)],
+      [createCharacterRect(-30)],
+      [
+        createCharacterRect(-20, { width: 0 }),
+        createCharacterRect(20, { width: 0 }),
+      ],
+      [createCharacterRect(20)],
+      [createCharacterRect(30)],
+    ]
+    const { text } = layOutParagraphOfCharacters(
+      "ab cd",
+      (offset) => rectsOfCodeUnits[offset] ?? [],
+    )
+
+    expect(getFirstNodeInBox(document, box)).toEqual({ node: text, offset: 3 })
+  })
+
+  it("leaves out the line feed of an empty line before the first character with an area, as its rect is empty too", () => {
+    // "a" and the line feed that ends its line are on the page before. The
+    // box starts with an empty line, then shows "b".
+    const rectsOfCodeUnits = [
+      [createCharacterRect(-40)],
+      [createCharacterRect(-30, { width: 0 })],
+      [createCharacterRect(20, { width: 0 })],
+      [createCharacterRect(20, { y: LINE_HEIGHT })],
+    ]
+    const { text } = layOutParagraphOfCharacters(
+      "a\n\nb",
+      (offset) => rectsOfCodeUnits[offset] ?? [],
+    )
+
+    expect(getFirstNodeInBox(document, box)).toEqual({ node: text, offset: 3 })
+  })
+
+  it("starts a text that shows only empty lines in the box at the first of them", () => {
+    // "a" and the line feed that ends its line are on the page before, and
+    // "b" is on the page after. Each line feed between them is an empty line
+    // in the box.
+    const rectsOfCodeUnits = [
+      [createCharacterRect(-40)],
+      [createCharacterRect(-30, { width: 0 })],
+      [createCharacterRect(20, { width: 0 })],
+      [createCharacterRect(20, { y: LINE_HEIGHT, width: 0 })],
+      [createCharacterRect(box.right + 20)],
+    ]
+    const { text } = layOutParagraphOfCharacters(
+      "a\n\n\nb",
+      (offset) => rectsOfCodeUnits[offset] ?? [],
+    )
+
+    expect(getFirstNodeInBox(document, box)).toEqual({ node: text, offset: 2 })
+  })
+
+  it.each([
+    { name: "an emoji", character: "\u{1F44D}" },
+    { name: "a letter and its accent", character: "e\u0301" },
+    { name: "a consonant and its vowel sign", character: "\u0915\u093F" },
+  ])(
+    "gives the start of $name when only its last code unit has a rect with an area",
+    ({ character }) => {
+      // "ab" is on the page before. The character starts the box, then "c".
+      const offsetOfCharacter = 2
+      const offsetOfLastCodeUnit = offsetOfCharacter + character.length - 1
+      const { text } = layOutParagraphOfCharacters(
+        `ab${character}c`,
+        (offset) => {
+          if (offset < offsetOfCharacter) {
+            return [createCharacterRect((offset - 4) * CHARACTER_WIDTH)]
+          }
+
+          if (offset < offsetOfLastCodeUnit) {
+            return [createCharacterRect(20, { width: 0 })]
+          }
+
+          return [
+            createCharacterRect(
+              20 + (offset - offsetOfLastCodeUnit) * CHARACTER_WIDTH,
+            ),
+          ]
+        },
+      )
+
+      expect(getFirstNodeInBox(document, box)).toEqual({
+        node: text,
+        offset: offsetOfCharacter,
+      })
+    },
+  )
+
+  it("measures a long text a number of times that follows the logarithm of its length", () => {
+    const numberOfCharacters = 4096
+    const offsetOfFirstCharacterInBox = 3000
+    const { text, onCharactersMeasured } = layOutParagraphOfCharacters(
+      "a".repeat(numberOfCharacters),
+      (offset) => [
+        createCharacterRect(
+          (offset - offsetOfFirstCharacterInBox) * CHARACTER_WIDTH,
+        ),
+      ],
+    )
+
+    expect(getFirstNodeInBox(document, box)).toEqual({
+      node: text,
+      offset: offsetOfFirstCharacterInBox,
+    })
+    // Once for the whole text, then once for each time it is halved.
+    expect(onCharactersMeasured.mock.calls.length).toBeLessThanOrEqual(
+      1 + Math.log2(numberOfCharacters),
+    )
   })
 
   it("gives an element no offset, so the place is the element itself", () => {
@@ -320,7 +409,6 @@ describe("getFirstNodeInBox, a first node without a caret in it", () => {
     if (!paragraph) throw new Error("no paragraph")
 
     paragraph.replaceChildren(image)
-    stubCaretInOtherNode(paragraph)
 
     expect(getFirstNodeInBox(document, box)).toEqual({ node: image })
   })

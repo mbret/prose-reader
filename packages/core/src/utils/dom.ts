@@ -48,29 +48,6 @@ export function removeStylePropertyIfPresent(
   }
 }
 
-function createRangeOrCaretFromPoint(
-  doc: Document,
-  startX: number,
-  startY: number,
-) {
-  // @see https://developer.mozilla.org/en-US/docs/Web/API/Document/caretPositionFromPoint
-  if (`caretPositionFromPoint` in doc) {
-    // @see https://developer.mozilla.org/en-US/docs/Web/API/CaretPosition
-    return doc.caretPositionFromPoint(startX, startY) as {
-      offsetNode: Node
-      offset: number
-    }
-  }
-  if (
-    "caretRangeFromPoint" in doc &&
-    // @ts-expect-error limited availability
-    typeof doc.caretRangeFromPoint !== "undefined"
-  ) {
-    // @ts-expect-error limited availability
-    return doc.caretRangeFromPoint(startX, startY)
-  }
-}
-
 export type Box = { left: number; right: number; top: number; bottom: number }
 
 /**
@@ -82,24 +59,6 @@ const isRectInBox = (rect: DOMRect, box: Box) =>
   rect.left < box.right &&
   rect.bottom > box.top &&
   rect.top < box.bottom
-
-/**
- * Where a line box of an element starts, as a whole-pixel point inside it when
- * it spans one: its left edge, or a pixel inside its right edge for horizontal
- * text written right to left. A vertical line starts at its top.
- */
-const getStartOfLineBox = (lineBox: DOMRect, element: Element) => {
-  const style = element.ownerDocument.defaultView?.getComputedStyle(element)
-  const isHorizontalRightToLeft =
-    style?.direction === "rtl" && !style.writingMode.startsWith("vertical")
-
-  return {
-    x: isHorizontalRightToLeft
-      ? Math.ceil(lineBox.right) - 1
-      : Math.ceil(lineBox.left),
-    y: Math.ceil(lineBox.top),
-  }
-}
 
 const isElementNode = (node: Node): node is Element =>
   node.nodeType === Node.ELEMENT_NODE
@@ -128,74 +87,94 @@ const keepsWhiteSpace = (element: Element) =>
       ``,
   )
 
+const hasArea = (rect: DOMRect) => rect.width > 0 && rect.height > 0
+
 /**
- * Where the text of `text` starts in `box`: the offset of its first character
- * there, `undefined` when none of its text is in `box`. `range` is one the
- * lookup uses again for each text it measures.
+ * How many code units before an offset the start of its character is looked
+ * for. Segmenting costs the length of what it is given, and a text can be a
+ * whole book.
  */
-const getOffsetOfFirstCharacterInBox = (
-  text: Text,
-  parentElement: Element,
-  box: Box,
-  range: Range,
-) => {
-  range.selectNodeContents(text)
+const LONGEST_CHARACTER_LOOKED_FOR = 32
 
-  // this forces layout ? needs to find better approach
-  const lineBoxInBox = Array.from(range.getClientRects()).find((rect) =>
-    isRectInBox(rect, box),
-  )
+/**
+ * The offset where the character that holds the code unit at `offset`
+ * starts. A character can be several code units, as a letter and its accent
+ * are, or a consonant and its vowel sign.
+ */
+const getStartOfCharacterAt = (text: string, offset: number) => {
+  const startOfSearch = Math.max(0, offset - LONGEST_CHARACTER_LOOKED_FOR)
+  const character = new Intl.Segmenter(undefined, { granularity: `grapheme` })
+    .segment(text.slice(startOfSearch, offset + 1))
+    .containing(offset - startOfSearch)
 
-  if (!lineBoxInBox) return undefined
-
-  // Finding which character of the text is the first one in the box by
-  // measuring them costs a lot, so the browser is asked for the caret at the
-  // start of the line. A caret in another node says nothing about this one:
-  // the text still starts in the box, at an offset that is not known.
-  return (
-    getCaretOffsetAtStartOfLine(
-      text.ownerDocument,
-      text,
-      lineBoxInBox,
-      parentElement,
-    ) ?? 0
-  )
+  return character ? startOfSearch + character.index : offset
 }
 
 /**
- * The offset in `node` of the caret at the start of a line box of `element`,
- * or `undefined` when the caret there is in another node.
+ * Where the text of `text` starts in `box`: the offset of its first character
+ * there, in the order of the text, `undefined` when none of its text is in
+ * `box`. `range` is one the lookup uses again for each text it measures.
  *
- * @important
- * When using float value it looks like sometime when at the begin of the book
- * the returned range will be the last offset of the page. It can be tested
- * with moby-dick.txt by using different font size. Whenever using something
- * different than default font size we might have floating point for font and
- * we start having issue. Using ceil "make sure" to be inside the point.
- * Hopefully.
+ * The offset is searched by halves, on the rects of the characters of each
+ * half. The rects of a line do not say where it starts: text that runs
+ * against the direction of its element starts at the other edge of its line,
+ * and a line that holds both directions can start in its middle.
  */
-const getCaretOffsetAtStartOfLine = (
-  documentToSearch: Document,
-  node: Node,
-  lineBox: DOMRect,
-  element: Element,
-) => {
-  const startOfLineBox = getStartOfLineBox(lineBox, element)
-  const rangeOrCaret = createRangeOrCaretFromPoint(
-    documentToSearch,
-    startOfLineBox.x,
-    startOfLineBox.y,
-  )
+const getOffsetOfFirstCharacterInBox = (text: Text, box: Box, range: Range) => {
+  const getRectsInBoxOfCharacters = (
+    startOffset: number,
+    endOffset: number,
+  ) => {
+    range.setStart(text, startOffset)
+    range.setEnd(text, endOffset)
 
-  if (!rangeOrCaret) return undefined
-
-  if (`offsetNode` in rangeOrCaret) {
-    return rangeOrCaret.offsetNode === node ? rangeOrCaret.offset : undefined
+    // this forces layout ? needs to find better approach
+    return Array.from(range.getClientRects()).filter((rect) =>
+      isRectInBox(rect, box),
+    )
   }
 
-  return rangeOrCaret.startContainer === node
-    ? rangeOrCaret.startOffset
-    : undefined
+  const rectsInBox = getRectsInBoxOfCharacters(0, text.length)
+
+  if (rectsInBox.length === 0) return undefined
+
+  /**
+   * A character is in the box by a rect with an area. An empty rect can
+   * belong to a character that is not there: white space collapsed between
+   * two lines has one at the end of the first line, and in some browsers one
+   * at the start of the second. A text with only empty rects in the box
+   * shows empty lines there, as preformatted text does, and starts at the
+   * first of them.
+   */
+  const isRectOfCharacterInBox = rectsInBox.some(hasArea) ? hasArea : () => true
+
+  /**
+   * The offset of the first character in the box from `startOffset` to
+   * before `endOffset`, which hold one, with none before `startOffset`.
+   */
+  const findOffsetOfFirstCharacterInBox = (
+    startOffset: number,
+    endOffset: number,
+  ): number => {
+    if (endOffset - startOffset <= 1) return startOffset
+
+    const middleOffset = startOffset + Math.floor((endOffset - startOffset) / 2)
+
+    return getRectsInBoxOfCharacters(startOffset, middleOffset).some(
+      isRectOfCharacterInBox,
+    )
+      ? findOffsetOfFirstCharacterInBox(startOffset, middleOffset)
+      : findOffsetOfFirstCharacterInBox(middleOffset, endOffset)
+  }
+
+  /**
+   * Some browsers give the rect of a character of several code units to its
+   * last one only, so the search can end inside the character.
+   */
+  return getStartOfCharacterAt(
+    text.data,
+    findOffsetOfFirstCharacterInBox(0, text.length),
+  )
 }
 
 /**
@@ -206,8 +185,9 @@ const getCaretOffsetAtStartOfLine = (
  * A text comes before the elements that follow it in its parent: for
  * `<p>One <em>two</em></p>` at the start of the box, the node is `One `.
  *
- * When no caret gives the offset, text gets offset 0, and an element gets no
- * offset: the place is the element itself.
+ * A text has the offset of its first character in `box`, in the order of the
+ * text, whatever the direction it is written in. An element has no offset:
+ * the place is the element itself.
  *
  * @todo optimize
  */
@@ -259,12 +239,7 @@ export const getFirstNodeInBox = (
         if (!keepsWhiteSpaceOfElement) continue
       }
 
-      const offset = getOffsetOfFirstCharacterInBox(
-        childNode,
-        element,
-        box,
-        range,
-      )
+      const offset = getOffsetOfFirstCharacterInBox(childNode, box, range)
 
       if (offset !== undefined) return { node: childNode, offset }
     }
