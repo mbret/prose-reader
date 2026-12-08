@@ -15,23 +15,31 @@ import { SpinePosition } from "../types.ts"
 import { createSpineLocator } from "./SpineLocator.ts"
 
 /**
- * A viewport of 100 by 100, without spreads, so a page is 100 wide. The first
- * item has three pages, the second one.
+ * A viewport of 100 by 100, without spreads, so a page is 100 by 100. Each
+ * item keeps the size it is given, as one laid out already: the spine places
+ * it from that size, which its pages divide.
  */
-const itemWidths = [300, 100]
-
-const createSpineLocatorOverLaidOutItems = async () => {
+const createSpineLocatorOverLaidOutItems = async ({
+  itemSizes,
+  readingDirection = "ltr",
+  settings = {},
+}: {
+  itemSizes: { width: number; height: number }[]
+  readingDirection?: "ltr" | "rtl"
+  settings?: ConstructorParameters<typeof ReaderSettingsManager>[0]
+}) => {
   const context = new Context(
     createTestManifest({
-      spineItems: createTestManifestSpineItems(itemWidths.length),
+      readingDirection,
+      spineItems: createTestManifestSpineItems(itemSizes.length),
     }),
   )
-  const settings = new ReaderSettingsManager({}, context)
+  const readerSettings = new ReaderSettingsManager(settings, context)
   const hookManager = new HookManager()
-  const viewport = new Viewport(context, settings)
+  const viewport = new Viewport(context, readerSettings)
   const spineItemsManager = new SpineItemsManager(
     context,
-    settings,
+    readerSettings,
     hookManager,
     viewport,
   )
@@ -39,7 +47,7 @@ const createSpineLocatorOverLaidOutItems = async () => {
     spineItemsManager,
     new SpineItemsObserver(spineItemsManager),
     context,
-    settings,
+    readerSettings,
     viewport,
   )
 
@@ -48,15 +56,10 @@ const createSpineLocatorOverLaidOutItems = async () => {
 
   viewport.layout()
 
-  /**
-   * Each item keeps the size it is given, as one laid out already: the spine
-   * places it from that size, which its pages divide.
-   */
   spineItemsManager.items.forEach((spineItem, index) => {
-    vi.spyOn(spineItem, "layoutInfo", "get").mockReturnValue({
-      width: itemWidths[index] ?? 0,
-      height: 100,
-    })
+    vi.spyOn(spineItem, "layoutInfo", "get").mockReturnValue(
+      itemSizes[index] ?? { width: 0, height: 0 },
+    )
     vi.spyOn(spineItem, "isLaidOutWith").mockReturnValue(true)
   })
 
@@ -66,46 +69,110 @@ const createSpineLocatorOverLaidOutItems = async () => {
 
   await laidOut
 
-  return {
-    spineLocator: createSpineLocator({
-      spineItemsManager,
-      spineLayout,
-      viewport,
-    }),
+  const spineLocator = createSpineLocator({
     spineItemsManager,
+    spineLayout,
+    viewport,
+  })
+  const firstSpineItem = spineItemsManager.get(0)
+
+  if (!firstSpineItem) throw new Error("the spine has no item")
+
+  /** The edges at a position in the first item, from the item's top-left. */
+  const getEdgesInFirstSpineItem = (x: number, y: number) => {
+    const { left, top } =
+      spineLayout.getSpineItemSpineLayoutInfo(firstSpineItem)
+
+    return spineLocator.getVisiblePageEdgesFromPosition(
+      new SpinePosition({ x: left + x, y: top + y }),
+    )
   }
+
+  /** Both edges on pages of the first item. */
+  const onPagesOfFirstSpineItem = (
+    beginPageIndex: number,
+    endPageIndex: number,
+  ) => ({
+    begin: { spineItem: firstSpineItem, pageIndex: beginPageIndex },
+    end: { spineItem: firstSpineItem, pageIndex: endPageIndex },
+  })
+
+  return { getEdgesInFirstSpineItem, onPagesOfFirstSpineItem }
 }
 
 describe("getVisiblePageEdgesFromPosition", () => {
   it("begins and ends on the page a position shows", async () => {
-    const { spineLocator, spineItemsManager } =
-      await createSpineLocatorOverLaidOutItems()
+    const { getEdgesInFirstSpineItem, onPagesOfFirstSpineItem } =
+      await createSpineLocatorOverLaidOutItems({
+        itemSizes: [
+          { width: 300, height: 100 },
+          { width: 100, height: 100 },
+        ],
+      })
 
-    expect(
-      spineLocator.getVisiblePageEdgesFromPosition(
-        new SpinePosition({ x: 100, y: 0 }),
-      ),
-    ).toEqual({
-      begin: { spineItem: spineItemsManager.get(0), pageIndex: 1 },
-      end: { spineItem: spineItemsManager.get(0), pageIndex: 1 },
-    })
+    expect(getEdgesInFirstSpineItem(100, 0)).toEqual(
+      onPagesOfFirstSpineItem(1, 1),
+    )
   })
 
-  it("is on the page holding the position where no page of its item shows enough to count", async () => {
-    /**
-     * The viewport shows a pixel less than its width, so at 150.5 it shows
-     * 49.5 of the second page and 49.5 of the third.
-     */
-    const { spineLocator, spineItemsManager } =
-      await createSpineLocatorOverLaidOutItems()
+  /**
+   * The viewport ends a pixel before its width, so 50.5 into a page it shows
+   * 49.5 of that page and 49.5 of the next.
+   */
+  it("begins and ends on the pages under the viewport's first and last pixels where no page shows enough to count", async () => {
+    const { getEdgesInFirstSpineItem, onPagesOfFirstSpineItem } =
+      await createSpineLocatorOverLaidOutItems({
+        itemSizes: [
+          { width: 300, height: 100 },
+          { width: 100, height: 100 },
+        ],
+      })
 
-    expect(
-      spineLocator.getVisiblePageEdgesFromPosition(
-        new SpinePosition({ x: 150.5, y: 0 }),
-      ),
-    ).toEqual({
-      begin: { spineItem: spineItemsManager.get(0), pageIndex: 1 },
-      end: { spineItem: spineItemsManager.get(0), pageIndex: 1 },
-    })
+    expect(getEdgesInFirstSpineItem(150.5, 0)).toEqual(
+      onPagesOfFirstSpineItem(1, 2),
+    )
+  })
+
+  it("begins on the page on the right where no page shows enough to count in a right-to-left book", async () => {
+    const { getEdgesInFirstSpineItem, onPagesOfFirstSpineItem } =
+      await createSpineLocatorOverLaidOutItems({
+        itemSizes: [{ width: 300, height: 100 }],
+        readingDirection: "rtl",
+      })
+
+    expect(getEdgesInFirstSpineItem(50.5, 0)).toEqual(
+      onPagesOfFirstSpineItem(1, 2),
+    )
+  })
+
+  it("is on the page a position shows a viewport down an item of a book that scrolls", async () => {
+    const { getEdgesInFirstSpineItem, onPagesOfFirstSpineItem } =
+      await createSpineLocatorOverLaidOutItems({
+        itemSizes: [
+          { width: 100, height: 250 },
+          { width: 100, height: 100 },
+        ],
+        settings: { pageTurnMode: "scrollable" },
+      })
+
+    expect(getEdgesInFirstSpineItem(0, 100)).toEqual(
+      onPagesOfFirstSpineItem(1, 1),
+    )
+  })
+
+  /** The item has two whole pages, and 50 after them. */
+  it("is on the last page of an item of a book that scrolls after its last whole page", async () => {
+    const { getEdgesInFirstSpineItem, onPagesOfFirstSpineItem } =
+      await createSpineLocatorOverLaidOutItems({
+        itemSizes: [
+          { width: 100, height: 250 },
+          { width: 100, height: 100 },
+        ],
+        settings: { pageTurnMode: "scrollable" },
+      })
+
+    expect(getEdgesInFirstSpineItem(0, 160)).toEqual(
+      onPagesOfFirstSpineItem(1, 1),
+    )
   })
 })

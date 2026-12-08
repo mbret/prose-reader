@@ -5,7 +5,7 @@ import { ViewportSlicePosition } from "../../viewport/types.ts"
 import type { Viewport } from "../../viewport/Viewport.ts"
 import type { SpineItemsManager } from "../SpineItemsManager.ts"
 import type { SpineLayout } from "../SpineLayout.ts"
-import type { SpinePosition, UnboundSpinePosition } from "../types.ts"
+import { type SpinePosition, UnboundSpinePosition } from "../types.ts"
 import { getItemVisibilityForPosition } from "./getItemVisibilityForPosition.ts"
 import { getSpineItemFromPosition } from "./getSpineItemFromPosition.ts"
 import { getSpinePositionFromSpineItemPosition } from "./getSpinePositionFromSpineItemPosition.ts"
@@ -194,6 +194,42 @@ export const createSpineLocator = ({
   }
 
   /**
+   * The pages of a spine item under the first and last pixels the absolute
+   * viewport shows at a position, in reading order. The last pixel is where
+   * `getItemVisibilityForPosition` ends the viewport. A pixel outside the
+   * item is on the item's nearest page.
+   */
+  const getPagesUnderViewportCorners = (
+    position: SpinePosition | UnboundSpinePosition,
+    spineItem: SpineItem,
+  ) => {
+    const { x, y, width, height } = ViewportSlicePosition.from(
+      position,
+      viewport.absoluteViewport,
+    )
+    const getPageIndexUnderPixel = (pixel: { x: number; y: number }) =>
+      spineItem.pageGeometry.getPageIndexFromPosition(
+        getSpineItemPositionFromSpinePosition(
+          new UnboundSpinePosition(pixel),
+          spineItem,
+        ),
+      )
+    const pageIndexUnderFirstPixel = getPageIndexUnderPixel({ x, y })
+    const pageIndexUnderLastPixel = getPageIndexUnderPixel({
+      x: x + width - 1,
+      y: y + height - 1,
+    })
+
+    return {
+      beginPageIndex: Math.min(
+        pageIndexUnderFirstPixel,
+        pageIndexUnderLastPixel,
+      ),
+      endPageIndex: Math.max(pageIndexUnderFirstPixel, pageIndexUnderLastPixel),
+    }
+  }
+
+  /**
    * The first and last pages the absolute viewport shows at a position: the
    * begin and end edges of what a navigation there shows. An item or a page
    * counts when half of it is in view, or when it fills half of the
@@ -201,8 +237,11 @@ export const createSpineLocator = ({
    * item counts, both are in the item the position is in, or else in the
    * first item.
    *
-   * When no page of an edge's item counts, the edge is the item's page at
-   * the position, or its page nearest the position.
+   * When no page of an edge's item counts, the begin edge is the earlier of
+   * the item's pages under the viewport's first and last pixels in reading
+   * order, and the end edge the later. In an item taller than the viewport
+   * of a book that scrolls, that is the part after the item's last whole
+   * page.
    */
   const getVisiblePageEdgesFromPosition = (
     position: SpinePosition | UnboundSpinePosition,
@@ -220,19 +259,12 @@ export const createSpineLocator = ({
 
     if (!beginSpineItem || !endSpineItem) return undefined
 
-    const getPagesAtPosition = (spineItem: SpineItem) => {
-      const pageIndex = spineItem.pageGeometry.getPageIndexFromPosition(
-        getSpineItemPositionFromSpinePosition(position, spineItem),
-      )
-
-      return { beginPageIndex: pageIndex, endPageIndex: pageIndex }
-    }
     const getPagesShown = (spineItem: SpineItem) =>
       getVisiblePagesFromViewportPosition({
         position,
         spineItem,
         threshold: VISIBILITY_THRESHOLD,
-      }) ?? getPagesAtPosition(spineItem)
+      }) ?? getPagesUnderViewportCorners(position, spineItem)
 
     return {
       begin: {
