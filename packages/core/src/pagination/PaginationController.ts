@@ -16,7 +16,10 @@ import {
 import type { CfiManager } from "../cfi/index.ts"
 import type { Context } from "../context/Context.ts"
 import type { NavigationAgainstCurrentLayout } from "../navigation/types.ts"
-import type { SpineItemPage } from "../spine/locator/SpineLocator.ts"
+import type {
+  SpineItemPage,
+  VisiblePageEdges,
+} from "../spine/locator/SpineLocator.ts"
 import type { Spine } from "../spine/Spine.ts"
 import type { SpineItem, SpineItemState } from "../spineItem/SpineItem.ts"
 import { DestroyableClass } from "../utils/DestroyableClass.ts"
@@ -27,8 +30,6 @@ import type {
   PaginationInfo,
   SettledPaginationEdge,
 } from "./types.ts"
-
-type VisiblePageEdges = { begin: SpineItemPage; end: SpineItemPage }
 
 type ResolvedEdges = {
   begin: SettledPaginationEdge<PaginationEdge>

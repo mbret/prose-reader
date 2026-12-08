@@ -22,6 +22,12 @@ export type SpineItemPage = {
   pageIndex: number
 }
 
+/** The first and last pages that a position shows, in reading order. */
+export type VisiblePageEdges = {
+  begin: SpineItemPage
+  end: SpineItemPage
+}
+
 const VISIBILITY_THRESHOLD: { type: "percentage"; value: number } = {
   type: "percentage",
   value: 0.5,
@@ -245,7 +251,7 @@ export const createSpineLocator = ({
    */
   const getVisiblePageEdgesFromPosition = (
     position: SpinePosition | UnboundSpinePosition,
-  ): { begin: SpineItemPage; end: SpineItemPage } | undefined => {
+  ): VisiblePageEdges | undefined => {
     const { beginIndex, endIndex } =
       getVisibleSpineItemsFromPosition({
         position,
