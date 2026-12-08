@@ -1,6 +1,6 @@
 import { createReader, DocumentRenderer, type Reader } from "@prose-reader/core"
 import type { Manifest } from "@prose-reader/shared"
-import { EMPTY, type Observable, of, Subject } from "rxjs"
+import { EMPTY, type Observable, of, Subject, throwError } from "rxjs"
 import { afterEach, beforeAll, vi } from "vitest"
 import { narrationEnhancer } from "../narrationEnhancer.ts"
 import type { SpeechEngine, SpeechEvent } from "../speech/types.ts"
@@ -102,28 +102,19 @@ export const installNarrationReaderTestEnvironment = () => {
   })
 }
 
-/**
- * The HTML documents of a book. The reader gives the document of a spine item
- * headless, and loads it in a frame, as the html renderer does.
- */
-type HtmlDocumentsOfBook = {
-  /** The body of the document of a spine item, if it has one. */
+/** The HTML documents of a book, which the reader loads in frames. */
+export type HtmlDocumentsOfBook = {
+  /** The body of the document of a spine item. */
   getBodyHtmlOfSpineItem: (spineItemIndex: number) => string | undefined
+  /** A spine item whose document fails to load, with this error. */
+  getLoadErrorOfSpineItem?: (spineItemIndex: number) => Error | undefined
   /** Called with the window of each frame, before its item is loaded. */
   onFrameWindowCreated?: (frameWindow: Window) => void
 }
 
-/** A document as the reader gives it headless: parsed, and never laid out. */
-export const createHeadlessDocument = (bodyHtml: string) => {
-  const headlessDocument = document.implementation.createHTMLDocument()
-
-  headlessDocument.body.innerHTML = bodyHtml
-
-  return headlessDocument
-}
-
 const createRendererOfHtmlDocuments = ({
   getBodyHtmlOfSpineItem,
+  getLoadErrorOfSpineItem,
   onFrameWindowCreated,
 }: HtmlDocumentsOfBook) =>
   class RendererOfHtmlDocuments extends EmptyRenderer {
@@ -132,6 +123,10 @@ const createRendererOfHtmlDocuments = ({
     }
 
     onLoadDocument() {
+      const loadError = getLoadErrorOfSpineItem?.(this.item.index)
+
+      if (loadError) return throwError(() => loadError)
+
       this.attach()
 
       const frame = this.getDocumentFrame()
@@ -147,14 +142,6 @@ const createRendererOfHtmlDocuments = ({
       onFrameWindowCreated?.(frameWindow)
 
       return EMPTY
-    }
-
-    onRenderHeadless(): Observable<Document | undefined> {
-      const bodyHtml = getBodyHtmlOfSpineItem(this.item.index)
-
-      return bodyHtml === undefined
-        ? EMPTY
-        : of(createHeadlessDocument(bodyHtml))
     }
 
     getDocumentFrame() {
