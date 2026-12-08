@@ -94,6 +94,12 @@ positions have resolved.
 | `end` | The last page visible, in reading order. The same page as `begin` when a single page is visible |
 | `isSettled` | Whether the result describes the visible pages of the current layout over content that is ready, or failed to load. The guide's [Settlement](/learn/pagination#settlement) says when it drops and when it returns |
 
+A spine item or a page is visible when half of it is in view, or when it fills
+half of the viewport. When no page of an edge's spine item is, `begin` is the
+earlier of the pages under the viewport's first and last pixels, in reading
+order, and `end` the later. In a book that scrolls, that happens past the last
+whole page of a spine item taller than the viewport.
+
 Settlement is the only thing the two variants differ in, and it is expressed on
 the edges: a settled result's edges have resolved positions, so their `cfi` is
 typed as present, and TypeScript makes you check `isSettled` before reading one
