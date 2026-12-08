@@ -1,4 +1,14 @@
-import { concatMap, from, map, type Observable } from "rxjs"
+import type { Reader, SpineItem } from "@prose-reader/core"
+import {
+  concatMap,
+  defer,
+  filter,
+  finalize,
+  from,
+  map,
+  type Observable,
+  take,
+} from "rxjs"
 import type {
   NarrationProgress,
   NarrationSource,
@@ -48,22 +58,53 @@ const createSpeechUnit = ({
 }
 
 /**
+ * The document the reader loads for a spine item, `undefined` for a spine
+ * item that has none, such as an image. It makes the reader load the spine
+ * item, and holds it loaded until its document is there. It fails with the
+ * error of a document that does not load.
+ *
+ * The sentences come from the tree of the document, so it does not wait for
+ * the layout of the spine item.
+ */
+const loadDocumentOfSpineItem$ = (
+  reader: Reader,
+  spineItem: SpineItem,
+): Observable<Document | undefined> =>
+  defer(() => {
+    const releaseSpineItem = reader.keepSpineItemLoaded(spineItem)
+
+    return spineItem.watch("loadStatus").pipe(
+      filter((loadStatus) => loadStatus === "loaded" || loadStatus === "error"),
+      take(1),
+      map(() => {
+        const { loadStatus, loadError } = spineItem.value
+
+        if (loadStatus === "error") throw loadError
+
+        return spineItem.loadedDocument
+      }),
+      finalize(releaseSpineItem),
+    )
+  })
+
+/**
  * A narration source that speaks the text of the book: text-to-speech. Each
  * unit is a sentence, which the engine makes heard.
  *
- * It reads a spine item through `reader.renderHeadless()`, so it narrates
- * what has a headless document: an HTML or XHTML document, or the text layer
- * of a PDF page. It has nothing for the rest, such as an image.
+ * It reads the document the reader loads for a spine item, so it narrates
+ * what the reader shows as a document: an HTML or XHTML document, or the
+ * text layer of a PDF page. It has nothing for the rest, such as an image.
  */
 export const speech = ({ engine }: SpeechSourceOptions): NarrationSource => ({
   getNarrationOfSpineItem: ({ reader, spineItem }) =>
-    reader.renderHeadless(spineItem.index).pipe(
-      map((headlessDocument): SpineItemNarration | undefined => {
-        if (!headlessDocument) return undefined
+    loadDocumentOfSpineItem$(reader, spineItem).pipe(
+      map((documentOfSpineItem): SpineItemNarration | undefined => {
+        if (!documentOfSpineItem) return undefined
 
-        // The range of a sentence keeps the headless document, for as long
-        // as the narration keeps the units.
-        const units = getSpeakableSentencesOfDocument(headlessDocument.doc).map(
+        // The range of a sentence keeps its document, also once the reader
+        // unloads the spine item, for as long as the narration keeps the
+        // units.
+        const units = getSpeakableSentencesOfDocument(documentOfSpineItem).map(
           ({ range, text, language }) =>
             createSpeechUnit({
               text,

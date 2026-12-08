@@ -163,7 +163,11 @@ const source = speech({ engine: voiceServiceEngine })
 
 What it narrates:
 
-* It reads a spine item through `reader.renderHeadless()`, so the spine item does not have to be loaded. It narrates an HTML or XHTML document, and the text layer of a PDF page. It has nothing for a spine item with no text, such as an image: the narration goes on with the next one.
+* It reads the document that the reader loads for a spine item: an HTML or XHTML document, or the text layer of a PDF page. It has nothing for a spine item with no document or no text, such as an image: the narration goes on with the next one.
+  * It makes the reader load a spine item that is not loaded, and holds it until its document is there. The narration is `loading` meanwhile.
+  * The reader loads a document only while its container has a size. Under `display: none`, the narration waits at the first spine item that is not loaded.
+  * A document that fails to load pauses the narration: see [Errors](#errors).
+  * It reads the tags and the attributes of the document, not its style sheets. Text that only a style hides is spoken.
 * A sentence is cut with `Intl.Segmenter`, in the language of its block of text. It can go through inline elements, and it ends where a block element starts or ends: a paragraph, a heading, a list item, a table cell.
   * A sentence does not end after a title such as "Mr." or "Mme.", nor after an initial. The titles are those of English and of French.
   * An acronym at the end of a sentence, such as "U.S.", reads as an initial: that sentence and the next one are one unit.

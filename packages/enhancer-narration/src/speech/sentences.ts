@@ -29,8 +29,9 @@ type TextRunPiece = {
 type TextRun = TextRunPiece[]
 
 /**
- * Elements whose start and end separate two paragraphs of text. A headless
- * document has no layout, so the tag is all there is to go by.
+ * Elements whose start and end separate two paragraphs of text. The tag
+ * decides, not the style: reading the style of each element of a document
+ * costs a lot.
  */
 const blockElementNames = new Set([
   "address",
@@ -413,8 +414,8 @@ const getSpeakableSentencesOfTextRun = (
 /**
  * The sentences of a document, in reading order.
  *
- * It reads the document as a tree, without its layout: it is meant for a
- * headless document, where an element has no computed style.
+ * It reads the document as a tree: the tags and the attributes of its
+ * elements, not their styles.
  */
 export const getSpeakableSentencesOfDocument = (
   document: Document,
