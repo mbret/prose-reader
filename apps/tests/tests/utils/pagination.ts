@@ -52,16 +52,18 @@ export const readSettledBeginWithReadingPosition = async (page: Page) => {
   const reader = await getReader(page)
   const handle = await page.waitForFunction((reader) => {
     const { isSettled, begin } = reader.pagination.state
+    const readingPositions: ReadingPosition[] = []
 
-    if (!isSettled) return undefined
-
-    let readingPosition: ReadingPosition | undefined
     // Replays the current one, synchronously.
     reader.navigation.readingPosition$
-      .subscribe((value) => {
-        readingPosition = value
+      .subscribe((readingPosition) => {
+        readingPositions.push(readingPosition)
       })
       .unsubscribe()
+
+    const readingPosition = readingPositions[readingPositions.length - 1]
+
+    if (!isSettled || !readingPosition) return undefined
 
     const { position } = reader.navigation.getNavigation()
     const { left, top } = reader.spine.getSpineItemSpineLayoutInfo(
@@ -71,14 +73,16 @@ export const readSettledBeginWithReadingPosition = async (page: Page) => {
     return {
       spineItemIndex: begin.spineItemIndex,
       pageIndex: begin.pageIndexInSpineItem,
+      numberOfPagesInSpineItem: begin.numberOfPagesInSpineItem,
       cfi: begin.cfi,
       navigationPositionInSpineItem: {
         x: position.x - left,
         y: position.y - top,
       },
       readingPosition: {
-        status: readingPosition?.status,
-        cfi: readingPosition?.cfi,
+        status: readingPosition.status,
+        cfi: readingPosition.cfi,
+        percentageEstimateOfBook: readingPosition.percentageEstimateOfBook,
       },
     }
   }, reader)
