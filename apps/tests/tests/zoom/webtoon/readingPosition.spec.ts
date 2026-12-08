@@ -1,19 +1,21 @@
 import { expect } from "@playwright/test"
-import type { ReadingPosition, UnboundSpinePosition } from "@prose-reader/core"
+import type { UnboundSpinePosition } from "@prose-reader/core"
 import { navigateTo, waitForSpineItemReady } from "../../utils"
-import { waitForSettled } from "../../utils/pagination"
+import {
+  readSettledBeginWithReadingPosition,
+  waitForSettled,
+} from "../../utils/pagination"
 import { getReader } from "../../utils/reader"
 import { test } from "../../utils/test"
 
 const url = "http://localhost:3333/tests/zoom/webtoon/index.html"
 
 /**
- * The pages of a chapter of this book that scrolls are as tall as the
- * viewport, at the chapter's top. One viewport down a chapter more than two
- * viewports tall, the chapter fills the viewport and none of its pages shows.
+ * A page of a chapter of this book that scrolls is as tall as the viewport,
+ * and the pages go down the chapter.
  */
 test.describe("Given a book that scrolls, with chapters taller than the viewport", () => {
-  test("a position one viewport down a chapter is on the chapter's first page, for pagination and the reading position, which is a success there", async ({
+  test("a navigation a viewport down a chapter begins on the chapter's second page, where the reading position is a success", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 536, height: 842 })
@@ -22,15 +24,14 @@ test.describe("Given a book that scrolls, with chapters taller than the viewport
     await waitForSettled(page)
 
     const reader = await getReader(page)
-    const { offset, chapterHeight, viewportHeight } = await reader.evaluate(
+    const { top, chapterHeight, viewportHeight } = await reader.evaluate(
       (reader) => {
         const { top, height } = reader.spine.getSpineItemSpineLayoutInfo(0)
-        const viewportHeight = reader.viewport.absoluteViewport.height
 
         return {
-          offset: top + viewportHeight,
+          top,
           chapterHeight: height,
-          viewportHeight,
+          viewportHeight: reader.viewport.absoluteViewport.height,
         }
       },
     )
@@ -47,46 +48,28 @@ test.describe("Given a book that scrolls, with chapters taller than the viewport
           type: "position",
           // The navigation reaches the page as JSON, where any position is a
           // plain `{ x, y }`.
-          value: { x: 0, y: offset } as UnboundSpinePosition,
+          value: { x: 0, y: top + viewportHeight } as UnboundSpinePosition,
         },
       },
     })
 
-    // The settled result and the reading position, read together.
-    const handle = await page.waitForFunction((reader) => {
-      const { isSettled, begin } = reader.pagination.state
+    const {
+      spineItemIndex,
+      pageIndex,
+      cfi,
+      navigationPositionInSpineItem,
+      readingPosition,
+    } = await readSettledBeginWithReadingPosition(page)
 
-      if (!isSettled) return undefined
-
-      let readingPosition: ReadingPosition | undefined
-      // Replays the current one, synchronously.
-      reader.navigation.readingPosition$
-        .subscribe((value) => {
-          readingPosition = value
-        })
-        .unsubscribe()
-
-      return {
-        spineItemIndex: begin.spineItemIndex,
-        pageIndex: begin.pageIndexInSpineItem,
-        cfi: begin.cfi,
-        isRootCfi: reader.cfi.parseCfi(begin.cfi)?.isRootCfi,
-        readingPosition: {
-          status: readingPosition?.status,
-          cfi: readingPosition?.cfi,
-        },
-      }
-    }, reader)
-    const position = await handle.jsonValue()
-
-    expect(position?.spineItemIndex, "the first chapter is shown").toBe(0)
-    expect(position?.pageIndex, "the pagination begins on its first page").toBe(
-      0,
-    )
-    expect(position?.isRootCfi, "the page has a first visible node").toBe(false)
+    expect(spineItemIndex, "the first chapter is shown").toBe(0)
     expect(
-      position?.readingPosition,
-      "the reading position is a success on that page",
-    ).toEqual({ status: "success", cfi: position?.cfi })
+      navigationPositionInSpineItem.y,
+      "the navigation is a viewport down the chapter",
+    ).toBeCloseTo(viewportHeight, 0)
+    expect(pageIndex, "pagination begins on the chapter's second page").toBe(1)
+    expect(
+      readingPosition,
+      "the reading position is a success where that page begins",
+    ).toEqual({ status: "success", cfi })
   })
 })

@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test"
+import type { ReadingPosition } from "@prose-reader/core"
 import { getReader, type SettingsSentIntoPage } from "./reader"
 
 /**
@@ -40,6 +41,52 @@ export const readSettledPagination = async (page: Page) => {
   if (!pagination) throw new Error("no settled pagination result")
 
   return pagination
+}
+
+/**
+ * Waits for the current result to settle, and reads its begin edge, the
+ * reading position, and where the navigation is in the begin edge's spine
+ * item, all in the same evaluation, so the three describe one state.
+ */
+export const readSettledBeginWithReadingPosition = async (page: Page) => {
+  const reader = await getReader(page)
+  const handle = await page.waitForFunction((reader) => {
+    const { isSettled, begin } = reader.pagination.state
+
+    if (!isSettled) return undefined
+
+    let readingPosition: ReadingPosition | undefined
+    // Replays the current one, synchronously.
+    reader.navigation.readingPosition$
+      .subscribe((value) => {
+        readingPosition = value
+      })
+      .unsubscribe()
+
+    const { position } = reader.navigation.getNavigation()
+    const { left, top } = reader.spine.getSpineItemSpineLayoutInfo(
+      begin.spineItemIndex,
+    )
+
+    return {
+      spineItemIndex: begin.spineItemIndex,
+      pageIndex: begin.pageIndexInSpineItem,
+      cfi: begin.cfi,
+      navigationPositionInSpineItem: {
+        x: position.x - left,
+        y: position.y - top,
+      },
+      readingPosition: {
+        status: readingPosition?.status,
+        cfi: readingPosition?.cfi,
+      },
+    }
+  }, reader)
+  const result = await handle.jsonValue()
+
+  if (!result) throw new Error("no settled pagination result")
+
+  return result
 }
 
 /**
