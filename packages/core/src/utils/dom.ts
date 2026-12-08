@@ -90,21 +90,27 @@ const keepsWhiteSpace = (element: Element) =>
 const hasArea = (rect: DOMRect) => rect.width > 0 && rect.height > 0
 
 /**
- * How many code units before an offset the start of its character is looked
- * for. Segmenting costs the length of what it is given, and a text can be a
- * whole book.
+ * How many code units before an offset are read to find where its character
+ * starts. The time to segment a string grows with its length, and a text can
+ * be a whole book.
  */
-const LONGEST_CHARACTER_LOOKED_FOR = 32
+const CODE_UNITS_READ_BEFORE_OFFSET = 32
+
+/** A code point is two code units at most, which are a surrogate pair. */
+const LONGEST_CODE_POINT = 2
 
 /**
  * The offset where the character that holds the code unit at `offset`
- * starts. A character can be several code units, as a letter and its accent
- * are, or a consonant and its vowel sign.
+ * starts. A character can be several code units: a letter and its accent,
+ * or a consonant and its vowel sign.
+ *
+ * The code point at `offset` is read whole: half of a surrogate pair is a
+ * character of its own.
  */
 const getStartOfCharacterAt = (text: string, offset: number) => {
-  const startOfSearch = Math.max(0, offset - LONGEST_CHARACTER_LOOKED_FOR)
+  const startOfSearch = Math.max(0, offset - CODE_UNITS_READ_BEFORE_OFFSET)
   const character = new Intl.Segmenter(undefined, { granularity: `grapheme` })
-    .segment(text.slice(startOfSearch, offset + 1))
+    .segment(text.slice(startOfSearch, offset + LONGEST_CODE_POINT))
     .containing(offset - startOfSearch)
 
   return character ? startOfSearch + character.index : offset
@@ -112,47 +118,43 @@ const getStartOfCharacterAt = (text: string, offset: number) => {
 
 /**
  * Where the text of `text` starts in `box`: the offset of its first character
- * there, in the order of the text, `undefined` when none of its text is in
+ * there, in the order of the text. `undefined` when none of its text is in
  * `box`. `range` is one the lookup uses again for each text it measures.
  *
- * The offset is searched by halves, on the rects of the characters of each
- * half. The rects of a line do not say where it starts: text that runs
- * against the direction of its element starts at the other edge of its line,
- * and a line that holds both directions can start in its middle.
+ * The offset comes from a search by halves on the rects of the code units.
+ * The rects of a line do not show where the line starts. Text that runs
+ * against the direction of its element starts at the other edge of its line.
+ * A line that holds both directions can start in its middle.
  */
 const getOffsetOfFirstCharacterInBox = (text: Text, box: Box, range: Range) => {
-  const getRectsInBoxOfCharacters = (
-    startOffset: number,
-    endOffset: number,
-  ) => {
+  const getRectsInBoxOfCodeUnits = (startOffset: number, endOffset: number) => {
     range.setStart(text, startOffset)
     range.setEnd(text, endOffset)
 
-    // this forces layout ? needs to find better approach
     return Array.from(range.getClientRects()).filter((rect) =>
       isRectInBox(rect, box),
     )
   }
 
-  const rectsInBox = getRectsInBoxOfCharacters(0, text.length)
+  const rectsInBox = getRectsInBoxOfCodeUnits(0, text.length)
 
   if (rectsInBox.length === 0) return undefined
 
   /**
-   * A character is in the box by a rect with an area. An empty rect can
-   * belong to a character that is not there: white space collapsed between
-   * two lines has one at the end of the first line, and in some browsers one
-   * at the start of the second. A text with only empty rects in the box
-   * shows empty lines there, as preformatted text does, and starts at the
-   * first of them.
+   * A code unit is in the box when one of its rects there has an area. An
+   * empty rect can belong to a code unit that is not there. White space
+   * collapsed between two lines has one at the end of the first, and in
+   * Chromium one at the start of the second. A text with only empty rects in
+   * the box shows empty lines there, as preformatted text does, and starts
+   * at the first of them.
    */
-  const isRectOfCharacterInBox = rectsInBox.some(hasArea) ? hasArea : () => true
+  const isRectOfCodeUnitInBox = rectsInBox.some(hasArea) ? hasArea : () => true
 
   /**
-   * The offset of the first character in the box from `startOffset` to
-   * before `endOffset`, which hold one, with none before `startOffset`.
+   * The offset of the first code unit in the box, from `startOffset` to
+   * before `endOffset`. One of these code units has to be in the box.
    */
-  const findOffsetOfFirstCharacterInBox = (
+  const findOffsetOfFirstCodeUnitInBox = (
     startOffset: number,
     endOffset: number,
   ): number => {
@@ -160,20 +162,21 @@ const getOffsetOfFirstCharacterInBox = (text: Text, box: Box, range: Range) => {
 
     const middleOffset = startOffset + Math.floor((endOffset - startOffset) / 2)
 
-    return getRectsInBoxOfCharacters(startOffset, middleOffset).some(
-      isRectOfCharacterInBox,
+    return getRectsInBoxOfCodeUnits(startOffset, middleOffset).some(
+      isRectOfCodeUnitInBox,
     )
-      ? findOffsetOfFirstCharacterInBox(startOffset, middleOffset)
-      : findOffsetOfFirstCharacterInBox(middleOffset, endOffset)
+      ? findOffsetOfFirstCodeUnitInBox(startOffset, middleOffset)
+      : findOffsetOfFirstCodeUnitInBox(middleOffset, endOffset)
   }
 
   /**
-   * Some browsers give the rect of a character of several code units to its
-   * last one only, so the search can end inside the character.
+   * Firefox and WebKit give the rect of some characters of several code
+   * units to their last code unit. The search can then end inside a
+   * character.
    */
   return getStartOfCharacterAt(
     text.data,
-    findOffsetOfFirstCharacterInBox(0, text.length),
+    findOffsetOfFirstCodeUnitInBox(0, text.length),
   )
 }
 
