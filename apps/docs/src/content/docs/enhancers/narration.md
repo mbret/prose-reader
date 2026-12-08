@@ -22,14 +22,17 @@ Connect the enhancer to your reader, with the sources it may use:
 
 ```typescript
 import { createReader } from "@prose-reader/core"
-import { narrationEnhancer } from "@prose-reader/enhancer-narration"
+import { narrationEnhancer, speech } from "@prose-reader/enhancer-narration"
+// An engine that you write: see "Writing a speech engine".
+import { voiceServiceEngine } from "./voiceServiceEngine"
 
 const createAppReader = narrationEnhancer(createReader)
 
 const reader = createAppReader({
   manifest,
   narration: {
-    sources: [mySource],
+    // Speaks the text of the book with your engine.
+    sources: [speech({ engine: voiceServiceEngine })],
   },
 })
 
@@ -149,17 +152,14 @@ reader.narration.state$.subscribe(({ status, activeUnit }) => {
 Speaks the text of the book with a voice: text-to-speech. A unit is a sentence.
 
 ```typescript
-import { narrationEnhancer, speech } from "@prose-reader/enhancer-narration"
+import { speech } from "@prose-reader/enhancer-narration"
+// An engine that you write: see "Writing a speech engine".
+import { voiceServiceEngine } from "./voiceServiceEngine"
 
-const reader = narrationEnhancer(createReader)({
-  manifest,
-  narration: {
-    sources: [speech({ engine })],
-  },
-})
+const source = speech({ engine: voiceServiceEngine })
 ```
 
-* **`engine`** makes a text heard: see [Writing a speech engine](#writing-a-speech-engine). It is required.
+* **`engine`** makes a text heard. You write it: see [Writing a speech engine](#writing-a-speech-engine). It is required.
 
 What it narrates:
 
@@ -200,7 +200,7 @@ An engine that plays the audio a voice service makes for a text:
 import type { SpeechEngine } from "@prose-reader/enhancer-narration"
 import { Observable } from "rxjs"
 
-const voiceServiceEngine: SpeechEngine = {
+export const voiceServiceEngine: SpeechEngine = {
   speak: ({ text, language }) =>
     new Observable((subscriber) => {
       const query = new URLSearchParams({ text, language: language ?? "" })
