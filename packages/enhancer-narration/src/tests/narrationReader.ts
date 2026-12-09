@@ -1,8 +1,9 @@
 import { createReader, DocumentRenderer, type Reader } from "@prose-reader/core"
 import type { Manifest } from "@prose-reader/shared"
-import { EMPTY, type Observable, of, Subject } from "rxjs"
+import { EMPTY, type Observable, of, Subject, throwError } from "rxjs"
 import { afterEach, beforeAll, vi } from "vitest"
 import { narrationEnhancer } from "../narrationEnhancer.ts"
+import type { SpeechEngine, SpeechEvent } from "../speech/types.ts"
 import type {
   NarrationEnhancerAPI,
   NarrationProgress,
@@ -30,7 +31,7 @@ class EmptyRenderer extends DocumentRenderer {
     return of(undefined)
   }
 
-  onRenderHeadless() {
+  onRenderHeadless(): Observable<Document | undefined> {
     return EMPTY
   }
 
@@ -101,16 +102,68 @@ export const installNarrationReaderTestEnvironment = () => {
   })
 }
 
+/** The HTML documents of a book, which the reader loads in frames. */
+export type HtmlDocumentsOfBook = {
+  /** The body of the document of a spine item. */
+  getBodyHtmlOfSpineItem: (spineItemIndex: number) => string | undefined
+  /** A spine item whose document fails to load, with this error. */
+  getLoadErrorOfSpineItem?: (spineItemIndex: number) => Error | undefined
+}
+
+const createRendererOfHtmlDocuments = ({
+  getBodyHtmlOfSpineItem,
+  getLoadErrorOfSpineItem,
+}: HtmlDocumentsOfBook) =>
+  class RendererOfHtmlDocuments extends EmptyRenderer {
+    onCreateDocument() {
+      return of(this.context.document.createElement("iframe"))
+    }
+
+    onLoadDocument() {
+      const loadError = getLoadErrorOfSpineItem?.(this.item.index)
+
+      if (loadError) return throwError(() => loadError)
+
+      this.attach()
+
+      const frameDocument = this.getDocumentFrame()?.contentDocument
+
+      if (!frameDocument) throw new Error("the frame has no document")
+
+      frameDocument.body.innerHTML =
+        getBodyHtmlOfSpineItem(this.item.index) ?? ""
+
+      return EMPTY
+    }
+
+    getDocumentFrame() {
+      const frame = this.documentContainer
+
+      return frame instanceof HTMLIFrameElement ? frame : undefined
+    }
+  }
+
 /** A reader that shows the first of its spine items. */
 export const mountNarrationReader = async (
   sources: readonly NarrationSource[],
-  { numberOfSpineItems = 3 }: { numberOfSpineItems?: number } = {},
+  {
+    numberOfSpineItems = 3,
+    htmlDocuments,
+  }: {
+    numberOfSpineItems?: number
+    /** No spine item has a document without it. */
+    htmlDocuments?: HtmlDocumentsOfBook
+  } = {},
 ): Promise<NarrationReader> => {
   vi.useFakeTimers()
 
+  const Renderer = htmlDocuments
+    ? createRendererOfHtmlDocuments(htmlDocuments)
+    : EmptyRenderer
+
   const reader = narrationEnhancer(createReader)({
     manifest: createManifest(numberOfSpineItems),
-    getRenderer: () => (props) => new EmptyRenderer(props),
+    getRenderer: () => (props) => new Renderer(props),
     getResource: () => of(new Response("", { status: 200 })),
     narration: { sources },
   })
@@ -208,4 +261,44 @@ export const createControlledSource = () => {
   }
 
   return { source, narrationRequests, playbacks }
+}
+
+/** One text the speech source asked the engine to speak. */
+type ControlledUtterance = {
+  text: string
+  language: string | undefined
+  /** Whether the source still listens. It stops the voice by unsubscribing. */
+  readonly isSubscribed: boolean
+  start: () => void
+  end: () => void
+  fail: (error: unknown) => void
+}
+
+/**
+ * An engine whose voice starts and ends only when the test tells it to, so
+ * that a test can act while a text is spoken.
+ */
+export const createControlledEngine = () => {
+  const utterances: ControlledUtterance[] = []
+
+  const engine: SpeechEngine = {
+    speak: ({ text, language }) => {
+      const eventSubject = new Subject<SpeechEvent>()
+
+      utterances.push({
+        text,
+        language,
+        get isSubscribed() {
+          return eventSubject.observed
+        },
+        start: () => eventSubject.next({ type: "start" }),
+        end: () => eventSubject.complete(),
+        fail: (error) => eventSubject.error(error),
+      })
+
+      return eventSubject
+    },
+  }
+
+  return { engine, utterances }
 }
