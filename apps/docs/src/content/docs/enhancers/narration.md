@@ -195,7 +195,7 @@ What it narrates:
   * It makes the reader load a spine item that is not loaded, and holds it until its document is there. The narration is `loading` meanwhile.
   * The reader loads a document only while its container has a size. Under `display: none`, the narration waits at the first spine item that is not loaded.
   * A document that fails to load pauses the narration: see [Errors](#errors).
-  * It reads the tags and the attributes of the document, not its style sheets. Text that only a style hides is spoken.
+  * It reads the tags and the attributes of the document, not its style sheets. Text that only a style hides is spoken, and an element that only a style displays as a block does not end a sentence.
 * A sentence is cut with `Intl.Segmenter`, in the language of its block of text. It can go through inline elements, and it ends where a block element starts or ends: a paragraph, a heading, a list item, a table cell.
   * A sentence does not end after a title such as "Mr." or "Mme.", nor after an initial. The titles are those of English and of French.
   * An acronym at the end of a sentence, such as "U.S.", reads as an initial: that sentence and the next one are one unit.
@@ -203,7 +203,7 @@ What it narrates:
   * the mark of a note and a page number of the print edition (`epub:type` `noteref` and `pagebreak`, or the `doc-noteref` and `doc-pagebreak` roles)
   * the reading of a ruby annotation (`rt`, `rp`), and formulas (`math`)
   * scripts, style sheets, form controls, and the text a media or an embedded element falls back to
-  * elements with `hidden` or `aria-hidden="true"`
+  * elements with `hidden` or `aria-hidden="true"`, and a `dialog` that is not open
 * The engine receives each sentence on one line, with its language: the closest `lang` or `xml:lang` attribute of the text the sentence starts in. The language is `undefined` when the document names none, and when that attribute is empty, which says that the language is unknown.
 
 #### `browserVoices()`
