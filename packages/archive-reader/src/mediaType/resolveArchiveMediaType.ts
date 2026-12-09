@@ -59,15 +59,14 @@ const ARCHIVE_MEDIA_TYPES: ReadonlySet<string> = new Set([
  * extension and the container, and stands only when neither tells, and a
  * declared `application/octet-stream` tells nothing: servers declare them for
  * files they know no better. Any other declared type is returned as declared,
- * parameters dropped, so an alias such as `application/x-cbz` stays one.
+ * in lower case and with its parameters dropped, so an alias such as
+ * `application/x-cbz` stays one.
  */
 export const resolveArchiveMediaType = (archive: Archive): string => {
-  const parsed =
-    parseContentType(archive.encodingFormat?.trim() ?? "")?.trim() ?? ""
-  const declared = UNTYPED_MEDIA_TYPES.has(parsed.toLowerCase()) ? "" : parsed
+  const parsed = parseContentType(archive.encodingFormat ?? "") ?? ""
+  const declared = UNTYPED_MEDIA_TYPES.has(parsed) ? "" : parsed
 
-  if (declared && !ARCHIVE_MEDIA_TYPES.has(declared.toLowerCase()))
-    return declared
+  if (declared && !ARCHIVE_MEDIA_TYPES.has(declared)) return declared
 
   const fromFilename = BOOK_MEDIA_TYPE_BY_EXTENSION.get(
     getUriExtension(archive.filename ?? "").toLowerCase(),
