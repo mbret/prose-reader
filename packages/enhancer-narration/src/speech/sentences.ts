@@ -29,9 +29,13 @@ type TextRunPiece = {
 type TextRun = TextRunPiece[]
 
 /**
- * Elements whose start and end separate two paragraphs of text. The tag
- * decides, not the style: reading the style of each element of a document
- * costs a lot.
+ * Elements whose start and end separate two paragraphs of text: those the
+ * style sheet of the HTML standard displays as a block, a list item or a part
+ * of a table.
+ *
+ * The tag decides, not the computed style. A style says how a box is laid
+ * out, not whether its text goes on: a drop cap that floats is a block, in
+ * the middle of a word.
  */
 const blockElementNames = new Set([
   "address",
@@ -40,9 +44,11 @@ const blockElementNames = new Set([
   "blockquote",
   "body",
   "caption",
+  "center",
   "dd",
   "details",
   "dialog",
+  "dir",
   "div",
   "dl",
   "dt",
@@ -60,12 +66,17 @@ const blockElementNames = new Set([
   "header",
   "hgroup",
   "hr",
+  "legend",
   "li",
+  "listing",
   "main",
+  "menu",
   "nav",
   "ol",
   "p",
+  "plaintext",
   "pre",
+  "search",
   "section",
   "summary",
   "table",
@@ -76,6 +87,7 @@ const blockElementNames = new Set([
   "thead",
   "tr",
   "ul",
+  "xmp",
 ])
 
 /**
@@ -83,15 +95,18 @@ const blockElementNames = new Set([
  * sheets, formulas, whose text nodes are symbols without the words between
  * them, the title and the description of an inline image, which the page
  * does not show, the text a media element or an embedded one falls back to,
- * and form controls.
+ * and form controls with the options they suggest.
  */
 const unspokenElementNames = new Set([
   "audio",
   "button",
   "canvas",
+  "datalist",
   "desc",
   "iframe",
   "math",
+  "noembed",
+  "noframes",
   "noscript",
   "object",
   "script",
@@ -132,6 +147,8 @@ const hasOneOfTokens = (attributeValue: string | null, tokens: string[]) =>
 const isUnspokenElement = (element: Element) =>
   unspokenElementNames.has(element.localName) ||
   element.hasAttribute("hidden") ||
+  // A page shows a dialog only while it is open.
+  (element.localName === "dialog" && !element.hasAttribute("open")) ||
   element.getAttribute("aria-hidden") === "true" ||
   hasOneOfTokens(
     // An HTML parser keeps `epub:type` as the name of the attribute. An XML

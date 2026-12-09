@@ -142,20 +142,15 @@ available.
 What can be searched depends on the item:
 
 - **EPUB chapters and other HTML or XML documents**: the resource is parsed
-  when its response has a `Content-Type` of `application/xhtml+xml`,
-  `application/xml`, `text/html` or `text/xml`.
+  when the media type of its response is `application/xhtml+xml`,
+  `application/xml`, `text/html` or `text/xml`. The `Content-Type` can be in
+  any case and carry parameters, such as `text/html; charset=utf-8`. The
+  document is read in that charset, or as UTF-8 without one.
 - **PDF pages**, with the [PDF enhancer](/enhancers/pdf): the text layer of
   the page is searched, so a scanned page without text has no matches.
 - **Comic pages and other images, and audio tracks** have no text to search.
 - **Plain-text books** (`text/plain`) are not parsed, so they have no matches
   either.
-
-:::caution
-The `Content-Type` has to be one of these values exactly. A server that adds a
-parameter, such as `text/html; charset=utf-8`, gets no matches from that
-document. For an EPUB chapter, the [Streamer](/learn/streamer) sends the media
-type the package document lists, without a parameter.
-:::
 
 An item that fails to load or to be searched adds no results, and the search
 still completes.
