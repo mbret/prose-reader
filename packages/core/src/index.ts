@@ -42,6 +42,10 @@ export * from "./navigation/types.ts"
 export * from "./pagination/index.ts"
 export * from "./settings/SettingsInterface.ts"
 export * from "./settings/types.ts"
+export type {
+  SpineItemPage,
+  VisiblePageEdges,
+} from "./spine/locator/SpineLocator.ts"
 export * from "./spine/Pages.ts"
 export * from "./spine/Spine.ts"
 export * from "./spine/SpineItemsManager.ts"
