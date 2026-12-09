@@ -1,15 +1,17 @@
 import { map, type Observable } from "rxjs"
 import type { CfiManager } from "../../cfi/index.ts"
+import type { ProseParsedCfi } from "../../cfi/parse.ts"
 import type { Context } from "../../context/Context.ts"
 import {
   getPageStartProgression,
   getSpineItemProgression,
 } from "../../pagination/progression.ts"
-import { PAGE_VISIBILITY_THRESHOLD } from "../../spine/Pages.ts"
+import type { SpineItemPage } from "../../spine/locator/SpineLocator.ts"
+import type { PageEntry } from "../../spine/Pages.ts"
 import type { Spine } from "../../spine/Spine.ts"
-import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import type {
   InternalNavigationAnchor,
+  InternalNavigationAnchorPlace,
   InternalNavigationEntry,
   InternalNavigationInput,
 } from "../types.ts"
@@ -34,18 +36,18 @@ type Navigation = {
 /**
  * The navigation's anchor: where it takes the reader in the text, as a cfi,
  * and how far into the book that is, refined as the reader finds out. The
- * reader exposes it as its reading position, and restoration returns to it
- * after a relayout once it is a place.
+ * reader exposes it as its reading position. Once it is a place, restoration
+ * in controlled page turn mode returns to it after a relayout.
  *
  * - A target that names a place in the text, a cfi or what a selector found,
  *   comes with it once its document shows the place: its resolver sets it,
  *   and this step makes it final once the page holding it is laid out. That
  *   page is not the one at the navigation's position, which is a spread's
  *   first page while the anchor can be on the second.
- * - Otherwise it is the first character of the page that shows first at the
- *   navigation's position, the begin edge of what is visible, final as soon
- *   as that page is laid out. That includes a target whose document shows it
- *   names nothing. Where no text shows first on that page, it is the element
+ * - Otherwise it is the first character of the begin edge of what shows at
+ *   the navigation's position, the page pagination reports first, final as
+ *   soon as that page is laid out. That includes a target whose document
+ *   shows it names nothing. Where no text shows first on that page, it is the element
  *   that does, which can start on an earlier page: `isPageElement` says so.
  * - Until then it stands in: the start of the item the navigation goes to.
  *   Restoration works from the navigation's position, and the first
@@ -84,16 +86,12 @@ export const withAnchor =
       if (!position) return undefined
 
       /**
-       * The item that shows first, as pagination picks its begin edge. The
+       * Pagination reports the same begin edge for the position. The
        * navigation's own item can be a sliver at the top of a scrolled
        * viewport, with no page of it visible enough to count.
        */
-      const { beginIndex } =
-        spine.locator.getVisibleSpineItemsFromPosition({
-          position,
-          threshold: PAGE_VISIBILITY_THRESHOLD,
-        }) ?? {}
-      const spineItem = spine.spineItemsManager.get(beginIndex)
+      const begin =
+        spine.locator.getVisiblePageEdgesFromPosition(position)?.begin
 
       /**
        * The pages describe the item as the reader last laid it out, and still
@@ -102,37 +100,30 @@ export const withAnchor =
        * is ready.
        */
       if (
-        !spineItem ||
-        !spine.isLayoutCurrentFor(spineItem) ||
-        !spineItem.value.isReady
+        !begin ||
+        !spine.isLayoutCurrentFor(begin.spineItem) ||
+        !begin.spineItem.value.isReady
       )
         return undefined
 
-      const { beginPageIndex } =
-        spine.locator.getVisiblePagesFromViewportPosition({
-          spineItem,
-          position,
-          threshold: PAGE_VISIBILITY_THRESHOLD,
-        }) ?? {}
+      const page = spine.pages.fromSpineItemPageIndex(
+        begin.spineItem,
+        begin.pageIndex,
+      )
 
-      const page =
-        beginPageIndex === undefined
-          ? undefined
-          : spine.pages.fromSpineItemPageIndex(spineItem, beginPageIndex)
-
-      return page && { spineItem, page }
+      return page && { spineItem: begin.spineItem, page }
     }
 
     /**
-     * The page holding a target's anchor, resolved from the anchor itself,
-     * once its item is ready on a current layout. Its item is the one
-     * resolving the cfi gives, which an enhancer can map onto another. Every
-     * node has a page, one that isn't rendered that of the content after it.
+     * The page holding a target's place, once its item is ready on a current
+     * layout. Its item is the one the read of the cfi names, which an
+     * enhancer can map onto another. Every node has a page, one that isn't
+     * rendered that of the content after it.
      */
-    const getPageHoldingTargetAnchor = (anchorCfi: string) => {
-      const { node, offset, spineItem } = cfi.resolveCfi(
-        cfi.parseCfi(anchorCfi),
-      )
+    const getPageHoldingTargetPlace = (
+      parsedTargetPlaceCfi: ProseParsedCfi,
+    ): SpineItemPage | undefined => {
+      const { node, offset, spineItem } = cfi.resolveCfi(parsedTargetPlaceCfi)
 
       /**
        * The page holding a node is measured in the item's document, which a
@@ -160,10 +151,7 @@ export const withAnchor =
     const getAnchorPageStartProgression = ({
       spineItem,
       pageIndex,
-    }: {
-      spineItem: SpineItem
-      pageIndex: number
-    }) =>
+    }: SpineItemPage) =>
       getPageStartProgression({
         manifest: context.manifest,
         spineItemIndex: spineItem.index,
@@ -189,8 +177,23 @@ export const withAnchor =
           spineItem.index,
         ).start,
         state: "standIn",
-        isPageElement: false,
+        place: undefined,
       }
+    }
+
+    const getPagePlace = (
+      { firstVisibleNode }: PageEntry,
+      pageCfi: string,
+    ): InternalNavigationAnchorPlace | undefined => {
+      const parsedPageCfi = cfi.parseCfi(pageCfi)
+
+      return parsedPageCfi && !parsedPageCfi.isRootCfi
+        ? {
+            parsedCfi: parsedPageCfi,
+            isPageElement:
+              firstVisibleNode?.node.nodeType === Node.ELEMENT_NODE,
+          }
+        : undefined
     }
 
     /**
@@ -216,15 +219,16 @@ export const withAnchor =
       if (anchor?.state === "final" || anchor?.state === "error") return anchor
 
       if (anchor?.state === "targetPlace") {
-        const targetPlacePage = getPageHoldingTargetAnchor(anchor.cfi)
+        const targetPlacePage = getPageHoldingTargetPlace(
+          anchor.place.parsedCfi,
+        )
 
         return targetPlacePage
           ? {
-              cfi: anchor.cfi,
+              ...anchor,
               percentageEstimateOfBook:
                 getAnchorPageStartProgression(targetPlacePage),
               state: "final",
-              isPageElement: false,
             }
           : endInErrorOnLoadFailure(anchor, navigation)
       }
@@ -236,15 +240,16 @@ export const withAnchor =
       if (!page)
         return endInErrorOnLoadFailure(getStandInAnchor(navigation), navigation)
 
+      const pageCfi = cfi.generateCfiForPage(page.spineItem.item, page.page)
+
       return {
-        cfi: cfi.generateCfiForPage(page.spineItem.item, page.page),
+        cfi: pageCfi,
         percentageEstimateOfBook: getAnchorPageStartProgression({
           spineItem: page.spineItem,
           pageIndex: page.page.pageIndex,
         }),
         state: "final",
-        isPageElement:
-          page.page.firstVisibleNode?.node.nodeType === Node.ELEMENT_NODE,
+        place: getPagePlace(page.page, pageCfi),
       }
     }
 
