@@ -1,6 +1,5 @@
 import { isShallowEqual, type Reader } from "@prose-reader/core"
 import {
-  debounceTime,
   distinctUntilChanged,
   map,
   merge,
@@ -13,8 +12,8 @@ import {
   takeUntil,
   tap,
 } from "rxjs"
+import { createAnnotationHighlights } from "./annotations/annotationHighlights.ts"
 import { createAnnotationsByItemPage$ } from "./annotations/createAnnotationsByItemPage.ts"
-import { ReaderHighlights } from "./annotations/ReaderHighlights.ts"
 import type { RuntimeAnnotation } from "./annotations/types.ts"
 import { report } from "./report.ts"
 import { Settings } from "./Settings.ts"
@@ -100,7 +99,7 @@ export const annotationsEnhancer =
       shareReplay({ refCount: true, bufferSize: 1 }),
     )
 
-    const readerHighlights = new ReaderHighlights(
+    const annotationHighlights = createAnnotationHighlights(
       reader,
       runtimeAnnotations$,
       selectedAnnotationId$,
@@ -152,18 +151,6 @@ export const annotationsEnhancer =
         : getAnnotationTargetOfAbsolutePage(params)
 
     /**
-     * Starts from the highlights, not from the annotations: a draw then runs
-     * after the highlights have changed to match the annotations.
-     */
-    const renderAnnotations$ = merge(
-      readerHighlights.highlightsChange$,
-      reader.layout$,
-    ).pipe(
-      debounceTime(50),
-      switchMap(() => readerHighlights.layout()),
-    )
-
-    /**
      * One entry per published page, so an empty array while the reader has
      * published none: a consumer reading it with `withLatestFrom` gets a
      * value at once. That holds because `layoutInfo$` replays the current
@@ -185,10 +172,11 @@ export const annotationsEnhancer =
     )
 
     /**
-     * Subscribes `runtimeAnnotations$` at the reader's creation, so a spine
-     * item that loads later gets the latest list from its replay.
+     * Subscribes `runtimeAnnotations$` at the reader's creation, so its list
+     * and parsed cfis last the reader's whole life. Paints the highlights for
+     * the reader's whole life, whoever subscribes to their taps.
      */
-    merge(renderAnnotations$, runtimeAnnotations$)
+    merge(annotationHighlights.highlightTap$, runtimeAnnotations$)
       .pipe(takeUntil(reader.$.destroy$))
       .subscribe()
 
@@ -197,13 +185,13 @@ export const annotationsEnhancer =
       __PROSE_READER_ENHANCER_ANNOTATIONS: true,
       annotations: {
         annotations$: runtimeAnnotations$,
-        highlightTap$: readerHighlights.tap$,
+        highlightTap$: annotationHighlights.highlightTap$,
         candidates$,
         annotationsByItemPage$: createAnnotationsByItemPage$(
           reader,
           runtimeAnnotations$,
         ),
-        isTargetWithinHighlight: readerHighlights.isTargetWithinHighlight,
+        isTargetWithinHighlight: annotationHighlights.isTargetWithinHighlight,
         createAnnotation,
         update: settings.update.bind(settings),
       },
