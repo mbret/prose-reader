@@ -1,0 +1,267 @@
+import {
+  type ProseParsedCfi,
+  type Reader,
+  type SpineItem,
+  setStylePropertyIfChanged,
+} from "@prose-reader/core"
+import {
+  combineLatest,
+  defer,
+  distinctUntilChanged,
+  EMPTY,
+  finalize,
+  ignoreElements,
+  map,
+  merge,
+  type Observable,
+  ReplaySubject,
+  share,
+  startWith,
+  switchMap,
+  takeUntil,
+  tap,
+} from "rxjs"
+import {
+  getHighlightBoxesOfRange,
+  type HighlightBox,
+} from "./getHighlightBoxesOfRange.ts"
+
+/** A highlight of a range of the book, as `paintHighlight` takes it. */
+export type Highlight = {
+  /**
+   * The range, as `reader.cfi.parseCfi()` parses its cfi. The highlight is
+   * painted in the spine item that the cfi names. A cfi that is not a range
+   * resolves to no range: the highlight then has its container and no box.
+   */
+  parsedCfi: ProseParsedCfi
+  /**
+   * The color of the boxes, as a CSS color. The boxes paint it at 40%
+   * opacity, so the content under them shows through.
+   */
+  color: string
+  /**
+   * Whether the boxes take the pointer events over them, with a pointer
+   * cursor: a tap there reaches a box, not the content under it. A link
+   * under the highlight then cannot be tapped, and a selection cannot start
+   * there. When `false`, the default, the events go through the boxes.
+   */
+  isTappable?: boolean
+}
+
+/** The elements of a highlight, as `paintHighlight` draws them. */
+export type HighlightElements = {
+  /**
+   * The element of the highlight, in the element of its spine item, over the
+   * document of the spine item. It takes no pointer event.
+   */
+  container: HTMLElement
+  /**
+   * One element per box, in the container, in the order of the content. The
+   * first child of a box paints the color. The box itself is opaque: a
+   * border, or a child added after the first, shows as it is.
+   */
+  boxes: readonly HTMLElement[]
+}
+
+type HighlightAppearance = Required<Pick<Highlight, "color" | "isTappable">>
+
+type DrawnBox = { boxElement: HTMLElement; colorElement: HTMLElement }
+
+const OPACITY_OF_COLOR = "40%"
+
+const isSameAppearance = (
+  previous: HighlightAppearance,
+  next: HighlightAppearance,
+) => previous.color === next.color && previous.isTappable === next.isTappable
+
+/**
+ * Gives the container the position and the size of the document, from the
+ * inline style of its element. Copying that style whole keeps a transform,
+ * such as the scale of a pre-paginated document, which the boxes need too.
+ */
+const placeContainerOverDocument = (
+  container: HTMLElement,
+  styleOfDocumentContainer: string,
+) => {
+  container.style.cssText = styleOfDocumentContainer
+
+  if (container.style.position === "") {
+    setStylePropertyIfChanged(container.style, "position", "absolute")
+    setStylePropertyIfChanged(container.style, "top", "0")
+  }
+
+  setStylePropertyIfChanged(container.style, "opacity", "1")
+  setStylePropertyIfChanged(container.style, "pointer-events", "none")
+}
+
+const createBox = (
+  ownerDocument: Document,
+  { left, top, right, bottom }: HighlightBox,
+): DrawnBox => {
+  const boxElement = ownerDocument.createElement("div")
+  const colorElement = ownerDocument.createElement("div")
+
+  boxElement.style.cssText = `position: absolute; left: ${left}px; top: ${top}px; width: ${right - left}px; height: ${bottom - top}px;`
+  colorElement.style.cssText = `width: 100%; height: 100%; opacity: ${OPACITY_OF_COLOR};`
+  boxElement.appendChild(colorElement)
+
+  return { boxElement, colorElement }
+}
+
+const applyAppearanceToBoxes = (
+  drawnBoxes: readonly DrawnBox[],
+  { color, isTappable }: HighlightAppearance,
+) => {
+  for (const { boxElement, colorElement } of drawnBoxes) {
+    setStylePropertyIfChanged(colorElement.style, "background-color", color)
+    // An empty value removes the property: the box then takes the
+    // `pointer-events: none` of its container.
+    setStylePropertyIfChanged(
+      boxElement.style,
+      "pointer-events",
+      isTappable ? "auto" : "",
+    )
+    setStylePropertyIfChanged(
+      boxElement.style,
+      "cursor",
+      isTappable ? "pointer" : "",
+    )
+  }
+}
+
+/**
+ * Paints the highlight in a spine item while its document stays loaded and
+ * laid out: it resolves the cfi once for each cfi, and measures and draws the
+ * boxes again after each layout of the item.
+ */
+const paintInReadySpineItem = (
+  reader: Reader,
+  spineItem: SpineItem,
+  highlight$: Observable<Highlight>,
+) =>
+  defer(() => {
+    const ownerDocument = spineItem.containerElement.ownerDocument
+    const documentContainer = spineItem.renderer.documentContainer
+    const container = ownerDocument.createElement("div")
+
+    spineItem.containerElement.appendChild(container)
+
+    const rangeOfHighlight$ = highlight$.pipe(
+      map(({ parsedCfi }) => parsedCfi),
+      distinctUntilChanged(),
+      map((parsedCfi) => reader.cfi.resolveCfi(parsedCfi).range ?? undefined),
+    )
+
+    const layoutOfSpineItem$ = spineItem.didLayout$.pipe(startWith(undefined))
+
+    /**
+     * The boxes are measured in the document, so where the container is
+     * does not change them, and it is placed apart from them.
+     */
+    const containerPlacedOverDocument$ = layoutOfSpineItem$.pipe(
+      map(() => documentContainer?.style.cssText ?? ""),
+      distinctUntilChanged(),
+      tap((styleOfDocumentContainer) => {
+        placeContainerOverDocument(container, styleOfDocumentContainer)
+      }),
+      ignoreElements(),
+    )
+
+    const drawnBoxes$ = combineLatest([
+      rangeOfHighlight$,
+      layoutOfSpineItem$,
+    ]).pipe(
+      map(([range]) => {
+        const drawnBoxes = range
+          ? getHighlightBoxesOfRange(range, {
+              isUsingVerticalWriting: spineItem.isUsingVerticalWriting(),
+            }).map((box) => createBox(ownerDocument, box))
+          : []
+
+        if (container.firstChild || drawnBoxes.length > 0) {
+          container.replaceChildren(
+            ...drawnBoxes.map(({ boxElement }) => boxElement),
+          )
+        }
+
+        return drawnBoxes
+      }),
+    )
+
+    const appearance$ = highlight$.pipe(
+      map(
+        ({ color, isTappable = false }): HighlightAppearance => ({
+          color,
+          isTappable,
+        }),
+      ),
+      distinctUntilChanged(isSameAppearance),
+    )
+
+    const drawnElements$ = combineLatest([drawnBoxes$, appearance$]).pipe(
+      tap(([drawnBoxes, appearance]) => {
+        applyAppearanceToBoxes(drawnBoxes, appearance)
+      }),
+      map(([drawnBoxes]) => drawnBoxes),
+      // A change of the appearance alone draws nothing.
+      distinctUntilChanged(),
+      map(
+        (drawnBoxes): HighlightElements => ({
+          container,
+          boxes: drawnBoxes.map(({ boxElement }) => boxElement),
+        }),
+      ),
+    )
+
+    return merge(containerPlacedOverDocument$, drawnElements$).pipe(
+      finalize(() => {
+        container.remove()
+      }),
+    )
+  })
+
+/**
+ * Paints the latest highlight of `highlight$` for as long as the returned
+ * observable is subscribed to, in the spine item that its cfi names, while
+ * the document of that spine item is loaded and laid out.
+ *
+ * - It paints when the document loads, and again each time it loads, once
+ *   it is laid out.
+ * - It measures and draws the boxes again after each layout of the spine
+ *   item, and when the cfi changes. It draws nothing else again: another
+ *   highlight keeps its boxes.
+ * - A change of `color` or `isTappable` alone restyles the boxes it drew.
+ * - It removes the highlight when the document unloads, when the
+ *   subscription ends, and when the reader is destroyed. The observable then
+ *   completes.
+ *
+ * It paints at once when the document is already laid out, and emits the
+ * elements it drew, in the same call. It emits the elements again after each
+ * draw. `highlight$` can complete: the latest highlight stays painted.
+ */
+export const paintHighlight = (
+  reader: Reader,
+  highlight$: Observable<Highlight>,
+): Observable<HighlightElements> =>
+  defer(() => {
+    const latestHighlight$ = highlight$.pipe(
+      share({ connector: () => new ReplaySubject<Highlight>(1) }),
+    )
+
+    return latestHighlight$.pipe(
+      map(({ parsedCfi }) => reader.spineItemsManager.get(parsedCfi.itemIndex)),
+      distinctUntilChanged(),
+      switchMap((spineItem) =>
+        spineItem
+          ? spineItem.isReady$.pipe(
+              switchMap((isReady) =>
+                isReady
+                  ? paintInReadySpineItem(reader, spineItem, latestHighlight$)
+                  : EMPTY,
+              ),
+            )
+          : EMPTY,
+      ),
+      takeUntil(reader.$.destroy$),
+    )
+  })
