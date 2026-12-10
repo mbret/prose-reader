@@ -1,32 +1,80 @@
 ---
 title: "reader.cfi"
-description: "The reader.cfi reference: read a CFI once with parseCfi, then find its spine item and its node from that read, and generate the CFI of a page, a node or a range."
+description: "Work with CFIs, the strings that point to a place in a book: find the spine item and the text a CFI points to, and make the CFI of a selection, a node or a page."
 sidebar:
   label: ".cfi"
 ---
 
-The reference for `reader.cfi`, which reads and generates the
-[CFIs](https://idpf.org/epub/linking/cfi/) of the book. A CFI names a spine
-item, and can name a place in the document of that item.
+A [CFI](https://idpf.org/epub/linking/cfi/) is a string that points to a place
+in a book, such as `epubcfi(/6/4!/4/2/1:12)`. It names a spine item, such as a
+chapter or the page of a comic, and it can also name a place in that item, down
+to a character. A CFI stays the same when the font or the screen size changes,
+so it is the value to store for a reading position, a bookmark or a highlight.
 
-## Reading a CFI { #reading-a-cfi }
+## Do you need it?
 
-`parseCfi` is the only method that takes a CFI as a string. The other methods
-take what it returns. Read a CFI once, and pass the read to each method that
-needs it:
+Most apps do not call `reader.cfi`. The reader gives you the CFIs to store, and
+takes them back:
+
+| To | Use |
+| --- | --- |
+| Save where the user is, and open the book there later | [`reader.navigation.readingPosition$`](/core-api/navigation#readingpositionusd), then the [`cfi` target](/learn/navigation#opening-the-book-somewhere) of `createReader` |
+| Go to a stored CFI | [`reader.navigation.goToCfi()`](/core-api/navigation#gotocfi) |
+| Highlight a selection, or bookmark a page | The [annotations enhancer](/enhancers/annotations), which makes the CFI |
+| Know where the page on screen starts | `begin.cfi` of [`reader.pagination`](/core-api/pagination) |
+
+Use `reader.cfi` when you look into a CFI yourself, or make one from the
+content of the book. An enhancer does that more often than an app.
+
+## Find the spine item of a CFI
 
 ```typescript
 const parsedCfi = reader.cfi.parseCfi(bookmark.cfi)
+const spineItem = reader.spineItemsManager.get(parsedCfi?.itemIndex)
 
-if (parsedCfi?.isRootCfi) {
-  // The CFI names its spine item only: it stands for the start of the item.
+if (!spineItem) {
+  // The string is not a CFI, or the book has no such spine item, such as
+  // for a bookmark made in another edition of the book.
 }
-
-const { node, range } = reader.cfi.resolveCfi(parsedCfi)
 ```
 
-Each read runs the `cfi.beforeResolve` hooks (see [Hooks](#hooks)), then parses
-the CFI. A CFI that is read again costs both again.
+Use it to sort bookmarks by chapter, or to find the ones that point to nothing
+in this book.
+
+## Find the text a CFI points to
+
+```typescript
+const { node, offset, range } = reader.cfi.resolveCfi(
+  reader.cfi.parseCfi(highlight.cfi),
+)
+```
+
+It gives the node of the spine item's document that the CFI points to, and a
+`Range` when the CFI is a range, such as the CFI of a highlight. The spine item
+must be loaded: until it is, `node` is `null`.
+
+## Make a CFI
+
+Each method takes the spine item's entry in the manifest, `spineItem.item`:
+
+```typescript
+const spineItem = reader.spineItemsManager.get(itemIndex)
+
+// A range of the spine item's document, such as a selection.
+const cfi = reader.cfi.generateCfiFromRange(range, spineItem.item)
+```
+
+| Method | The CFI of |
+| --- | --- |
+| `generateCfiFromRange(range, item)` | A range of the document. The CFI is a range |
+| `generateCfiForSpineItemPage({ spineItem: item, pageNode: { node, offset } })` | A node of the document, and a character in it when you give `offset` |
+| `generateCfiForPage(item, page)` | A page of the spine: its first visible node, or the start of the spine item when the page has none |
+| `generateRootCfi(item)` | The start of the spine item |
+
+[Selection](/learn/selection) shows how to get the range of what the user
+selected.
+
+## Reference
 
 ### `.parseCfi()` { #parsecfi }
 
@@ -34,32 +82,24 @@ the CFI. A CFI that is read again costs both again.
 parseCfi(cfi: string): ProseParsedCfi | undefined
 
 type ProseParsedCfi = {
-  parsed: ParsedCfi
   itemIndex: number
   isCfiRange: boolean
   isRootCfi: boolean
+  parsed: ParsedCfi
 }
 ```
 
-Reads a CFI, as the `cfi.beforeResolve` hooks transform it. It returns
-`undefined` for a CFI that cannot be read, such as a stored string that is not
-a CFI.
+It returns `undefined` when the string is not a CFI. The other methods take
+what it returns, not the string. Each call runs the
+[`cfi.beforeResolve` hooks](#hooks), so when you use a CFI more than once, parse
+it once and keep the result.
 
 | Field | Meaning |
 | --- | --- |
-| `parsed` | The CFI as `parse` of [`@prose-reader/cfi`](/cfi) reads it |
-| `itemIndex` | The index of the spine item the CFI names. A CFI without a spine item step names the first spine item |
-| `isCfiRange` | Whether the CFI is written as a range |
-| `isRootCfi` | Whether the CFI names only its spine item, and no place in it. It stands for the start of the item |
-
-The spine item a CFI names is the one at its `itemIndex`:
-
-```typescript
-const spineItem = reader.spineItemsManager.get(parsedCfi?.itemIndex)
-```
-
-It is `undefined` when the book does not have that item, and for a CFI that
-cannot be read.
+| `itemIndex` | The index of the spine item the CFI points to |
+| `isCfiRange` | Whether the CFI is a range, such as the CFI of a highlight |
+| `isRootCfi` | Whether the CFI points to the spine item only, which means its start |
+| `parsed` | The parts of the CFI, as [`@prose-reader/cfi`](/cfi) parses them |
 
 ### `.resolveCfi()` { #resolvecfi }
 
@@ -72,70 +112,62 @@ resolveCfi(parsedCfi: ProseParsedCfi | undefined): {
 }
 ```
 
-The node, the offset and the range a read CFI points to, in the document of
-its spine item, and that spine item. `range` is set for a CFI written as a
-range.
+- `range` is set when the CFI is a range.
+- `node` is `null` while the spine item is not loaded, and when the CFI points
+  to nothing in its document.
+- `spineItem` is `undefined` when the book has no such spine item, and for
+  `undefined`.
 
-- While the item has no loaded document, `node` is `null`.
-- For a CFI whose path leads to nothing in the document, `node` is `null`.
-- For a spine item the book does not have, and for `undefined`, there is no
-  node and no `spineItem`.
-
-## Generating a CFI { #generating-a-cfi }
-
-Each method returns a CFI as a string, as the `cfi.afterGenerate` hooks
-transform it. A node or a range boundary outside the root element of its
-document, such as the document itself, gets the CFI of its spine item.
+### Making a CFI
 
 ```typescript
-generateRootCfi(item: Manifest["spineItems"][number]): string
+type Item = Manifest["spineItems"][number]
+
+generateCfiFromRange(range: Range, item: Item): string
 
 generateCfiForSpineItemPage(params: {
-  spineItem: Manifest["spineItems"][number]
+  spineItem: Item
   pageNode: { node: Node; offset?: number }
 }): string
 
-generateCfiFromRange(range: Range, item: Manifest["spineItems"][number]): string
+generateCfiForPage(item: Item, page: PageEntry): string
 
-generateCfiForPage(
-  item: Manifest["spineItems"][number],
-  page: (typeof reader.spine.pages.value.pages)[number],
-): string
+generateRootCfi(item: Item): string
 ```
 
-| Method | The CFI of |
-| --- | --- |
-| `generateRootCfi` | The spine item only, its start |
-| `generateCfiForSpineItemPage` | A node of the item's document, and the offset in it |
-| `generateCfiFromRange` | A range of the item's document. The CFI is a range |
-| `generateCfiForPage` | The first visible node of the page, or the spine item when the page has none |
+A `PageEntry` is an entry of `reader.spine.pages.value.pages`. A node outside
+the root element of its document, such as the document itself, gets the CFI of
+the start of the spine item.
 
 ## Hooks { #hooks }
 
-An enhancer can map the CFIs it stores onto the spine items of the reader, and
-back. The cbz enhancer does so for a panorama that the reader splits into two
-spine items: a stored CFI names the image of the archive.
+This section is for enhancer authors. An enhancer can change each CFI that the
+reader parses, and each CFI that it makes:
 
 ```typescript
-// Runs before each read of `parseCfi`.
+// Runs each time `parseCfi` is called, before it parses the CFI.
 reader.hookManager.register("cfi.beforeResolve", ({ cfi }) => {
   return cfiOfTheReader // or undefined, to keep `cfi`
 })
 
-// Runs after each generated CFI.
+// Runs after each CFI the reader makes.
 reader.hookManager.register("cfi.afterGenerate", ({ cfi, spineItem }) => {
   return cfiToStore // or undefined, to keep `cfi`
 })
 ```
 
-Each hook gets the CFI as the hooks registered before it left it. See
-[Hooks](/learn/hooks).
+The cbz enhancer uses both. It shows a wide image of a comic, a panorama, as
+two spine items, but the CFIs it gives out point to the image in the archive.
+Its `cfi.afterGenerate` hook changes each CFI the reader makes into that form,
+and its `cfi.beforeResolve` hook changes it back. When several enhancers
+register the same hook, each one gets the CFI that the one before it returned.
+See [Hooks](/learn/hooks).
 
-A read keeps what the hooks registered when it was made gave, and a hook
-registered later does not change it. An enhancer registers its hooks once the
-enhancers it wraps have created the reader. So put an enhancer that registers
-a `cfi.beforeResolve` hook inside the enhancers that read CFIs while the reader
-is created, such as the annotations enhancer given `annotations$`:
+`parseCfi` runs only the hooks that are registered when it is called. An
+enhancer registers its hooks after the enhancers inside it have created the
+reader. So put an enhancer that registers a `cfi.beforeResolve` hook inside an
+enhancer that parses CFIs when the reader is created, such as the annotations
+enhancer:
 
 ```typescript
 const reader = annotationsEnhancer(cbzEnhancer(createReader))({
@@ -143,3 +175,7 @@ const reader = annotationsEnhancer(cbzEnhancer(createReader))({
   annotations: { annotations$ },
 })
 ```
+
+In the other order, the annotations enhancer parses the stored CFIs before the
+cbz enhancer can change them, and a highlight in a comic with a panorama can
+show on the wrong page.
