@@ -1,5 +1,4 @@
 import type { Observable } from "rxjs"
-import type { ReaderHighlights } from "./annotations/ReaderHighlights.ts"
 import type { RuntimeAnnotation } from "./annotations/types.ts"
 
 /**
@@ -71,7 +70,7 @@ export type AnnotationsEnhancerAPI = {
      * highlights overlap, it reports the one drawn on top. Completes when the
      * reader is destroyed.
      */
-    highlightTap$: ReaderHighlights["tap$"]
+    highlightTap$: Observable<{ event: Event; annotation: RuntimeAnnotation }>
     candidates$: Observable<boolean[]>
     /**
      * The annotations whose page is known, by spine item and page: what a
