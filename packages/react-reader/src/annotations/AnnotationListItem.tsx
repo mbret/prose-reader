@@ -26,10 +26,10 @@ export const AnnotationListItem = ({
 }) => {
   const reader = useReader()
   const { onAnnotationDelete } = useReaderContextValue(["onAnnotationDelete"])
-  const { cfi, itemIndex } = annotation
+  const { cfi, parsedCfi } = annotation
   const isNotFoundInBook = useMemo(
-    () => !!reader && !reader.spineItemsManager.get(itemIndex),
-    [reader, itemIndex],
+    () => !!reader && !reader.spineItemsManager.get(parsedCfi?.itemIndex),
+    [reader, parsedCfi],
   )
   const { data: locatedAnnotation } = useObserve(
     () => reader?.locateResource({ cfi }),
