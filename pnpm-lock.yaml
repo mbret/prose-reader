@@ -584,6 +584,9 @@ importers:
       '@prose-reader/core':
         specifier: workspace:^
         version: link:../core
+      '@prose-reader/highlight':
+        specifier: workspace:^
+        version: link:../highlight
       '@prose-reader/shared':
         specifier: workspace:^
         version: link:../shared
@@ -699,6 +702,15 @@ importers:
       '@prose-reader/shared':
         specifier: workspace:^
         version: link:../shared
+      rxjs:
+        specifier: ^7.5.5
+        version: 7.8.2
+
+  packages/highlight:
+    dependencies:
+      '@prose-reader/core':
+        specifier: workspace:^
+        version: link:../core
       rxjs:
         specifier: ^7.5.5
         version: 7.8.2
