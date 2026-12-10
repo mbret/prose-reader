@@ -21,6 +21,7 @@ takes them back:
 | Save where the user is, and open the book there later | [`reader.navigation.readingPosition$`](/core-api/navigation#readingpositionusd), then the [`cfi` target](/learn/navigation#opening-the-book-somewhere) of `createReader` |
 | Go to a stored CFI | [`reader.navigation.goToCfi()`](/core-api/navigation#gotocfi) |
 | Highlight a selection, or bookmark a page | The [annotations enhancer](/enhancers/annotations), which makes the CFI |
+| Paint a range that is not an annotation, such as the sentence read aloud | [`@prose-reader/highlight`](/highlight), which takes a parsed CFI |
 | Know where the page on screen starts | `begin.cfi` of [`reader.pagination`](/core-api/pagination) |
 
 Use `reader.cfi` when you look into a CFI yourself, or make one from the
