@@ -8,7 +8,7 @@ type BoxInWindow = {
 }
 
 /** Whether any of a box is inside the window: one touching its edge is not. */
-const isBoxOnScreen = ({ box, window }: BoxInWindow) =>
+export const isBoxOnScreen = ({ box, window }: BoxInWindow) =>
   box.bottom > 0 &&
   box.top < window.height &&
   box.right > 0 &&

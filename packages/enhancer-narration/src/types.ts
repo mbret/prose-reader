@@ -166,6 +166,12 @@ export type NarrationEnhancerOptions = {
      * narration comes from the first source that has units for it.
      */
     sources: readonly NarrationSource[]
+    /**
+     * The color of the highlight of the active unit on the page, as a CSS
+     * color. The highlight paints it partly transparent, so the text shows
+     * through. A yellow, `rgb(255 213 0)`, by default.
+     */
+    highlightColor?: string
   }
 }
 

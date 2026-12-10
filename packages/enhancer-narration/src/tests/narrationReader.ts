@@ -80,6 +80,36 @@ const giveElementsTheViewportSize = () => {
   )
 }
 
+/**
+ * jsdom has no layout, and its ranges have no `getClientRects`. This lays out
+ * the text of a document on one line, one pixel per character from the left
+ * of the document, so that a box tells which characters it covers. It
+ * measures a range inside one text node, as the highlight does.
+ */
+function getClientRectsOfTextOnOneLine(this: Range) {
+  if (this.startContainer !== this.endContainer) {
+    throw new Error("the fake layout measures ranges inside one text node")
+  }
+
+  return [
+    new DOMRect(this.startOffset, 0, this.endOffset - this.startOffset, 1),
+  ]
+}
+
+/**
+ * The characters that a box of a highlight covers, in the fake layout of the
+ * text. `text` is the text of the document of the highlight, which has to be
+ * one text node: the fake layout starts each text node at the left.
+ */
+export const getTextUnderHighlightBox = (
+  { style }: HTMLElement,
+  text: string,
+) => {
+  const left = Number.parseFloat(style.left)
+
+  return text.slice(left, left + Number.parseFloat(style.width))
+}
+
 export type NarrationReader = Reader & NarrationEnhancerAPI
 
 const readers: { destroy: () => void }[] = []
@@ -108,14 +138,11 @@ export type HtmlDocumentsOfBook = {
   getBodyHtmlOfSpineItem: (spineItemIndex: number) => string | undefined
   /** A spine item whose document fails to load, with this error. */
   getLoadErrorOfSpineItem?: (spineItemIndex: number) => Error | undefined
-  /** Called with the window of each frame, before its item is loaded. */
-  onFrameWindowCreated?: (frameWindow: Window) => void
 }
 
 const createRendererOfHtmlDocuments = ({
   getBodyHtmlOfSpineItem,
   getLoadErrorOfSpineItem,
-  onFrameWindowCreated,
 }: HtmlDocumentsOfBook) =>
   class RendererOfHtmlDocuments extends EmptyRenderer {
     onCreateDocument() {
@@ -129,17 +156,19 @@ const createRendererOfHtmlDocuments = ({
 
       this.attach()
 
-      const frame = this.getDocumentFrame()
-      const frameWindow = frame?.contentWindow
-      const frameDocument = frame?.contentDocument
+      const frameDocument = this.getDocumentFrame()?.contentDocument
+      const frameWindow = frameDocument?.defaultView
 
-      if (!frameWindow || !frameDocument) {
+      if (!frameDocument || !frameWindow) {
         throw new Error("the frame has no document")
       }
 
       frameDocument.body.innerHTML =
         getBodyHtmlOfSpineItem(this.item.index) ?? ""
-      onFrameWindowCreated?.(frameWindow)
+      Object.defineProperty(frameWindow.Range.prototype, "getClientRects", {
+        configurable: true,
+        value: getClientRectsOfTextOnOneLine,
+      })
 
       return EMPTY
     }
@@ -157,10 +186,12 @@ export const mountNarrationReader = async (
   {
     numberOfSpineItems = 3,
     htmlDocuments,
+    highlightColor,
   }: {
     numberOfSpineItems?: number
     /** No spine item has a document without it. */
     htmlDocuments?: HtmlDocumentsOfBook
+    highlightColor?: string
   } = {},
 ): Promise<NarrationReader> => {
   vi.useFakeTimers()
@@ -173,7 +204,7 @@ export const mountNarrationReader = async (
     manifest: createManifest(numberOfSpineItems),
     getRenderer: () => (props) => new Renderer(props),
     getResource: () => of(new Response("", { status: 200 })),
-    narration: { sources },
+    narration: { sources, highlightColor },
   })
   readers.push(reader)
 
