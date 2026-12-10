@@ -22,17 +22,19 @@ Connect the enhancer to your reader, with the sources it may use:
 
 ```typescript
 import { createReader } from "@prose-reader/core"
-import { narrationEnhancer, speech } from "@prose-reader/enhancer-narration"
-// An engine that you write: see "Writing a speech engine".
-import { voiceServiceEngine } from "./voiceServiceEngine"
+import {
+  browserVoices,
+  narrationEnhancer,
+  speech,
+} from "@prose-reader/enhancer-narration"
 
 const createAppReader = narrationEnhancer(createReader)
 
 const reader = createAppReader({
   manifest,
   narration: {
-    // Speaks the text of the book with your engine.
-    sources: [speech({ engine: voiceServiceEngine })],
+    // Speaks the text of the book with the voices of the browser.
+    sources: [speech({ engine: browserVoices() })],
   },
 })
 
@@ -152,14 +154,12 @@ reader.narration.state$.subscribe(({ status, activeUnit }) => {
 Speaks the text of the book with a voice: text-to-speech. A unit is a sentence.
 
 ```typescript
-import { speech } from "@prose-reader/enhancer-narration"
-// An engine that you write: see "Writing a speech engine".
-import { voiceServiceEngine } from "./voiceServiceEngine"
+import { browserVoices, speech } from "@prose-reader/enhancer-narration"
 
-const source = speech({ engine: voiceServiceEngine })
+const source = speech({ engine: browserVoices() })
 ```
 
-* **`engine`** makes a text heard. You write it: see [Writing a speech engine](#writing-a-speech-engine). It is required.
+* **`engine`** makes a text heard: [`browserVoices()`](#browservoices), or [an engine you write](#writing-a-speech-engine). It is required.
 
 What it narrates:
 
@@ -177,6 +177,41 @@ What it narrates:
   * scripts, style sheets, form controls, and the text a media or an embedded element falls back to
   * elements with `hidden` or `aria-hidden="true"`, and a `dialog` that is not open
 * The engine receives each sentence on one line, with its language: the closest `lang` or `xml:lang` attribute of the text the sentence starts in. The language is `undefined` when the document names none, and when that attribute is empty, which says that the language is unknown.
+
+#### `browserVoices()`
+
+A speech engine that speaks with the voices of the browser, through the Web Speech API. It needs no key. Most voices are those of the device. Chrome and Edge also list voices that a server makes: they need the network, and their `localService` is `false`.
+
+* **`getVoice`** (option) picks the voice of a text among the voices of the browser. It is called for each text, so the voice can change while the narration plays. Without it, or when it gives `undefined`, the browser picks a voice for the language of the text. `voices` can be empty for the first texts, until the browser has loaded its voices.
+* **`.voices$`** emits the voices of the browser, and each change of them. A browser can load its voices after the page: the list is then empty at first.
+
+A voice that the user picks:
+
+```typescript
+import { browserVoices } from "@prose-reader/enhancer-narration"
+
+let pickedVoiceURI: string | undefined
+
+const engine = browserVoices({
+  getVoice: ({ voices }) =>
+    voices.find(({ voiceURI }) => voiceURI === pickedVoiceURI),
+})
+
+engine.voices$.subscribe((voices) => {
+  // Show the voices, and set `pickedVoiceURI` when the user picks one.
+})
+```
+
+:::caution
+The voices of a browser have limits that the engine cannot remove:
+
+* A page has one speech synthesis. What stops the narration stops any other speech of the page.
+* Some browsers have no speech synthesis, such as an Android WebView. The engine then fails each text, and the narration pauses with `hasError`. Check `"speechSynthesis" in window` before you offer read aloud, or give the source another engine.
+* Some browsers speak only after the user acted on the page. Call `play()` from a click or a tap. On iOS this may not be enough: the narration reads the chapter before it asks for the first text, which can be after the tap is over. Speaking an empty `SpeechSynthesisUtterance` in the tap handler, before `play()`, is the usual way to open the speech of a page.
+* A text the browser never starts, or never ends, leaves the narration `loading` or `playing`. Chrome can stop a voice that a server makes after about 15 seconds without an event: prefer the voices whose `localService` is `true` in `getVoice`.
+* Other code that calls `speechSynthesis.cancel()` stops the text being spoken, and the narration pauses with `hasError`.
+* The voices, their languages and their quality depend on the device.
+:::
 
 #### Writing a speech engine
 
