@@ -56,7 +56,8 @@ export class ReaderHighlights {
         const spineItemAnnotations$ = this.annotations$.pipe(
           map((annotations) =>
             annotations.filter(
-              (annotation) => annotation.itemIndex === spineItem.item.index,
+              (annotation) =>
+                annotation.parsedCfi?.itemIndex === spineItem.item.index,
             ),
           ),
         )

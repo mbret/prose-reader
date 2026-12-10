@@ -6,4 +6,4 @@ import type { RuntimeAnnotation } from "@prose-reader/enhancer-annotations"
  * whose cfi cannot be read.
  */
 export const isBookmark = (annotation: RuntimeAnnotation) =>
-  annotation.isCfiRange === false
+  annotation.parsedCfi?.isCfiRange === false

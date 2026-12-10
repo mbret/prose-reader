@@ -5,6 +5,9 @@ import {
   map,
   merge,
   NEVER,
+  ReplaySubject,
+  scan,
+  share,
   shareReplay,
   switchMap,
   takeUntil,
@@ -42,37 +45,49 @@ export const annotationsEnhancer =
       .watch("annotations$")
       .pipe(switchMap((annotations) => annotations ?? NEVER))
 
+    const parseAnnotationCfi = (annotation: Annotation) => {
+      const parsedCfi = reader.cfi.parseCfi(annotation.cfi)
+
+      if (!parsedCfi) {
+        report.warn(
+          `The cfi of annotation ${annotation.id} cannot be read: ${annotation.cfi}`,
+        )
+      }
+
+      return parsedCfi
+    }
+
+    /**
+     * A cfi that the previous list held keeps its parsed cfi, so an annotation
+     * that did not change is shallowly equal to the one it replaces.
+     * Annotations that share a cfi share its parsed cfi. The list and its
+     * parsed cfis are kept for the reader's whole life, whoever subscribes.
+     */
     const runtimeAnnotations$ = annotations$.pipe(
       distinctUntilChanged(isShallowEqual),
-      map((annotations) =>
-        annotations.map((annotation): RuntimeAnnotation => {
-          const parsedCfi = reader.cfi.parseCfi(annotation.cfi)
+      scan((previousAnnotations: RuntimeAnnotation[], annotations) => {
+        const parsedCfiByCfi = new Map(
+          previousAnnotations.map(({ cfi, parsedCfi }) => [cfi, parsedCfi]),
+        )
 
-          if (!parsedCfi) {
-            report.warn(
-              `The cfi of annotation ${annotation.id} cannot be read: ${annotation.cfi}`,
-            )
-
-            return {
-              ...annotation,
-              itemIndex: undefined,
-              isCfiRange: undefined,
-            }
+        return annotations.map((annotation): RuntimeAnnotation => {
+          if (!parsedCfiByCfi.has(annotation.cfi)) {
+            parsedCfiByCfi.set(annotation.cfi, parseAnnotationCfi(annotation))
           }
 
           return {
             ...annotation,
-            itemIndex: parsedCfi.itemIndex,
-            isCfiRange: parsedCfi.isCfiRange,
+            parsedCfi: parsedCfiByCfi.get(annotation.cfi),
           }
-        }),
-      ),
+        })
+      }, []),
       tap((annotations) => {
         report.debug("annotations", annotations)
       }),
-      shareReplay({
-        refCount: true,
-        bufferSize: 1,
+      takeUntil(reader.$.destroy$),
+      share({
+        connector: () => new ReplaySubject(1),
+        resetOnRefCountZero: false,
       }),
     )
 
@@ -170,8 +185,8 @@ export const annotationsEnhancer =
     )
 
     /**
-     * `runtimeAnnotations$` stays subscribed for the reader's whole life, so a
-     * spine item that loads later gets the latest list from its replay.
+     * Subscribes `runtimeAnnotations$` at the reader's creation, so a spine
+     * item that loads later gets the latest list from its replay.
      */
     merge(renderAnnotations$, runtimeAnnotations$)
       .pipe(takeUntil(reader.$.destroy$))
