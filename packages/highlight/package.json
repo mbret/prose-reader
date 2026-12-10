@@ -1,0 +1,47 @@
+{
+  "name": "@prose-reader/highlight",
+  "version": "36.0.0",
+  "description": "Paint a range of a prose book: boxes over each line of its text, drawn again after each layout and each time its document loads.",
+  "keywords": [
+    "prose-reader",
+    "highlight",
+    "cfi",
+    "epub",
+    "ebook"
+  ],
+  "homepage": "https://doc.prose-reader.com/highlight",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mbret/prose-reader.git",
+    "directory": "packages/highlight"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "license": "MIT",
+  "files": [
+    "/dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "start": "node ../../config/watchLibraryBuild.mjs",
+    "build": "tsc && vite build && tsc -p tsconfig.build.json",
+    "test": "vitest run --coverage"
+  },
+  "peerDependencies": {
+    "@prose-reader/core": "workspace:^",
+    "rxjs": "^7.5.5"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

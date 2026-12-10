@@ -39,6 +39,9 @@
     "build": "tsc && vite build && tsc -p tsconfig.build.json",
     "test": "vitest run --coverage"
   },
+  "dependencies": {
+    "@prose-reader/highlight": "workspace:^"
+  },
   "peerDependencies": {
     "@prose-reader/core": "workspace:^",
     "@prose-reader/shared": "workspace:^",

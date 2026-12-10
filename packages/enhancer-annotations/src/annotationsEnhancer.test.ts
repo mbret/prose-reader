@@ -491,10 +491,38 @@ const getRectElementsOfHighlight = (
   annotationId: string,
 ) =>
   Array.from(
-    getSpineItem(reader, spineItemIndex).containerElement.querySelectorAll(
+    getSpineItem(
+      reader,
+      spineItemIndex,
+    ).containerElement.querySelectorAll<HTMLElement>(
       `[data-highlight-rect="${annotationId}"]`,
     ),
   )
+
+const getOnlyRectElementOfHighlight = (
+  reader: AnnotationsReader,
+  spineItemIndex: number,
+  annotationId: string,
+) => {
+  const rectElements = getRectElementsOfHighlight(
+    reader,
+    spineItemIndex,
+    annotationId,
+  )
+  const [rectElement] = rectElements
+
+  if (rectElements.length !== 1 || !rectElement) {
+    throw new Error(
+      `${annotationId} has ${rectElements.length} rect elements, not 1`,
+    )
+  }
+
+  return rectElement
+}
+
+/** The element of a rect that paints the color of the highlight. */
+const getColorOfRectElement = (rectElement: HTMLElement) =>
+  rectElement.querySelector("div")?.style.backgroundColor
 
 /**
  * An app can give its annotations through a source that does not replay, once
@@ -582,11 +610,88 @@ describe("drawing", () => {
     expect(getRectElementsOfHighlight(reader, 0, "a0")).toHaveLength(1)
   })
 
-  /**
-   * The highlights of a spine item are created while its document loads,
-   * when no cfi resolves. A render in that time finds no range.
-   */
-  it("draws a highlight that rendered while its document loaded, once the document has loaded", async () => {
+  it("draws a change of one highlight at once, and keeps the rect elements of the others", async () => {
+    const annotations$ = new BehaviorSubject<Annotation[]>([])
+    const reader = await mountAnnotationsReader({
+      Renderer: TextDocumentRenderer,
+      annotations$,
+    })
+
+    giveRangesOfFrameOneRect(reader, 0)
+
+    const a0 = createAnnotationOverText(reader, {
+      spineItemIndex: 0,
+      id: "a0",
+      start: 2,
+      end: 11,
+    })
+    const b0 = createAnnotationOverText(reader, {
+      spineItemIndex: 0,
+      id: "b0",
+      start: 12,
+      end: 16,
+    })
+
+    annotations$.next([a0, b0])
+    await vi.runAllTimersAsync()
+
+    const rectElementOfA0 = getOnlyRectElementOfHighlight(reader, 0, "a0")
+    const rectElementOfB0 = getOnlyRectElementOfHighlight(reader, 0, "b0")
+
+    annotations$.next([a0, { ...b0, highlightColor: "red" }])
+
+    expect(
+      getColorOfRectElement(rectElementOfB0),
+      "the color of b0, with no wait for a timer",
+    ).toBe("red")
+
+    await vi.runAllTimersAsync()
+
+    expect(getOnlyRectElementOfHighlight(reader, 0, "a0")).toBe(rectElementOfA0)
+    expect(getOnlyRectElementOfHighlight(reader, 0, "b0")).toBe(rectElementOfB0)
+  })
+
+  it("marks the rect elements of the selected annotation, and of an annotation with notes, without drawing them again", async () => {
+    const annotations$ = new BehaviorSubject<Annotation[]>([])
+    const reader = await mountAnnotationsReader({
+      Renderer: TextDocumentRenderer,
+      annotations$,
+    })
+
+    giveRangesOfFrameOneRect(reader, 0)
+
+    const a0 = createAnnotationOverText(reader, {
+      spineItemIndex: 0,
+      id: "a0",
+      start: 2,
+      end: 11,
+    })
+
+    annotations$.next([a0])
+    await vi.runAllTimersAsync()
+
+    const rectElement = getOnlyRectElementOfHighlight(reader, 0, "a0")
+
+    expect(rectElement.style.borderTopColor).toBe("transparent")
+    expect(rectElement.textContent).toBe("")
+
+    annotations$.next([{ ...a0, selected: true, notes: "a note" }])
+    await vi.runAllTimersAsync()
+
+    expect(getOnlyRectElementOfHighlight(reader, 0, "a0")).toBe(rectElement)
+    expect(rectElement.style.borderTopColor).toBe("red")
+    expect(rectElement.textContent).toBe("📝")
+
+    annotations$.next([a0])
+    await vi.runAllTimersAsync()
+
+    expect(getOnlyRectElementOfHighlight(reader, 0, "a0")).toBe(rectElement)
+    expect(rectElement.style.borderTopColor).toBe("transparent")
+    expect(rectElement.textContent).toBe("")
+  })
+
+  /** While a document loads, no cfi resolves in it. */
+  it("draws a highlight once its document has loaded, and tries nothing while it loads", async () => {
     const { reader, annotations$ } = await mountReaderHoldingOneDocument({
       appObservesTaps: false,
       Renderer: TextDocumentRenderer,
@@ -632,8 +737,8 @@ describe("drawing", () => {
 
     expect(
       resolveCfi.mock.calls.some(([call]) => call === parsedCfi),
-      "whether the highlight rendered while its document loaded",
-    ).toBe(true)
+      "whether the cfi of the highlight resolved while its document loaded",
+    ).toBe(false)
     expect(getRectElementsOfHighlight(reader, 1, "a1")).toHaveLength(0)
 
     letLoadFinish()
