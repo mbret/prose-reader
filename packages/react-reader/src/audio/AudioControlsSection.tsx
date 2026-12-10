@@ -1,8 +1,9 @@
 import { HStack, IconButton, Stack, Text } from "@chakra-ui/react"
-import { type ComponentProps, useCallback, useState } from "react"
+import { useCallback, useState } from "react"
 import { LuPause, LuPlay } from "react-icons/lu"
 import { useConstant, useSubscribe } from "reactjrx"
 import { BehaviorSubject, map, tap } from "rxjs"
+import { BottomBarPlayerCard } from "../quickmenu/BottomBarPlayerCard.tsx"
 import { ThemedSlider } from "../quickmenu/ThemedSlider.tsx"
 import { useAudioReader } from "./useAudioReader.ts"
 import { useAudioState } from "./useAudioState.ts"
@@ -26,7 +27,7 @@ const formatPlaybackTime = (value: number) => {
     .join(`:`)
 }
 
-export const AudioControlsSection = (props: ComponentProps<typeof HStack>) => {
+export const AudioControlsSection = () => {
   const audioReader = useAudioReader()
   const audioState = useAudioState()
   const hasPlayableTrack =
@@ -77,16 +78,7 @@ export const AudioControlsSection = (props: ComponentProps<typeof HStack>) => {
   }
 
   return (
-    <HStack
-      width="100%"
-      maxW="100%"
-      gap={3}
-      borderRadius="md"
-      bg="bg.muted"
-      px={3}
-      py={2}
-      {...props}
-    >
+    <BottomBarPlayerCard>
       <IconButton
         aria-label={audioState.isPlaying ? "Pause audio" : "Play audio"}
         size="sm"
@@ -137,6 +129,6 @@ export const AudioControlsSection = (props: ComponentProps<typeof HStack>) => {
           </Text>
         </HStack>
       </Stack>
-    </HStack>
+    </BottomBarPlayerCard>
   )
 }

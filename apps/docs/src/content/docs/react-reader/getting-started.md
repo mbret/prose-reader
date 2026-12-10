@@ -11,7 +11,8 @@ sidebar:
 npm install @prose-reader/react-reader @prose-reader/core @prose-reader/shared \
   @prose-reader/cbz @prose-reader/enhancer-annotations @prose-reader/enhancer-audio \
   @prose-reader/enhancer-gallery @prose-reader/enhancer-gestures \
-  @prose-reader/enhancer-refit @prose-reader/enhancer-search \
+  @prose-reader/enhancer-narration @prose-reader/enhancer-refit \
+  @prose-reader/enhancer-search \
   @chakra-ui/react @emotion/react rc-slider react-icons reactjrx@7 rxjs screenfull
 ```
 
@@ -218,6 +219,18 @@ See [Annotations](/enhancers/annotations) to install enhancer
 ### Audio / Audiobooks { #audio-audiobooks }
 
 See [Audio](/enhancers/audio) to install enhancer
+
+### Read aloud
+
+<figure><img src="/images/react-reader-read-aloud.webp" alt="The controls of the narration in the quick menu of React Reader, while a book is read aloud: a pause button, the text Reading aloud, and a stop button" width="400" height="52"></figure>
+
+See [Narration](/enhancers/narration) to install enhancer
+
+* The quick menu shows the controls of the narration: one button that plays, pauses and resumes, a button to stop, and a text that says what the narration is doing.
+* The controls show for every book, also for one that no source can narrate, such as a comic. Play then returns to its first state with nothing read.
+* When a source of the narration fails, the quick menu says that the reading failed. The same button tries again.
+* The reader stays on the page it shows. The narration goes on past that page, and the reader does not turn it.
+* The button calls `play()` from the tap, and nothing else. On iOS, the voices of the browser can need more than that to speak: see [`browserVoices()`](/enhancers/narration#browservoices). With these controls, an app has no place to add it.
 
 ### Gallery
 
