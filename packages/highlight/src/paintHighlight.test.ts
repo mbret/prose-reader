@@ -294,6 +294,42 @@ describe("paintHighlight", () => {
     expect(boxOfFirstDraw?.isConnected).toBe(false)
   })
 
+  it("gives its container the inline style of the document after each layout, and keeps a style that the caller set on another property", async () => {
+    const reader = await mountReader()
+    const documentContainer = getSpineItem(reader, 0).renderer.documentContainer
+
+    if (!documentContainer) throw new Error("spine item 0 has no document")
+
+    const { onElementsDrawn } = observePaint(
+      reader,
+      of({
+        parsedCfi: parseCfiOfCharacters(reader, {
+          spineItemIndex: 0,
+          start: 2,
+          end: 11,
+        }),
+        color: "red",
+      }),
+    )
+    const { container } = getLatestElements(onElementsDrawn)
+
+    container.style.zIndex = "2"
+    documentContainer.style.transform = "scale(0.5)"
+    reader.layout()
+    await vi.runAllTimersAsync()
+
+    expect(container.style.transform).toBe("scale(0.5)")
+    expect(container.style.zIndex).toBe("2")
+
+    documentContainer.style.removeProperty("transform")
+    reader.layout()
+    await vi.runAllTimersAsync()
+
+    expect(container.style.transform).toBe("")
+    expect(container.style.zIndex).toBe("2")
+    expect(container.style.pointerEvents).toBe("none")
+  })
+
   it("resolves its cfi once for each cfi while its document stays loaded", async () => {
     const reader = await mountReader()
     const resolveCfi = vi.spyOn(reader.cfi, "resolveCfi")

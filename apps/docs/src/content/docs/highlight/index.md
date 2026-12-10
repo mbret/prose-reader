@@ -95,17 +95,20 @@ A CFI that is not a range, such as the CFI of a page, has no box.
 
 ## Adding to a highlight
 
-The observable emits the elements of the highlight after each draw:
+You change the look of a highlight in code, on its elements. The observable
+emits them after each draw:
 
 - `container`: the element of the highlight. It is in the element of the spine
-  item, over its document, and takes no pointer event.
+  item, over its document, and takes no pointer event. It stays the same until
+  the document unloads.
 - `boxes`: one element per box, in the order of the text. The first child of a
   box paints the color. The box itself is opaque, so a border, or a child that
-  you add after the first, shows as it is.
+  you add after the first, shows as it is. Each draw makes new boxes.
 
-Mark these elements to add your own look, or to find the highlight later. The
-annotations enhancer adds a border to each box, and a note icon to the first
-one:
+Mark these elements to add your own look, or to find the highlight later. Mark
+them again each time the observable emits: a draw after a layout replaces the
+boxes, and your marks with them. The annotations enhancer adds a border to each
+box, and a note icon to the first one:
 
 ```typescript
 paintHighlight(reader, highlight$).pipe(
@@ -119,8 +122,17 @@ paintHighlight(reader, highlight$).pipe(
 )
 ```
 
-A draw makes new boxes, so add to them each time the observable emits. The
-container stays the same until the document unloads.
+Use `setPropertyIfChanged` and `setStylePropertyIfChanged` of
+`@prose-reader/core` to write a mark only when it changes: a mark that you set
+again on the same container then costs nothing.
+
+The highlight places its container over the document after each layout. It
+gives the container the inline style of the element of the document, with a
+`position` when that style has none, and sets its `opacity` and its
+`pointer-events`. These properties belong to the
+highlight. Any other property or attribute that you set on the container
+stays. To choose which highlight is on top where two overlap, set `z-index` on
+their containers.
 
 When the highlight takes the pointer events, a tap on a box reaches its
 container too. Listen to `click` on the container to know when the user taps

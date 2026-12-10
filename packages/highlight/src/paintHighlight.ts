@@ -1,6 +1,7 @@
 import {
   type ProseParsedCfi,
   type Reader,
+  removeStylePropertyIfPresent,
   type SpineItem,
   setStylePropertyIfChanged,
 } from "@prose-reader/core"
@@ -14,6 +15,7 @@ import {
   map,
   merge,
   type Observable,
+  pairwise,
   ReplaySubject,
   share,
   startWith,
@@ -52,13 +54,20 @@ export type Highlight = {
 export type HighlightElements = {
   /**
    * The element of the highlight, in the element of its spine item, over the
-   * document of the spine item. It takes no pointer event.
+   * document of the spine item. It stays the same until the document unloads.
+   * It takes no pointer event. Its inline style takes, after each layout, the
+   * properties of the inline style of the element of the document, `position`
+   * and `top` when that style has no `position`, `opacity` and
+   * `pointer-events`: those belong to the highlight. A property or an
+   * attribute that the caller sets on it otherwise stays, such as `z-index`
+   * to choose which highlight is on top.
    */
   container: HTMLElement
   /**
    * One element per box, in the container, in the order of the content. The
    * first child of a box paints the color. The box itself is opaque: a
-   * border, or a child added after the first, shows as it is.
+   * border, or a child added after the first, shows as it is. Each draw makes
+   * new boxes: mark them again at each emission.
    */
   boxes: readonly HTMLElement[]
 }
@@ -74,24 +83,60 @@ const isSameAppearance = (
   next: HighlightAppearance,
 ) => previous.color === next.color && previous.isTappable === next.isTappable
 
+/** The inline style of an element, by property. */
+type InlineStyle = ReadonlyMap<string, string>
+
+const readInlineStyle = ({ style }: HTMLElement) =>
+  new Map(
+    Array.from(style, (property) => [
+      property,
+      style.getPropertyValue(property),
+    ]),
+  )
+
 /**
- * Gives the container the position and the size of the document, from the
- * inline style of its element. Copying that style whole keeps a transform,
- * such as the scale of a pre-paginated document, which the boxes need too.
+ * The style that places the container over the document: the inline style of
+ * the element of the document, which gives its position and its size, and
+ * keeps a transform, such as the scale of a pre-paginated document, which the
+ * boxes need too.
+ */
+const getStyleOverDocument = (
+  documentContainer: HTMLElement | undefined,
+): InlineStyle => {
+  const style = documentContainer
+    ? readInlineStyle(documentContainer)
+    : new Map<string, string>()
+
+  if (!style.get("position")) {
+    style.set("position", "absolute")
+    style.set("top", "0")
+  }
+
+  style.set("opacity", "1")
+  style.set("pointer-events", "none")
+
+  return style
+}
+
+/**
+ * Sets the properties of `style` on the container, and removes those of
+ * `previousStyle` that `style` no longer has. It leaves the other properties
+ * as they are: the caller can set them.
  */
 const placeContainerOverDocument = (
   container: HTMLElement,
-  styleOfDocumentContainer: string,
+  previousStyle: InlineStyle,
+  style: InlineStyle,
 ) => {
-  container.style.cssText = styleOfDocumentContainer
-
-  if (container.style.position === "") {
-    setStylePropertyIfChanged(container.style, "position", "absolute")
-    setStylePropertyIfChanged(container.style, "top", "0")
+  for (const property of previousStyle.keys()) {
+    if (!style.has(property)) {
+      removeStylePropertyIfPresent(container.style, property)
+    }
   }
 
-  setStylePropertyIfChanged(container.style, "opacity", "1")
-  setStylePropertyIfChanged(container.style, "pointer-events", "none")
+  for (const [property, value] of style) {
+    setStylePropertyIfChanged(container.style, property, value)
+  }
 }
 
 const createBox = (
@@ -159,10 +204,11 @@ const paintInReadySpineItem = (
      * does not change them, and it is placed apart from them.
      */
     const containerPlacedOverDocument$ = layoutOfSpineItem$.pipe(
-      map(() => documentContainer?.style.cssText ?? ""),
-      distinctUntilChanged(),
-      tap((styleOfDocumentContainer) => {
-        placeContainerOverDocument(container, styleOfDocumentContainer)
+      map(() => getStyleOverDocument(documentContainer)),
+      startWith<InlineStyle>(new Map()),
+      pairwise(),
+      tap(([previousStyle, style]) => {
+        placeContainerOverDocument(container, previousStyle, style)
       }),
       ignoreElements(),
     )
