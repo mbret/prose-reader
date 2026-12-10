@@ -23,17 +23,17 @@ export class CfiManager {
   ) {}
 
   /**
-   * Reads a cfi, as the `cfi.beforeResolve` hooks transform it: its parsed
+   * Parses a cfi, as the `cfi.beforeResolve` hooks transform it: its parsed
    * form, the index of the spine item it names, whether it is a range, and
    * whether it names only its item. It returns `undefined` for a cfi that
-   * cannot be read, such as a stored string that is not a cfi.
+   * cannot be parsed, such as a stored string that is not a cfi.
    *
-   * A read keeps what the hooks registered when it was made gave. A hook
-   * registered later does not change it.
+   * It runs only the hooks that are registered when it is called. A hook
+   * registered later does not change a cfi that is already parsed.
    *
-   * It is the only method that takes a cfi as a string. The others take what
-   * it returns, so each read shows where it is made, and a caller that holds
-   * a read passes it along instead of reading the cfi again.
+   * It is the only method that takes a cfi string. The others take the parsed
+   * cfi that it returns, so a caller that holds one passes it along instead
+   * of parsing the cfi again.
    */
   public parseCfi = (cfi: string): ProseParsedCfi | undefined => {
     const { finalParams } = this.hookManager.executeSequential(

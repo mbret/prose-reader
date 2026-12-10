@@ -45,7 +45,7 @@ export const annotationsEnhancer =
       .watch("annotations$")
       .pipe(switchMap((annotations) => annotations ?? NEVER))
 
-    const readAnnotationCfi = (annotation: Annotation) => {
+    const parseAnnotationCfi = (annotation: Annotation) => {
       const parsedCfi = reader.cfi.parseCfi(annotation.cfi)
 
       if (!parsedCfi) {
@@ -58,10 +58,10 @@ export const annotationsEnhancer =
     }
 
     /**
-     * A cfi that the previous list held keeps its read, so an annotation that
-     * did not change is shallowly equal to the one it replaces. Annotations
-     * that share a cfi share its read. The list and its reads are kept for
-     * the reader's whole life, whoever subscribes.
+     * A cfi that the previous list held keeps its parsed cfi, so an annotation
+     * that did not change is shallowly equal to the one it replaces.
+     * Annotations that share a cfi share its parsed cfi. The list and its
+     * parsed cfis are kept for the reader's whole life, whoever subscribes.
      */
     const runtimeAnnotations$ = annotations$.pipe(
       distinctUntilChanged(isShallowEqual),
@@ -72,7 +72,7 @@ export const annotationsEnhancer =
 
         return annotations.map((annotation): RuntimeAnnotation => {
           if (!parsedCfiByCfi.has(annotation.cfi)) {
-            parsedCfiByCfi.set(annotation.cfi, readAnnotationCfi(annotation))
+            parsedCfiByCfi.set(annotation.cfi, parseAnnotationCfi(annotation))
           }
 
           return {

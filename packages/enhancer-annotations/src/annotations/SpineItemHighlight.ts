@@ -14,9 +14,9 @@ export class SpineItemHighlight extends DestroyableClass {
   private container: HTMLElement
   private latestAnnotation: RuntimeAnnotation
   /**
-   * The range the read of the annotation's cfi resolved to. The content of a
+   * The range the annotation's parsed cfi resolved to. The content of a
    * loaded document does not change, so it is resolved again only when the
-   * read changes.
+   * parsed cfi changes.
    */
   private resolution: { parsedCfi: ProseParsedCfi; range: Range } | undefined
 

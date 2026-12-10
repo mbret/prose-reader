@@ -46,7 +46,7 @@ const createDocumentOfFrame = () => {
   return frameDocument
 }
 
-/** The read of an annotation's cfi that the latest list of the enhancer holds. */
+/** The parsed cfi of an annotation that the latest list of the enhancer holds. */
 const getParsedCfiOfAnnotation = async (
   reader: AnnotationsReader,
   annotationId: string,
@@ -308,7 +308,7 @@ describe.each([{ appObservesTaps: false }, { appObservesTaps: true }])(
       })
     })
 
-    it("annotations$ reads the cfi of an annotation once, while the lists hold it", async () => {
+    it("annotations$ parses the cfi of an annotation once, while the lists hold it", async () => {
       const { reader, annotations$ } = await mountReaderWithAnnotationsSubject({
         appObservesTaps,
       })
@@ -330,7 +330,7 @@ describe.each([{ appObservesTaps: false }, { appObservesTaps: true }])(
       expect(readA0?.parsedCfi).toBe(readsOfA0[0])
     })
 
-    it("reads a cfi that cannot be read, and warns of it, once while the lists hold it", async () => {
+    it("parses a cfi that cannot be parsed, and warns of it, once while the lists hold it", async () => {
       const { reader, annotations$ } = await mountReaderWithAnnotationsSubject({
         appObservesTaps,
       })
@@ -354,7 +354,7 @@ describe.each([{ appObservesTaps: false }, { appObservesTaps: true }])(
       )
     })
 
-    it("gives the annotations that share a cfi one read of it, which the next lists keep", async () => {
+    it("gives the annotations that share a cfi one parsed cfi, which the next lists keep", async () => {
       const { reader, annotations$ } = await mountReaderWithAnnotationsSubject({
         appObservesTaps,
       })
@@ -371,15 +371,18 @@ describe.each([{ appObservesTaps: false }, { appObservesTaps: true }])(
       await vi.runAllTimersAsync()
 
       const nextList = await firstValueFrom(reader.annotations.annotations$)
-      const [read] = parseCfi.mock.results.flatMap(({ value }, index) =>
-        parseCfi.mock.calls[index]?.[0] === a0.cfi ? [value] : [],
+      const [parsedCfiOfSharedCfi] = parseCfi.mock.results.flatMap(
+        ({ value }, index) =>
+          parseCfi.mock.calls[index]?.[0] === a0.cfi ? [value] : [],
       )
 
       expect(
         parseCfi.mock.calls.filter(([cfi]) => cfi === a0.cfi),
       ).toHaveLength(1)
       expect(
-        [...firstList, ...nextList].map(({ parsedCfi }) => parsedCfi === read),
+        [...firstList, ...nextList].map(
+          ({ parsedCfi }) => parsedCfi === parsedCfiOfSharedCfi,
+        ),
       ).toEqual([true, true, true, true])
     })
 
@@ -523,10 +526,10 @@ describe("drawing", () => {
 
     const resolveCfi = vi.spyOn(reader.cfi, "resolveCfi")
     /**
-     * The resolutions of the read the enhancer holds of the cfi of `a0`. A
-     * highlight that read the cfi again would resolve another object.
+     * The resolutions of the parsed cfi of `a0` that the enhancer holds. A
+     * highlight that parsed the cfi again would resolve another object.
      */
-    const countResolutionsOfReadOfA0 = async () => {
+    const countResolutionsOfParsedCfiOfA0 = async () => {
       const parsedCfi = await getParsedCfiOfAnnotation(reader, "a0")
 
       return resolveCfi.mock.calls.filter(([call]) => call === parsedCfi).length
@@ -570,12 +573,12 @@ describe("drawing", () => {
       rectElementOfLastRender,
       "the rect element of the last render, which draws a new one",
     ).not.toBe(rectElementOfFirstRender)
-    expect(await countResolutionsOfReadOfA0()).toBe(1)
+    expect(await countResolutionsOfParsedCfiOfA0()).toBe(1)
 
     annotations$.next([annotationOverOtherText])
     await vi.runAllTimersAsync()
 
-    expect(await countResolutionsOfReadOfA0()).toBe(1)
+    expect(await countResolutionsOfParsedCfiOfA0()).toBe(1)
     expect(getRectElementsOfHighlight(reader, 0, "a0")).toHaveLength(1)
   })
 
