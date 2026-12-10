@@ -1,129 +1,80 @@
 import {
   type Reader,
   reportRecoveredError,
-  upsertCSSToFrame,
+  setPropertyIfChanged,
 } from "@prose-reader/core"
+import { paintHighlight } from "@prose-reader/highlight"
 import { isShallowEqual } from "@prose-reader/shared"
 import {
   catchError,
   defer,
   distinctUntilChanged,
   EMPTY,
+  ignoreElements,
   map,
-  Observable,
+  type Observable,
+  of,
   switchMap,
+  tap,
 } from "rxjs"
-import type { NarrationState } from "../types.ts"
+import type { NarrationActiveUnit, NarrationState } from "../types.ts"
 
-/**
- * The name of the CSS custom highlight that holds the active unit, in the
- * document of its spine item: `::highlight(prose-reader-narration-active-unit)`
- * styles it.
- */
-export const NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME =
-  "prose-reader-narration-active-unit"
+/** A yellow. */
+const DEFAULT_HIGHLIGHT_COLOR_OF_ACTIVE_UNIT = "rgb(255 213 0)"
 
-const ACTIVE_UNIT_STYLE_ELEMENT_ID = "prose-reader-narration-active-unit-style"
-
-/**
- * A background that the text shows through, and no text color: the text
- * keeps its own on any theme of the book, and the text layer of a PDF page,
- * which is transparent over the image of the page, stays so.
- */
-const DEFAULT_ACTIVE_UNIT_STYLE = `::highlight(${NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME}) { background-color: rgb(255 213 0 / 0.4); }`
-
-/**
- * Paints the range as the active unit, in the document of the frame, for as
- * long as it is subscribed to. The browser paints a custom highlight itself:
- * nothing is measured, and the layout of the document does not change.
- */
-const paintRangeAsActiveUnit = (
-  range: Range,
-  frame: HTMLIFrameElement,
-  windowOfFrame: Window & typeof globalThis,
+/** It fails for a unit whose cfi cannot be read. */
+const paintHighlightOfUnit = (
+  reader: Reader,
+  { cfi }: NarrationActiveUnit,
+  highlightColor: string,
 ) =>
-  new Observable<never>(() => {
-    // First in the head: a style of the app for the highlight comes after
-    // it, and wins.
-    upsertCSSToFrame(
-      frame,
-      ACTIVE_UNIT_STYLE_ELEMENT_ID,
-      DEFAULT_ACTIVE_UNIT_STYLE,
-      true,
-    )
+  defer(() => {
+    const parsedCfi = reader.cfi.parseCfi(cfi)
 
-    // The registry and the constructor of the window of the frame, not of
-    // the window of the reader.
-    windowOfFrame.CSS.highlights.set(
-      NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME,
-      new windowOfFrame.Highlight(range),
-    )
-
-    return () => {
-      windowOfFrame.CSS.highlights.delete(NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME)
+    if (!parsedCfi) {
+      throw new Error(
+        `The cfi of a unit of the narration cannot be read: "${cfi}"`,
+      )
     }
+
+    return paintHighlight(reader, of({ parsedCfi, color: highlightColor }))
   })
 
 /**
- * Paints the active unit of the narration in the book, while its spine item
- * has a loaded document: when the unit changes, and again each time the
- * document loads. The unit stays painted while the narration is paused.
- *
- * It paints nothing in a browser without the CSS Custom Highlight API.
+ * Paints the active unit of the narration in the book for as long as the
+ * narration has one, so the unit stays painted while the narration is
+ * paused. The element of the highlight has the
+ * `data-prose-reader-narration-active-unit` attribute.
  */
 export const paintActiveUnitOfNarration = (
   reader: Reader,
   state$: Observable<NarrationState>,
+  highlightColor = DEFAULT_HIGHLIGHT_COLOR_OF_ACTIVE_UNIT,
 ) =>
   state$.pipe(
     map(({ activeUnit }) => activeUnit),
     distinctUntilChanged(isShallowEqual),
     switchMap((activeUnit) => {
-      const spineItem =
-        activeUnit && reader.spineItemsManager.get(activeUnit.spineItemIndex)
+      if (!activeUnit) return EMPTY
 
-      if (!activeUnit || !spineItem) return EMPTY
+      // Each unit has a highlight of its own, so an error ends the highlight
+      // of that unit only: the narration goes on, and the units after it are
+      // painted.
+      return paintHighlightOfUnit(reader, activeUnit, highlightColor).pipe(
+        // The highlight has a new element each time its document loads.
+        tap(({ container }) => {
+          setPropertyIfChanged(
+            container.dataset,
+            "proseReaderNarrationActiveUnit",
+            "",
+          )
+        }),
+        ignoreElements(),
+        catchError((error: unknown) => {
+          reportRecoveredError(error)
 
-      return spineItem.watch("loadStatus").pipe(
-        map(() => spineItem.loadedDocument),
-        distinctUntilChanged(),
-        switchMap((loadedDocument) =>
-          defer(() => {
-            const frame = spineItem.renderer.getDocumentFrame()
-            const windowOfFrame = loadedDocument?.defaultView
-
-            if (
-              !frame ||
-              !windowOfFrame?.Highlight ||
-              !windowOfFrame.CSS?.highlights
-            ) {
-              return EMPTY
-            }
-
-            const parsedCfi = reader.cfi.parseCfi(activeUnit.cfi)
-
-            if (!parsedCfi) {
-              throw new Error(
-                `The cfi of a unit of the narration cannot be read: "${activeUnit.cfi}"`,
-              )
-            }
-
-            // A cfi resolves in a loaded document only.
-            const { range } = reader.cfi.resolveCfi(parsedCfi)
-
-            return range
-              ? paintRangeAsActiveUnit(range, frame, windowOfFrame)
-              : EMPTY
-          }).pipe(
-            // A unit whose cfi cannot be read is not painted. The narration
-            // goes on, and the units after it are painted.
-            catchError((error: unknown) => {
-              reportRecoveredError(error)
-
-              return EMPTY
-            }),
-          ),
-        ),
+          return EMPTY
+        }),
       )
     }),
   )

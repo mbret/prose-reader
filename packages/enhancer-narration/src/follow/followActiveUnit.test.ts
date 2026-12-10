@@ -332,10 +332,13 @@ describe("the reader follows the narration", () => {
 
     expect(shownSpineItemIndexOnUnreadableUnit).toBe(1)
     expect(getShownSpineItemIndex(reader)).toBe(2)
-    // The follow reports nothing for the cfi. The painter of the active
-    // unit reports it when it paints, and it paints only in a document
-    // frame, which the spine items of this book do not have.
-    expect(reportedErrors).toEqual([])
+    // The painter of the active unit reports the cfi. The follow does not
+    // report it again.
+    expect(reportedErrors).toEqual([
+      expect.objectContaining({
+        message: expect.stringContaining('"not a cfi"'),
+      }),
+    ])
   })
 
   it("leaves a reader that is taken elsewhere while the narration is on a unit whose cfi cannot be read", async () => {
