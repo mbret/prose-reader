@@ -198,19 +198,26 @@ const paintInReadySpineItem = (
       distinctUntilChanged(isSameAppearance),
     )
 
-    const drawnElements$ = combineLatest([drawnBoxes$, appearance$]).pipe(
-      tap(([drawnBoxes, appearance]) => {
-        applyAppearanceToBoxes(drawnBoxes, appearance)
-      }),
-      map(([drawnBoxes]) => drawnBoxes),
-      // A change of the appearance alone draws nothing.
-      distinctUntilChanged(),
-      map(
-        (drawnBoxes): HighlightElements => ({
+    /**
+     * Each draw takes the appearance of the latest highlight before it emits,
+     * so it emits boxes styled as the highlight that caused it. A change of
+     * the appearance alone restyles the boxes and emits nothing.
+     */
+    const drawnElements$ = drawnBoxes$.pipe(
+      switchMap((drawnBoxes) => {
+        const drawnElements: HighlightElements = {
           container,
           boxes: drawnBoxes.map(({ boxElement }) => boxElement),
-        }),
-      ),
+        }
+
+        return appearance$.pipe(
+          tap((appearance) => {
+            applyAppearanceToBoxes(drawnBoxes, appearance)
+          }),
+          map(() => drawnElements),
+          distinctUntilChanged(),
+        )
+      }),
     )
 
     return merge(containerPlacedOverDocument$, drawnElements$).pipe(
@@ -244,8 +251,15 @@ export const paintHighlight = (
   highlight$: Observable<Highlight>,
 ): Observable<HighlightElements> =>
   defer(() => {
+    /**
+     * Keeps the latest highlight once `highlight$` completes: a document that
+     * loads later still paints it.
+     */
     const latestHighlight$ = highlight$.pipe(
-      share({ connector: () => new ReplaySubject<Highlight>(1) }),
+      share({
+        connector: () => new ReplaySubject<Highlight>(1),
+        resetOnComplete: false,
+      }),
     )
 
     return latestHighlight$.pipe(

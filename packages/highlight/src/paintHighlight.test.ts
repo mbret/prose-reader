@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import type { Reader } from "@prose-reader/core"
-import { BehaviorSubject, type Observable, of, type Subscription } from "rxjs"
+import {
+  BehaviorSubject,
+  type Observable,
+  of,
+  Subject,
+  type Subscription,
+} from "rxjs"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import {
   type Highlight,
@@ -203,6 +209,45 @@ describe("paintHighlight", () => {
     expect(onComplete).not.toHaveBeenCalled()
   })
 
+  it("paints the latest highlight of a source that completed, once its document loads and each time it loads again", async () => {
+    const reader = await mountReader({ numberOfAdjacentSpineItemToPreLoad: 0 })
+
+    await goToSpineItem(reader, 1)
+
+    const parsedCfi = parseCfiOfCharacters(reader, {
+      spineItemIndex: 1,
+      start: 2,
+      end: 11,
+    })
+
+    await goToSpineItem(reader, 0)
+
+    const highlight$ = new Subject<Highlight>()
+    const { onElementsDrawn, onComplete } = observePaint(reader, highlight$)
+
+    highlight$.next({ parsedCfi, color: "red" })
+    highlight$.complete()
+    await goToSpineItem(reader, 1)
+
+    expect(getLoadStatusOfEachSpineItem(reader)).toEqual(["idle", "loaded"])
+    expect(
+      getCharactersOfBoxes(getLatestElements(onElementsDrawn).boxes),
+    ).toEqual([{ start: 2, end: 11 }])
+
+    const { container: containerOfFirstLoad } =
+      getLatestElements(onElementsDrawn)
+
+    await goToSpineItem(reader, 0)
+    await goToSpineItem(reader, 1)
+
+    const { container, boxes } = getLatestElements(onElementsDrawn)
+
+    expect(container).not.toBe(containerOfFirstLoad)
+    expect(container.isConnected).toBe(true)
+    expect(getCharactersOfBoxes(boxes)).toEqual([{ start: 2, end: 11 }])
+    expect(onComplete).not.toHaveBeenCalled()
+  })
+
   it("draws its boxes again after each layout of its spine item, and not after a layout of another spine item only", async () => {
     const reader = await mountReader({
       numberOfSpineItems: 3,
@@ -361,6 +406,45 @@ describe("paintHighlight", () => {
     expect(onElementsDrawn).toHaveBeenCalledTimes(1)
     expect(resolveCfi).toHaveBeenCalledTimes(1)
     expect(box?.isConnected).toBe(true)
+  })
+
+  it("styles the boxes of a draw before it emits them, when one highlight changes its cfi and its color", async () => {
+    const reader = await mountReader()
+    const highlight$ = new BehaviorSubject<Highlight>({
+      parsedCfi: parseCfiOfCharacters(reader, {
+        spineItemIndex: 0,
+        start: 2,
+        end: 11,
+      }),
+      color: "red",
+    })
+    const readAppearanceOfDraw = vi.fn(({ boxes }: HighlightElements) =>
+      boxes.map((box) => ({
+        backgroundColor: getColorElement(box).style.backgroundColor,
+        pointerEvents: box.style.pointerEvents,
+      })),
+    )
+
+    subscriptions.push(
+      paintHighlight(reader, highlight$).subscribe(readAppearanceOfDraw),
+    )
+
+    highlight$.next({
+      parsedCfi: parseCfiOfCharacters(reader, {
+        spineItemIndex: 0,
+        start: 12,
+        end: 16,
+      }),
+      color: "blue",
+      isTappable: true,
+    })
+
+    expect(readAppearanceOfDraw.mock.results.map(({ value }) => value)).toEqual(
+      [
+        [{ backgroundColor: "red", pointerEvents: "" }],
+        [{ backgroundColor: "blue", pointerEvents: "auto" }],
+      ],
+    )
   })
 
   it("moves to the spine item that a new cfi names", async () => {
