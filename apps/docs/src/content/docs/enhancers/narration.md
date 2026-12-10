@@ -46,6 +46,8 @@ playButton.addEventListener("click", () => {
 
 `sources` is required, and its order is a priority. For each spine item, the narration comes from the first source that has something for it. A source is one of the [sources of the package](#sources), or [one you write](#writing-a-source).
 
+`highlightColor` is optional. It is the color of [the active unit on the page](#the-active-unit-on-the-page).
+
 ## How It Works
 
 The narration goes through the book one spine item at a time. A source cuts a spine item into **units**. A unit is a piece of the book that the source can make heard, such as a sentence, and it has a cfi.
@@ -157,28 +159,25 @@ reader.narration.state$.subscribe(({ status, activeUnit }) => {
 The enhancer paints the active unit in the book: the sentence being read is marked on the page.
 
 * The painted unit is the active unit. The first unit of a playback is painted from the moment its sound is asked for. Each unit after it is painted once it is heard, and it stays painted while the narration is paused. Nothing is painted while the narration is `idle`.
-* The browser paints it, with the CSS Custom Highlight API. Nothing is measured, and the layout of the book does not change. A browser without that API paints nothing, and the narration plays the same.
-* A unit is painted when its cfi is a range, and while the document of its spine item is loaded. It is painted again each time that document loads. A unit whose cfi cannot be read is not painted, and its error is [reported](#errors).
+* The enhancer paints it with [`@prose-reader/highlight`](/highlight), which installs with the enhancer: one box over each line of the text of the unit, in a color that the text shows through. It works in every browser, and it does not change the document of the book.
+* A unit is painted when its cfi is a range, and while the document of its spine item is loaded and laid out. It is painted again each time that document loads, and after each layout of its spine item. A unit whose cfi cannot be read is not painted, and its error is [reported](#errors).
+* The highlight takes no pointer event. A tap goes through it: a link under it works, and a selection can start there.
 
-The default style is a yellow background that the text shows through. It sets no text color, so the text keeps its own on any theme, and the text layer of a PDF page stays transparent over the image of the page. To change it, style the highlight in each document of the book. Its name is `NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME`:
+The color is a yellow by default, `rgb(255 213 0)`. The highlight paints it [partly transparent](/highlight#painting-a-range). To change it, give the enhancer a `highlightColor`, as a CSS color:
 
 ```typescript
-import { upsertCSSToFrame } from "@prose-reader/core"
-import { NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME } from "@prose-reader/enhancer-narration"
-
-reader.hookManager.register("item.onDocumentLoad", ({ itemId }) => {
-  const frame = reader.spineItemsManager.get(itemId)?.renderer.getDocumentFrame()
-
-  upsertCSSToFrame(
-    frame,
-    "my-narration-style",
-    `::highlight(${NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME}) {
-      background-color: rebeccapurple;
-      color: white;
-    }`,
-  )
+const reader = createAppReader({
+  manifest,
+  narration: {
+    sources: [speech({ engine: browserVoices() })],
+    highlightColor: "rebeccapurple",
+  },
 })
 ```
+
+The enhancer reads `highlightColor` once, when it creates the reader. The color is the `background-color` of elements of your page, so it can be a custom property of your style sheet. With `highlightColor: "var(--narration-color)"`, the highlight follows the value of `--narration-color`, such as one per theme.
+
+The element of the highlight has the `data-prose-reader-narration-active-unit` attribute. It is in the element of the spine item of the unit, over the document of the book and not in it: a style sheet of the page that holds the reader can select it. It covers the document, and its children are the boxes: to style the boxes, select `[data-prose-reader-narration-active-unit] > *`. A unit whose cfi is not a range has the element and no box. [Adding to a highlight](/highlight#adding-to-a-highlight) tells what its boxes are, and which of its style properties belong to the highlight.
 
 ## React Integration
 
