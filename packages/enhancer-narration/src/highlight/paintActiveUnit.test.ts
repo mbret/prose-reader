@@ -6,11 +6,11 @@ import { speech } from "../speech/speech.ts"
 import {
   createControlledEngine,
   createControlledSource,
+  getTextUnderHighlightBox,
   installNarrationReaderTestEnvironment,
   mountNarrationReader,
   type NarrationReader,
 } from "../tests/narrationReader.ts"
-import { NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME } from "./paintActiveUnit.ts"
 
 installNarrationReaderTestEnvironment()
 
@@ -28,41 +28,6 @@ afterEach(() => {
   reportedErrors.length = 0
 })
 
-/** What a browser keeps of a custom highlight: its ranges. */
-class FakeHighlight {
-  ranges: Range[]
-
-  constructor(...ranges: Range[]) {
-    this.ranges = ranges
-  }
-}
-
-/** The registry of a window, which counts the highlights it was given. */
-class FakeHighlightRegistry extends Map<string, FakeHighlight> {
-  numberOfHighlightsSet = 0
-
-  set(name: string, highlight: FakeHighlight) {
-    this.numberOfHighlightsSet++
-
-    return super.set(name, highlight)
-  }
-}
-
-/**
- * jsdom has no CSS Custom Highlight API. This gives the window of a frame the
- * registry and the constructor of one.
- */
-const giveWindowCustomHighlights = (frameWindow: Window) => {
-  Object.defineProperty(frameWindow, "CSS", {
-    configurable: true,
-    value: { highlights: new FakeHighlightRegistry() },
-  })
-  Object.defineProperty(frameWindow, "Highlight", {
-    configurable: true,
-    value: FakeHighlight,
-  })
-}
-
 const getLatest = <Entry>(entries: Entry[]) => {
   const latestEntry = entries.at(-1)
 
@@ -71,69 +36,91 @@ const getLatest = <Entry>(entries: Entry[]) => {
   return latestEntry
 }
 
-const getFrameWindowOfSpineItem = (
+const getSpineItem = (reader: NarrationReader, spineItemIndex: number) => {
+  const spineItem = reader.spineItemsManager.get(spineItemIndex)
+
+  if (!spineItem) throw new Error(`no spine item ${spineItemIndex}`)
+
+  return spineItem
+}
+
+/**
+ * The element of the highlight of the active unit in a spine item.
+ * `undefined` when the spine item has none.
+ */
+const getHighlightOfActiveUnit = (
   reader: NarrationReader,
   spineItemIndex: number,
 ) => {
-  const frameWindow = reader.spineItemsManager
-    .get(spineItemIndex)
-    ?.renderer.getDocumentFrame()?.contentWindow
+  const highlight = getSpineItem(
+    reader,
+    spineItemIndex,
+  ).containerElement.querySelector("[data-prose-reader-narration-active-unit]")
 
-  if (!frameWindow) {
-    throw new Error(`spine item ${spineItemIndex} has no frame`)
-  }
-
-  return frameWindow
+  return highlight instanceof HTMLElement ? highlight : undefined
 }
 
-const getHighlightsOfSpineItem = (
+/**
+ * The boxes of the highlight of the active unit in a spine item. `undefined`
+ * when the spine item has no such highlight.
+ */
+const getBoxesOfActiveUnit = (
   reader: NarrationReader,
   spineItemIndex: number,
-): FakeHighlightRegistry | undefined =>
-  Reflect.get(getFrameWindowOfSpineItem(reader, spineItemIndex), "CSS")
-    ?.highlights
+) => {
+  const highlight = getHighlightOfActiveUnit(reader, spineItemIndex)
 
-/** The text painted as the active unit in the document of a spine item. */
+  return (
+    highlight &&
+    Array.from(highlight.children).filter((box) => box instanceof HTMLElement)
+  )
+}
+
+/**
+ * The text that each box of the highlight of the active unit covers, in the
+ * document of a spine item. `undefined` when the spine item has no such
+ * highlight.
+ */
 const getPaintedTextOfSpineItem = (
   reader: NarrationReader,
   spineItemIndex: number,
 ) => {
-  return getHighlightsOfSpineItem(reader, spineItemIndex)
-    ?.get(NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME)
-    ?.ranges.map((range) => range.toString())
+  const text =
+    getSpineItem(reader, spineItemIndex).loadedDocument?.body.textContent ?? ""
+
+  return getBoxesOfActiveUnit(reader, spineItemIndex)?.map((box) =>
+    getTextUnderHighlightBox(box, text),
+  )
 }
 
-const getHighlightStyleElements = (
-  reader: NarrationReader,
-  spineItemIndex: number,
-) =>
-  Array.from(
-    getFrameWindowOfSpineItem(reader, spineItemIndex).document.querySelectorAll(
-      "style",
-    ),
-  ).filter(({ textContent }) =>
-    textContent?.includes(NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME),
-  )
+/** The color that a box paints, which its first child holds. */
+const getColorOfBox = ({ firstElementChild }: HTMLElement) => {
+  if (!(firstElementChild instanceof HTMLElement)) {
+    throw new Error("the box has no element of its color")
+  }
+
+  return firstElementChild.style.backgroundColor
+}
 
 /**
- * A reader of a book of ten chapters of two sentences, spoken by a controlled
- * engine. Its frames have custom highlights unless told otherwise.
+ * A reader of a book of chapters of two sentences, spoken by a controlled
+ * engine.
  */
 const mountReaderWithSpeech = async ({
-  hasCustomHighlights = true,
+  highlightColor,
+  numberOfSpineItems,
 }: {
-  hasCustomHighlights?: boolean
+  highlightColor?: string
+  numberOfSpineItems?: number
 } = {}) => {
   const { engine, utterances } = createControlledEngine()
   const reader = await mountNarrationReader([speech({ engine })], {
-    numberOfSpineItems: 10,
+    numberOfSpineItems,
     htmlDocuments: {
       getBodyHtmlOfSpineItem: (spineItemIndex) =>
         `<p>First sentence of chapter ${spineItemIndex}. Second sentence.</p>`,
-      onFrameWindowCreated: hasCustomHighlights
-        ? giveWindowCustomHighlights
-        : undefined,
     },
+    highlightColor,
   })
 
   return { reader, utterances }
@@ -152,13 +139,51 @@ describe("the active unit in the book", () => {
       "First sentence of chapter 0.",
     ])
 
+    const highlightWhileLoading = getHighlightOfActiveUnit(reader, 0)
+
     getLatest(utterances).start()
 
     expect(getPaintedTextOfSpineItem(reader, 0)).toEqual([
       "First sentence of chapter 0.",
     ])
-    // The unit is the same, loading then playing: it is painted once.
-    expect(getHighlightsOfSpineItem(reader, 0)?.numberOfHighlightsSet).toBe(1)
+    // The unit is the same, loading then playing: it is not painted again.
+    expect(
+      getHighlightOfActiveUnit(reader, 0),
+      "the element of the highlight, which a new paint replaces",
+    ).toBe(highlightWhileLoading)
+  })
+
+  it("is painted in yellow when the app gives no color", async () => {
+    const { reader } = await mountReaderWithSpeech()
+
+    reader.narration.play()
+
+    expect(getBoxesOfActiveUnit(reader, 0)?.map(getColorOfBox)).toEqual([
+      "rgb(255, 213, 0)",
+    ])
+  })
+
+  it("is painted in the color that the app gives", async () => {
+    const { reader } = await mountReaderWithSpeech({
+      highlightColor: "rebeccapurple",
+    })
+
+    reader.narration.play()
+
+    expect(getBoxesOfActiveUnit(reader, 0)?.map(getColorOfBox)).toEqual([
+      "rebeccapurple",
+    ])
+  })
+
+  it("is painted with boxes that are not tappable", async () => {
+    const { reader } = await mountReaderWithSpeech()
+
+    reader.narration.play()
+
+    expect(
+      getBoxesOfActiveUnit(reader, 0)?.map(({ style }) => style.pointerEvents),
+      "the pointer events of each box, which a tappable box sets",
+    ).toEqual([""])
   })
 
   it("follows the narration to the next unit, once that unit is heard", async () => {
@@ -203,27 +228,22 @@ describe("the active unit in the book", () => {
     ])
   })
 
-  it("is painted no more once the narration stops", async () => {
-    const { reader, utterances } = await mountReaderWithSpeech()
+  it("is painted again, with its attribute, when its document loads again", async () => {
+    const { reader, utterances } = await mountReaderWithSpeech({
+      numberOfSpineItems: 10,
+    })
 
     reader.narration.play()
     getLatest(utterances).start()
-    reader.narration.stop()
 
-    expect(getPaintedTextOfSpineItem(reader, 0)).toBeUndefined()
-  })
-
-  it("is painted again when its document loads again", async () => {
-    const { reader, utterances } = await mountReaderWithSpeech()
-
-    reader.narration.play()
-    getLatest(utterances).start()
+    const highlightOfFirstLoad = getHighlightOfActiveUnit(reader, 0)
 
     // Far enough for the reader to unload the first spine item.
     reader.navigation.goToSpineItem({ indexOrId: 9 })
     await vi.runAllTimersAsync()
 
     expect(reader.spineItemsManager.get(0)?.loadedDocument).toBeUndefined()
+    expect(highlightOfFirstLoad?.isConnected).toBe(false)
 
     reader.navigation.goToSpineItem({ indexOrId: 0 })
     await vi.runAllTimersAsync()
@@ -234,39 +254,14 @@ describe("the active unit in the book", () => {
     ])
   })
 
-  it("gets its style once in a document, before the styles the document has", async () => {
+  it("is painted no more once the narration stops", async () => {
     const { reader, utterances } = await mountReaderWithSpeech()
-    const styleOfApp = document.createElement("style")
-
-    getFrameWindowOfSpineItem(reader, 0).document.head.append(styleOfApp)
-    reader.narration.play()
-    getLatest(utterances).start()
-    getLatest(utterances).end()
-    getLatest(utterances).start()
-
-    const styleElements = getHighlightStyleElements(reader, 0)
-    const [styleElement] = styleElements
-
-    if (!styleElement) throw new Error("the document has no highlight style")
-
-    expect(styleElements).toHaveLength(1)
-    // A style of the app for the highlight then wins over it.
-    expect(
-      styleElement.compareDocumentPosition(styleOfApp) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
-  })
-
-  it("is not painted, and the narration plays, in a browser without custom highlights", async () => {
-    const { reader, utterances } = await mountReaderWithSpeech({
-      hasCustomHighlights: false,
-    })
 
     reader.narration.play()
     getLatest(utterances).start()
+    reader.narration.stop()
 
-    expect(reader.narration.state.status).toBe("playing")
-    expect(getHighlightStyleElements(reader, 0)).toHaveLength(0)
+    expect(getPaintedTextOfSpineItem(reader, 0)).toBeUndefined()
   })
 
   describe("with units of a source of the app", () => {
@@ -280,7 +275,6 @@ describe("the active unit in the book", () => {
         numberOfSpineItems: 1,
         htmlDocuments: {
           getBodyHtmlOfSpineItem: () => `<p>First sentence. Second one.</p>`,
-          onFrameWindowCreated: giveWindowCustomHighlights,
         },
       })
       const spineItem = reader.spineItemsManager.get(0)
@@ -338,10 +332,14 @@ describe("the active unit in the book", () => {
       expect(getPaintedTextOfSpineItem(reader, 0)).toEqual(["Second one."])
 
       vi.runAllTimers()
-      expect(reportedErrors).toHaveLength(1)
+      expect(reportedErrors).toEqual([
+        expect.objectContaining({
+          message: expect.stringContaining('"not a cfi"'),
+        }),
+      ])
     })
 
-    it("paints nothing for a unit whose cfi is not a range", async () => {
+    it("paints no box for a unit whose cfi is not a range", async () => {
       const { reader, narrationRequests, playbacks, cfiOfFirstSentence } =
         await mountReaderWithControlledSource()
 
@@ -352,23 +350,10 @@ describe("the active unit in the book", () => {
       getLatest(playbacks).reportUnitHeard(0)
 
       expect(reader.narration.state.status).toBe("playing")
-      expect(getPaintedTextOfSpineItem(reader, 0)).toBeUndefined()
+      expect(getPaintedTextOfSpineItem(reader, 0)).toEqual([])
 
       vi.runAllTimers()
       expect(reportedErrors).toHaveLength(0)
     })
-  })
-
-  it("is painted no more once the reader is destroyed", async () => {
-    const { reader, utterances } = await mountReaderWithSpeech()
-
-    reader.narration.play()
-    getLatest(utterances).start()
-
-    const highlights = getHighlightsOfSpineItem(reader, 0)
-
-    reader.destroy()
-
-    expect(highlights?.has(NARRATION_ACTIVE_UNIT_HIGHLIGHT_NAME)).toBe(false)
   })
 })
