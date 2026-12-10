@@ -316,6 +316,27 @@ export class NarrationController {
     this.stateSubject.complete()
   }
 
+  /**
+   * The states of the playback that a command starts at `place`.
+   *
+   * It runs in the call of `play()` or `playFromCfi()`, which an app makes
+   * from a click or a tap, once the sound of the playback it replaces is
+   * stopped: the sources hear of the playback before the narration does
+   * anything that outlasts that click.
+   */
+  private startPlaybackFromPlace$(place: NarrationPlace) {
+    for (const source of this.sources) {
+      try {
+        source.onPlaybackRequest?.()
+      } catch (error) {
+        // A source that fails here may still be able to narrate.
+        reportRecoveredError(error)
+      }
+    }
+
+    return this.narrateFromPlace$(place)
+  }
+
   private getPlaybackStatesAfterCommand$(
     playbackState: PlaybackState,
     command: NarrationCommand,
@@ -330,13 +351,13 @@ export class NarrationController {
             : playbackState,
         )
       case "play":
-        return this.narrateFromPlace$(
+        return this.startPlaybackFromPlace$(
           playbackState.status === "idle"
             ? "firstVisiblePage"
             : playbackState.place,
         )
       case "playFromPoint":
-        return this.narrateFromPlace$({
+        return this.startPlaybackFromPlace$({
           spineItemIndex: command.spineItemIndex,
           startPointCfi: command.pointCfi,
           knownSpineItemNarration:
