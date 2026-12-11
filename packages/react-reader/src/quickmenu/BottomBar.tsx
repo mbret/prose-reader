@@ -41,7 +41,7 @@ import { useReaderContextValue } from "../context/useReaderContext.ts"
 import { PaginationInfoSection } from "./PaginationInfoSection.tsx"
 import { QuickBar } from "./QuickBar.tsx"
 import { Scrubber } from "./Scrubber.tsx"
-import { useIsShortLandscapeViewport } from "./useIsShortLandscapeViewport.ts"
+import { TimeIndicator } from "./TimeIndicator.tsx"
 
 export const BottomBar = memo(
   ({
@@ -86,8 +86,6 @@ export const BottomBar = memo(
       settings?.computedPageTurnDirection === "vertical"
     const hasAudioControls = useHasVisibleAudioTracks()
     const [isExtraOpen, setIsExtraOpen] = useState(true)
-    const isShortLandscapeViewport = useIsShortLandscapeViewport()
-    const iconButtonSize = isShortLandscapeViewport ? "md" : "lg"
 
     useEffect(() => {
       if (!boxRef.current) return
@@ -112,11 +110,11 @@ export const BottomBar = memo(
         display="flex"
         flexDirection="column"
         overflow="auto"
-        pt={isShortLandscapeViewport ? 2 : 4}
-        pb={isShortLandscapeViewport ? 2 : 8}
+        pt={2}
+        pb="calc(var(--chakra-spacing-2) + env(safe-area-inset-bottom))"
         px={0}
         ref={boxRef}
-        gap={isShortLandscapeViewport ? 1 : 4}
+        gap={1}
       >
         {hasAudioControls && (
           <HStack px={4} justifyContent="center" width="100%">
@@ -133,7 +131,7 @@ export const BottomBar = memo(
         >
           <IconButton
             aria-label="left"
-            size={iconButtonSize}
+            size="lg"
             variant="ghost"
             flexShrink={0}
             onClick={() => reader?.navigation.goToLeftOrTopSpineItem()}
@@ -147,7 +145,7 @@ export const BottomBar = memo(
             flex={1}
             minW={0}
             maxW={400}
-            gap={isShortLandscapeViewport ? 1 : 2}
+            gap={2}
             alignItems="center"
             overflow="auto"
             px={4}
@@ -165,7 +163,7 @@ export const BottomBar = memo(
           </Stack>
           <IconButton
             aria-label="right"
-            size={iconButtonSize}
+            size="lg"
             flexShrink={0}
             variant="ghost"
             disabled={
@@ -183,7 +181,18 @@ export const BottomBar = memo(
             )}
           </IconButton>
         </HStack>
-        <HStack alignSelf="stretch" alignItems="center" justifyContent="center">
+        <HStack
+          alignSelf="stretch"
+          alignItems="center"
+          justifyContent="center"
+          position="relative"
+        >
+          <TimeIndicator
+            position="absolute"
+            left={4}
+            top={0.5}
+            pointerEvents="none"
+          />
           <Collapsible.Root
             open={isExtraOpen}
             flex={1}
@@ -193,7 +202,7 @@ export const BottomBar = memo(
             width="100%"
           >
             <Collapsible.Trigger
-              paddingY={isShortLandscapeViewport ? 1 : 3}
+              paddingY="1"
               width="100%"
               display="flex"
               justifyContent="center"
@@ -208,7 +217,7 @@ export const BottomBar = memo(
               <Box display="flex" overflowX="auto" px={4} pb={1}>
                 <IconButton
                   aria-label="Help"
-                  size={iconButtonSize}
+                  size="lg"
                   variant="ghost"
                   onClick={() => onItemClick("help")}
                 >
@@ -216,7 +225,7 @@ export const BottomBar = memo(
                 </IconButton>
                 <IconButton
                   aria-label="Table of contents"
-                  size={iconButtonSize}
+                  size="lg"
                   variant="ghost"
                   onClick={() => onItemClick("toc")}
                 >
@@ -225,7 +234,7 @@ export const BottomBar = memo(
                 {hasSearchEnhancer(reader) && (
                   <IconButton
                     aria-label="Search"
-                    size={iconButtonSize}
+                    size="lg"
                     variant="ghost"
                     onClick={() => onItemClick("search")}
                   >
@@ -234,7 +243,7 @@ export const BottomBar = memo(
                 )}
                 <IconButton
                   aria-label="Zoom"
-                  size={iconButtonSize}
+                  size="lg"
                   variant={isZoomingIn ? "solid" : "ghost"}
                   onClick={() => {
                     if (isZoomingIn) {
@@ -251,7 +260,7 @@ export const BottomBar = memo(
                 </IconButton>
                 <IconButton
                   aria-label="font size"
-                  size={iconButtonSize}
+                  size="lg"
                   onClick={() => {
                     onFontSizeMenuOpenChange(true)
                   }}
@@ -261,7 +270,7 @@ export const BottomBar = memo(
                 </IconButton>
                 <IconButton
                   aria-label="Theme"
-                  size={iconButtonSize}
+                  size="lg"
                   variant="ghost"
                   onClick={() => onItemClick("theme")}
                 >
@@ -269,7 +278,7 @@ export const BottomBar = memo(
                 </IconButton>
                 <IconButton
                   aria-label="Layout"
-                  size={iconButtonSize}
+                  size="lg"
                   variant="ghost"
                   onClick={() => onItemClick("layout")}
                 >
@@ -278,7 +287,7 @@ export const BottomBar = memo(
                 {hasAnnotationsEnhancer(reader) && (
                   <IconButton
                     aria-label="Bookmarks"
-                    size={iconButtonSize}
+                    size="lg"
                     variant="ghost"
                     onClick={() => onItemClick("bookmarks")}
                   >
@@ -288,7 +297,7 @@ export const BottomBar = memo(
                 {hasAnnotationsEnhancer(reader) && (
                   <IconButton
                     aria-label="Annotations"
-                    size={iconButtonSize}
+                    size="lg"
                     variant="ghost"
                     onClick={() => onItemClick("annotations")}
                   >
@@ -298,7 +307,7 @@ export const BottomBar = memo(
                 {hasRefitEnhancer(reader) && (
                   <IconButton
                     aria-label="Refit"
-                    size={iconButtonSize}
+                    size="lg"
                     variant="ghost"
                     onClick={() => {
                       onRefitMenuOpenChange(true)
@@ -310,7 +319,7 @@ export const BottomBar = memo(
                 )}
                 <IconButton
                   aria-label="Thumbnails"
-                  size={iconButtonSize}
+                  size="lg"
                   variant={isZoomingOut ? "solid" : "ghost"}
                   onClick={() => {
                     if (isZoomingOut) {
@@ -328,7 +337,7 @@ export const BottomBar = memo(
                 {hasGalleryEnhancer(reader) && (
                   <IconButton
                     aria-label="Gallery"
-                    size={iconButtonSize}
+                    size="lg"
                     variant="ghost"
                     onClick={() => onItemClick("gallery")}
                   >
