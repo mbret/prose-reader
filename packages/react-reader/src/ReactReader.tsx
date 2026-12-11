@@ -1,9 +1,4 @@
-import {
-  Box,
-  type BoxProps,
-  Presence,
-  useControllableState,
-} from "@chakra-ui/react"
+import { Box, type BoxProps, useControllableState } from "@chakra-ui/react"
 import {
   type ComponentProps,
   memo,
@@ -30,7 +25,6 @@ import { GalleryDialog } from "./gallery/GalleryDialog.tsx"
 import { HelpDialog } from "./help/HelpDialog.tsx"
 import { LayoutDialog } from "./layout/LayoutDialog.tsx"
 import { FloatingProgress } from "./navigation/FloatingProgress.tsx"
-import { FloatingTime } from "./navigation/FloatingTime.tsx"
 import { SpreadRotationHint } from "./navigation/SpreadRotationHint.tsx"
 import { useInterceptExternalLinks } from "./navigation/useInterceptExternalLinks.ts"
 import { useNotifications } from "./notifications/useNotifications.ts"
@@ -42,8 +36,6 @@ import { SearchDialog } from "./search/SearchDialog.tsx"
 import { ThemeDialog } from "./theme/ThemeDialog.tsx"
 import { TableOfContentsDialog } from "./toc/TableOfContentsDialog.tsx"
 import { ZoomControls } from "./zoom/ZoomControls.tsx"
-
-const ANIMATION_NAME_IN_OUT = { _open: "fade-in", _closed: "fade-out" }
 
 const Effects = memo(() => {
   useInterceptExternalLinks()
@@ -61,12 +53,7 @@ const InnerReactReader = memo(
   }: {
     children: React.ReactNode
   } & BoxProps) => {
-    const {
-      enableFloatingTime,
-      onItemClick,
-      quickMenuOpen,
-      onQuickMenuOpenChange,
-    } = useReaderViewContext()
+    const { onItemClick, onQuickMenuOpenChange } = useReaderViewContext()
     const [isTableOfContentsOpen, setIsTableOfContentsOpen] = useState(false)
     const [isHelpOpen, setIsHelpOpen] = useState(false)
     const [isSearchOpen, setIsSearchOpen] = useState(false)
@@ -156,13 +143,6 @@ const InnerReactReader = memo(
             }
             onNavigate={onNavigate}
           />
-          <Presence
-            present={enableFloatingTime && !quickMenuOpen}
-            animationName={ANIMATION_NAME_IN_OUT}
-            animationDuration="slow"
-          >
-            <FloatingTime />
-          </Presence>
           <Toaster />
         </Box>
       </>
