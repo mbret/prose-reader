@@ -5,6 +5,7 @@ import { MdFullscreen, MdFullscreenExit } from "react-icons/md"
 import { useFullscreen } from "../common/useFullscreen.ts"
 import { useReader } from "../context/useReader.ts"
 import { QuickBar } from "./QuickBar.tsx"
+import { useIsShortLandscapeViewport } from "./useIsShortLandscapeViewport.ts"
 
 export const TopBar = memo(
   ({
@@ -18,17 +19,20 @@ export const TopBar = memo(
     const manifest = reader?.context.manifest
     const { isFullscreen, isFullscreenSupported, onToggleFullscreenClick } =
       useFullscreen()
+    const isShortLandscapeViewport = useIsShortLandscapeViewport()
+    const iconButtonSize = isShortLandscapeViewport ? "md" : "lg"
 
     return (
       <QuickBar
         present={open}
         position="top"
-        height="80px"
+        height={isShortLandscapeViewport ? "56px" : "80px"}
+        py={isShortLandscapeViewport ? 0 : 4}
         justifyContent="space-between"
       >
         <IconButton
           aria-label="left"
-          size="lg"
+          size={iconButtonSize}
           variant="ghost"
           flexShrink={0}
           onClick={() => onItemClick("back")}
@@ -50,7 +54,7 @@ export const TopBar = memo(
         <HStack>
           <IconButton
             aria-label="right"
-            size="lg"
+            size={iconButtonSize}
             flexShrink={0}
             variant="ghost"
             onClick={() => onItemClick("more")}
@@ -60,7 +64,7 @@ export const TopBar = memo(
           {isFullscreenSupported && (
             <IconButton
               aria-label={isFullscreen ? `Exit fullscreen` : `Enter fullscreen`}
-              size="lg"
+              size={iconButtonSize}
               flexShrink={0}
               variant="ghost"
               onClick={onToggleFullscreenClick}
