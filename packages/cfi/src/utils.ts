@@ -1,46 +1,10 @@
-import type { CfiRange, ParsedCfi } from "./parse.ts"
+import type { CfiRange, CfiSideBias, ParsedCfi } from "./parse.ts"
 
 /**
- * Get all ancestors of a node, including the node itself
+ * The characters that a CFI escapes with `^` in a value (EPUB CFI 2.2,
+ * `special-chars`): [ ] ^ , ( ) ; =
  */
-export function getAncestors(node: Node): Node[] {
-  const ancestors: Node[] = [node]
-  let current: Node | null = node
-
-  while (current.parentNode) {
-    ancestors.push(current.parentNode)
-    current = current.parentNode
-  }
-
-  return ancestors
-}
-
-/**
- * Find the closest common ancestor of two nodes
- */
-export function findCommonAncestor(nodeA: Node, nodeB: Node): Node | null {
-  if (nodeA === nodeB) return nodeA
-
-  const ancestorsA = getAncestors(nodeA)
-  const ancestorsSet = new Set(ancestorsA)
-
-  // Start with nodeB and traverse up until we find a common ancestor
-  let current: Node | null = nodeB
-  while (current) {
-    if (ancestorsSet.has(current)) {
-      return current
-    }
-    current = current.parentNode
-  }
-
-  return null
-}
-
-/**
- * Special characters in CFI that need to be escaped according to the spec
- * These are: [ ] ^ , ( ) ;
- */
-export const CFI_SPECIAL_CHARS = /[[\]^,();]/g
+export const CFI_SPECIAL_CHARS = /[[\]^,();=]/g
 
 /**
  * Escape special characters in a CFI string
@@ -50,6 +14,24 @@ export const CFI_SPECIAL_CHARS = /[[\]^,();]/g
 export function cfiEscape(str: string): string {
   return str.replace(CFI_SPECIAL_CHARS, `^$&`)
 }
+
+/**
+ * Whether a value is a side bias the grammar allows (EPUB CFI 3.1.9).
+ */
+export const isCfiSideBias = (
+  value: string | undefined,
+): value is CfiSideBias => value === "a" || value === "b"
+
+/**
+ * Whether a name and its values make a parameter that the grammar allows,
+ * once their escapes are read (EPUB CFI 2.2, `parameter`): a name that is
+ * not empty and has no space, and values that are not empty.
+ */
+export const isParameterTheGrammarAllows = (name: string, values: string[]) =>
+  name !== "" &&
+  !name.includes(" ") &&
+  values.length > 0 &&
+  !values.includes("")
 
 /**
  * Regular expression to check if a string is a valid CFI. Its values can hold
@@ -103,36 +85,34 @@ export const getElementStep = (node: Node): number => {
 }
 
 /**
- * The step of the character data chunk a node belongs to, and the number of
- * characters that chunk holds before the node.
+ * The step of the chunk of character data at a boundary between the children
+ * of `parent`, before its child `childIndex` as in a DOM range, and the
+ * number of characters that chunk holds before the boundary.
  *
  * Character data between two element children forms one chunk with an odd
  * index (1 before the first element, 3 after it, and so on), whatever the
  * number of DOM nodes it spans: adjacent text nodes, CDATA sections and the
  * comments between them all belong to the same chunk, and a character offset
- * counts from its start.
+ * counts from its start. A chunk can be empty, such as the one between two
+ * elements with nothing between them (EPUB CFI 3.1.1).
  */
-export const getCharacterDataStep = (
-  node: Node,
-): { step: number; base: number } => {
-  const parent = node.parentNode
+export const getCharacterDataStepAt = (
+  parent: Node,
+  childIndex: number,
+): { step: number; charactersBeforeBoundary: number } => {
   let elementsBefore = 0
-  let base = 0
+  let charactersBeforeBoundary = 0
 
-  for (let i = 0; parent && i < parent.childNodes.length; i++) {
-    const child = parent.childNodes[i]
-
-    if (!child || child === node) break
-
+  for (const child of Array.from(parent.childNodes).slice(0, childIndex)) {
     if (isElement(child)) {
       elementsBefore++
-      base = 0
+      charactersBeforeBoundary = 0
     } else if (isCharacterData(child)) {
-      base += child.data.length
+      charactersBeforeBoundary += child.data.length
     }
   }
 
-  return { step: elementsBefore * 2 + 1, base }
+  return { step: elementsBefore * 2 + 1, charactersBeforeBoundary }
 }
 
 /**
@@ -174,14 +154,16 @@ export const findCharacterDataChunk = (
 }
 
 /**
- * The node and local offset a chunk offset lands on, counting from `first`,
- * the chunk's first node. A boundary between two nodes lands at the start of
- * the later one; an offset past the chunk keeps its excess on the last node.
+ * The DOM position a chunk offset lands on, counting from `first`, the
+ * chunk's first node. A boundary between two nodes lands at the start of the
+ * later one: at the start of the next node of character data, or, at the end
+ * of the chunk, before the element that ends it, as in a DOM range. An offset
+ * past the chunk keeps its excess on the last node.
  */
 export const locateInCharacterDataChunk = (
   first: CharacterData,
   offset: number,
-): { node: CharacterData; offset: number } => {
+): { node: Node; offset: number } => {
   let node = first
   let base = 0
   let sibling: Node | null = first
@@ -200,40 +182,35 @@ export const locateInCharacterDataChunk = (
     sibling = sibling.nextSibling
   }
 
+  const parent = node.parentNode
+
+  if (sibling && parent && offset === base) {
+    return {
+      node: parent,
+      offset: Array.prototype.indexOf.call(parent.childNodes, sibling),
+    }
+  }
+
   return { node, offset: offset - (base - node.data.length) }
 }
 
 /**
- * Checks if a parsed CFI only contains indirection with no further path
- * For example: epubcfi(/6/2[cover]!)
+ * Whether a parsed CFI points at the resource of an indirection and nothing
+ * in it: nothing after its last `!`, such as `epubcfi(/6/2[cover]!)`.
  */
 export function isIndirectionOnly(parsed: ParsedCfi): boolean {
-  // If it's a range, it can't be just indirection
-  if (isParsedCfiRange(parsed)) {
-    return false
-  }
+  if (isParsedCfiRange(parsed)) return false
 
-  // For an indirection-only CFI:
-  // 1. It must have at least one part
-  // 2. It must end with an indirection marker (!)
-  // 3. There must be no content after the indirection marker
-
-  // Check if there's indirection (marked by presence of multiple parts)
-  // AND the last part is empty (nothing after the indirection marker)
-  const lastPart = parsed[parsed.length - 1]
-
-  return parsed.length > 1 && (lastPart === undefined || lastPart.length === 0)
+  return (
+    parsed.steps.length > 1 &&
+    parsed.steps.at(-1)?.length === 0 &&
+    parsed.offset === undefined
+  )
 }
 
 /**
  * Check if a parsed CFI is a range
  */
 export function isParsedCfiRange(parsed: ParsedCfi): parsed is CfiRange {
-  return (
-    parsed !== null &&
-    typeof parsed === "object" &&
-    "parent" in parsed &&
-    "start" in parsed &&
-    "end" in parsed
-  )
+  return "parent" in parsed
 }

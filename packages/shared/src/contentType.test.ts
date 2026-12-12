@@ -14,6 +14,24 @@ describe("parseContentType", () => {
   it("should remove parameters from mime type", () => {
     expect(parseContentType("text/html; charset=UTF-8")).toBe("text/html")
   })
+
+  it.each([
+    ["Text/HTML", "text/html"],
+    [" text/html ; charset=UTF-8", "text/html"],
+    ["APPLICATION/XHTML+XML;charset=utf-8", "application/xhtml+xml"],
+  ])(
+    "should give the mime type of %j in lower case, without the white space around it",
+    (contentType, mimeType) => {
+      expect(parseContentType(contentType)).toBe(mimeType)
+    },
+  )
+
+  it.each(["", " ", "; charset=UTF-8"])(
+    "should give no mime type for %j",
+    (contentType) => {
+      expect(parseContentType(contentType)).toBeUndefined()
+    },
+  )
 })
 
 describe("isMediaContentMimeType", () => {

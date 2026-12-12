@@ -1,4 +1,4 @@
-import { detectMimeTypeFromUrl } from "@prose-reader/shared"
+import { detectMimeTypeFromUrl, parseContentType } from "@prose-reader/shared"
 import { filter, from, map, of, switchMap, tap } from "rxjs"
 import { DocumentRenderer } from "../../../spineItem/renderer/DocumentRenderer.ts"
 import { isHtmlTagElement, setAttributeIfChanged } from "../../../utils/dom.ts"
@@ -15,6 +15,29 @@ import prePaginatedStyle from "./prePaginated/pre-paginated.css?inline"
 import { renderPrePaginated } from "./prePaginated/renderPrePaginated.ts"
 // import reflowableImageStyle from "./reflowable/reflowable-image.css?inline"
 import { renderReflowable } from "./reflowable/renderReflowable.ts"
+
+/** The media types of a resource that a headless document is parsed from. */
+const HEADLESS_DOCUMENT_MEDIA_TYPES: DOMParserSupportedType[] = [
+  `application/xhtml+xml`,
+  `application/xml`,
+  `text/html`,
+  `text/xml`,
+]
+
+/**
+ * The decoder of the charset a content type declares, or of UTF-8 when it
+ * declares none, or one the browser does not know. `Response.text()` reads
+ * every body as UTF-8, whatever its charset.
+ */
+const getTextDecoderOfContentType = (contentType: string) => {
+  const charset = /;\s*charset\s*=\s*"?([^";]+)/i.exec(contentType)?.[1]?.trim()
+
+  try {
+    return new TextDecoder(charset)
+  } catch {
+    return new TextDecoder()
+  }
+}
 
 export class HtmlRenderer extends DocumentRenderer {
   onCreateDocument() {
@@ -173,30 +196,23 @@ export class HtmlRenderer extends DocumentRenderer {
     return from(this.resourcesHandler.fetchResource()).pipe(
       switchMap((resource) => {
         const contentType = resource.headers.get("content-type") ?? ""
-        const parsableContentTypes: DOMParserSupportedType[] = [
-          `application/xhtml+xml`,
-          `application/xml`,
-          `text/html`,
-          `text/xml`,
-        ]
+        const mediaTypeOfResource = parseContentType(contentType)
+        const parsableMediaType = HEADLESS_DOCUMENT_MEDIA_TYPES.find(
+          (mediaType) => mediaType === mediaTypeOfResource,
+        )
 
-        if (
-          parsableContentTypes.includes(contentType as DOMParserSupportedType)
-        ) {
-          return from(resource.text()).pipe(
-            map((text) => {
-              const domParser = new DOMParser()
-              const doc = domParser.parseFromString(
-                text,
-                contentType as DOMParserSupportedType,
-              )
+        if (!parsableMediaType) return of(undefined)
 
-              return doc
-            }),
-          )
-        }
+        const textDecoder = getTextDecoderOfContentType(contentType)
 
-        return of(undefined)
+        return from(resource.arrayBuffer()).pipe(
+          map((bytes) =>
+            new DOMParser().parseFromString(
+              textDecoder.decode(bytes),
+              parsableMediaType,
+            ),
+          ),
+        )
       }),
     )
   }

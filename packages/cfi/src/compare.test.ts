@@ -82,32 +82,48 @@ describe("EPUB CFI Sorting", () => {
   })
 
   describe("Rule 9: Step types precedence", () => {
-    it("should order step types correctly", () => {
-      // Character offset (:) < Child (/) < Temporal-Spatial (~ or @) < Reference (!)
-      const charOffset = "epubcfi(/4[body01]/10[para05]/2:3)"
-      const child = "epubcfi(/4[body01]/10[para05]/2)"
-      const temporal = "epubcfi(/4[body01]/10[para05]~5.0)"
-      const spatial = "epubcfi(/4[body01]/10[para05]@10:20)"
-      const reference = "epubcfi(/6/4[chap01ref]!)"
+    it.each([
+      [
+        "a character offset before a child step",
+        "epubcfi(/4[body01]/10[para05]/2:3)",
+        "epubcfi(/4[body01]/10[para05]/2/1)",
+      ],
+      [
+        "a child step before a temporal offset",
+        "epubcfi(/4[body01]/10[para05]/2/1)",
+        "epubcfi(/4[body01]/10[para05]/2~5)",
+      ],
+      [
+        "a child step before a spatial offset",
+        "epubcfi(/4[body01]/10[para05]/2/1)",
+        "epubcfi(/4[body01]/10[para05]/2@10:20)",
+      ],
+      [
+        "a temporal offset before an indirection",
+        "epubcfi(/6/4[chap01ref]~5)",
+        "epubcfi(/6/4[chap01ref]!/4)",
+      ],
+      [
+        "a spatial offset before an indirection",
+        "epubcfi(/6/4[chap01ref]@10:20)",
+        "epubcfi(/6/4[chap01ref]!/4)",
+      ],
+    ])("should order, after the steps both share, %s", (_, before, after) => {
+      expect(compare(before, after)).toBe(-1)
+      expect(compare(after, before)).toBe(1)
+    })
 
-      // Character offset comes before child
-      expect(compare(charOffset, child)).toBe(-1)
-      expect(compare(child, charOffset)).toBe(1)
-
-      // Child comes before temporal
-      expect(compare(child, temporal)).toBe(-1)
-      expect(compare(temporal, child)).toBe(1)
-
-      // Child comes before spatial
-      expect(compare(child, spatial)).toBe(-1)
-      expect(compare(spatial, child)).toBe(1)
-
-      // Temporal/spatial comes before reference
-      expect(compare(temporal, reference)).toBe(-1)
-      expect(compare(reference, temporal)).toBe(1)
-
-      expect(compare(spatial, reference)).toBe(-1)
-      expect(compare(reference, spatial)).toBe(1)
+    /**
+     * EPUB CFI 3.1.4 reads a path that ends at a character data step as the
+     * character offset 0.
+     */
+    it("should read a CFI that ends at a step as the character offset 0", () => {
+      expect(compare("epubcfi(/4/2/1)", "epubcfi(/4/2/1:0)")).toBe(0)
+      expect(compare("epubcfi(/4/2/1)", "epubcfi(/4/2/1:5)")).toBe(-1)
+      expect(compare("epubcfi(/4/2/1:5)", "epubcfi(/4/2/1)")).toBe(1)
+      expect(
+        compare("epubcfi(/6/4!/4/2/1,:100,:150)", "epubcfi(/6/4!/4/2/1)"),
+      ).toBe(1)
     })
   })
 
@@ -142,8 +158,8 @@ describe("EPUB CFI Sorting", () => {
   describe("Complex comparisons", () => {
     it("should handle complex CFIs with multiple attributes", () => {
       // CFI with mixed attributes
-      const a = "epubcfi(/4[body01]/10[para05]/2:3~2.5@10:15)"
-      const b = "epubcfi(/4[body01]/10[para05]/2:3~3.0@10:15)"
+      const a = "epubcfi(/6/4[chap01ref]!/4[body01]/16[svgimg]~2.5@10:15)"
+      const b = "epubcfi(/6/4[chap01ref]!/4[body01]/16[svgimg]~3.0@10:15)"
 
       // b has higher temporal value
       expect(compare(a, b)).toBe(-1)
@@ -167,6 +183,45 @@ describe("EPUB CFI Sorting", () => {
 
       // Compare should use the collapsed start path to determine order
       expect(compare(a, b)).toBe(-1)
+    })
+
+    /**
+     * `generate` writes a range inside one text node with offsets of its
+     * parent path.
+     */
+    /**
+     * The start of a range continues the last path of its parent path. Read
+     * as a path after an indirection, `/3:0` would come before `/1:5`.
+     */
+    it("should compare a range written with paths by where it starts", () => {
+      expect(
+        compare("epubcfi(/6/4!/4/2,/3:0,/3:5)", "epubcfi(/6/4!/4/2/1:5)"),
+      ).toBe(1)
+      expect(
+        compare("epubcfi(/6/4!/4/2/1:5)", "epubcfi(/6/4!/4/2,/3:0,/3:5)"),
+      ).toBe(-1)
+    })
+
+    it("should compare a range of offsets of its parent path by where it starts", () => {
+      const range = "epubcfi(/6/4!/4/2/1,:100,:150)"
+
+      expect(compare(range, "epubcfi(/6/4!/4/2/1:120)")).toBe(-1)
+      expect(compare("epubcfi(/6/4!/4/2/1:120)", range)).toBe(1)
+      expect(compare(range, "epubcfi(/6/4!/4/2/1:99)")).toBe(1)
+      expect(
+        compare(
+          "epubcfi(/6/4!/4/2/1,:3[;vnd.x=y],:9[;vnd.x=y])",
+          "epubcfi(/6/4!/4/2/1:5)",
+        ),
+      ).toBe(-1)
+    })
+
+    it("should compare a range by its start, whether it writes it as an offset or as a path", () => {
+      const offsetsOfParent = "epubcfi(/6/4!/4/2/1,:100,:150)"
+      const pathsUnderParent = "epubcfi(/6/4!/4/2,/1:100,/1:150)"
+
+      expect(compare(offsetsOfParent, pathsUnderParent)).toBe(0)
+      expect(compare(parse(offsetsOfParent), parse(pathsUnderParent))).toBe(0)
     })
 
     it("should compare ranges by collapsing to end path when start paths are equal", () => {

@@ -51,7 +51,7 @@ describe("reading position", () => {
     const atOnce = await firstValueFrom(reader.navigation.readingPosition$)
 
     expect(reader.pagination.state.isSettled).toBe(false)
-    expect(reader.cfi.parseCfi(atOnce.cfi).itemIndex).toBe(1)
+    expect(reader.cfi.parseCfi(atOnce.cfi)?.itemIndex).toBe(1)
     expect(atOnce.percentageEstimateOfBook).toBe(itemStartProgression(1))
     expect(atOnce.status).toBe("success")
 
@@ -92,7 +92,7 @@ describe("reading position", () => {
 
     for (const { cfi, percentageEstimateOfBook } of positions) {
       expect(percentageEstimateOfBook).toBe(
-        itemStartProgression(reader.cfi.parseCfi(cfi).itemIndex ?? -1),
+        itemStartProgression(reader.cfi.parseCfi(cfi)?.itemIndex ?? -1),
       )
     }
   })
@@ -378,7 +378,7 @@ describe("reading position", () => {
     const howMuchOfThePlaceIsFound = ({ cfi, status }: ReadingPosition) => {
       if (status === "success") return 2
 
-      return reader.cfi.isRootCfi(cfi) ? 0 : 1
+      return reader.cfi.parseCfi(cfi)?.isRootCfi ? 0 : 1
     }
 
     for (const navigationId of navigationIds) {
@@ -966,11 +966,14 @@ describe("reading position of a cfi into a document", () => {
     }[] = []
 
     reader.navigation.readingPosition$.pipe(skip(1)).subscribe(({ cfi }) => {
-      if (reader.cfi.isRootCfi(cfi)) return
+      const parsedCfi = reader.cfi.parseCfi(cfi)
+
+      if (parsedCfi?.isRootCfi) return
 
       placesNamed.push({
         cfi,
-        loadStatus: reader.cfi.getSpineItemFromCfi(cfi)?.value.loadStatus,
+        loadStatus: reader.spineItemsManager.get(parsedCfi?.itemIndex)?.value
+          .loadStatus,
       })
     })
 

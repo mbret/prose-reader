@@ -1,56 +1,50 @@
 import {
-  type CfiPart,
+  getEpubCfiSpineItemref,
   isIndirectionOnly,
   isParsedCfiRange,
   type ParsedCfi,
   parse,
 } from "@prose-reader/cfi"
 
+/** A cfi as core reads it: its parsed form, and what core reads from it. */
 export type ProseParsedCfi = {
-  isCfiRange: boolean
+  /** The cfi as `parse` of `@prose-reader/cfi` reads it. */
+  parsed: ParsedCfi
+  /**
+   * The index of the spine item the cfi names. A cfi without a spine itemref
+   * step names the first spine item.
+   */
   itemIndex: number
+  /** Whether the cfi is a range. */
+  isCfiRange: boolean
+  /**
+   * Whether the cfi names only its spine item, as a root cfi does: it stands
+   * for the start of the item.
+   */
+  isRootCfi: boolean
 }
 
-const hasIndirectionMarker = (part: CfiPart[]) => {
-  return part[0]?.index === 6 && part.length > 1
+const parseIfReadable = (cfi: string) => {
+  try {
+    return parse(cfi)
+  } catch {
+    return undefined
+  }
 }
 
 /**
- * Root CFI are prose specific CFI that start with /0.
- * They are used when the item is not loaded and we have no other information
- * for the CFI available but still want to generate a CFI. This is the equivalent
- * of a fake CFI.
+ * Reads a cfi. It returns `undefined` for a cfi that cannot be read, such as
+ * a stored string that is not a cfi.
  */
-export const isRootCfi = (cfi: string) => {
-  const parsed = parse(cfi)
+export const parseCfi = (cfi: string): ProseParsedCfi | undefined => {
+  const parsed = parseIfReadable(cfi)
 
-  return isIndirectionOnly(parsed)
-}
-
-const extractIndirectionPart = (parsedCfi: ParsedCfi) => {
-  return Array.isArray(parsedCfi)
-    ? parsedCfi[0] && hasIndirectionMarker(parsedCfi[0])
-      ? parsedCfi[0]
-      : undefined
-    : parsedCfi.parent[0] && hasIndirectionMarker(parsedCfi.parent[0])
-      ? parsedCfi.parent[0]
-      : undefined
-}
-
-export const parseCfi = (cfi: string): ProseParsedCfi & { offset: number } => {
-  const parsedCfi = parse(cfi)
-  const indirectionPart = extractIndirectionPart(parsedCfi)
-  const itemIndexPart = (indirectionPart ?? [])[1]
-  const parsedSpineItemIndex = itemIndexPart?.index ?? 2
-  const spineItemIndex = parsedSpineItemIndex / 2 - 1
-  const isCfiRange = isParsedCfiRange(parsedCfi)
-  const offset = isCfiRange
-    ? parsedCfi.end.at(-1)?.at(-1)?.offset
-    : parsedCfi.at(-1)?.at(-1)?.offset
+  if (!parsed) return undefined
 
   return {
-    isCfiRange,
-    itemIndex: spineItemIndex,
-    offset: offset ?? 0,
+    parsed,
+    itemIndex: getEpubCfiSpineItemref(parsed)?.spineIndex ?? 0,
+    isCfiRange: isParsedCfiRange(parsed),
+    isRootCfi: isIndirectionOnly(parsed),
   }
 }

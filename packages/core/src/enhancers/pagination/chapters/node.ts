@@ -1,31 +1,38 @@
+import type { NodePosition } from "../../../navigation/types.ts"
 import type { PageEntry } from "../../../spine/Pages.ts"
 import type { SpineItem } from "../../../spineItem/SpineItem.ts"
 import { buildChapterInfoFromChain, safeDecode } from "./shared.ts"
 import type { ChapterInfo, FlatTocEntry, TocPathEntry } from "./types.ts"
 
-const createCollapsedRangeFromNode = ({
-  doc,
-  node,
-  offset,
-}: {
-  doc: Document
-  node: Node
-  offset: number
-}) => {
+/**
+ * Whether a node is one of the DOM's `CharacterData` nodes, whose offsets
+ * count characters rather than children.
+ */
+const isCharacterData = (node: Node): node is CharacterData =>
+  node.nodeType === Node.TEXT_NODE ||
+  node.nodeType === Node.CDATA_SECTION_NODE ||
+  node.nodeType === Node.COMMENT_NODE ||
+  node.nodeType === Node.PROCESSING_INSTRUCTION_NODE
+
+/**
+ * A collapsed range at a place: before the node itself when the place has no
+ * offset, else at its offset, clamped to the node.
+ */
+const createCollapsedRangeAtPosition = (
+  doc: Document,
+  position: NodePosition,
+) => {
+  const { node, offset } = position
   const range = doc.createRange()
 
-  if (
-    node.nodeType === Node.TEXT_NODE ||
-    node.nodeType === Node.CDATA_SECTION_NODE ||
-    node.nodeType === Node.COMMENT_NODE
-  ) {
-    const textNode = node as CharacterData
-    const clampedOffset = Math.max(0, Math.min(offset, textNode.length))
-    range.setStart(textNode, clampedOffset)
+  if (offset === undefined && node.parentNode) {
+    range.setStartBefore(node)
   } else {
-    const maxOffset = node.childNodes.length
-    const clampedOffset = Math.max(0, Math.min(offset, maxOffset))
-    range.setStart(node, clampedOffset)
+    const maxOffset = isCharacterData(node)
+      ? node.length
+      : node.childNodes.length
+
+    range.setStart(node, Math.max(0, Math.min(offset ?? 0, maxOffset)))
   }
 
   range.collapse(true)
@@ -89,34 +96,26 @@ const isAnchorAtNextPageBoundary = ({
  */
 export const resolveChapterInfoFromVisibleNode = ({
   node,
-  offset,
   candidates,
   spineItem,
   nextPageEntry,
 }: {
   candidates: FlatTocEntry[]
   node: Node | undefined
-  offset: number | undefined
   spineItem: SpineItem
   nextPageEntry: PageEntry | undefined
 }): ChapterInfo | undefined => {
-  if (!node || offset === undefined || !spineItem) return undefined
+  if (!node || !spineItem) return undefined
   if (candidates.length === 0) return undefined
 
   const doc = spineItem.loadedDocument
   if (!doc || node.ownerDocument !== doc) return undefined
 
-  const nextPageNode = nextPageEntry?.firstVisibleNode?.node
-  const nextPageOffset = nextPageEntry?.firstVisibleNode?.offset
+  const nextPageFirstVisibleNode = nextPageEntry?.firstVisibleNode
+  const nextPageNode = nextPageFirstVisibleNode?.node
   const upperBoundRange = nextPageEntry
-    ? nextPageNode !== undefined &&
-      nextPageOffset !== undefined &&
-      nextPageNode.ownerDocument === doc
-      ? createCollapsedRangeFromNode({
-          doc,
-          node: nextPageNode,
-          offset: nextPageOffset,
-        })
+    ? nextPageFirstVisibleNode && nextPageNode?.ownerDocument === doc
+      ? createCollapsedRangeAtPosition(doc, nextPageFirstVisibleNode)
       : undefined
     : createDocumentEndRange(doc)
 

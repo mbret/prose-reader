@@ -17,8 +17,9 @@ describe("test1.xhtml", () => {
 
     const cfi = generate(node)
 
-    // this ends with /1 to indicate that it is the first child of the element
-    expect(cfi).toBe("epubcfi(/4/2/2[I_sect1_d1e191]/1)")
+    // /1 is the first chunk of character data of the element, and :0 the
+    // start of the node in it
+    expect(cfi).toBe("epubcfi(/4/2/2[I_sect1_d1e191]/1:0)")
     expect(generate({ node, offset: 5 })).toBe(
       "epubcfi(/4/2/2[I_sect1_d1e191]/1:5)",
     )

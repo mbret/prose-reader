@@ -1,6 +1,7 @@
 import type { Manifest } from "@prose-reader/shared"
 import { config } from "rxjs"
 import { onTestFinished, vi } from "vitest"
+import { parseCfi } from "../cfi/parse.ts"
 
 export const waitFor = async (timeout: number) =>
   await new Promise((resolve) => setTimeout(resolve, timeout))
@@ -101,4 +102,13 @@ export const holdAnimationFrames = (view: Window) => {
       for (const callback of callbacksOfFrame) callback(performance.now())
     },
   }
+}
+
+/** The read of a cfi that a test writes, which has to be readable. */
+export const parseTestCfi = (cfi: string) => {
+  const parsedCfi = parseCfi(cfi)
+
+  if (!parsedCfi) throw new Error(`The test cfi ${cfi} cannot be read`)
+
+  return parsedCfi
 }

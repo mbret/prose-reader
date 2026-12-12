@@ -316,8 +316,8 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
       gesturx:
-        specifier: ^8.0.0
-        version: 8.0.0(rxjs@7.8.2)
+        specifier: ^9.0.0
+        version: 9.0.0(rxjs@7.8.2)
       jszip:
         specifier: ^3.10.2
         version: 3.10.2
@@ -443,6 +443,9 @@ importers:
       '@prose-reader/enhancer-koreader':
         specifier: workspace:*
         version: link:../../packages/enhancer-koreader
+      '@prose-reader/enhancer-narration':
+        specifier: workspace:*
+        version: link:../../packages/enhancer-narration
       '@prose-reader/enhancer-pdf':
         specifier: workspace:*
         version: link:../../packages/enhancer-pdf
@@ -581,6 +584,9 @@ importers:
       '@prose-reader/core':
         specifier: workspace:^
         version: link:../core
+      '@prose-reader/highlight':
+        specifier: workspace:^
+        version: link:../highlight
       '@prose-reader/shared':
         specifier: workspace:^
         version: link:../shared
@@ -617,8 +623,8 @@ importers:
         version: link:../core
     devDependencies:
       gesturx:
-        specifier: ^8.0.0
-        version: 8.0.0(rxjs@7.8.2)
+        specifier: ^9.0.0
+        version: 9.0.0(rxjs@7.8.2)
       rxjs:
         specifier: ^7.8.2
         version: 7.8.2
@@ -646,6 +652,21 @@ importers:
         version: link:../streamer
       rxjs:
         specifier: ^7.8.2
+        version: 7.8.2
+
+  packages/enhancer-narration:
+    dependencies:
+      '@prose-reader/cfi':
+        specifier: workspace:^
+        version: link:../cfi
+      '@prose-reader/core':
+        specifier: workspace:^
+        version: link:../core
+      '@prose-reader/shared':
+        specifier: workspace:^
+        version: link:../shared
+      rxjs:
+        specifier: ^7.5.5
         version: 7.8.2
 
   packages/enhancer-pdf:
@@ -681,6 +702,15 @@ importers:
       '@prose-reader/shared':
         specifier: workspace:^
         version: link:../shared
+      rxjs:
+        specifier: ^7.5.5
+        version: 7.8.2
+
+  packages/highlight:
+    dependencies:
+      '@prose-reader/core':
+        specifier: workspace:^
+        version: link:../core
       rxjs:
         specifier: ^7.5.5
         version: 7.8.2
@@ -5787,8 +5817,8 @@ packages:
     resolution: {integrity: sha512-3hN7NaskYvMDLQY55gnW3NQ+mesEAepTqlg+VEbj7zzqEMBVNhzcGYYeqFo/TlYz6eQiFcp1HcsCZO+nGgS8zg==}
     engines: {node: '>=6.9.0'}
 
-  gesturx@8.0.0:
-    resolution: {integrity: sha512-5mxN1OXnnplhRrUAr2BqxGSoRWB0tCqXNKuo7MBuT6tBkC0AOk8+6eXx7mzj56V3QWwqFmHuQUDzwi4bBPTvMA==}
+  gesturx@9.0.0:
+    resolution: {integrity: sha512-AXWoT6dxHhuPgBT8PM7FEC54KilDkeqjspclRBd0hUtIYrehrivDPp1RKvXbN2sZzRQdkUCkL9CDns5/YSp4jg==}
     peerDependencies:
       rxjs: 7.x
 
@@ -15271,7 +15301,7 @@ snapshots:
 
   gensync@1.0.0-beta.2: {}
 
-  gesturx@8.0.0(rxjs@7.8.2):
+  gesturx@9.0.0(rxjs@7.8.2):
     dependencies:
       rxjs: 7.8.2
 

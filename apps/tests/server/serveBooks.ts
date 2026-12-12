@@ -6,6 +6,12 @@ import { ServiceWorkerStreamer } from "@prose-reader/streamer"
 import JSZip from "jszip"
 import type { Plugin } from "vite"
 import { LONG_COMIC_NUMBER_OF_PAGES } from "./longComic.ts"
+import {
+  getNumberedSentence,
+  NUMBER_OF_NUMBERED_SENTENCES,
+  NUMBERED_SENTENCES_BOOK,
+  NUMBERED_SENTENCES_ELEMENT_ID,
+} from "./numberedSentences.ts"
 
 const BOOKS_DIRECTORY = resolve(import.meta.dirname, "../public/epubs")
 const FONTS_DIRECTORY = resolve(import.meta.dirname, "fonts")
@@ -158,6 +164,29 @@ const REWRITTEN_BOOKS = new Map<string, RewrittenBook>([
           '<img loading="lazy" style="margin-top: 10000px" ',
         ),
       ),
+    },
+  ],
+  [
+    NUMBERED_SENTENCES_BOOK,
+    {
+      fixture: "accessible_epub_3.epub",
+      rewrite: rewriteEachXhtmlPage((fixturePage) => {
+        const numberedSentences = Array.from(
+          { length: NUMBER_OF_NUMBERED_SENTENCES },
+          (_, index) => getNumberedSentence(index + 1),
+        ).join(" ")
+        const pageWithNumberedSentences = fixturePage.replace(
+          /<body[^>]*>/,
+          (bodyStartTag) =>
+            `${bodyStartTag}<p id="${NUMBERED_SENTENCES_ELEMENT_ID}">${numberedSentences}</p>`,
+        )
+
+        if (pageWithNumberedSentences === fixturePage) {
+          throw new Error("a page of the fixture has no body")
+        }
+
+        return pageWithNumberedSentences
+      }),
     },
   ],
   [

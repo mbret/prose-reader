@@ -18,7 +18,6 @@ const createGeometry = ({
     isUsingVerticalWriting: () => isUsingVerticalWriting,
     isRTL: false,
     pageTurnDirection: "horizontal",
-    pageTurnMode: "controlled",
     ...params,
   })
 
@@ -41,7 +40,7 @@ describe("SpineItemPageGeometry", () => {
   })
 
   describe("numberOfPages", () => {
-    it("counts whole pages across the width", () => {
+    it("counts a page for each page width, the last one ending with the item", () => {
       expect(
         createGeometry({ itemSize: { width: 2500, height: 400 } })
           .numberOfPages,
@@ -49,6 +48,19 @@ describe("SpineItemPageGeometry", () => {
       expect(
         createGeometry({ itemSize: { width: 1200, height: 400 } })
           .numberOfPages,
+      ).toBe(3)
+    })
+
+    it("counts no page for a part shorter than a pixel after the last whole page", () => {
+      expect(
+        createGeometry({ itemSize: { width: 1000.5, height: 400 } })
+          .numberOfPages,
+      ).toBe(2)
+      expect(
+        createGeometry({
+          pageTurnDirection: "vertical",
+          itemSize: { width: 500, height: 799.5 },
+        }).numberOfPages,
       ).toBe(2)
     })
 
@@ -68,16 +80,6 @@ describe("SpineItemPageGeometry", () => {
           itemSize: { width: 500, height: 1200 },
         }).numberOfPages,
       ).toBe(3)
-    })
-
-    it("has one page when the pageTurnMode setting scrolls vertically", () => {
-      expect(
-        createGeometry({
-          pageTurnDirection: "vertical",
-          pageTurnMode: "scrollable",
-          itemSize: { width: 500, height: 1200 },
-        }).numberOfPages,
-      ).toBe(1)
     })
 
     it("has one page while the item or the page has no size", () => {
@@ -155,24 +157,41 @@ describe("SpineItemPageGeometry", () => {
       }
     })
 
-    it("reads x for horizontal writing with a vertical page turn", () => {
-      const geometry = createGeometry({
-        pageTurnDirection: "vertical",
-        itemSize: { width: 1000, height: 1200 },
-      })
+    it("reads y for a vertical page turn, whatever the book direction", () => {
+      for (const isRTL of [false, true]) {
+        const geometry = createGeometry({
+          isRTL,
+          pageTurnDirection: "vertical",
+          itemSize: { width: 1000, height: 1200 },
+        })
 
-      expect(geometry.getPageIndexFromPosition(position(0, 100))).toBe(0)
-      expect(geometry.getPageIndexFromPosition(position(500, 100))).toBe(1)
+        expect(geometry.getPageIndexFromPosition(position(500, 100))).toBe(0)
+        expect(geometry.getPageIndexFromPosition(position(0, 400))).toBe(1)
+        expect(geometry.getPageIndexFromPosition(position(500, 1100))).toBe(2)
+      }
     })
 
-    it("is always the first page when the book scrolls vertically", () => {
+    it("is the last page from where it starts, when it overlaps the page before it", () => {
       const geometry = createGeometry({
         pageTurnDirection: "vertical",
-        pageTurnMode: "scrollable",
+        itemSize: { width: 500, height: 1000 },
       })
 
-      expect(geometry.getPageIndexFromPosition(position(100, 0))).toBe(0)
-      expect(geometry.getPageIndexFromPosition(position(100, 500))).toBe(0)
+      expect(geometry.numberOfPages).toBe(3)
+      expect(geometry.getPageIndexFromPosition(position(0, 599))).toBe(1)
+      expect(geometry.getPageIndexFromPosition(position(0, 600))).toBe(2)
+      expect(geometry.getPageIndexFromPosition(position(0, 900))).toBe(2)
+    })
+
+    it("is the page whose left edge is nearest on its left, in a right-to-left item whose last page overlaps the page before it", () => {
+      const geometry = createGeometry({
+        isRTL: true,
+        itemSize: { width: 1200, height: 400 },
+      })
+
+      expect(geometry.getPageIndexFromPosition(position(700, 0))).toBe(0)
+      expect(geometry.getPageIndexFromPosition(position(200, 0))).toBe(1)
+      expect(geometry.getPageIndexFromPosition(position(199, 0))).toBe(2)
     })
 
     it("is the first page while the item or the page has no size", () => {
@@ -269,12 +288,53 @@ describe("SpineItemPageGeometry", () => {
       })
     })
 
+    it("ends the last page with the item", () => {
+      for (const { params, lastPageStart } of [
+        {
+          params: {
+            pageTurnDirection: "vertical",
+            itemSize: { width: 500, height: 1000 },
+          },
+          lastPageStart: { x: 0, y: 600 },
+        },
+        {
+          params: { isRTL: true, itemSize: { width: 1200, height: 400 } },
+          lastPageStart: { x: 0, y: 0 },
+        },
+      ] as const) {
+        const geometry = createGeometry(params)
+
+        expect(
+          geometry.getPositionFromPageIndex(geometry.numberOfPages - 1),
+        ).toMatchObject(lastPageStart)
+      }
+    })
+
+    it("goes down the item for a vertical page turn", () => {
+      const geometry = createGeometry({
+        pageTurnDirection: "vertical",
+        isRTL: true,
+        itemSize: { width: 500, height: 1200 },
+      })
+
+      expect(geometry.getPositionFromPageIndex(2)).toMatchObject({
+        x: 0,
+        y: 800,
+      })
+    })
+
     it("is the start of the page it gives the index of", () => {
       for (const params of [
         { itemSize: { width: 2000, height: 400 } },
         { itemSize: { width: 2000, height: 400 }, isRTL: true },
+        { itemSize: { width: 2300, height: 400 } },
+        { itemSize: { width: 2300, height: 400 }, isRTL: true },
         {
           itemSize: { width: 500, height: 1600 },
+          isUsingVerticalWriting: true,
+        },
+        {
+          itemSize: { width: 500, height: 1700 },
           isUsingVerticalWriting: true,
         },
       ]) {
@@ -294,22 +354,24 @@ describe("SpineItemPageGeometry", () => {
       }
     })
 
-    it.fails("is the start of the page it gives the index of, with a vertical page turn and horizontal writing (#788)", () => {
-      const geometry = createGeometry({
-        pageTurnDirection: "vertical",
-        itemSize: { width: 500, height: 1200 },
-      })
+    it("is the start of the page it gives the index of, with a vertical page turn and horizontal writing", () => {
+      for (const height of [1200, 1300]) {
+        const geometry = createGeometry({
+          pageTurnDirection: "vertical",
+          itemSize: { width: 500, height },
+        })
 
-      for (
-        let pageIndex = 0;
-        pageIndex < geometry.numberOfPages;
-        pageIndex += 1
-      ) {
-        expect(
-          geometry.getPageIndexFromPosition(
-            geometry.getPositionFromPageIndex(pageIndex),
-          ),
-        ).toBe(pageIndex)
+        for (
+          let pageIndex = 0;
+          pageIndex < geometry.numberOfPages;
+          pageIndex += 1
+        ) {
+          expect(
+            geometry.getPageIndexFromPosition(
+              geometry.getPositionFromPageIndex(pageIndex),
+            ),
+          ).toBe(pageIndex)
+        }
       }
     })
   })
@@ -373,6 +435,14 @@ describe("SpineItemPageGeometry", () => {
       })
     })
 
+    it("snaps to the start of the last page where it overlaps the page before it", () => {
+      expect(
+        createGeometry({
+          itemSize: { width: 1300, height: 1000 },
+        }).snapPositionToPageGrid(position(900, 700)),
+      ).toMatchObject({ x: 800, y: 600 })
+    })
+
     it("is the item's start while the page has no size", () => {
       expect(
         createGeometry({
@@ -391,7 +461,6 @@ describe("SpineItemPageGeometry", () => {
         isUsingVerticalWriting,
         isRTL: false,
         pageTurnDirection: "horizontal",
-        pageTurnMode: "controlled",
       })
 
       geometry.snapPositionToPageGrid(position(700, 0))

@@ -45,7 +45,7 @@ describe("pagination settlement", () => {
      * root cfi; what settlement rules out is a root cfi standing in for content
      * that has not loaded.
      */
-    expect(reader.cfi.parseCfi(state.begin.cfi).itemIndex).toBe(0)
+    expect(reader.cfi.parseCfi(state.begin.cfi)?.itemIndex).toBe(0)
   })
 
   it("never settles while the visible content is not ready", async () => {
@@ -813,14 +813,15 @@ describe("pagination settlement", () => {
     reader.pagination.state$.subscribe((state) => {
       if (!state.isSettled) return
 
-      const visible = reader.spine.locator.getVisibleSpineItemsFromPosition({
-        position: reader.navigation.getNavigation().position,
-        // the threshold pagination resolves with
-        threshold: { type: "percentage", value: 0.5 },
-      })
+      const visible = reader.spine.locator.getVisiblePageEdgesFromPosition(
+        reader.navigation.getNavigation().position,
+      )
       const range = `${state.begin.spineItemIndex}-${state.end.spineItemIndex}`
 
-      if (range !== `${visible?.beginIndex}-${visible?.endIndex}`) {
+      if (
+        range !==
+        `${visible?.begin.spineItem.index}-${visible?.end.spineItem.index}`
+      ) {
         settledOnAnotherRange.push(range)
       }
     })

@@ -105,12 +105,11 @@ an array that holds the same objects as the previous one, so it does not draw
 again an annotation that you change in place.
 
 The enhancer draws a highlight for each annotation whose CFI is a range, while
-the document of its spine item is loaded. The highlight covers each line of the
-text that the range covers, from the line's first selected character to its
-last. It covers the box of each `img`, `svg`, `math`, `video`, `audio`,
-`canvas`, `iframe`, `object` or `embed` element that the range covers whole,
-even one that holds text. It does not cover the blank space beside a line. It
-is drawn:
+the document of its spine item is loaded and laid out, and again after each
+layout of that spine item. It draws it with
+[`@prose-reader/highlight`](/highlight), which installs with the enhancer.
+[What a highlight covers](/highlight#what-a-highlight-covers) tells which part
+of the page it covers. It is drawn:
 
 * in its `highlightColor`, or yellow when it has none, with a note icon when it
   has `notes`;
@@ -118,9 +117,10 @@ is drawn:
   `selected` is `true`.
 
 The enhancer matches each highlight to its annotation by `id`, so give each
-annotation an `id` of its own. When an annotation changes, the enhancer draws
-its highlight again. When an annotation leaves the array, the enhancer removes
-its highlight at once.
+annotation an `id` of its own. When an annotation changes, the enhancer
+changes its highlight at once, and no other: a new `highlightColor`, `notes`
+or `selected` changes the boxes it has, and a new `cfi` draws it again. When
+an annotation leaves the array, the enhancer removes its highlight at once.
 
 `reader.annotations.highlightTap$` emits `{ event, annotation }` for each tap on
 a highlight. `annotation` is the annotation of the tapped highlight. Where
@@ -155,7 +155,27 @@ destroyed.
 
 The enhancer does not tell bookmarks from highlights: what each kind of
 annotation means is up to your app. React Reader, for example, takes the
-annotations of a page whose CFI is not a range as the bookmarks of that page.
+annotations of a page whose `parsedCfi.isCfiRange` is `false` as the bookmarks
+of that page.
+
+## The parsed CFI of an annotation
+
+Each annotation in `reader.annotations.annotations$` comes with `parsedCfi`:
+its `cfi`, already parsed by [`reader.cfi.parseCfi`](/core-api/cfi#parsecfi).
+`parsedCfi.itemIndex` tells which spine item the annotation is in, and
+`parsedCfi.isCfiRange` whether it marks a range of text. To find that text,
+pass `parsedCfi` to `reader.cfi.resolveCfi`:
+
+```typescript
+const { range } = reader.cfi.resolveCfi(annotation.parsedCfi)
+```
+
+`parsedCfi` is `undefined` when `cfi` is not a CFI. The enhancer parses each
+CFI once, and keeps the result while the annotation is in the list.
+
+If you also use the cbz enhancer, put it inside the annotations enhancer:
+`annotationsEnhancer(cbzEnhancer(createReader))`. [Hooks](/core-api/cfi#hooks)
+says why.
 
 ## Blank pages and annotations
 
@@ -180,3 +200,7 @@ pre-paginated documents are by design always on one page so we don't check wheth
 ### Annotation CFI is empty (root CFI)
 
 If you get a root CFI when trying to annotate a page, it is likely because we were unable to find a node to create a CFI from. This can happen when trying to annotate a blank page. Try to filter out such pages.
+
+### An annotation shows nowhere
+
+An annotation whose `cfi` cannot be read, such as a stored string that is not a CFI, is in no spine item. The enhancer keeps it in `reader.annotations.annotations$`, with `parsedCfi` `undefined`, and logs a warning. It has no highlight, and no page in `annotationsByItemPage$`. The other annotations show. An annotation whose `cfi` names a spine item the book does not have shows nowhere either: `reader.spineItemsManager.get(annotation.parsedCfi?.itemIndex)` is `undefined` for both. List such an annotation in your app so that the user can remove it: React Reader lists it as not found in this book.

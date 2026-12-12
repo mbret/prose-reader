@@ -1,3 +1,4 @@
+import type { NodePosition } from "../navigation/types.ts"
 import { Report } from "../report.ts"
 
 export function setAttributeIfChanged(
@@ -47,29 +48,6 @@ export function removeStylePropertyIfPresent(
   }
 }
 
-function createRangeOrCaretFromPoint(
-  doc: Document,
-  startX: number,
-  startY: number,
-) {
-  // @see https://developer.mozilla.org/en-US/docs/Web/API/Document/caretPositionFromPoint
-  if (`caretPositionFromPoint` in doc) {
-    // @see https://developer.mozilla.org/en-US/docs/Web/API/CaretPosition
-    return doc.caretPositionFromPoint(startX, startY) as {
-      offsetNode: Node
-      offset: number
-    }
-  }
-  if (
-    "caretRangeFromPoint" in doc &&
-    // @ts-expect-error limited availability
-    typeof doc.caretRangeFromPoint !== "undefined"
-  ) {
-    // @ts-expect-error limited availability
-    return doc.caretRangeFromPoint(startX, startY)
-  }
-}
-
 export type Box = { left: number; right: number; top: number; bottom: number }
 
 /**
@@ -82,22 +60,125 @@ const isRectInBox = (rect: DOMRect, box: Box) =>
   rect.bottom > box.top &&
   rect.top < box.bottom
 
-/**
- * Where a line box of an element starts, as a whole-pixel point inside it when
- * it spans one: its left edge, or a pixel inside its right edge for horizontal
- * text written right to left. A vertical line starts at its top.
- */
-const getStartOfLineBox = (lineBox: DOMRect, element: Element) => {
-  const style = element.ownerDocument.defaultView?.getComputedStyle(element)
-  const isHorizontalRightToLeft =
-    style?.direction === "rtl" && !style.writingMode.startsWith("vertical")
+const isElementNode = (node: Node): node is Element =>
+  node.nodeType === Node.ELEMENT_NODE
 
-  return {
-    x: isHorizontalRightToLeft
-      ? Math.ceil(lineBox.right) - 1
-      : Math.ceil(lineBox.left),
-    y: Math.ceil(lineBox.top),
+const isTextNode = (node: Node): node is Text =>
+  node.nodeType === Node.TEXT_NODE
+
+/**
+ * Whether the element has `display: contents`. Its rect is then empty, which
+ * is read first: the style is asked for the few elements with no box only.
+ */
+const hasDisplayContents = (element: Element, elementRect: DOMRect) =>
+  elementRect.width === 0 &&
+  elementRect.height === 0 &&
+  element.ownerDocument.defaultView?.getComputedStyle(element).display ===
+    `contents`
+
+/**
+ * Whether the element lays out a text of white space only: its `white-space`
+ * keeps white space or line feeds, as that of a `pre` does. A value this
+ * does not know reads as one that collapses white space.
+ */
+const keepsWhiteSpace = (element: Element) =>
+  /^(?:pre|break-spaces)/.test(
+    element.ownerDocument.defaultView?.getComputedStyle(element).whiteSpace ??
+      ``,
+  )
+
+const hasArea = (rect: DOMRect) => rect.width > 0 && rect.height > 0
+
+/**
+ * How many code units before an offset are read to find where its character
+ * starts. The time to segment a string grows with its length, and a text can
+ * be a whole book.
+ */
+const CODE_UNITS_READ_BEFORE_OFFSET = 32
+
+const CODE_UNITS_OF_LONGEST_CODE_POINT = 2
+
+/**
+ * The offset where the character that holds the code unit at `offset`
+ * starts. A character can be several code units: a letter and its accent,
+ * or a consonant and its vowel sign.
+ *
+ * The code point at `offset` is read whole: half of a surrogate pair is a
+ * character of its own.
+ */
+const getStartOfCharacterAt = (text: string, offset: number) => {
+  const startOfSearch = Math.max(0, offset - CODE_UNITS_READ_BEFORE_OFFSET)
+  const character = new Intl.Segmenter(undefined, { granularity: `grapheme` })
+    .segment(
+      text.slice(startOfSearch, offset + CODE_UNITS_OF_LONGEST_CODE_POINT),
+    )
+    .containing(offset - startOfSearch)
+
+  return character ? startOfSearch + character.index : offset
+}
+
+/**
+ * Where the text of `text` starts in `box`: the offset of its first character
+ * there, in the order of the text. `undefined` when none of its text is in
+ * `box`. `range` is one the lookup uses again for each text it measures.
+ *
+ * The offset comes from a search by halves on the rects of the code units.
+ * The rects of a line do not show where the line starts. Text that runs
+ * against the direction of its element starts at the other edge of its line.
+ * A line that holds both directions can start in its middle.
+ */
+const getOffsetOfFirstCharacterInBox = (text: Text, box: Box, range: Range) => {
+  const getRectsInBoxOfCodeUnits = (startOffset: number, endOffset: number) => {
+    range.setStart(text, startOffset)
+    range.setEnd(text, endOffset)
+
+    return Array.from(range.getClientRects()).filter((rect) =>
+      isRectInBox(rect, box),
+    )
   }
+
+  const rectsInBox = getRectsInBoxOfCodeUnits(0, text.length)
+
+  if (rectsInBox.length === 0) return undefined
+
+  /**
+   * A code unit is in the box when one of its rects there has an area. An
+   * empty rect can belong to a code unit that is not there. White space
+   * collapsed between two lines has one at the end of the first, and in
+   * Chromium one at the start of the second. A text with only empty rects in
+   * the box shows empty lines there, as preformatted text does, and starts
+   * at the first of them.
+   */
+  const isRectOfCodeUnitInBox = rectsInBox.some(hasArea) ? hasArea : () => true
+
+  /**
+   * The offset of the first code unit in the box, from `startOffset` to
+   * before `endOffset`. One of these code units has to be in the box.
+   */
+  const findOffsetOfFirstCodeUnitInBox = (
+    startOffset: number,
+    endOffset: number,
+  ): number => {
+    if (endOffset - startOffset <= 1) return startOffset
+
+    const middleOffset = startOffset + Math.floor((endOffset - startOffset) / 2)
+
+    return getRectsInBoxOfCodeUnits(startOffset, middleOffset).some(
+      isRectOfCodeUnitInBox,
+    )
+      ? findOffsetOfFirstCodeUnitInBox(startOffset, middleOffset)
+      : findOffsetOfFirstCodeUnitInBox(middleOffset, endOffset)
+  }
+
+  /**
+   * Firefox and WebKit give the rect of some characters of several code
+   * units to their last code unit. The search can then end inside a
+   * character.
+   */
+  return getStartOfCharacterAt(
+    text.data,
+    findOffsetOfFirstCodeUnitInBox(0, text.length),
+  )
 }
 
 /**
@@ -105,111 +186,72 @@ const getStartOfLineBox = (lineBox: DOMRect, element: Element) => {
  * it of the first character there. `box` is in the coordinates of the
  * document's own viewport, as `getClientRects()` measures them.
  *
+ * A text comes before the elements that follow it in its parent: for
+ * `<p>One <em>two</em></p>` at the start of the box, the node is `One `.
+ *
+ * A text has the offset of its first character in `box`, in the order of the
+ * text, whatever the direction it is written in. An element has no offset:
+ * the place is the element itself.
+ *
  * @todo optimize
  */
-export const getFirstNodeInBox = (documentToSearch: Document, box: Box) => {
-  const element = getFirstElementInBox(documentToSearch.body, box)
-
-  if (element) {
-    let lastValidRange: Range | undefined
-    let lastValidOffset = 0
-    const range = documentToSearch.createRange()
-
-    /**
-     * We iterate through children to ensure we match the writing mode (direction)
-     * of the document (This is easier than having to do some heuristics to match the direction)
-     * Although probably not perfect ?
-     */
-    Array.from(element.childNodes).some((childNode) => {
-      range.selectNodeContents(childNode)
-
-      const rects = range.getClientRects() // this forces layout ? needs to find better approach
-
-      const visibleRect = Array.from(rects).find((rect) =>
-        isRectInBox(rect, box),
-      )
-
-      // At this point we know the range is valid and contains visible rect.
-      // This means we have a valid Node. We still need to know the visible offset to be 100% accurate
-      if (visibleRect) {
-        lastValidRange = range.cloneRange()
-
-        /**
-         * Now we will try to refine the search to get the offset
-         * this is an incredibly expensive operation so we will try to
-         * use native functions to get something
-         * @important
-         * when using float value it looks like sometime when at the begin of the book the returned range will be the last offset of the page
-         * it can be tested with moby-dick.txt by using different font size. Whenever using something different than default font size we might
-         * have floating point for font and we start having issue. Using ceil "make sure" to be inside the point. Hopefully.
-         */
-        const startOfLineBox = getStartOfLineBox(visibleRect, element)
-        const rangeOrCaret = createRangeOrCaretFromPoint(
-          documentToSearch,
-          startOfLineBox.x,
-          startOfLineBox.y,
-        )
-
-        // good news we found something with same node so we can assume the offset is already better than nothing
-        if (
-          rangeOrCaret &&
-          `startContainer` in rangeOrCaret &&
-          rangeOrCaret.startContainer === lastValidRange.startContainer
-        ) {
-          lastValidOffset = rangeOrCaret.startOffset
-        }
-        if (
-          rangeOrCaret &&
-          `offsetNode` in rangeOrCaret &&
-          rangeOrCaret.offsetNode === lastValidRange.startContainer
-        ) {
-          lastValidOffset = rangeOrCaret.offset
-        }
-        return true
-      }
-      return false
-    })
-
-    if (lastValidRange) {
-      return {
-        node: lastValidRange.startContainer,
-        offset: lastValidOffset,
-      }
-    }
-
-    return { node: element, offset: 0 }
-  }
-
-  return undefined
-}
-
-const getFirstElementInBox = (
-  element: Element,
+export const getFirstNodeInBox = (
+  documentToSearch: Document,
   box: Box,
-): Element | undefined => {
-  let lastValidElement: Element | undefined
+): NodePosition | undefined => {
+  const range = documentToSearch.createRange()
 
-  /**
-   * @important
-   * We cannot safely early return if the element is completely outside bounds. This is
-   * because a children of that element could very much be positioned outside of its parent.
-   *
-   * We could do some heuristic assumptions or checking depth but nothing is quite safe at 100%
-   */
+  const getFirstNodeInBoxOfElement = (
+    element: Element,
+  ): NodePosition | undefined => {
+    const elementRect = element.getBoundingClientRect()
+    const isElementInBox = isRectInBox(elementRect, box)
+    /**
+     * A text is laid out in the box of its parent, so the texts of an
+     * element that is out of the box are not measured: that is one layout
+     * read less for each text before the box. An element with
+     * `display: contents` has no box of its own: its text is in the box of
+     * an ancestor.
+     */
+    const canHaveTextInBox =
+      isElementInBox || hasDisplayContents(element, elementRect)
+    // Worked out once, when the element has a blank text.
+    let keepsWhiteSpaceOfElement: boolean | undefined
 
-  if (isRectInBox(element.getBoundingClientRect(), box)) {
-    lastValidElement = element
-  }
+    for (const childNode of element.childNodes) {
+      if (isElementNode(childNode)) {
+        /**
+         * @important
+         * We cannot skip the children of an element that is out of the box:
+         * a child can be positioned outside of its parent.
+         */
+        const nodeInBox = getFirstNodeInBoxOfElement(childNode)
 
-  for (const child of element.children) {
-    const childInBox = getFirstElementInBox(child, box)
+        if (nodeInBox) return nodeInBox
 
-    if (childInBox) {
-      return childInBox
+        continue
+      }
+
+      if (!canHaveTextInBox || !isTextNode(childNode)) continue
+
+      // Blank text between two elements is most of the texts of a document.
+      // It has no box, unless its element keeps white space: a run of blank
+      // lines in a `pre` can fill pages.
+      if (!/\S/.test(childNode.data)) {
+        keepsWhiteSpaceOfElement ??= keepsWhiteSpace(element)
+
+        if (!keepsWhiteSpaceOfElement) continue
+      }
+
+      const offset = getOffsetOfFirstCharacterInBox(childNode, box, range)
+
+      if (offset !== undefined) return { node: childNode, offset }
     }
+
+    return isElementInBox ? { node: element } : undefined
   }
 
-  return lastValidElement
+  return getFirstNodeInBoxOfElement(documentToSearch.body)
 }
 
 export const getRangeFromNode = (node: Node, offset: number) => {

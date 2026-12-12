@@ -22,6 +22,7 @@
     "@prose-reader/enhancer-gallery": "workspace:*",
     "@prose-reader/enhancer-gestures": "workspace:*",
     "@prose-reader/enhancer-koreader": "workspace:*",
+    "@prose-reader/enhancer-narration": "workspace:*",
     "@prose-reader/enhancer-pdf": "workspace:*",
     "@prose-reader/koreader": "workspace:*",
     "@prose-reader/react-reader": "workspace:*",

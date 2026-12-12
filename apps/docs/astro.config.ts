@@ -131,6 +131,7 @@ export default defineConfig({
             },
             "core-api/viewport",
             "core-api/navigation",
+            "core-api/cfi",
             "core-api/pagination",
             "core-api/spine",
             "core-api/zoom",
@@ -147,6 +148,7 @@ export default defineConfig({
             "enhancers/annotations",
             "enhancers/refit",
             "enhancers/audio",
+            "enhancers/narration",
             "enhancers/koreader",
             "enhancers/cbz-and-comics-archives",
           ],
@@ -170,6 +172,10 @@ export default defineConfig({
         {
           label: "CFI",
           items: ["cfi"],
+        },
+        {
+          label: "Highlight",
+          items: ["highlight"],
         },
         {
           label: "KOReader",

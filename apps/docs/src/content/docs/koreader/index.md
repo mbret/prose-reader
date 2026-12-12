@@ -81,7 +81,6 @@ serializeXPointer(parsed) === "/body/DocFragment[14]/body/div/p[3]/text().42"
 | `getKoreaderProgressKind(mediaType)` | The form of a book's `progress` from the media type of its file: `"xpointer"` for an EPUB, `"page"` for a PDF, a CBZ, CBR or CBT, `undefined` otherwise (plain text, a plain ZIP and `application/octet-stream` included). See [the enhancer](/enhancers/koreader#what-a-books-progress-is). |
 | `getKoreaderFileDigest(file)` | The `document` digest of KOReader's default "Binary" matching method for a `Blob`. See [Document digests](/koreader/document-digests). |
 | `getKoreaderFileNameDigest(fileName)` | The `document` digest of KOReader's "Filename" matching method. See [Document digests](/koreader/document-digests). |
-| `toCfiPosition(position)` | The position a CFI can point to for a `DomPosition`: a child index on an element becomes the start of that child. |
 
 ```typescript
 type DomPosition = {

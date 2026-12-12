@@ -1,5 +1,4 @@
 import { map, type Observable, switchMap } from "rxjs"
-import type { CfiManager } from "../../cfi/index.ts"
 import type { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
 import type { Spine } from "../../spine/Spine.ts"
 import type { NavigationResolver } from "../resolvers/NavigationResolver.ts"
@@ -15,12 +14,10 @@ export const withRestoredPosition =
     settings,
     navigationResolver,
     spine,
-    cfiManager,
   }: {
     navigationResolver: NavigationResolver
     settings: ReaderSettingsManager
     spine: Spine
-    cfiManager: CfiManager
   }) =>
   <N extends Navigation>(stream: Observable<N>): Observable<N> =>
     stream.pipe(
@@ -32,7 +29,6 @@ export const withRestoredPosition =
           settings,
           spineItemsManager: spine.spineItemsManager,
           spine,
-          cfiManager,
         }).pipe(
           map((restoredPosition) => ({
             ...params,

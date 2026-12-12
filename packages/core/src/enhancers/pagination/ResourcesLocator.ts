@@ -29,9 +29,18 @@ type CfiLocatableResource = {
 
 export type LocatableResource = SpineItem | CfiLocatableResource
 
-export type ConsolidatedResource = ReturnType<Reader["cfi"]["resolveCfi"]> &
-  ProseParsedCfi &
-  CfiLocatableResource & {
+/**
+ * A located resource whose cfi can be read. A cfi of a spine item the book
+ * does not have is located nowhere.
+ */
+type LocatedCfiResource = CfiLocatableResource &
+  Pick<ProseParsedCfi, "itemIndex" | "isCfiRange"> & {
+    /** The node the cfi points to, while its item is loaded. */
+    node: Node | null
+    /** The offset in `node` the cfi points to, while its item is loaded. */
+    startOffset?: number
+    /** The range the cfi resolves to, while its item is loaded. */
+    range?: Range | null
     /**
      * The page of its spine item the resource is on, once it is known: at
      * once for a pre-paginated item and for a cfi that names only its item.
@@ -47,9 +56,23 @@ export type ConsolidatedResource = ReturnType<Reader["cfi"]["resolveCfi"]> &
      * it, known with `itemPageIndex` once pages are published.
      */
     absolutePageIndex?: number
-    startOffset?: number
-    range?: Range | null
   }
+
+/**
+ * A resource whose cfi cannot be read, such as a stored string that is not a
+ * cfi. It is located nowhere.
+ */
+type UnreadableCfiResource = CfiLocatableResource & {
+  node: null
+  itemIndex?: undefined
+  isCfiRange?: undefined
+  startOffset?: undefined
+  range?: undefined
+  itemPageIndex?: undefined
+  absolutePageIndex?: undefined
+}
+
+export type ConsolidatedResource = LocatedCfiResource | UnreadableCfiResource
 
 /** A spine item is located at its start. */
 const getLocatableResourceCfi = (
@@ -69,8 +92,7 @@ const getLocatableResourceCfi = (
 
 type CfiToLocate = {
   cfi: string
-  parsedCfi: ReturnType<Reader["cfi"]["parseCfi"]>
-  isCfiOfItemStart: boolean
+  parsedCfi: ProseParsedCfi | undefined
   spineItem: SpineItem | undefined
 }
 
@@ -84,17 +106,17 @@ type CfiToLocate = {
 const getItemPageIndex = ({
   reader,
   spineItem,
-  isCfiOfItemStart,
+  isRootCfi,
   node,
   startOffset,
 }: {
   reader: Reader
   spineItem: SpineItem
-  isCfiOfItemStart: boolean
+  isRootCfi: boolean
   node: Node | null
   startOffset: number | undefined
 }) => {
-  if (spineItem.renditionLayout === `pre-paginated` || isCfiOfItemStart) {
+  if (spineItem.renditionLayout === `pre-paginated` || isRootCfi) {
     return 0
   }
 
@@ -108,27 +130,32 @@ const getItemPageIndex = ({
 }
 
 const readCfi = (
-  { cfi, parsedCfi, isCfiOfItemStart, spineItem }: CfiToLocate,
+  { cfi, parsedCfi, spineItem }: CfiToLocate,
   reader: Reader,
 ): ConsolidatedResource => {
-  if (!spineItem) return { ...parsedCfi, cfi, node: null }
+  if (!parsedCfi) return { cfi, node: null }
+
+  const { itemIndex, isCfiRange } = parsedCfi
+
+  if (!spineItem) return { cfi, itemIndex, isCfiRange, node: null }
 
   const {
     node = null,
     offset: startOffset,
     range,
-  } = spineItem.value.isReady ? reader.cfi.resolveCfi({ cfi }) : {}
+  } = spineItem.value.isReady ? reader.cfi.resolveCfi(parsedCfi) : {}
   const itemPageIndex = getItemPageIndex({
     reader,
     spineItem,
-    isCfiOfItemStart,
+    isRootCfi: parsedCfi.isRootCfi,
     node,
     startOffset,
   })
 
   return {
-    ...parsedCfi,
     cfi,
+    itemIndex,
+    isCfiRange,
     node,
     startOffset,
     range,
@@ -257,13 +284,8 @@ export class ResourcesLocator {
   ): Observable<{ resource: T; meta: ConsolidatedResource }> => {
     const cfi = getLocatableResourceCfi(this.reader, resource)
     const parsedCfi = this.reader.cfi.parseCfi(cfi)
-    const item = this.reader.spineItemsManager.get(parsedCfi.itemIndex)
-    const cfiToLocate: CfiToLocate = {
-      cfi,
-      parsedCfi,
-      isCfiOfItemStart: this.reader.cfi.isRootCfi(cfi),
-      spineItem: item,
-    }
+    const item = this.reader.spineItemsManager.get(parsedCfi?.itemIndex)
+    const cfiToLocate: CfiToLocate = { cfi, parsedCfi, spineItem: item }
 
     return defer(() => {
       const isReflowable = item?.renditionLayout === `reflowable`

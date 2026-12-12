@@ -1,5 +1,4 @@
 import { type Observable, of } from "rxjs"
-import type { CfiManager } from "../../cfi/index.ts"
 import type { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
 import type { SpineLocator } from "../../spine/locator/SpineLocator.ts"
 import type { Spine } from "../../spine/Spine.ts"
@@ -199,7 +198,6 @@ export const restorePosition = ({
   spineLocator,
   navigationResolver,
   spine,
-  cfiManager,
 }: {
   spineLocator: SpineLocator
   settings: ReaderSettingsManager
@@ -207,7 +205,6 @@ export const restorePosition = ({
   navigation: InternalNavigationEntry
   spineItemsManager: SpineItemsManager
   spine: Spine
-  cfiManager: CfiManager
 }): Observable<SpinePosition | UnboundSpinePosition> => {
   if (settings.values.computedPageTurnMode === "scrollable") {
     return of(
@@ -228,6 +225,5 @@ export const restorePosition = ({
     navigationResolver,
     spineItemsManager,
     spine,
-    cfiManager,
   })
 }

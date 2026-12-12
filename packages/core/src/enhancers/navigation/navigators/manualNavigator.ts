@@ -93,22 +93,21 @@ export class ManualNavigator {
     })
   }
 
+  /** The edges of what shows where the reader is, as pagination reports them. */
+  private getVisiblePageEdges() {
+    return this.reader.spine.locator.getVisiblePageEdgesFromPosition(
+      this.reader.navigation.getNavigation().position,
+    )
+  }
+
   goToNextSpineItem() {
-    const { endIndex = 0 } =
-      this.reader.spine.locator.getVisibleSpineItemsFromPosition({
-        position: this.reader.navigation.getNavigation().position,
-        threshold: { type: "percentage", value: 0.5 },
-      }) || {}
+    const endIndex = this.getVisiblePageEdges()?.end.spineItem.index ?? 0
 
     this.goToSpineItem({ indexOrId: endIndex + 1 })
   }
 
   goToPreviousSpineItem() {
-    const { beginIndex = 0 } =
-      this.reader.spine.locator.getVisibleSpineItemsFromPosition({
-        position: this.reader.navigation.getNavigation().position,
-        threshold: { type: "percentage", value: 0.5 },
-      }) ?? {}
+    const beginIndex = this.getVisiblePageEdges()?.begin.spineItem.index ?? 0
 
     this.goToSpineItem({ indexOrId: beginIndex - 1 })
   }

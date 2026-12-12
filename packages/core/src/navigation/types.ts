@@ -1,3 +1,4 @@
+import type { ProseParsedCfi } from "../cfi/parse.ts"
 import type { SpinePosition, UnboundSpinePosition } from "../spine/types.ts"
 import type {
   SpineItemPosition,
@@ -35,7 +36,8 @@ export type NavigationTargetValues = {
    * `find` runs synchronously inside the navigation, and may be called
    * several times, or not at all when the reader navigates elsewhere first.
    * Keep it quick and free of side effects, and do not modify the document.
-   * One that throws finds nothing.
+   * One that throws finds nothing, as does one that gives a place no cfi
+   * names, such as an offset past the end of its node.
    */
   selector: {
     spineItem: number | string
@@ -43,7 +45,12 @@ export type NavigationTargetValues = {
   }
 }
 
-/** A node, and an offset in it when it is text. */
+/**
+ * A place in a document: a node, and an offset in it as in a DOM range. In
+ * text, the offset is the number of characters before the place. In an
+ * element, it is the index of the child the place is before. Without an
+ * offset, the place is the node itself.
+ */
 export type NodePosition = {
   node: Node
   offset?: number
@@ -122,8 +129,8 @@ export type NavigationConsolidation = {
 export type ReadingPosition = {
   /**
    * While the value is not a `success`, a cfi naming only its spine item,
-   * which `reader.cfi.isRootCfi` tells, is that item's start, standing in for
-   * a place the reader does not know.
+   * which `reader.cfi.parseCfi(cfi)?.isRootCfi` tells, is that item's start,
+   * standing in for a place the reader does not know.
    */
   cfi: string
   /**
@@ -172,17 +179,39 @@ export type ReadingPosition = {
  * - `error`: the spine item the navigation goes to failed to load while the
  *   anchor stood in or was the target's place, which it keeps. It stays until
  *   the next navigation.
+ *
+ * An anchor whose `cfi` names a place in the text holds that place in
+ * `place`. One whose `cfi` names only its spine item, as a stand-in's does or
+ * a page's that shows no node, has none: it names no place to return to, only
+ * the start of the item.
  */
 export type InternalNavigationAnchor = Pick<
   ReadingPosition,
   "cfi" | "percentageEstimateOfBook"
-> & {
-  state: "standIn" | "targetPlace" | "final" | "error"
+> &
+  (
+    | { state: "standIn"; place: undefined }
+    | { state: "targetPlace"; place: InternalNavigationAnchorPlace }
+    | {
+        state: "final" | "error"
+        place: InternalNavigationAnchorPlace | undefined
+      }
+  )
+
+/** The place in the text that the `cfi` of an anchor names. */
+export type InternalNavigationAnchorPlace = {
   /**
-   * Whether `cfi` is an element of the page the navigation lands on, rather
-   * than a character: the node the page starts with when no text shows first
-   * there. Such an element can start on an earlier page. The place a target
-   * names is never one: the navigation went to where it starts.
+   * The read of `cfi`, made once when `cfi` is set: by the target's resolver,
+   * or by `withAnchor` for a page. It keeps what the `cfi.beforeResolve` hooks
+   * gave then. Restoration in controlled page turn mode returns to it, and
+   * `withAnchor` finds the page holding a target's place from it.
+   */
+  parsedCfi: ProseParsedCfi
+  /**
+   * Whether the place is an element of the page the navigation lands on,
+   * rather than a character: the node the page starts with when no text shows
+   * first there. Such an element can start on an earlier page. The place a
+   * target names is never one: the navigation went to where it starts.
    */
   isPageElement: boolean
 }

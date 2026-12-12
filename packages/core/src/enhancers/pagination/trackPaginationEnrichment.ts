@@ -75,7 +75,6 @@ const mapEdgeChapterInfo = ({
   const chapterInfoFromVisibleNode = spineItem
     ? resolveChapterInfoFromVisibleNode({
         node: pageEntry?.firstVisibleNode?.node,
-        offset: pageEntry?.firstVisibleNode?.offset,
         candidates:
           chaptersData.tocCandidatesBySpineHref.get(spineItem.item.href) ?? [],
         spineItem,

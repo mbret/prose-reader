@@ -22,16 +22,14 @@ type CfiLocatableResource = {
   cfi: string
 }
 
-type ProseParsedCfi = {
-  // This will always be set and is statically inferred from the CFI format.
-  // This does not mean the range is valid.
-  isCfiRange: boolean
-  itemIndex: number
-}
-
 export type LocatableResource = SpineItem | CfiLocatableResource
 
-export type ConsolidatedResource = CfiLocatableResource & ProseParsedCfi & {
+// A resource whose CFI can be read.
+type LocatedCfiResource = CfiLocatableResource & {
+  // The index of the spine item the CFI names.
+  itemIndex: number
+  // Whether the CFI is written as a range. This does not mean the range is valid.
+  isCfiRange: boolean
   // The page of its spine item the resource is on, once it is known.
   itemPageIndex?: number
   // The page of the book the resource is on, as the published pages give it:
@@ -39,21 +37,31 @@ export type ConsolidatedResource = CfiLocatableResource & ProseParsedCfi & {
   absolutePageIndex?: number
   // The node the CFI points to, while its item is loaded.
   node: Node | null
-  // The character offset at the end of the CFI, as written.
-  offset?: number
-  // The offset the CFI resolves to, while its item is loaded.
+  // The offset in node the CFI points to, while its item is loaded.
   startOffset?: number
-  // This is the resolved range if there is one and if it's resolvable.
-  // Meaning, a valid range for this book item
+  // The range the CFI resolves to, while its item is loaded.
   range?: Range | null
 }
+
+// A resource whose CFI cannot be read. It is located nowhere.
+type UnreadableCfiResource = CfiLocatableResource & {
+  node: null
+  itemIndex?: undefined
+  isCfiRange?: undefined
+  itemPageIndex?: undefined
+  absolutePageIndex?: undefined
+  startOffset?: undefined
+  range?: undefined
+}
+
+export type ConsolidatedResource = LocatedCfiResource | UnreadableCfiResource
 
 locateResource(resource, options)
 ```
 
 ### Parameters
 
-* `resource`: An object or array of objects that extends `LocatableResource`. Resources at the same cfi share one consolidation, and each comes back with its own `resource`. A spine item is located at the cfi of its start. An array emits once each time its resources are located again, not once for each resource. When you locate a new array synchronously after you unsubscribe from the previous one, as `switchMap` does when the array changes, a CFI that both arrays hold keeps its values and is not located again.
+* `resource`: An object or array of objects that extends `LocatableResource`. Resources at the same cfi share one consolidation, and each comes back with its own `resource`. A spine item is located at the cfi of its start. A CFI that cannot be read, such as a stored string that is not a CFI, is located nowhere. It has no `itemIndex` and no page, and its `node` is `null`. The other resources are located. An array emits once each time its resources are located again, not once for each resource. When you locate a new array synchronously after you unsubscribe from the previous one, as `switchMap` does when the array changes, a CFI that both arrays hold keeps its values and is not located again.
 * `options?` :
   * `mode?:`"shallow" | "load" : Default `load`. Shallow means that the item will not be loaded if needed. Load keeps a reflowable item loaded while you are subscribed, through [`keepSpineItemLoaded()`](/core-api/reader/keepspineitemloaded), and releases its hold a second after you unsubscribe. Neither mode loads a pre-paginated item: its page indexes need no document, and its `node`, `startOffset` and `range` resolve only while it is loaded for another reason, such as being around the reading position. By using shallow you avoid loading documents excessively but you will only get the values as precise as possible with the current reader state.
 

@@ -120,7 +120,6 @@ export const createReader = ({
   const paginationController = new PaginationController(
     context,
     pagination,
-    spineItemsManager,
     spine,
     navigator.navigationAgainstCurrentLayout$,
     navigator.isLocked$,
