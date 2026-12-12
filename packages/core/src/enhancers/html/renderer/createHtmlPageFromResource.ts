@@ -1,5 +1,9 @@
 import type { Manifest } from "@prose-reader/shared"
-import { detectMimeTypeFromUrl, parseContentType } from "@prose-reader/shared"
+import {
+  detectMimeTypeFromUrl,
+  escapeXmlText,
+  parseContentType,
+} from "@prose-reader/shared"
 
 /**
  * Raster images we wrap into a generated html page (viewport metadata,
@@ -15,6 +19,67 @@ export const IMAGE_MEDIA_TYPES_REQUIRING_TRANSFORM = [
   `image/avif`,
 ]
 
+export const getMediaTypeOfItemResource = (
+  resourceResponse: Response,
+  item: Manifest[`spineItems`][number],
+) =>
+  parseContentType(resourceResponse.headers.get(`Content-Type`) ?? ``) ??
+  detectMimeTypeFromUrl(item.href)
+
+const getCharsetOfByteOrderMark = (bytes: Uint8Array) => {
+  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    return `utf-8`
+  }
+
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return `utf-16be`
+
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return `utf-16le`
+
+  return undefined
+}
+
+/**
+ * The text of the bytes of a resource: in the charset of their byte order
+ * mark, else in the one their content type declares, else in UTF-8, as for
+ * a charset the browser does not know.
+ *
+ * A browser that loads a document also reads the charset the document
+ * declares in itself, in a `meta` element or an XML declaration. This does
+ * not.
+ */
+export const decodeBytesOfContentType = (
+  bytes: ArrayBuffer,
+  contentType: string,
+) => {
+  const charset =
+    getCharsetOfByteOrderMark(new Uint8Array(bytes)) ??
+    /;\s*charset\s*=\s*"?([^";]+)/i.exec(contentType)?.[1]?.trim()
+
+  try {
+    return new TextDecoder(charset).decode(bytes)
+  } catch {
+    return new TextDecoder().decode(bytes)
+  }
+}
+
+const createHtmlPageOfPlainText = (text: string) => `
+        <!DOCTYPE html>
+        <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="en" lang="en">
+          <head>
+            <style>
+              pre {
+                white-space: pre;
+                white-space: pre-wrap;
+                word-wrap: break-word;
+              }
+            </style>
+          </head>
+          <body>
+            <pre>${escapeXmlText(text)}</pre>
+          </body>
+        </html>
+      `
+
 /**
  * Document is application/xhtml+xml
  * @todo move this into a enhancer
@@ -22,19 +87,15 @@ export const IMAGE_MEDIA_TYPES_REQUIRING_TRANSFORM = [
  * @todo use the core default one as last resort if the pipe does not return an html document
  */
 export const createHtmlPageFromResource = async (
-  resourceResponse: Response | string,
+  resourceResponse: Response,
   item: Manifest[`spineItems`][number],
 ): Promise<Blob> => {
-  if (typeof resourceResponse === "string") {
-    return new Blob([resourceResponse], { type: "text/html" })
-  }
-
-  const contentType =
-    parseContentType(resourceResponse.headers.get(`Content-Type`) || ``) ||
-    detectMimeTypeFromUrl(item.href)
+  const mediaTypeOfResource = getMediaTypeOfItemResource(resourceResponse, item)
 
   if (
-    IMAGE_MEDIA_TYPES_REQUIRING_TRANSFORM.some((mime) => mime === contentType)
+    IMAGE_MEDIA_TYPES_REQUIRING_TRANSFORM.some(
+      (mediaType) => mediaType === mediaTypeOfResource,
+    )
   ) {
     const blob = await resourceResponse.blob()
     const objectUrl = URL.createObjectURL(blob)
@@ -62,31 +123,16 @@ export const createHtmlPageFromResource = async (
     )
   }
 
-  if ([`text/plain`].some((mime) => mime === contentType)) {
-    const data = await resourceResponse.text()
-
-    return new Blob(
-      [
-        `
-        <!DOCTYPE html>
-        <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="en" lang="en">
-          <head>
-            <style>
-              pre {
-                white-space: pre;
-                white-space: pre-wrap;
-                word-wrap: break-word;
-              }
-            </style>
-          </head>
-          <body>
-            <pre>${data}</pre>
-          </body>
-        </html>
-      `,
-      ],
-      { type: "text/html" },
+  if (mediaTypeOfResource === `text/plain`) {
+    const text = decodeBytesOfContentType(
+      await resourceResponse.arrayBuffer(),
+      resourceResponse.headers.get(`Content-Type`) ?? ``,
     )
+
+    // A page with no charset is read in the charset of the page of the app.
+    return new Blob([createHtmlPageOfPlainText(text)], {
+      type: `text/html;charset=utf-8`,
+    })
   }
 
   return await resourceResponse.blob()
