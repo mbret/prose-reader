@@ -488,5 +488,27 @@ describe("getSpeakableSentencesOfDocument", () => {
         "The start and the end.",
       ])
     })
+
+    it("speaks the text of a CDATA section as text, with its range", () => {
+      const sentences = getSpeakableSentencesOfDocument(
+        createXhtmlDocument(
+          `<p><![CDATA[All in a section.]]></p><p>Before <![CDATA[and inside]]> after.</p>`,
+          `xml:lang="en"`,
+        ),
+      )
+
+      expect(
+        sentences.map(({ text, range }) => ({
+          text,
+          rangeText: range.toString(),
+        })),
+      ).toEqual([
+        { text: "All in a section.", rangeText: "All in a section." },
+        {
+          text: "Before and inside after.",
+          rangeText: "Before and inside after.",
+        },
+      ])
+    })
   })
 })
