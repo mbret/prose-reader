@@ -662,6 +662,9 @@ importers:
       '@prose-reader/core':
         specifier: workspace:^
         version: link:../core
+      '@prose-reader/highlight':
+        specifier: workspace:^
+        version: link:../highlight
       '@prose-reader/shared':
         specifier: workspace:^
         version: link:../shared

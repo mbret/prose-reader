@@ -1,0 +1,359 @@
+// @vitest-environment jsdom
+import { collapse } from "@prose-reader/cfi"
+import { config } from "rxjs"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { speech } from "../speech/speech.ts"
+import {
+  createControlledEngine,
+  createControlledSource,
+  getTextUnderHighlightBox,
+  installNarrationReaderTestEnvironment,
+  mountNarrationReader,
+  type NarrationReader,
+} from "../tests/narrationReader.ts"
+
+installNarrationReaderTestEnvironment()
+
+/** The errors the enhancer recovered from and reported to the app. */
+const reportedErrors: unknown[] = []
+
+beforeEach(() => {
+  config.onUnhandledError = (error) => {
+    reportedErrors.push(error)
+  }
+})
+
+afterEach(() => {
+  config.onUnhandledError = null
+  reportedErrors.length = 0
+})
+
+const getLatest = <Entry>(entries: Entry[]) => {
+  const latestEntry = entries.at(-1)
+
+  if (!latestEntry) throw new Error("the engine was asked nothing yet")
+
+  return latestEntry
+}
+
+const getSpineItem = (reader: NarrationReader, spineItemIndex: number) => {
+  const spineItem = reader.spineItemsManager.get(spineItemIndex)
+
+  if (!spineItem) throw new Error(`no spine item ${spineItemIndex}`)
+
+  return spineItem
+}
+
+/**
+ * The element of the highlight of the active unit in a spine item.
+ * `undefined` when the spine item has none.
+ */
+const getHighlightOfActiveUnit = (
+  reader: NarrationReader,
+  spineItemIndex: number,
+) => {
+  const highlight = getSpineItem(
+    reader,
+    spineItemIndex,
+  ).containerElement.querySelector("[data-prose-reader-narration-active-unit]")
+
+  return highlight instanceof HTMLElement ? highlight : undefined
+}
+
+/**
+ * The boxes of the highlight of the active unit in a spine item. `undefined`
+ * when the spine item has no such highlight.
+ */
+const getBoxesOfActiveUnit = (
+  reader: NarrationReader,
+  spineItemIndex: number,
+) => {
+  const highlight = getHighlightOfActiveUnit(reader, spineItemIndex)
+
+  return (
+    highlight &&
+    Array.from(highlight.children).filter((box) => box instanceof HTMLElement)
+  )
+}
+
+/**
+ * The text that each box of the highlight of the active unit covers, in the
+ * document of a spine item. `undefined` when the spine item has no such
+ * highlight.
+ */
+const getPaintedTextOfSpineItem = (
+  reader: NarrationReader,
+  spineItemIndex: number,
+) => {
+  const text =
+    getSpineItem(reader, spineItemIndex).loadedDocument?.body.textContent ?? ""
+
+  return getBoxesOfActiveUnit(reader, spineItemIndex)?.map((box) =>
+    getTextUnderHighlightBox(box, text),
+  )
+}
+
+/** The color that a box paints, which its first child holds. */
+const getColorOfBox = ({ firstElementChild }: HTMLElement) => {
+  if (!(firstElementChild instanceof HTMLElement)) {
+    throw new Error("the box has no element of its color")
+  }
+
+  return firstElementChild.style.backgroundColor
+}
+
+/**
+ * A reader of a book of chapters of two sentences, spoken by a controlled
+ * engine.
+ */
+const mountReaderWithSpeech = async ({
+  highlightColor,
+  numberOfSpineItems,
+}: {
+  highlightColor?: string
+  numberOfSpineItems?: number
+} = {}) => {
+  const { engine, utterances } = createControlledEngine()
+  const reader = await mountNarrationReader([speech({ engine })], {
+    numberOfSpineItems,
+    htmlDocuments: {
+      getBodyHtmlOfSpineItem: (spineItemIndex) =>
+        `<p>First sentence of chapter ${spineItemIndex}. Second sentence.</p>`,
+    },
+    highlightColor,
+  })
+
+  return { reader, utterances }
+}
+
+describe("the active unit in the book", () => {
+  it("is painted from the moment its voice is asked for, when it starts a playback, with the range of its text", async () => {
+    const { reader, utterances } = await mountReaderWithSpeech()
+
+    expect(getPaintedTextOfSpineItem(reader, 0)).toBeUndefined()
+
+    reader.narration.play()
+
+    expect(reader.narration.state.status).toBe("loading")
+    expect(getPaintedTextOfSpineItem(reader, 0)).toEqual([
+      "First sentence of chapter 0.",
+    ])
+
+    const highlightWhileLoading = getHighlightOfActiveUnit(reader, 0)
+
+    getLatest(utterances).start()
+
+    expect(getPaintedTextOfSpineItem(reader, 0)).toEqual([
+      "First sentence of chapter 0.",
+    ])
+    // The unit is the same, loading then playing: it is not painted again.
+    expect(
+      getHighlightOfActiveUnit(reader, 0),
+      "the element of the highlight, which a new paint replaces",
+    ).toBe(highlightWhileLoading)
+  })
+
+  it("is painted in yellow when the app gives no color", async () => {
+    const { reader } = await mountReaderWithSpeech()
+
+    reader.narration.play()
+
+    expect(getBoxesOfActiveUnit(reader, 0)?.map(getColorOfBox)).toEqual([
+      "rgb(255, 213, 0)",
+    ])
+  })
+
+  it("is painted in the color that the app gives", async () => {
+    const { reader } = await mountReaderWithSpeech({
+      highlightColor: "rebeccapurple",
+    })
+
+    reader.narration.play()
+
+    expect(getBoxesOfActiveUnit(reader, 0)?.map(getColorOfBox)).toEqual([
+      "rebeccapurple",
+    ])
+  })
+
+  it("is painted with boxes that are not tappable", async () => {
+    const { reader } = await mountReaderWithSpeech()
+
+    reader.narration.play()
+
+    expect(
+      getBoxesOfActiveUnit(reader, 0)?.map(({ style }) => style.pointerEvents),
+      "the pointer events of each box, which a tappable box sets",
+    ).toEqual([""])
+  })
+
+  it("follows the narration to the next unit, once that unit is heard", async () => {
+    const { reader, utterances } = await mountReaderWithSpeech()
+
+    reader.narration.play()
+    getLatest(utterances).start()
+    getLatest(utterances).end()
+
+    // The voice of the second sentence is asked for, and not heard yet.
+    expect(getPaintedTextOfSpineItem(reader, 0)).toEqual([
+      "First sentence of chapter 0.",
+    ])
+
+    getLatest(utterances).start()
+
+    expect(getPaintedTextOfSpineItem(reader, 0)).toEqual(["Second sentence."])
+  })
+
+  it("follows the narration to the next spine item, and leaves the one before", async () => {
+    const { reader, utterances } = await mountReaderWithSpeech()
+
+    reader.narration.play()
+    getLatest(utterances).end()
+    getLatest(utterances).end()
+
+    expect(getPaintedTextOfSpineItem(reader, 0)).toBeUndefined()
+    expect(getPaintedTextOfSpineItem(reader, 1)).toEqual([
+      "First sentence of chapter 1.",
+    ])
+  })
+
+  it("stays painted while the narration is paused", async () => {
+    const { reader, utterances } = await mountReaderWithSpeech()
+
+    reader.narration.play()
+    getLatest(utterances).start()
+    reader.narration.pause()
+
+    expect(getPaintedTextOfSpineItem(reader, 0)).toEqual([
+      "First sentence of chapter 0.",
+    ])
+  })
+
+  it("is painted again, with its attribute, when its document loads again", async () => {
+    const { reader, utterances } = await mountReaderWithSpeech({
+      numberOfSpineItems: 10,
+    })
+
+    reader.narration.play()
+    getLatest(utterances).start()
+
+    const highlightOfFirstLoad = getHighlightOfActiveUnit(reader, 0)
+
+    // Far enough for the reader to unload the first spine item.
+    reader.navigation.goToSpineItem({ indexOrId: 9 })
+    await vi.runAllTimersAsync()
+
+    expect(reader.spineItemsManager.get(0)?.loadedDocument).toBeUndefined()
+    expect(highlightOfFirstLoad?.isConnected).toBe(false)
+
+    reader.navigation.goToSpineItem({ indexOrId: 0 })
+    await vi.runAllTimersAsync()
+
+    expect(reader.narration.state.status).toBe("playing")
+    expect(getPaintedTextOfSpineItem(reader, 0)).toEqual([
+      "First sentence of chapter 0.",
+    ])
+  })
+
+  it("is painted no more once the narration stops", async () => {
+    const { reader, utterances } = await mountReaderWithSpeech()
+
+    reader.narration.play()
+    getLatest(utterances).start()
+    reader.narration.stop()
+
+    expect(getPaintedTextOfSpineItem(reader, 0)).toBeUndefined()
+  })
+
+  describe("with units of a source of the app", () => {
+    /**
+     * A reader of one chapter, narrated by a controlled source, and the cfi
+     * of each of the two sentences of the chapter.
+     */
+    const mountReaderWithControlledSource = async () => {
+      const { source, narrationRequests, playbacks } = createControlledSource()
+      const reader = await mountNarrationReader([source], {
+        numberOfSpineItems: 1,
+        htmlDocuments: {
+          getBodyHtmlOfSpineItem: () => `<p>First sentence. Second one.</p>`,
+        },
+      })
+      const spineItem = reader.spineItemsManager.get(0)
+      const chapterDocument = spineItem?.loadedDocument
+      const text = chapterDocument?.querySelector("p")?.firstChild
+
+      if (!spineItem || !chapterDocument || !text) {
+        throw new Error("the chapter has no text")
+      }
+
+      const getCfiOfCharacters = (start: number, end: number) => {
+        const range = chapterDocument.createRange()
+
+        range.setStart(text, start)
+        range.setEnd(text, end)
+
+        return reader.cfi.generateCfiFromRange(range, spineItem.item)
+      }
+
+      return {
+        reader,
+        narrationRequests,
+        playbacks,
+        cfiOfFirstSentence: getCfiOfCharacters(0, 15),
+        cfiOfSecondSentence: getCfiOfCharacters(16, 27),
+      }
+    }
+
+    it("goes on painting the units after one whose cfi cannot be read, and reports that one", async () => {
+      const {
+        reader,
+        narrationRequests,
+        playbacks,
+        cfiOfFirstSentence,
+        cfiOfSecondSentence,
+      } = await mountReaderWithControlledSource()
+
+      reader.narration.play()
+      getLatest(narrationRequests).answerWithUnits([
+        cfiOfFirstSentence,
+        cfiOfSecondSentence,
+        "not a cfi",
+      ])
+      getLatest(playbacks).reportUnitHeard(0)
+
+      expect(getPaintedTextOfSpineItem(reader, 0)).toEqual(["First sentence."])
+
+      getLatest(playbacks).reportUnitHeard(2)
+
+      expect(reader.narration.state.status).toBe("playing")
+      expect(getPaintedTextOfSpineItem(reader, 0)).toBeUndefined()
+
+      getLatest(playbacks).reportUnitHeard(1)
+
+      expect(getPaintedTextOfSpineItem(reader, 0)).toEqual(["Second one."])
+
+      vi.runAllTimers()
+      expect(reportedErrors).toEqual([
+        expect.objectContaining({
+          message: expect.stringContaining('"not a cfi"'),
+        }),
+      ])
+    })
+
+    it("paints no box for a unit whose cfi is not a range", async () => {
+      const { reader, narrationRequests, playbacks, cfiOfFirstSentence } =
+        await mountReaderWithControlledSource()
+
+      reader.narration.play()
+      getLatest(narrationRequests).answerWithUnits([
+        collapse(cfiOfFirstSentence),
+      ])
+      getLatest(playbacks).reportUnitHeard(0)
+
+      expect(reader.narration.state.status).toBe("playing")
+      expect(getPaintedTextOfSpineItem(reader, 0)).toEqual([])
+
+      vi.runAllTimers()
+      expect(reportedErrors).toHaveLength(0)
+    })
+  })
+})
