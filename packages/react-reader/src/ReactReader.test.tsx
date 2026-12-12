@@ -967,6 +967,32 @@ describe(`ReactReaderProvider and ReactReader`, () => {
     })
   })
 
+  it(`hides the floating time while a quick menu the app does not control is open`, async () => {
+    const { createOnePageReader } = createReaderFactory()
+    const getFloatingTimeState = () =>
+      [...container.querySelectorAll(`[data-scope="presence"]`)]
+        .find((presence) => /^\d{1,2}:\d{2}/.test(presence.textContent ?? ``))
+        ?.getAttribute(`data-state`)
+
+    await render(
+      <ReactReaderProvider createReader={createOnePageReader}>
+        <ReactReader enableFloatingTime>
+          <QuickMenuToggle />
+        </ReactReader>
+      </ReactReaderProvider>,
+    )
+    const stateWithQuickMenuClosed = getFloatingTimeState()
+    await clickQuickMenuToggle()
+
+    expect({
+      stateWithQuickMenuClosed,
+      stateWithQuickMenuOpen: getFloatingTimeState(),
+    }).toEqual({
+      stateWithQuickMenuClosed: `open`,
+      stateWithQuickMenuOpen: `closed`,
+    })
+  })
+
   it(`clears the selected highlight when it destroys the reader`, async () => {
     const firstBook = createReaderFactory()
     const secondBook = createReaderFactory()

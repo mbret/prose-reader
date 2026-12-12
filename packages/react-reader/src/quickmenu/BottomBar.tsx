@@ -41,7 +41,6 @@ import { useReaderContextValue } from "../context/useReaderContext.ts"
 import { PaginationInfoSection } from "./PaginationInfoSection.tsx"
 import { QuickBar } from "./QuickBar.tsx"
 import { Scrubber } from "./Scrubber.tsx"
-import { TimeIndicator } from "./TimeIndicator.tsx"
 
 export const BottomBar = memo(
   ({
@@ -181,18 +180,7 @@ export const BottomBar = memo(
             )}
           </IconButton>
         </HStack>
-        <HStack
-          alignSelf="stretch"
-          alignItems="center"
-          justifyContent="center"
-          position="relative"
-        >
-          <TimeIndicator
-            position="absolute"
-            left={4}
-            top={0.5}
-            pointerEvents="none"
-          />
+        <HStack alignSelf="stretch" alignItems="center" justifyContent="center">
           <Collapsible.Root
             open={isExtraOpen}
             flex={1}
