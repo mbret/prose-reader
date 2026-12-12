@@ -6,6 +6,7 @@ import { test } from "../../utils/test"
 import {
   isCfiPositionVisible,
   readCfiPositionInWindow,
+  readOffsetOfFirstCodeUnitOnScreen,
 } from "../../utils/visibility"
 import {
   ODD_SPREAD_WINDOW,
@@ -16,10 +17,15 @@ import {
   addSpacersAroundTextOfShownChapter,
   getScreenOfPage,
   goToLongChapterOfTextDirectionBook,
+  goToPageOfChapter,
   moveSpaceBeforeText,
   openBook,
   readFirstShownNode,
   readPagesOfShownSpineItem,
+  readStartOfFirstShownPage,
+  startShownChapterWithBlankLinesOfPreformattedText,
+  startShownChapterWithParagraph,
+  startShownChapterWithTextBeforeInlineElement,
   tapAndReadTappedPage,
   turnScreensOfChapter,
 } from "./pages"
@@ -87,6 +93,74 @@ const WINDOWS = [
 
 const TAP_POINT = { x: 200, y: 300 }
 
+const LATIN_WORD = "Reader"
+const LATIN_SENTENCE = "The quick brown fox jumps over the lazy dog."
+const HEBREW_WORD = "קורא"
+const HEBREW_SENTENCE = "השועל החום המהיר קופץ מעל הכלב העצלן."
+
+/**
+ * Paragraphs whose first character the reader can miss. A word can run
+ * against the direction of its paragraph, as a Latin word does in Hebrew
+ * text: its line then starts at the other edge of the word. A character can
+ * be several code units: Firefox and WebKit give the box of some of them to
+ * their last code unit.
+ */
+const PARAGRAPHS_WITH_FIRST_CHARACTER_TO_FIND = [
+  {
+    name: "a Latin word that starts a Hebrew paragraph",
+    direction: "rtl",
+    text: `${LATIN_WORD} ${HEBREW_SENTENCE}`,
+  },
+  {
+    name: "a Hebrew word that starts a Latin paragraph",
+    direction: "ltr",
+    text: `${HEBREW_WORD} ${LATIN_SENTENCE}`,
+  },
+  {
+    name: "an emoji",
+    direction: "ltr",
+    text: `\u{1F44D} ${LATIN_SENTENCE}`,
+  },
+  {
+    name: "a letter and its accent",
+    direction: "ltr",
+    text: `e\u0301 ${LATIN_SENTENCE}`,
+  },
+] as const
+
+/** Enough sentences to fill several pages of a single page window. */
+const NUMBER_OF_SENTENCES_IN_LONG_QUOTE = 200
+
+const PARAGRAPHS_THAT_QUOTE_AGAINST_THEIR_DIRECTION = [
+  {
+    name: "a Latin quote in a Hebrew paragraph",
+    direction: "rtl",
+    textBeforeQuote: `${HEBREW_SENTENCE} `,
+    quote: `${LATIN_SENTENCE} `.repeat(NUMBER_OF_SENTENCES_IN_LONG_QUOTE),
+    textAfterQuote: HEBREW_SENTENCE,
+  },
+  {
+    name: "a Hebrew quote in a Latin paragraph",
+    direction: "ltr",
+    textBeforeQuote: `${LATIN_SENTENCE} `,
+    quote: `${HEBREW_SENTENCE} `.repeat(NUMBER_OF_SENTENCES_IN_LONG_QUOTE),
+    textAfterQuote: LATIN_SENTENCE,
+  },
+] as const
+
+/**
+ * The line that a text of blank lines repeats. A line that holds spaces has
+ * a box with an area, and an empty line has a box with none.
+ */
+const BLANK_LINES_OF_PREFORMATTED_TEXT = [
+  {
+    name: "blank lines that hold spaces",
+    blankLine: "    \n",
+    hasBoxWithArea: true,
+  },
+  { name: "empty lines", blankLine: "\n", hasBoxWithArea: false },
+]
+
 for (const {
   book,
   turnToNextPage,
@@ -114,6 +188,167 @@ for (const {
         pages.map((_, index) => index),
       )
     })
+
+    /**
+     * The text of an element comes before its inline elements when it is
+     * before them in the document: a page starts in that text, not in the
+     * first inline element it shows.
+     */
+    test("starts its first page in the text before an inline element", async ({
+      page,
+    }) => {
+      const textBeforeInlineElement = "The first words of the chapter, then "
+
+      await openBook(page, book, SINGLE_PAGE_WINDOW)
+      await goToLongChapterOfTextDirectionBook(page, book)
+      await startShownChapterWithTextBeforeInlineElement(
+        page,
+        textBeforeInlineElement,
+      )
+      await layOutAndSettle(page)
+
+      expect((await readSettledPagination(page)).beginPageIndex).toBe(0)
+      expect(await readStartOfFirstShownPage(page)).toMatchObject({
+        text: textBeforeInlineElement,
+        offset: 0,
+      })
+    })
+
+    for (const {
+      name,
+      direction,
+      text,
+    } of PARAGRAPHS_WITH_FIRST_CHARACTER_TO_FIND) {
+      test(`starts its first page at the first code unit of ${name}`, async ({
+        page,
+      }) => {
+        await openBook(page, book, SINGLE_PAGE_WINDOW)
+        await goToLongChapterOfTextDirectionBook(page, book)
+        await startShownChapterWithParagraph(page, { text, direction })
+        await layOutAndSettle(page)
+
+        expect((await readSettledPagination(page)).beginPageIndex).toBe(0)
+        expect(await readStartOfFirstShownPage(page)).toMatchObject({
+          text,
+          offset: 0,
+        })
+      })
+    }
+
+    /**
+     * A page that starts inside the quote starts with a line that runs
+     * against the direction of its paragraph, from the other edge of the
+     * page.
+     */
+    for (const {
+      name,
+      direction,
+      textBeforeQuote,
+      quote,
+      textAfterQuote,
+    } of PARAGRAPHS_THAT_QUOTE_AGAINST_THEIR_DIRECTION) {
+      test(`starts a later page at the first character on screen of ${name}`, async ({
+        page,
+      }) => {
+        const text = `${textBeforeQuote}${quote}${textAfterQuote}`
+
+        await openBook(page, book, SINGLE_PAGE_WINDOW)
+        const { chapterIndex } = await goToLongChapterOfTextDirectionBook(
+          page,
+          book,
+        )
+
+        await startShownChapterWithParagraph(page, { text, direction })
+        await layOutAndSettle(page)
+        await goToPageOfChapter(page, { chapterIndex, pageIndex: 1 })
+
+        const startOfSecondPage = await readStartOfFirstShownPage(page)
+
+        expect(
+          startOfSecondPage.text,
+          "the text the second page starts in",
+        ).toBe(text)
+
+        const offsetOfFirstCodeUnitOnScreen =
+          await readOffsetOfFirstCodeUnitOnScreen(startOfSecondPage.node)
+
+        expect(
+          offsetOfFirstCodeUnitOnScreen,
+          "the second page starts inside the quote",
+        ).toBeGreaterThan(textBeforeQuote.length)
+        expect(
+          offsetOfFirstCodeUnitOnScreen,
+          "the second page starts inside the quote",
+        ).toBeLessThan(textBeforeQuote.length + quote.length)
+        expect(
+          startOfSecondPage.offset,
+          "the offset the second page starts at",
+        ).toBe(offsetOfFirstCodeUnitOnScreen)
+        expect(
+          (await readFirstShownNode(page)).pageIndex,
+          "the page that the cfi of the second page resolves to",
+        ).toBe(1)
+      })
+    }
+
+    /**
+     * Blank lines of preformatted text have boxes, and can fill pages. Each
+     * of those pages starts in the text of blank lines, not in the block
+     * that holds it, which would give them all the same cfi.
+     */
+    for (const {
+      name,
+      blankLine,
+      hasBoxWithArea,
+    } of BLANK_LINES_OF_PREFORMATTED_TEXT) {
+      test(`starts a page of ${name} of preformatted text at the first of those lines`, async ({
+        page,
+      }) => {
+        await openBook(page, book, SINGLE_PAGE_WINDOW)
+        const { chapterIndex } = await goToLongChapterOfTextDirectionBook(
+          page,
+          book,
+        )
+
+        await startShownChapterWithBlankLinesOfPreformattedText(page, blankLine)
+        await layOutAndSettle(page)
+        await goToPageOfChapter(page, { chapterIndex, pageIndex: 1 })
+
+        const startOfSecondPage = await readStartOfFirstShownPage(page)
+
+        expect(
+          startOfSecondPage.text,
+          "the text of the node the second page starts in",
+        ).toMatch(/^\s+$/)
+
+        const offsetOfFirstCodeUnitOnScreen =
+          await readOffsetOfFirstCodeUnitOnScreen(startOfSecondPage.node, {
+            countsBoxWithNoArea: !hasBoxWithArea,
+          })
+
+        expect(
+          offsetOfFirstCodeUnitOnScreen,
+          "a blank line has a box on screen",
+        ).toBeDefined()
+        expect(
+          startOfSecondPage.offset,
+          "the offset the second page starts at",
+        ).toBe(offsetOfFirstCodeUnitOnScreen)
+        expect(
+          (await readFirstShownNode(page)).pageIndex,
+          "the page that the cfi of the second page resolves to",
+        ).toBe(1)
+
+        const canOffsetBeInsideLine = blankLine.length > 1
+
+        if (canOffsetBeInsideLine) {
+          expect(
+            (startOfSecondPage.offset ?? 0) % blankLine.length,
+            "the offset of the start of the second page in its line",
+          ).toBe(0)
+        }
+      })
+    }
 
     test("gives a tap on its first page, and where in it, to the beforeTapGesture hooks", async ({
       page,

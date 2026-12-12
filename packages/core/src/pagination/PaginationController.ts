@@ -16,10 +16,11 @@ import {
 import type { CfiManager } from "../cfi/index.ts"
 import type { Context } from "../context/Context.ts"
 import type { NavigationAgainstCurrentLayout } from "../navigation/types.ts"
-import { PAGE_VISIBILITY_THRESHOLD } from "../spine/Pages.ts"
+import type {
+  SpineItemPage,
+  VisiblePageEdges,
+} from "../spine/locator/SpineLocator.ts"
 import type { Spine } from "../spine/Spine.ts"
-import type { SpineItemsManager } from "../spine/SpineItemsManager.ts"
-import type { SpinePosition, UnboundSpinePosition } from "../spine/types.ts"
 import type { SpineItem, SpineItemState } from "../spineItem/SpineItem.ts"
 import { DestroyableClass } from "../utils/DestroyableClass.ts"
 import { withoutSettlement } from "./edges.ts"
@@ -46,7 +47,6 @@ export class PaginationController extends DestroyableClass {
   constructor(
     protected context: Context,
     protected pagination: Pagination,
-    protected spineItemsManager: SpineItemsManager,
     protected spine: Spine,
     /** See `InternalNavigator.navigationAgainstCurrentLayout$`. */
     navigationAgainstCurrentLayout$: Observable<NavigationAgainstCurrentLayout>,
@@ -126,19 +126,21 @@ export class PaginationController extends DestroyableClass {
       filter((isLocked) => !isLocked),
       take(1),
       mergeMap(() => {
-        const metrics = this.resolveMetrics(navigation.position)
+        const visiblePageEdges =
+          this.spine.locator.getVisiblePageEdgesFromPosition(
+            navigation.position,
+          )
 
         /**
-         * When the visible items cannot be resolved the previous metrics are
-         * carried through and the positions pass still runs against them.
-         * That path cannot settle: settlement claims the result describes the
-         * pages now visible, and which those are is exactly what failed to
-         * resolve.
+         * Only a spine without items has no edges. The result stays as the
+         * report left it, without settlement.
          */
-        const provisional = metrics ?? withoutSettlement(this.pagination.value)
+        if (!visiblePageEdges) return EMPTY
+
+        const metrics = this.resolveMetrics(visiblePageEdges)
 
         return concat(
-          of(provisional),
+          of(metrics),
           /**
            * Heavy operation: resolving a cfi can cost a lot, so it waits for a
            * free viewport.
@@ -150,8 +152,8 @@ export class PaginationController extends DestroyableClass {
             first(),
             switchMap(() =>
               this.resolvePositions({
-                metrics: provisional,
-                visibleRangeIsKnown: metrics !== undefined,
+                visiblePageEdges,
+                metrics,
                 holdsOnCurrentLayout,
               }),
             ),
@@ -161,82 +163,40 @@ export class PaginationController extends DestroyableClass {
     )
   }
 
-  private getVisiblePages(
-    spineItem: SpineItem,
-    position: SpinePosition | UnboundSpinePosition,
-  ) {
-    return this.spine.locator.getVisiblePagesFromViewportPosition({
-      spineItem,
-      position,
-      threshold: PAGE_VISIBILITY_THRESHOLD,
-    })
-  }
-
   /**
    * Cheap pass: which items and pages are visible. Positions are carried over
    * from the previous result, or fall back to the item start, and are only
    * resolved properly by {@link resolvePositions}.
    */
-  private resolveMetrics(
-    position: SpinePosition | UnboundSpinePosition,
-  ): PaginationInfo | undefined {
+  private resolveMetrics(visiblePageEdges: VisiblePageEdges): PaginationInfo {
     const previous = this.pagination.value
-
-    const { beginIndex, endIndex } =
-      this.spine.locator.getVisibleSpineItemsFromPosition({
-        position,
-        threshold: PAGE_VISIBILITY_THRESHOLD,
-      }) ?? {}
-
-    const beginSpineItem = this.spineItemsManager.get(beginIndex)
-    const endSpineItem = this.spineItemsManager.get(endIndex)
-
-    if (!beginSpineItem || !endSpineItem) return undefined
-
-    const { beginPageIndex = 0 } =
-      this.getVisiblePages(beginSpineItem, position) ?? {}
-    const { endPageIndex = 0 } =
-      this.getVisiblePages(endSpineItem, position) ?? {}
 
     return {
       isSettled: false,
-      begin: this.resolveEdgeMetrics(
-        beginSpineItem,
-        beginIndex,
-        beginPageIndex,
-        previous.begin,
-      ),
-      end: this.resolveEdgeMetrics(
-        endSpineItem,
-        endIndex,
-        endPageIndex,
-        previous.end,
-      ),
+      begin: this.resolveEdgeMetrics(visiblePageEdges.begin, previous.begin),
+      end: this.resolveEdgeMetrics(visiblePageEdges.end, previous.end),
     }
   }
 
   /**
-   * The previous cfi is kept while it still describes this edge: it exists, it
-   * is not a root target, and the item has not changed. Otherwise the item
-   * start stands in until {@link resolvePositions} resolves the real page.
+   * The previous cfi is kept while it still describes this edge: it exists,
+   * and the item has not changed. Otherwise the item start stands in until
+   * {@link resolvePositions} resolves the real page. A previous cfi that
+   * names only the item is already that item start.
    */
   private resolveEdgeMetrics(
-    spineItem: SpineItem,
-    spineItemIndex: number | undefined,
-    pageIndexInSpineItem: number,
+    { spineItem, pageIndex }: SpineItemPage,
     previous: PaginationEdge,
   ): PaginationEdge {
     const canCarryOverCfi =
-      previous.cfi !== undefined &&
-      !this.cfi.isRootCfi(previous.cfi) &&
-      previous.spineItemIndex === spineItemIndex
+      previous.cfi !== undefined && previous.spineItemIndex === spineItem.index
 
     return {
       cfi: canCarryOverCfi
         ? previous.cfi
         : this.cfi.generateRootCfi(spineItem.item),
-      spineItemIndex,
-      pageIndexInSpineItem,
+      spineItemIndex: spineItem.index,
+      pageIndexInSpineItem: pageIndex,
       numberOfPagesInSpineItem: spineItem.pageGeometry.numberOfPages,
     }
   }
@@ -246,32 +206,39 @@ export class PaginationController extends DestroyableClass {
    * the reader happens to hold by the time the viewport frees up. A newer
    * report cancels this one, so the result is for the latest navigation.
    *
-   * It settles only if the visible range is known, the navigation it
-   * resolves holds on the current layout, and the visible items are settled:
-   * ready, or failed to load.
+   * It settles only if the navigation it resolves holds on the current
+   * layout, and the visible items are settled: ready, or failed to load.
    * An item that is loaded and laid out may legitimately resolve to its root
    * cfi; an unloaded one is not settled merely because a root cfi can be
    * generated for it.
    */
   private resolvePositions({
+    visiblePageEdges,
     metrics,
-    visibleRangeIsKnown,
     holdsOnCurrentLayout,
   }: {
+    visiblePageEdges: VisiblePageEdges
     metrics: PaginationInfo
-    visibleRangeIsKnown: boolean
     holdsOnCurrentLayout: boolean
   }): Observable<PaginationInfo> {
-    const begin = this.resolveEdgePositions(metrics.begin)
-    const end = this.resolveEdgePositions(metrics.end)
-
-    if (!begin || !end) return EMPTY
-
-    const resolved: ResolvedEdges = { begin: begin.edge, end: end.edge }
-    const items = [...new Set([begin.spineItem, end.spineItem])]
+    const resolved: ResolvedEdges = {
+      begin: {
+        ...metrics.begin,
+        cfi: this.generateCfiOfPage(visiblePageEdges.begin),
+      },
+      end: {
+        ...metrics.end,
+        cfi: this.generateCfiOfPage(visiblePageEdges.end),
+      },
+    }
+    const items = [
+      ...new Set([
+        visiblePageEdges.begin.spineItem,
+        visiblePageEdges.end.spineItem,
+      ]),
+    ]
 
     const settles =
-      visibleRangeIsKnown &&
       holdsOnCurrentLayout &&
       items.every((item) => isSpineItemSettled(item.value))
 
@@ -308,31 +275,19 @@ export class PaginationController extends DestroyableClass {
     )
   }
 
-  /** An edge's resolved position, and the item whose content it describes. */
+  /**
+   * Where a page starts, or the start of its item while the page has no
+   * entry.
+   */
   // @todo only update long cfi if the item layout change but specifically its content
-  private resolveEdgePositions(edge: PaginationEdge):
-    | {
-        edge: SettledPaginationEdge<PaginationEdge>
-        spineItem: SpineItem
-      }
-    | undefined {
-    const { spineItemIndex, pageIndexInSpineItem } = edge
-
-    if (spineItemIndex === undefined || pageIndexInSpineItem === undefined)
-      return undefined
-
-    const spineItem = this.spineItemsManager.get(spineItemIndex)
-
-    if (!spineItem) return undefined
-
+  private generateCfiOfPage({ spineItem, pageIndex }: SpineItemPage) {
     const pageEntry = this.spine.pages.fromSpineItemPageIndex(
       spineItem,
-      pageIndexInSpineItem,
+      pageIndex,
     )
-    const cfi = pageEntry
+
+    return pageEntry
       ? this.cfi.generateCfiForPage(spineItem.item, pageEntry)
       : this.cfi.generateRootCfi(spineItem.item)
-
-    return { edge: { ...edge, cfi }, spineItem }
   }
 }

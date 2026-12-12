@@ -1,76 +1,102 @@
-import type { CfiPart, ParsedCfi } from "./parse.ts"
-import { cfiEscape } from "./utils.ts"
+import type {
+  CfiExtensions,
+  CfiOffset,
+  CfiPath,
+  CfiSideBias,
+  CfiStep,
+  ParsedCfi,
+} from "./parse.ts"
+import {
+  cfiEscape,
+  isCfiSideBias,
+  isParameterTheGrammarAllows,
+  isParsedCfiRange,
+} from "./utils.ts"
 
 /**
- * Serialize a single CFI part into a string
- * @param part The CFI part to serialize
- * @returns The serialized string representation
+ * Serialize an extension parameter. It throws for one that `parse` would not
+ * read as the same parameter, or that the grammar does not allow (EPUB CFI
+ * 2.2, `parameter`): a name that is empty, is `s` (the side bias) or has a
+ * space, or no value, or an empty value.
  */
-function serializePart(part: CfiPart): string {
-  let result = `/${part.index}`
-
-  // Handle ID assertion first if present
-  if (part.id) {
-    result += `[${cfiEscape(part.id)}`
-    // Add extensions inside ID brackets if present
-    if (part.extensions) {
-      for (const [key, value] of Object.entries(part.extensions)) {
-        result += `;${key}=${cfiEscape(value)}`
-      }
-    }
-    result += `]`
+function serializeParameter([name, values]: [
+  string,
+  CfiExtensions[string],
+]): string {
+  if (name === "s" || !isParameterTheGrammarAllows(name, values)) {
+    throw new Error(
+      `Expected the extension parameter "${name}" to have a name without a space other than "s", and values that are not empty`,
+    )
   }
 
-  // Handle character offset
-  if (part.offset !== undefined) {
-    result += `:${part.offset}`
-  }
-
-  // Handle temporal offset
-  if (part.temporal !== undefined) {
-    result += `~${part.temporal}`
-  }
-
-  // Handle spatial offset
-  if (part.spatial && part.spatial.length > 0) {
-    result += `@${part.spatial.join(":")}`
-  }
-
-  // Handle text assertions and side bias in brackets
-  const inBrackets: string[] = []
-
-  // Handle text assertions
-  if (part.text && part.text.length > 0) {
-    inBrackets.push(part.text.map(cfiEscape).join(","))
-  }
-
-  // Handle side bias and extensions in brackets
-  if (part.side || (part.extensions && !part.id)) {
-    if (part.side) {
-      inBrackets.push(`;s=${part.side}`)
-    }
-    if (part.extensions && !part.id) {
-      for (const [key, value] of Object.entries(part.extensions)) {
-        inBrackets.push(`;${key}=${cfiEscape(value)}`)
-      }
-    }
-  }
-
-  // Add bracketed attributes if any
-  if (inBrackets.length > 0) {
-    result += `[${inBrackets.join("")}]`
-  }
-
-  return result
+  return `;${cfiEscape(name)}=${values.map(cfiEscape).join(",")}`
 }
 
 /**
- * Serialize a single CFI path into a string
- * @param path The CFI path to serialize
- * @returns The serialized string representation
+ * Serialize an assertion: its values, then its side bias and its extension
+ * parameters. Nothing when it has none of them. It throws for a side bias
+ * other than `a` or `b`.
  */
-function serializePath(path: CfiPart[]): string {
-  return path.map((part) => serializePart(part)).join("")
+function serializeAssertion(
+  values: string,
+  side: CfiSideBias | undefined,
+  extensions: CfiExtensions | undefined,
+): string {
+  if (side !== undefined && !isCfiSideBias(side)) {
+    throw new Error(`Expected the side bias "${side}" to be "a" or "b"`)
+  }
+
+  const parameters = Object.entries(extensions ?? {})
+    .map(serializeParameter)
+    .join("")
+  const sideBias = side === undefined ? "" : `;s=${side}`
+
+  return values || sideBias || parameters
+    ? `[${values}${sideBias}${parameters}]`
+    : ""
+}
+
+function serializeStep(step: CfiStep): string {
+  return `/${step.index}${serializeAssertion(cfiEscape(step.id ?? ""), step.side, step.extensions)}`
+}
+
+function serializeOffset(offset: CfiOffset): string {
+  let result = ""
+
+  if (offset.character !== undefined) {
+    result += `:${offset.character}`
+  }
+
+  if (offset.temporal !== undefined) {
+    result += `~${offset.temporal}`
+  }
+
+  if (offset.spatial) {
+    result += `@${offset.spatial.join(":")}`
+  }
+
+  const text =
+    offset.text?.map((value = "") => cfiEscape(value)).join(",") ?? ""
+
+  return result + serializeAssertion(text, offset.side, offset.extensions)
+}
+
+/**
+ * Serialize steps split at each indirection
+ */
+function serializeSteps(steps: CfiStep[][]): string {
+  return steps
+    .map((stepsBetweenIndirections) =>
+      stepsBetweenIndirections.map(serializeStep).join(""),
+    )
+    .join("!")
+}
+
+function serializePath(path: CfiPath): string {
+  return (
+    serializeSteps(path.steps) +
+    (path.offset ? serializeOffset(path.offset) : "")
+  )
 }
 
 /**
@@ -79,14 +105,9 @@ function serializePath(path: CfiPart[]): string {
  * @returns The serialized CFI string
  */
 export function serialize(parsed: ParsedCfi): string {
-  if (Array.isArray(parsed)) {
-    // Handle simple CFI or CFI with indirections
-    return `epubcfi(${parsed.map(serializePath).join("!")})`
+  if (isParsedCfiRange(parsed)) {
+    return `epubcfi(${serializeSteps(parsed.parent)},${serializePath(parsed.start)},${serializePath(parsed.end)})`
   }
 
-  // Handle CFI range
-  const parent = parsed.parent.map(serializePath).join("!")
-  const start = parsed.start.map(serializePath).join("!")
-  const end = parsed.end.map(serializePath).join("!")
-  return `epubcfi(${parent},${start},${end})`
+  return `epubcfi(${serializePath(parsed)})`
 }

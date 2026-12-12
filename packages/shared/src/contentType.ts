@@ -82,10 +82,9 @@ export const isMediaContentMimeType = (mimeType: string) =>
   mimeType.startsWith("audio/") ||
   mimeType.startsWith("video/")
 
-export const parseContentType = (str: string) => {
-  if (!str.length) return undefined
-
-  const cut = str.indexOf(`;`)
-
-  return cut >= 0 ? str.substring(0, cut) : str
-}
+/**
+ * The media type of a content type: without its parameters, such as a
+ * charset, and in lower case. `undefined` when the content type names none.
+ */
+export const parseContentType = (contentType: string) =>
+  contentType.split(`;`)[0]?.trim().toLowerCase() || undefined

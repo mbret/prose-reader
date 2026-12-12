@@ -46,9 +46,7 @@ export const useBookmarkIdByItemPage = () => {
 
           for (const [itemIndex, annotationsByPage] of annotationsByItemPage) {
             for (const [pageIndex, annotations] of annotationsByPage) {
-              const bookmark = annotations.find((annotation) =>
-                isBookmark(reader, annotation),
-              )
+              const bookmark = annotations.find(isBookmark)
 
               if (!bookmark) continue
 

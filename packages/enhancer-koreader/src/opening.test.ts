@@ -218,7 +218,10 @@ type OpenedReader = ReturnType<typeof openReader>
 
 /** The index of the spine item each reading position names. */
 const getSpineItemIndexes = ({ reader, positions }: OpenedReader) =>
-  positions.map(({ cfi }) => reader.cfi.getSpineItemFromCfi(cfi)?.index)
+  positions.map(
+    ({ cfi }) =>
+      reader.spineItemsManager.get(reader.cfi.parseCfi(cfi)?.itemIndex)?.index,
+  )
 
 /**
  * The reading position of a navigation to a spine item still loading: its

@@ -1,0 +1,57 @@
+import { expect } from "@playwright/test"
+import { getNumberOfSentence } from "../../server/numberedSentences"
+import { goToLongChapter, navigateToPageOfSpineItem } from "../utils"
+import { readSettledPagination } from "../utils/pagination"
+import { test } from "../utils/test"
+import { openScenarioInWindow, SINGLE_PAGE_WINDOW } from "../utils/windows"
+import {
+  isNumberedSentenceOnScreen,
+  playAndReadFirstSpokenText,
+} from "./narration"
+
+test.describe("Given a reader that speaks its book, on a later page of a chapter", () => {
+  test("a first play starts with the sentence the page starts in", async ({
+    page,
+  }) => {
+    await openScenarioInWindow(
+      page,
+      "http://localhost:3333/tests/narration/index.html",
+      SINGLE_PAGE_WINDOW,
+    )
+    const { chapterIndex } = await goToLongChapter(page)
+
+    await navigateToPageOfSpineItem({
+      page,
+      spineItemIndex: chapterIndex,
+      pageIndex: 2,
+    })
+    await expect
+      .poll(() => readSettledPagination(page))
+      .toMatchObject({ spineItemIndex: chapterIndex, beginPageIndex: 2 })
+
+    const { firstSpokenText, spokenTexts } =
+      await playAndReadFirstSpokenText(page)
+    const sentenceNumber = getNumberOfSentence(firstSpokenText ?? "")
+
+    expect(spokenTexts, "the voice speaks one text at a time").toHaveLength(1)
+
+    if (sentenceNumber === undefined) {
+      throw new Error(
+        `the voice spoke "${firstSpokenText}", which is not a numbered sentence`,
+      )
+    }
+
+    expect(
+      await isNumberedSentenceOnScreen(page, sentenceNumber),
+      "whether the sentence spoken has text on the page",
+    ).toBe(true)
+    expect(
+      sentenceNumber,
+      "the sentence spoken, on a page that the first sentence does not reach",
+    ).toBeGreaterThan(1)
+    expect(
+      await isNumberedSentenceOnScreen(page, sentenceNumber - 1),
+      "whether the sentence before it has text on the page",
+    ).toBe(false)
+  })
+})

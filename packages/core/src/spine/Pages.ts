@@ -1,4 +1,5 @@
 import { EMPTY, map, Observable, share, switchMap, takeUntil } from "rxjs"
+import type { NodePosition } from "../navigation/types.ts"
 import { DocumentFramePlacement } from "../spineItem/DocumentFramePlacement.ts"
 import type { SpineItem } from "../spineItem/SpineItem.ts"
 import { SpineItemPageLayout } from "../spineItem/types.ts"
@@ -34,7 +35,7 @@ export type PageEntry = {
   itemIndex: number
   absolutePageIndex: number
   pageIndex: number
-  firstVisibleNode: { node: Node; offset: number } | undefined
+  firstVisibleNode: NodePosition | undefined
 }
 
 export type PagesState = {
@@ -46,16 +47,6 @@ type UnresolvedPageEntry = Omit<PageEntry, "firstVisibleNode"> & {
   /** Where its item's frame sits in the item, to search the page in it. */
   framePlacement: DocumentFramePlacement
 }
-
-/**
- * How much of a page has to be in view for it to count as visible: the begin
- * edge of what is visible, and the page a navigation lands on.
- */
-export const PAGE_VISIBILITY_THRESHOLD: { type: "percentage"; value: number } =
-  {
-    type: "percentage",
-    value: 0.5,
-  }
 
 /**
  * Chunk heavy first-visible-node lookups to keep frame time predictable. Only

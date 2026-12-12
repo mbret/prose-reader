@@ -1,5 +1,4 @@
 import type { Observable } from "rxjs"
-import type { ReaderHighlights } from "./annotations/ReaderHighlights.ts"
 import type { RuntimeAnnotation } from "./annotations/types.ts"
 
 /**
@@ -60,13 +59,18 @@ export type AnnotationsEnhancerAPI = {
   readonly __PROSE_READER_ENHANCER_ANNOTATIONS: boolean
   annotations: {
     update: (settings: Partial<AnnotationsEnhancerOptions>) => void
+    /**
+     * The annotations the app gives, as the enhancer reads them. It keeps
+     * an annotation whose cfi cannot be read, with `parsedCfi` `undefined`,
+     * and logs a warning. Such an annotation shows nowhere in the book.
+     */
     annotations$: Observable<RuntimeAnnotation[]>
     /**
      * Emits `{ event, annotation }` when the user taps a highlight. Where
      * highlights overlap, it reports the one drawn on top. Completes when the
      * reader is destroyed.
      */
-    highlightTap$: ReaderHighlights["tap$"]
+    highlightTap$: Observable<{ event: Event; annotation: RuntimeAnnotation }>
     candidates$: Observable<boolean[]>
     /**
      * The annotations whose page is known, by spine item and page: what a

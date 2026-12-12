@@ -1,0 +1,345 @@
+---
+title: "Narration enhancer"
+description: "Read a book aloud with @prose-reader/enhancer-narration: one player, with play, pause and the unit being heard, for every source that can narrate a book."
+sidebar:
+  label: "Narration"
+---
+
+This enhancer reads a book aloud. It is one player for everything that can narrate a book: a voice that speaks the text, the recorded narration an EPUB ships, or a source of your own. The enhancer decides what is heard and when. A **source** gives it the pieces of the book it can make heard, and their sound.
+
+## Getting Started
+
+```bash
+npm install @prose-reader/enhancer-narration @prose-reader/core rxjs
+```
+
+Both are peer dependencies: the enhancer runs against the reader your app
+creates, so it shares that reader's copies rather than bringing its own. It
+needs the `@prose-reader/core` it was released with, or a later one of the same
+major. Its `rxjs` range is `^7.5.5`, the same as core's.
+
+Connect the enhancer to your reader, with the sources it may use:
+
+```typescript
+import { createReader } from "@prose-reader/core"
+import {
+  browserVoices,
+  narrationEnhancer,
+  speech,
+} from "@prose-reader/enhancer-narration"
+
+const createAppReader = narrationEnhancer(createReader)
+
+const reader = createAppReader({
+  manifest,
+  narration: {
+    // Speaks the text of the book with the voices of the browser.
+    sources: [speech({ engine: browserVoices() })],
+  },
+})
+
+reader.narration.play()
+```
+
+`sources` is required, and its order is a priority. For each spine item, the narration comes from the first source that has something for it. A source is one of the [sources of the package](#sources), or [one you write](#writing-a-source).
+
+## How It Works
+
+The narration goes through the book one spine item at a time. A source cuts a spine item into **units**. A unit is a piece of the book that the source can make heard, such as a sentence, and it has a cfi.
+
+1. `play()` starts on the first visible page, with the unit that the page starts in.
+2. The enhancer asks its sources, in order, what they can narrate of the spine item of that page.
+3. The first source that has units plays them, and reports each unit when it is heard. The unit the narration is on is the **active unit**.
+4. When that source has played its last unit, the narration continues with the next spine item. A spine item that no source has units for is skipped.
+5. After the last spine item, the narration returns to `idle`.
+
+A command replaces what the previous one started. A source that answers after a `pause()` or a `stop()` changes nothing.
+
+## API
+
+The API is under the `narration` namespace. The package exports its types.
+
+Code that receives a reader can check for `__PROSE_READER_ENHANCER_NARRATION`
+to know whether it was created with this enhancer.
+
+### `.play()`
+
+Starts the narration, or resumes it from the active unit. It does nothing while the narration is `playing` or `loading`.
+
+```typescript
+reader.narration.play()
+```
+
+A first start begins at the start of the first visible page, as `playFromCfi()` does for a cfi:
+
+* It begins with the unit that the page starts in. That unit can start on the page before: the narration leaves out no text of the page.
+* When the page starts after the last unit of its spine item, the narration begins with the next spine item.
+* While the reader moves or lays out, the pagination still names the page shown before. A first start waits for the pagination to settle, with the narration `loading`, and begins on the page the reader lands on.
+
+### `.playFromCfi()`
+
+Plays from a cfi, whatever the narration was doing. Use it to read aloud from a selection, or from a place the user points at.
+
+```typescript
+reader.narration.playFromCfi(cfi)
+```
+
+* The narration begins with the unit the cfi is in. A cfi between two units begins with the next unit.
+* A cfi after the last unit of its spine item begins with the next spine item.
+* The cfi can be a range: its start counts. The cfi of a unit plays that unit.
+* A cfi that cannot be read, or that the reader finds no spine item for, does nothing.
+
+### `.pause()`
+
+Stops the sound and keeps the place of the narration. `play()` resumes from the active unit, from its start.
+
+```typescript
+reader.narration.pause()
+```
+
+### `.stop()`
+
+Stops the sound and forgets the place of the narration. The next `play()` is a first start again.
+
+```typescript
+reader.narration.stop()
+```
+
+### `.state` / `.state$`
+
+The state of the narration, read synchronously or as an RxJS observable.
+
+```typescript
+type NarrationState =
+  | { status: "idle"; activeUnit: undefined }
+  | { status: "loading"; activeUnit: NarrationActiveUnit | undefined }
+  | { status: "playing"; activeUnit: NarrationActiveUnit }
+  | {
+      status: "paused"
+      activeUnit: NarrationActiveUnit | undefined
+      hasError: boolean
+    }
+
+type NarrationActiveUnit = {
+  cfi: string
+  spineItemIndex: number
+  unitIndex: number
+}
+```
+
+| Status | Meaning |
+| --- | --- |
+| `idle` | Nothing is narrated |
+| `loading` | Playback is asked, and no unit is heard yet: a source prepares the spine item, or the sound of the active unit |
+| `playing` | The active unit is heard |
+| `paused` | The sound is stopped, and `play()` resumes from the active unit |
+
+* **`activeUnit`**: the unit the narration is on. `cfi` is where it is in the book, `spineItemIndex` the spine item it belongs to, and `unitIndex` its index in the units of that spine item.
+  * While `loading`, it is the unit that is about to be heard.
+  * While `loading` or `paused`, it is `undefined` when the narration does not know the unit to start with yet: at a first start, between two spine items, and at a `playFromCfi()` of another spine item. After a pause, `play()` then starts where the narration was about to start.
+* **`hasError`**: only a `paused` state has it. It tells whether a source paused the narration by failing, see [Errors](#errors). `play()` tries again, and `stop()` forgets the error with the place of the narration.
+
+A subscriber can send a command while it receives a state. The command applies at once, and the state it leads to is delivered after the current one, so every subscriber receives the states in the same order. Until then `reader.narration.state` is the state being delivered.
+
+```typescript
+reader.narration.state$.subscribe(({ status, activeUnit }) => {
+  console.log(status, activeUnit?.cfi)
+})
+```
+
+## Sources
+
+### `speech()`
+
+Speaks the text of the book with a voice: text-to-speech. A unit is a sentence.
+
+```typescript
+import { browserVoices, speech } from "@prose-reader/enhancer-narration"
+
+const source = speech({ engine: browserVoices() })
+```
+
+* **`engine`** makes a text heard: [`browserVoices()`](#browservoices), or [an engine you write](#writing-a-speech-engine). It is required.
+
+What it narrates:
+
+* It reads the document that the reader loads for a spine item: an HTML or XHTML document, or the text layer of a PDF page. It has nothing for a spine item with no document or no text, such as an image: the narration goes on with the next one.
+  * It makes the reader load a spine item that is not loaded, and holds it until its document is there. The narration is `loading` meanwhile.
+  * The reader loads a document only while its container has a size. Under `display: none`, the narration waits at the first spine item that is not loaded.
+  * A document that fails to load pauses the narration: see [Errors](#errors).
+  * It reads the tags and the attributes of the document, not its style sheets. Text that only a style hides is spoken, and an element that only a style displays as a block does not end a sentence.
+* A sentence is cut with `Intl.Segmenter`, in the language of its block of text. It can go through inline elements, and it ends where a block element starts or ends: a paragraph, a heading, a list item, a table cell.
+  * A sentence does not end after a title such as "Mr." or "Mme.", nor after an initial. The titles are those of English and of French.
+  * An acronym at the end of a sentence, such as "U.S.", reads as an initial: that sentence and the next one are one unit.
+* It leaves out what is not part of the text when read aloud:
+  * the mark of a note and a page number of the print edition (`epub:type` `noteref` and `pagebreak`, or the `doc-noteref` and `doc-pagebreak` roles)
+  * the reading of a ruby annotation (`rt`, `rp`), and formulas (`math`)
+  * scripts, style sheets, form controls, and the text a media or an embedded element falls back to
+  * elements with `hidden` or `aria-hidden="true"`, and a `dialog` that is not open
+* The engine receives each sentence on one line, with its language: the closest `lang` or `xml:lang` attribute of the text the sentence starts in. The language is `undefined` when the document names none, and when that attribute is empty, which says that the language is unknown.
+
+#### `browserVoices()`
+
+A speech engine that speaks with the voices of the browser, through the Web Speech API. It needs no key. Most voices are those of the device. Chrome and Edge also list voices that a server makes: they need the network, and their `localService` is `false`.
+
+* **`getVoice`** (option) picks the voice of a text among the voices of the browser. It is called for each text, so the voice can change while the narration plays. Without it, or when it gives `undefined`, the browser picks a voice for the language of the text. `voices` can be empty for the first texts, until the browser has loaded its voices.
+* **`.voices$`** emits the voices of the browser, and each change of them. A browser can load its voices after the page: the list is then empty at first.
+
+A voice that the user picks:
+
+```typescript
+import { browserVoices } from "@prose-reader/enhancer-narration"
+
+let pickedVoiceURI: string | undefined
+
+const engine = browserVoices({
+  getVoice: ({ voices }) =>
+    voices.find(({ voiceURI }) => voiceURI === pickedVoiceURI),
+})
+
+engine.voices$.subscribe((voices) => {
+  // Show the voices, and set `pickedVoiceURI` when the user picks one.
+})
+```
+
+:::caution
+The voices of a browser have limits that the engine cannot remove:
+
+* A page has one speech synthesis. What stops the narration stops any other speech of the page.
+* Some browsers have no speech synthesis, such as an Android WebView. The engine then fails each text, and the narration pauses with `hasError`. Check `"speechSynthesis" in window` before you offer read aloud, or give the source another engine.
+* Some browsers speak only after the user acted on the page. Call `play()` from a click or a tap. On iOS this may not be enough: the narration reads the chapter before it asks for the first text, which can be after the tap is over. Speaking an empty `SpeechSynthesisUtterance` in the tap handler, before `play()`, is the usual way to open the speech of a page.
+* A text the browser never starts, or never ends, leaves the narration `loading` or `playing`. Chrome can stop a voice that a server makes after about 15 seconds without an event: prefer the voices whose `localService` is `true` in `getVoice`.
+* Other code that calls `speechSynthesis.cancel()` stops the text being spoken, and the narration pauses with `hasError`.
+* The voices, their languages and their quality depend on the device.
+:::
+
+#### Writing a speech engine
+
+An engine is an object with one method. The source calls it for one sentence at a time.
+
+```typescript
+type SpeechEngine = {
+  speak: (params: {
+    text: string
+    language: string | undefined
+  }) => Observable<SpeechEvent>
+}
+
+type SpeechEvent = { type: "start" }
+```
+
+* It emits `start` once the voice is **heard**, not when the sound is asked for or fetched. The sentence becomes the active unit then.
+* It completes once the text was spoken. The source then asks for the next sentence.
+* Unsubscribing stops the voice.
+* An error pauses the narration, see [Errors](#errors).
+
+An engine that plays the audio a voice service makes for a text:
+
+```typescript
+import type { SpeechEngine } from "@prose-reader/enhancer-narration"
+import { Observable } from "rxjs"
+
+export const voiceServiceEngine: SpeechEngine = {
+  speak: ({ text, language }) =>
+    new Observable((subscriber) => {
+      const query = new URLSearchParams({ text, language: language ?? "" })
+      // Your own endpoint, which answers with the audio of the text.
+      const audio = new Audio(`/voice?${query}`)
+
+      audio.onplaying = () => subscriber.next({ type: "start" })
+      audio.onended = () => subscriber.complete()
+      audio.onerror = () => subscriber.error(audio.error)
+      audio.play().catch((error) => subscriber.error(error))
+
+      return () => audio.pause()
+    }),
+}
+```
+
+## Writing a source
+
+A source is an object with one method. The enhancer calls it each time the narration reaches a spine item.
+
+```typescript
+type NarrationSource = {
+  getNarrationOfSpineItem: (params: {
+    reader: Reader
+    spineItem: SpineItem
+  }) => Observable<SpineItemNarration | undefined>
+}
+
+type SpineItemNarration = {
+  units: readonly NarrationUnit[]
+  play: (params: { startUnitIndex: number }) => Observable<NarrationProgress>
+}
+
+type NarrationUnit = {
+  cfi: string
+}
+
+type NarrationProgress = {
+  unitIndex: number
+}
+```
+
+* **`getNarrationOfSpineItem()`** emits once. `undefined`, or a narration with no unit, means that the source has nothing for the spine item: the enhancer asks the next source.
+* **`units`** are the units of the spine item, in reading order, which is the order of their cfis. The enhancer finds the unit at a place of the book by where each unit starts and ends.
+  * `cfi` is a cfi of the book, as `reader.cfi` makes them: `reader.cfi.generateCfiFromRange(range, spineItem.item)` gives the cfi of a unit from the DOM range of its text.
+  * Give the range of the text of the unit, from its first character to its last. Both ends have to be in a text node: an end on an element, as `range.selectNodeContents(element)` makes, is not ordered with the text inside that element.
+  * A cfi that is not a range is a unit with no length: the narration starts with it only for a place at it or before it.
+  * `cfi` can be a getter that works the cfi out when it is read. The enhancer reads the cfi of the units it needs, not of all of them: a spine item can have tens of thousands of units.
+* The enhancer keeps the narration of a spine item while it is on that spine item. It calls `play()` again to resume after a pause, and for a `playFromCfi()` in that spine item.
+* **`play()`** makes the units heard in order, from the one at `startUnitIndex` to the last one.
+  * It emits the index of a unit when that unit starts to be **heard**, not when its sound is requested or fetched. The active unit follows what it emits. An index that `units` does not have is ignored.
+  * It completes once the last unit was heard. The narration then continues with the next spine item.
+  * Unsubscribing stops the sound. The enhancer unsubscribes on `pause()`, on `stop()`, and when the reader is destroyed.
+
+A source that plays one audio clip for each unit:
+
+```typescript
+import type { NarrationSource } from "@prose-reader/enhancer-narration"
+import { concatMap, from, map, Observable, of } from "rxjs"
+
+const playClip = (url: string) =>
+  new Observable<void>((subscriber) => {
+    const audio = new Audio(url)
+
+    audio.onplaying = () => subscriber.next()
+    audio.onended = () => subscriber.complete()
+    audio.onerror = () => subscriber.error(audio.error)
+    audio.play().catch((error) => subscriber.error(error))
+
+    return () => audio.pause()
+  })
+
+const clipsSource: NarrationSource = {
+  getNarrationOfSpineItem: ({ spineItem }) => {
+    // The clips your app has for this spine item, each with the cfi it reads.
+    const clips = getClipsOfSpineItem(spineItem.item.id)
+
+    return of({
+      units: clips.map(({ cfi }) => ({ cfi })),
+      play: ({ startUnitIndex }) =>
+        from(clips.slice(startUnitIndex)).pipe(
+          concatMap((clip, index) =>
+            playClip(clip.url).pipe(
+              map(() => ({ unitIndex: startUnitIndex + index })),
+            ),
+          ),
+        ),
+    })
+  },
+}
+```
+
+### Errors
+
+A source that fails pauses the narration, with `hasError` set. `play()` tries again.
+
+* **An error of `getNarrationOfSpineItem()`**: the narration pauses at that spine item. The enhancer does not ask the next source, and does not skip the spine item: the source that failed may be the one that narrates it. The next `play()` asks the sources again, from the first one.
+* **An error of `play()`**: the narration pauses on the active unit. That is the last unit that was heard, or the unit that was about to be heard when none was. The next `play()` calls `play()` of the same narration, from that unit.
+* **A unit whose cfi cannot be read**: the narration pauses at the spine item when it looks for the unit to start with. That is at a first start, and at a `playFromCfi()`.
+
+A source that throws while its sound is stopped does not stop the command: the narration pauses, stops or is destroyed all the same.
+
+These errors are reported the way rxjs reports an error that no subscriber handles: `config.onUnhandledError` receives them. [Error handling](/learn/error-handling) says how to send them to an error tracker.

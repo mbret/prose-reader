@@ -1,5 +1,4 @@
 import { first, map, type Observable, of } from "rxjs"
-import type { CfiManager } from "../../cfi/index.ts"
 import type { SpineLocator } from "../../spine/locator/SpineLocator.ts"
 import type { Spine } from "../../spine/Spine.ts"
 import type { SpineItemsManager } from "../../spine/SpineItemsManager.ts"
@@ -15,14 +14,12 @@ export const restoreNavigationForControlledPageTurnMode = ({
   navigationResolver,
   spineItemsManager,
   spine,
-  cfiManager,
 }: {
   navigation: InternalNavigationEntry
   spineLocator: SpineLocator
   navigationResolver: NavigationResolver
   spineItemsManager: SpineItemsManager
   spine: Spine
-  cfiManager: CfiManager
 }): Observable<SpinePosition> => {
   const spineItem = spineItemsManager.get(navigation.spineItem)
 
@@ -56,7 +53,7 @@ export const restoreNavigationForControlledPageTurnMode = ({
       const hasSpineItemResizedOrBecameReady =
         hasSpineItemGrewOrShrink || (isReady && !navigation.spineItemIsReady)
 
-      const { anchor } = navigation
+      const anchorPlace = navigation.anchor?.place
 
       /**
        * Restoration from the anchor: the place the navigation's target named,
@@ -70,19 +67,20 @@ export const restoreNavigationForControlledPageTurnMode = ({
        * item resized or became ready: it can start on an earlier page, and
        * resolving it after every layout would take the reader back there.
        *
-       * A cfi naming only its item names no place to return to: a stand-in's,
-       * or a page's that shows no node. It resolves to the item's start, which
-       * would take a turn back into a chapter that just loaded to its first
-       * page rather than its last.
+       * An anchor without a place is not restored to. Its item's start would
+       * take a turn back into a chapter that just loaded to its first page
+       * rather than its last.
        */
-      if (
-        anchor &&
-        !cfiManager.isRootCfi(anchor.cfi) &&
-        ((isReady && !anchor.isPageElement) || hasSpineItemResizedOrBecameReady)
-      ) {
-        const cfiResultPosition = navigationResolver.getNavigationForCfi(
-          anchor.cfi,
-        )
+      const parsedCfiToRestoreTo =
+        anchorPlace &&
+        ((isReady && !anchorPlace.isPageElement) ||
+          hasSpineItemResizedOrBecameReady)
+          ? anchorPlace.parsedCfi
+          : undefined
+
+      if (parsedCfiToRestoreTo) {
+        const cfiResultPosition =
+          navigationResolver.getNavigationForCfi(parsedCfiToRestoreTo)
 
         if (cfiResultPosition) {
           return cfiResultPosition

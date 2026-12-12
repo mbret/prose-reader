@@ -11,6 +11,7 @@ import { SpineItemPosition } from "../../spineItem/types.ts"
 import {
   createTestManifest,
   createTestManifestSpineItems,
+  parseTestCfi,
 } from "../../tests/utils.ts"
 import { Viewport } from "../../viewport/Viewport.ts"
 import { createNavigationResolver } from "../resolvers/NavigationResolver.ts"
@@ -84,7 +85,6 @@ const createLaidOutTwoPageItems = async ({
         spineItemsManager,
         spineLocator: spine.locator,
         spine,
-        cfiManager,
       }),
     )
 
@@ -133,8 +133,39 @@ describe(`Given a backward navigation to a new item`, () => {
  * navigation was made, and is on the first now.
  */
 describe(`Given a navigation on the second page of an item whose size did not change`, () => {
+  type AnchorOnSecondPage = Pick<InternalNavigationAnchor, "cfi" | "place">
+
+  const createAnchorAtPlace = (
+    cfi: string,
+    { isPageElement = false } = {},
+  ): AnchorOnSecondPage => ({
+    cfi,
+    place: { parsedCfi: parseTestCfi(cfi), isPageElement },
+  })
+
+  const createNavigationOnSecondPage = (
+    anchor: AnchorOnSecondPage,
+    { spineItemWidthAtNavigation = 100 } = {},
+  ): InternalNavigationEntry & NavigationConsolidation => ({
+    target: { type: "cfi", value: anchor.cfi },
+    position: new SpinePosition({ x: 50, y: 0 }),
+    requestedPosition: new SpinePosition({ x: 50, y: 0 }),
+    positionInSpineItem: new SpineItemPosition({ x: 50, y: 0 }),
+    spineItem: 0,
+    spineItemWidth: spineItemWidthAtNavigation,
+    spineItemHeight: 100,
+    spineItemLeft: 0,
+    spineItemTop: 0,
+    spineItemIsReady: true,
+    directionFromLastNavigation: "forward",
+    anchor: { ...anchor, percentageEstimateOfBook: 0, state: "final" },
+    meta: { triggeredBy: `user` },
+    type: `api`,
+    id: Symbol(),
+  })
+
   const restoreWithAnchorNowOnFirstPage = async (
-    anchor: Pick<InternalNavigationAnchor, "cfi" | "isPageElement">,
+    anchor: AnchorOnSecondPage,
     {
       isItemReady = true,
       spineItemWidthAtNavigation = 100,
@@ -151,47 +182,32 @@ describe(`Given a navigation on the second page of an item whose size did not ch
       new SpinePosition({ x: 0, y: 0 }),
     )
 
-    return restore({
-      target: { type: "cfi", value: anchor.cfi },
-      position: new SpinePosition({ x: 50, y: 0 }),
-      requestedPosition: new SpinePosition({ x: 50, y: 0 }),
-      positionInSpineItem: new SpineItemPosition({ x: 50, y: 0 }),
-      spineItem: 0,
-      spineItemWidth: spineItemWidthAtNavigation,
-      spineItemHeight: 100,
-      spineItemLeft: 0,
-      spineItemTop: 0,
-      spineItemIsReady: true,
-      directionFromLastNavigation: "forward",
-      anchor: { ...anchor, percentageEstimateOfBook: 0, state: "final" },
-      meta: { triggeredBy: `user` },
-      type: `api`,
-      id: Symbol(),
-    })
+    return restore(
+      createNavigationOnSecondPage(anchor, { spineItemWidthAtNavigation }),
+    )
   }
 
   it.each([
     { anchor: "a character", cfi: "epubcfi(/6/2!/4/2/1:12)" },
-    { anchor: "the element a target names", cfi: "epubcfi(/6/2!/4/2:0)" },
+    { anchor: "the element a target names", cfi: "epubcfi(/6/2!/4/2)" },
   ])(`restores to the page holding $anchor now`, async ({ cfi }) => {
     expect(
-      await restoreWithAnchorNowOnFirstPage({ cfi, isPageElement: false }),
+      await restoreWithAnchorNowOnFirstPage(createAnchorAtPlace(cfi)),
     ).toMatchObject(new SpinePosition({ x: 0, y: 0 }))
   })
 
   it(`keeps its page when its anchor is an element of the page, which can start on the page before`, async () => {
     expect(
-      await restoreWithAnchorNowOnFirstPage({
-        cfi: "epubcfi(/6/2!/4/2:0)",
-        isPageElement: true,
-      }),
+      await restoreWithAnchorNowOnFirstPage(
+        createAnchorAtPlace("epubcfi(/6/2!/4/2)", { isPageElement: true }),
+      ),
     ).toMatchObject(new SpinePosition({ x: 50, y: 0 }))
   })
 
   it(`restores an anchor that is an element of the page once the item resized`, async () => {
     expect(
       await restoreWithAnchorNowOnFirstPage(
-        { cfi: "epubcfi(/6/2!/4/2:0)", isPageElement: true },
+        createAnchorAtPlace("epubcfi(/6/2!/4/2)", { isPageElement: true }),
         { spineItemWidthAtNavigation: 150 },
       ),
     ).toMatchObject(new SpinePosition({ x: 0, y: 0 }))
@@ -200,9 +216,33 @@ describe(`Given a navigation on the second page of an item whose size did not ch
   it(`keeps its page while the item's document is not ready, which holds no anchor to find`, async () => {
     expect(
       await restoreWithAnchorNowOnFirstPage(
-        { cfi: "epubcfi(/6/2!/4/2/1:12)", isPageElement: false },
+        createAnchorAtPlace("epubcfi(/6/2!/4/2/1:12)"),
         { isItemReady: false },
       ),
     ).toMatchObject(new SpinePosition({ x: 50, y: 0 }))
+  })
+
+  it(`keeps its page when its anchor names only its item, which is no place to return to`, async () => {
+    expect(
+      await restoreWithAnchorNowOnFirstPage({
+        cfi: "epubcfi(/6/2!)",
+        place: undefined,
+      }),
+    ).toMatchObject(new SpinePosition({ x: 50, y: 0 }))
+  })
+
+  it(`restores to the read of its anchor's place that the anchor holds, rather than reading its cfi`, async () => {
+    const anchor = createAnchorAtPlace("epubcfi(/6/2!/4/2/1:12)")
+    const { navigationResolver, restore } = await createLaidOutTwoPageItems({
+      isFirstItemReady: true,
+    })
+    const getNavigationForCfi = vi
+      .spyOn(navigationResolver, "getNavigationForCfi")
+      .mockReturnValue(new SpinePosition({ x: 0, y: 0 }))
+
+    await restore(createNavigationOnSecondPage(anchor))
+
+    expect(getNavigationForCfi).toHaveBeenCalledTimes(1)
+    expect(getNavigationForCfi.mock.calls[0]?.[0]).toBe(anchor.place?.parsedCfi)
   })
 })

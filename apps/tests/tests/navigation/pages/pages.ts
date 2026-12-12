@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test"
-import { goToLongChapter } from "../../utils"
+import { goToLongChapter, navigateToPageOfSpineItem } from "../../utils"
 import { readSettledPagination } from "../../utils/pagination"
 import { getReader } from "../../utils/reader"
 import type { TextDirectionBook } from "../../utils/scenarioBooks"
@@ -139,12 +139,13 @@ export const readFirstShownNode = async (page: Page) => {
     if (!isSettled) return undefined
 
     const { cfi } = begin
+    const parsedCfi = cfi ? reader.cfi.parseCfi(cfi) : undefined
 
-    if (!cfi || reader.cfi.isRootCfi(cfi)) {
+    if (!parsedCfi || parsedCfi.isRootCfi) {
       throw new Error(`the first page shown has no node cfi: ${cfi}`)
     }
 
-    const { node, offset, spineItem } = reader.cfi.resolveCfi({ cfi })
+    const { node, offset, spineItem } = reader.cfi.resolveCfi(parsedCfi)
 
     if (!node || !spineItem) throw new Error(`${cfi} names no node`)
 
@@ -165,6 +166,131 @@ export const readFirstShownNode = async (page: Page) => {
 }
 
 /**
+ * Goes to the page `pageIndex` of a chapter, and waits until the window
+ * shows it.
+ */
+export const goToPageOfChapter = async (
+  page: Page,
+  { chapterIndex, pageIndex }: { chapterIndex: number; pageIndex: number },
+) => {
+  await navigateToPageOfSpineItem({
+    page,
+    spineItemIndex: chapterIndex,
+    pageIndex,
+  })
+  await expect
+    .poll(() => readSettledPagination(page))
+    .toMatchObject({ spineItemIndex: chapterIndex, beginPageIndex: pageIndex })
+}
+
+const getDocumentOfShownChapter = async (page: Page) =>
+  (await getReader(page)).evaluateHandle((reader) => {
+    const chapterDocument = reader.spineItemsManager.get(
+      reader.pagination.state.begin.spineItemIndex,
+    )?.loadedDocument
+
+    if (!chapterDocument) throw new Error("the chapter shown has no document")
+
+    return chapterDocument
+  })
+
+/**
+ * Puts a paragraph at the start of the chapter shown: `text`, then an inline
+ * element, then more text. The first page of the chapter then starts with
+ * `text`, once the reader has laid out.
+ */
+export const startShownChapterWithTextBeforeInlineElement = async (
+  page: Page,
+  text: string,
+) =>
+  (await getDocumentOfShownChapter(page)).evaluate((chapterDocument, text) => {
+    const paragraph = chapterDocument.createElement("p")
+    const inlineElement = chapterDocument.createElement("em")
+
+    inlineElement.textContent = "an inline element"
+    paragraph.append(text, inlineElement, " and the end of the sentence.")
+    chapterDocument.body.prepend(paragraph)
+  }, text)
+
+/**
+ * Puts a block of preformatted text at the start of the chapter shown: one
+ * line of text, then a text of 200 times `blankLine`, long enough to fill
+ * several pages, then one more line of text.
+ */
+export const startShownChapterWithBlankLinesOfPreformattedText = async (
+  page: Page,
+  blankLine: string,
+) =>
+  (await getDocumentOfShownChapter(page)).evaluate(
+    (chapterDocument, blankLine) => {
+      const preformattedBlock = chapterDocument.createElement("pre")
+
+      preformattedBlock.append(
+        "The first line of the block.\n",
+        chapterDocument.createTextNode(blankLine.repeat(200)),
+        "The last line of the block.",
+      )
+      chapterDocument.body.prepend(preformattedBlock)
+    },
+    blankLine,
+  )
+
+/**
+ * Puts a paragraph of `text` at the start of the chapter shown, written in
+ * `direction`. The first page of the chapter then starts with `text`, once
+ * the reader has laid out.
+ */
+export const startShownChapterWithParagraph = async (
+  page: Page,
+  paragraph: { text: string; direction: "ltr" | "rtl" },
+) =>
+  (await getDocumentOfShownChapter(page)).evaluate(
+    (chapterDocument, { text, direction }) => {
+      const paragraph = chapterDocument.createElement("p")
+
+      paragraph.dir = direction
+      paragraph.textContent = text
+      chapterDocument.body.prepend(paragraph)
+    },
+    paragraph,
+  )
+
+/**
+ * Where the first page shown starts, as the reader lists it for that page:
+ * its first node, the text of that node, and the offset in it. Read with the
+ * settled result.
+ */
+export const readStartOfFirstShownPage = async (page: Page) => {
+  const reader = await getReader(page)
+  const start = await page.waitForFunction((reader) => {
+    const { isSettled, begin } = reader.pagination.state
+
+    if (!isSettled) return undefined
+
+    const firstNode = reader.spine.pages.value.pages.find(
+      ({ itemIndex, pageIndex }) =>
+        itemIndex === begin.spineItemIndex &&
+        pageIndex === begin.pageIndexInSpineItem,
+    )?.firstVisibleNode
+
+    if (!firstNode) throw new Error("the first page shown starts in no node")
+
+    return firstNode
+  }, reader)
+  const node = await start.evaluateHandle((start) => {
+    if (!start) throw new Error("no settled pagination result")
+
+    return start.node
+  })
+
+  return {
+    node,
+    text: await node.evaluate((node) => node.textContent ?? ""),
+    offset: await start.evaluate((start) => start?.offset),
+  }
+}
+
+/**
  * Puts a spacer before the text of the chapter shown and another after it,
  * two pages long, in the direction its blocks follow. `moveSpaceBeforeText`
  * then moves the text two pages on, while the chapter keeps its number of
@@ -172,13 +298,7 @@ export const readFirstShownNode = async (page: Page) => {
  * spacer, so moving the space moves nothing else.
  */
 export const addSpacersAroundTextOfShownChapter = async (page: Page) =>
-  (await getReader(page)).evaluate((reader) => {
-    const chapterDocument = reader.spineItemsManager.get(
-      reader.pagination.state.begin.spineItemIndex,
-    )?.loadedDocument
-
-    if (!chapterDocument) throw new Error("the chapter shown has no document")
-
+  (await getDocumentOfShownChapter(page)).evaluate((chapterDocument) => {
     const { body } = chapterDocument
     const pageBlockSize = Number.parseFloat(getComputedStyle(body).blockSize)
     const createSpacer = (id: string, blockSize: number) => {
@@ -196,13 +316,10 @@ export const addSpacersAroundTextOfShownChapter = async (page: Page) =>
 
 /** Moves the space of the spacer after the text to the spacer before it. */
 export const moveSpaceBeforeText = async (page: Page) =>
-  (await getReader(page)).evaluate((reader) => {
-    const chapterDocument = reader.spineItemsManager.get(
-      reader.pagination.state.begin.spineItemIndex,
-    )?.loadedDocument
+  (await getDocumentOfShownChapter(page)).evaluate((chapterDocument) => {
     const spacerBeforeText =
-      chapterDocument?.getElementById("spacer-before-text")
-    const spacerAfterText = chapterDocument?.getElementById("spacer-after-text")
+      chapterDocument.getElementById("spacer-before-text")
+    const spacerAfterText = chapterDocument.getElementById("spacer-after-text")
 
     if (!spacerBeforeText || !spacerAfterText) {
       throw new Error("the chapter shown has no spacers")

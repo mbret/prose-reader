@@ -7,6 +7,7 @@ async function run() {
   const query = new URLSearchParams(window.location.search)
   const cfi = query.get("cfi")
   const preload = query.get("preload")
+  const pageTurnMode = query.get("pageTurnMode")
 
   const reader = createReader({
     ...book,
@@ -14,6 +15,7 @@ async function run() {
     ...(preload !== null && {
       numberOfAdjacentSpineItemToPreLoad: Number(preload),
     }),
+    ...(pageTurnMode === "scrollable" && { pageTurnMode }),
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
   })
