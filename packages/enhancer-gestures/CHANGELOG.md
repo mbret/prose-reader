@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [49.0.0](https://github.com/mbret/prose-reader/compare/v48.0.0...v49.0.0) (2026-12-16)
+
+### ⚠ BREAKING CHANGES
+
+* **enhancer-gestures:** @prose-reader/enhancer-gestures declares gesturx 14 as a peer dependency. Install it with `npm install gesturx@14`. The events on `gestures$` are gesturx 14 events:
+  - `delay` is `deltaTime`, `deltaPointersAngle` is `rotation` (from the start of the gesture), and `pointersAverageDistance` is `distance`.
+  - `velocityX` and `velocityY` of a pan, pinch or tap event are the speed over the last 100 ms. The average speed since the start is `overallVelocityX` and `overallVelocityY`.
+  - On a pinch event, `distance` is the average distance between the fingers, `deltaDistance` is its change since the start, `stepDistance` is its change since the previous event, and `stepScale` replaces `deltaDistanceScale`. `event` is typed `PointerEvent | WheelEvent`.
+  - The `angle` of a swipe event is the direction of the release speed.
+
+### Bug Fixes
+
+* **enhancer-gestures:** require gesturx 14 ([acda3c2](https://github.com/mbret/prose-reader/commit/acda3c288f939b816299e3d2b4cc76e6d239c777))
+
+
 ## [48.0.0](https://github.com/mbret/prose-reader/compare/v47.0.1...v48.0.0) (2026-12-16)
 
 ### ⚠ BREAKING CHANGES
