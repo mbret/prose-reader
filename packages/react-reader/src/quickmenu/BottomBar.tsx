@@ -111,10 +111,11 @@ export const BottomBar = memo(
         display="flex"
         flexDirection="column"
         overflow="auto"
-        pb={8}
+        pt={2}
+        pb="calc(var(--chakra-spacing-2) + env(safe-area-inset-bottom))"
         px={0}
         ref={boxRef}
-        gap={4}
+        gap={1}
       >
         {hasAudioControls && <AudioControlsSection />}
         {hasNarrationEnhancer(reader) && (
@@ -190,7 +191,7 @@ export const BottomBar = memo(
             width="100%"
           >
             <Collapsible.Trigger
-              paddingY="3"
+              paddingY="1"
               width="100%"
               display="flex"
               justifyContent="center"

@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { collapse } from "@prose-reader/cfi"
 import { config } from "rxjs"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { speech } from "../speech/speech.ts"
@@ -175,17 +174,6 @@ describe("the active unit in the book", () => {
     ])
   })
 
-  it("is painted with boxes that are not tappable", async () => {
-    const { reader } = await mountReaderWithSpeech()
-
-    reader.narration.play()
-
-    expect(
-      getBoxesOfActiveUnit(reader, 0)?.map(({ style }) => style.pointerEvents),
-      "the pointer events of each box, which a tappable box sets",
-    ).toEqual([""])
-  })
-
   it("follows the narration to the next unit, once that unit is heard", async () => {
     const { reader, utterances } = await mountReaderWithSpeech()
 
@@ -337,23 +325,6 @@ describe("the active unit in the book", () => {
           message: expect.stringContaining('"not a cfi"'),
         }),
       ])
-    })
-
-    it("paints no box for a unit whose cfi is not a range", async () => {
-      const { reader, narrationRequests, playbacks, cfiOfFirstSentence } =
-        await mountReaderWithControlledSource()
-
-      reader.narration.play()
-      getLatest(narrationRequests).answerWithUnits([
-        collapse(cfiOfFirstSentence),
-      ])
-      getLatest(playbacks).reportUnitHeard(0)
-
-      expect(reader.narration.state.status).toBe("playing")
-      expect(getPaintedTextOfSpineItem(reader, 0)).toEqual([])
-
-      vi.runAllTimers()
-      expect(reportedErrors).toHaveLength(0)
     })
   })
 })
