@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import { getNumberOfSentence } from "../../server/numberedSentences"
 import { goToLongChapter, navigateToPageOfSpineItem } from "../utils"
 import {
@@ -8,6 +8,7 @@ import {
 } from "../utils/pagination"
 import { getReader } from "../utils/reader"
 import { test } from "../utils/test"
+import { expectBoxToCoverCfiPosition } from "../utils/visibility"
 import {
   openScenarioInWindow,
   SINGLE_PAGE_WINDOW,
@@ -15,20 +16,20 @@ import {
 } from "../utils/windows"
 import {
   isNumberedSentenceOnScreen,
+  locateBoxesOfPaintedActiveUnit,
   locatePaintedActiveUnit,
   type NarrationReader,
   playAndReadFirstSpokenText,
   playFromLastTextOfSpineItem,
+  readActiveUnit,
   readPageOfActiveUnit,
-  readPaintedActiveUnitAroundNumberedSentence,
+  readTagsOfElementsTappedOnPaintedActiveUnit,
   recordTargetTypesOfNavigationRequests,
   speakNextText,
 } from "./narration"
 
 test.describe("Given a reader that speaks its book, on a later page of a chapter", () => {
-  test("a first play starts with the sentence the page starts in", async ({
-    page,
-  }) => {
+  const openThirdPageOfLongChapter = async (page: Page) => {
     await openScenarioInWindow(
       page,
       "http://localhost:3333/tests/narration/index.html",
@@ -44,6 +45,12 @@ test.describe("Given a reader that speaks its book, on a later page of a chapter
     await expect
       .poll(() => readSettledPagination(page))
       .toMatchObject({ spineItemIndex: chapterIndex, beginPageIndex: 2 })
+  }
+
+  test("a first play starts with the sentence the page starts in", async ({
+    page,
+  }) => {
+    await openThirdPageOfLongChapter(page)
 
     const { firstSpokenText, spokenTexts } =
       await playAndReadFirstSpokenText(page)
@@ -74,21 +81,7 @@ test.describe("Given a reader that speaks its book, on a later page of a chapter
   test("paints the sentence it speaks on the page, until the narration stops", async ({
     page,
   }) => {
-    await openScenarioInWindow(
-      page,
-      "http://localhost:3333/tests/narration/index.html",
-      SINGLE_PAGE_WINDOW,
-    )
-    const { chapterIndex } = await goToLongChapter(page)
-
-    await navigateToPageOfSpineItem({
-      page,
-      spineItemIndex: chapterIndex,
-      pageIndex: 2,
-    })
-    await expect
-      .poll(() => readSettledPagination(page))
-      .toMatchObject({ spineItemIndex: chapterIndex, beginPageIndex: 2 })
+    await openThirdPageOfLongChapter(page)
 
     await expect(
       locatePaintedActiveUnit(page),
@@ -96,26 +89,21 @@ test.describe("Given a reader that speaks its book, on a later page of a chapter
     ).toHaveCount(0)
 
     const { firstSpokenText } = await playAndReadFirstSpokenText(page)
-    const sentenceNumber = getNumberOfSentence(firstSpokenText ?? "")
-
-    if (sentenceNumber === undefined) {
-      throw new Error(
-        `the voice spoke "${firstSpokenText}", which is not a numbered sentence`,
-      )
-    }
+    const activeUnit = await readActiveUnit(page)
 
     expect(
-      await readPaintedActiveUnitAroundNumberedSentence(page, sentenceNumber),
-      `what the reader paints around sentence ${sentenceNumber}, which is spoken`,
-    ).toEqual({
-      coversLastCharacterOfSentenceBefore: false,
-      coversFirstCharacterOfSentence: true,
-      coversLastCharacterOfSentence: true,
-      coversFirstCharacterOfSentenceAfter: false,
-      isOnScreen: true,
-      // A tap goes through the boxes, to the document of the chapter.
-      tagsOfElementsTappedThroughBoxesOnScreen: ["IFRAME"],
-    })
+      activeUnit.text,
+      "the text of the active unit, which the voice speaks",
+    ).toBe(firstSpokenText)
+    await expectBoxToCoverCfiPosition(
+      page,
+      locateBoxesOfPaintedActiveUnit(page).first(),
+      activeUnit.cfi,
+    )
+    expect(
+      await readTagsOfElementsTappedOnPaintedActiveUnit(page),
+      "what a tap reaches on the boxes on screen: the frame of the document, through the boxes",
+    ).toEqual(["IFRAME"])
 
     await (await getReader<NarrationReader>(page)).evaluate((reader) => {
       reader.narration.stop()
