@@ -105,7 +105,7 @@
   "devDependencies": {
     "@types/sax": "^1.2.7",
     "@types/unzipper": "^0.10.11",
-    "@zip.js/zip.js": "^2.25.0",
+    "@zip.js/zip.js": "^2.27.0",
     "buffer": "^6.0.3",
     "jszip": "^3.10.2",
     "libarchive.js": "^2.0.2",

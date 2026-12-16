@@ -53,7 +53,7 @@ test.describe("Given the user is on the first page (start of book)", () => {
    * it is released; the gestures enhancer stops that drag.
    *
    * The recognizers time the press on the page's clock: a tap is dropped when
-   * it is held past the tap recognizer's `maximumPressTime` (150ms), and a pan
+   * it is held past the tap recognizer's `maxPressTime` (150ms), and a pan
    * starts on a timer once the move passes its threshold. Each input event
    * Playwright sends waits for the page to take it, and on a busy runner the
    * press alone has taken longer than 150ms. So the spec holds the page's
@@ -66,13 +66,13 @@ test.describe("Given the user is on the first page (start of book)", () => {
     await setup(page)
 
     await holdPageClockDuring(page, async () => {
-      // 5px, below the pan recognizer's `posThreshold` of 20, in the middle
+      // 5px, below the pan recognizer's `threshold` of 20, in the middle
       // of the page, away from the page turn margins
       await page.mouse.move(200, 300)
       await page.mouse.down()
       await page.mouse.move(205, 300, { steps: 2 })
       // a quick press: time for a pan to start had the move passed its
-      // threshold, and well within `maximumPressTime`
+      // threshold, and well within `maxPressTime`
       await page.clock.runFor(50)
       await page.mouse.up()
     })

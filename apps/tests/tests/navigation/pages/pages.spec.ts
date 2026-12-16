@@ -35,8 +35,7 @@ type Turn = (params: { page: Page }) => Promise<void>
 type Size = { width: number; height: number }
 
 type ChapterScreen =
-  | { pagesPerScreen: 1 }
-  | { pagesPerScreen: 2; firstPageSide: "left" | "right" }
+  { pagesPerScreen: 1 } | { pagesPerScreen: 2; firstPageSide: "left" | "right" }
 
 /** What tells the books of this scenario apart. */
 type BookCase = {
