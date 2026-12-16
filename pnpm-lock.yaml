@@ -331,8 +331,8 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
       gesturx:
-        specifier: ^9.0.0
-        version: 9.0.0(rxjs@7.8.2)
+        specifier: ^14.0.0
+        version: 14.0.0(rxjs@7.8.2)
       jszip:
         specifier: ^3.10.2
         version: 3.10.2
@@ -638,8 +638,8 @@ importers:
         version: link:../core
     devDependencies:
       gesturx:
-        specifier: ^9.0.0
-        version: 9.0.0(rxjs@7.8.2)
+        specifier: ^14.0.0
+        version: 14.0.0(rxjs@7.8.2)
       rxjs:
         specifier: ^7.8.2
         version: 7.8.2
@@ -5954,8 +5954,8 @@ packages:
     resolution: {integrity: sha512-3hN7NaskYvMDLQY55gnW3NQ+mesEAepTqlg+VEbj7zzqEMBVNhzcGYYeqFo/TlYz6eQiFcp1HcsCZO+nGgS8zg==}
     engines: {node: '>=6.9.0'}
 
-  gesturx@9.0.0:
-    resolution: {integrity: sha512-AXWoT6dxHhuPgBT8PM7FEC54KilDkeqjspclRBd0hUtIYrehrivDPp1RKvXbN2sZzRQdkUCkL9CDns5/YSp4jg==}
+  gesturx@14.0.0:
+    resolution: {integrity: sha512-lDKKU8vyLWkAlEK23pgD093ivcpzD9uBIrXBcX30GmJe1oJyPq0S5loUJNkJ5YOdeklDVegPBG0xQv05M69q+w==}
     peerDependencies:
       rxjs: 7.x
 
@@ -15440,7 +15440,7 @@ snapshots:
 
   gensync@1.0.0-beta.2: {}
 
-  gesturx@9.0.0(rxjs@7.8.2):
+  gesturx@14.0.0(rxjs@7.8.2):
     dependencies:
       rxjs: 7.8.2
 
