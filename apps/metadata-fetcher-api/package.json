@@ -19,7 +19,7 @@
   "devDependencies": {
     "@prose-reader/archive-reader": "workspace:*",
     "@types/express": "^5.0.6",
-    "@zip.js/zip.js": "^2.25.0",
+    "@zip.js/zip.js": "^2.27.0",
     "typescript": "*"
   }
 }
