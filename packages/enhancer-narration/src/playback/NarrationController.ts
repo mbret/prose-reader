@@ -73,9 +73,7 @@ type NarrationPlaceInSpineItem = {
  * a first start, until the pagination says which page that is.
  */
 type NarrationPlace =
-  | NarrationPlaceOnUnit
-  | NarrationPlaceInSpineItem
-  | "firstVisiblePage"
+  NarrationPlaceOnUnit | NarrationPlaceInSpineItem | "firstVisiblePage"
 
 type SettledPagination = Extract<
   Reader["pagination"]["state"],

@@ -19,14 +19,16 @@ const createPanEvent = (
     center: { x: 0, y: 0 },
     event,
     pointers: [event],
-    delay: 0,
+    deltaTime: 0,
     deltaX,
     deltaY,
     velocityX: 0,
     velocityY: 0,
+    overallVelocityX: 0,
+    overallVelocityY: 0,
     startTime: 0,
-    deltaPointersAngle: 0,
-    pointersAverageDistance: 0,
+    rotation: 0,
+    distance: 0,
   }
 }
 

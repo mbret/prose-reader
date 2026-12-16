@@ -55,11 +55,7 @@ type LayoutParams = {
  *   not retry it: it stays failed until `unload()`, which makes it `idle`.
  */
 export type DocumentLoadStatus =
-  | `idle`
-  | `loading`
-  | `loaded`
-  | `unloading`
-  | `error`
+  `idle` | `loading` | `loaded` | `unloading` | `error`
 
 /**
  * The load of a document: where it stands, and why it failed when it did.
