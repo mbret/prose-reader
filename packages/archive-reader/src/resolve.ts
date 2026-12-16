@@ -9,10 +9,7 @@ import { resolveOpf } from "./metadata/opf/resolve.ts"
 import type { ResolvedMetadata } from "./types/resolvedMetadata.ts"
 
 export type ResolvedArchiveInput =
-  | ComicInfo
-  | KoboMetadata
-  | AppleMetadata
-  | OpfMetadata
+  ComicInfo | KoboMetadata | AppleMetadata | OpfMetadata
 
 /**
  * Normalizes a single parsed source into the cross-format

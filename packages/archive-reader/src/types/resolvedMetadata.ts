@@ -47,8 +47,7 @@ export type KnownMetadataIdentifierScheme =
  * remain visible to TypeScript tooling.
  */
 export type MetadataIdentifierScheme =
-  | KnownMetadataIdentifierScheme
-  | (string & {})
+  KnownMetadataIdentifierScheme | (string & {})
 
 /** A scheme-scoped identifier for a publication, work, or catalog record. */
 export type MetadataIdentifier = {
@@ -67,12 +66,7 @@ export type ResolvedMetadataIdentifier = MetadataIdentifier & {
  * verbatim, like contributor roles.
  */
 export type ResolvedTitleType =
-  | "main"
-  | "subtitle"
-  | "short"
-  | "collection"
-  | "edition"
-  | "expanded"
+  "main" | "subtitle" | "short" | "collection" | "edition" | "expanded"
 
 /**
  * One title as the source states it. EPUB expresses a multipart title as
