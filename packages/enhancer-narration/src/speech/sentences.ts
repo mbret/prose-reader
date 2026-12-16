@@ -134,9 +134,10 @@ const unspokenRoles = ["doc-noteref", "doc-pagebreak"]
 
 const EPUB_NAMESPACE = "http://www.idpf.org/2007/ops"
 
-// `instanceof` would fail on the nodes of a document of another window.
+// `instanceof` would fail on the nodes of a document of another window. A
+// `CDATASection` is a `Text` node too, and its text is read the same.
 const isTextNode = (node: Node): node is Text =>
-  node.nodeType === Node.TEXT_NODE
+  node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE
 
 const isElementNode = (node: Node): node is Element =>
   node.nodeType === Node.ELEMENT_NODE
