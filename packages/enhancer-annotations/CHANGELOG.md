@@ -3,6 +3,43 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [48.0.0](https://github.com/mbret/prose-reader/compare/v47.0.1...v48.0.0) (2026-12-16)
+
+### ⚠ BREAKING CHANGES
+
+* **core:** `ConsolidatedResource` is a union, without `offset` and
+  `spineItem`. `reader.cfi.parseCfi` returns `ProseParsedCfi | undefined`,
+  without `offset`.
+* **core:** `reader.cfi.parseCfi` can return `undefined`.
+  `reader.cfi.resolveCfi` no longer returns `itemIndex` and `isCfiRange`.
+  `ConsolidatedResource.itemIndex` and `isCfiRange` are optional.
+* **core:** `reader.cfi.resolveCfi(parsedCfi)` takes the read
+  itself, not `{ cfi }`.
+* **enhancer-annotations:** `RuntimeAnnotation` has `isCfiRange`.
+* **core:** read a cfi only through parseCfi
+* **enhancer-annotations:** RuntimeAnnotation is a type, and its itemIndex and
+  isCfiRange are undefined when the cfi cannot be read.
+* **enhancer-annotations:** RuntimeAnnotation.itemIndex and .isCfiRange are now
+  annotation.parsedCfi?.itemIndex and annotation.parsedCfi?.isCfiRange.
+
+### Features
+
+* **enhancer-annotations:** keep an annotation whose cfi cannot be read, in no spine item ([bcc2d33](https://github.com/mbret/prose-reader/commit/bcc2d332eef4e16781a177d0b6d5446028eb6bb5))
+
+### Bug Fixes
+
+* **core:** read a cfi that cannot be read as nothing ([05a6acd](https://github.com/mbret/prose-reader/commit/05a6acd11c26303153b90fffecb738c2e8c1cc42))
+* **enhancer-annotations:** read each cfi once while the lists hold it ([0c67647](https://github.com/mbret/prose-reader/commit/0c67647e10f51a83d321f67195482e9ba0cd0dc4))
+
+### Code Refactoring
+
+* **core:** pass the read of a cfi as the argument of resolveCfi ([7b13d4a](https://github.com/mbret/prose-reader/commit/7b13d4a4e79270a5001905ba8056e94f4e93bf28))
+* **core:** read a cfi only through parseCfi ([8aa3af6](https://github.com/mbret/prose-reader/commit/8aa3af67b69687af9e024568f40325178f4a302f))
+* **core:** type a located resource as a cfi that can be read or one that cannot ([1a34d46](https://github.com/mbret/prose-reader/commit/1a34d467e253043355ad484c08a4a6986df9083c))
+* **enhancer-annotations:** a runtime annotation holds the read of its cfi ([0618d96](https://github.com/mbret/prose-reader/commit/0618d96c2be2a7864eeef7be68e6940609aeaf71))
+* **enhancer-annotations:** carry whether the cfi of an annotation is a range ([42eadd9](https://github.com/mbret/prose-reader/commit/42eadd9441840998f9209f161a893266490f85fa))
+
+
 ## [47.0.0](https://github.com/mbret/prose-reader/compare/v46.1.0...v47.0.0) (2026-11-22)
 
 ### ⚠ BREAKING CHANGES

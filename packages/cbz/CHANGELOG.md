@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [48.0.0](https://github.com/mbret/prose-reader/compare/v47.0.1...v48.0.0) (2026-12-16)
+
+### ⚠ BREAKING CHANGES
+
+* **cfi:** write every CFI with serialize
+
+### Bug Fixes
+
+* **cfi:** write every CFI with serialize ([884ca44](https://github.com/mbret/prose-reader/commit/884ca443edce04e4975801030978ec30d71f1b7e))
+
+
 ## [47.0.0](https://github.com/mbret/prose-reader/compare/v46.1.0...v47.0.0) (2026-11-22)
 
 **Note:** Version bump only for package @prose-reader/cbz

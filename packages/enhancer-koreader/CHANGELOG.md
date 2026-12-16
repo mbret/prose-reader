@@ -3,6 +3,25 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [48.0.0](https://github.com/mbret/prose-reader/compare/v47.0.1...v48.0.0) (2026-12-16)
+
+### ⚠ BREAKING CHANGES
+
+* **core:** `reader.cfi.getSpineItemFromCfi` is removed. Use
+  `reader.spineItemsManager.get(reader.cfi.parseCfi(cfi)?.itemIndex)`.
+* **koreader:** convert a pointer between two elements to a CFI and back
+* **core:** read a cfi only through parseCfi
+
+### Bug Fixes
+
+* **koreader:** convert a pointer between two elements to a CFI and back ([f3667c8](https://github.com/mbret/prose-reader/commit/f3667c815380055bba5086957072c65fb3dc2d2d))
+
+### Code Refactoring
+
+* **core:** read a cfi only through parseCfi ([8aa3af6](https://github.com/mbret/prose-reader/commit/8aa3af67b69687af9e024568f40325178f4a302f))
+* **core:** remove reader.cfi.getSpineItemFromCfi ([b39dc7c](https://github.com/mbret/prose-reader/commit/b39dc7c2658f22d68f35eb9f8142201b943834ec))
+
+
 ## [47.0.0](https://github.com/mbret/prose-reader/compare/v46.1.0...v47.0.0) (2026-11-22)
 
 **Note:** Version bump only for package @prose-reader/enhancer-koreader

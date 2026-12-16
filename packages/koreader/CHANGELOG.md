@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [48.0.0](https://github.com/mbret/prose-reader/compare/v47.0.1...v48.0.0) (2026-12-16)
+
+### ⚠ BREAKING CHANGES
+
+* **koreader:** convert a pointer between two elements to a CFI and back
+* **cfi:** the `offset` of a `resolve` result is a `number`.
+  `resolveExtensions` is removed.
+
+### Bug Fixes
+
+* **koreader:** convert a pointer between two elements to a CFI and back ([f3667c8](https://github.com/mbret/prose-reader/commit/f3667c815380055bba5086957072c65fb3dc2d2d))
+
+### Code Refactoring
+
+* **cfi:** type the resolved offset as a number, and remove resolveExtensions ([1a452f9](https://github.com/mbret/prose-reader/commit/1a452f90ab69ca679e0a88e75375731e3c44055b))
+
+
 ## [47.0.0](https://github.com/mbret/prose-reader/compare/v46.1.0...v47.0.0) (2026-11-22)
 
 **Note:** Version bump only for package @prose-reader/koreader

@@ -1,0 +1,15 @@
+# Change Log
+
+All notable changes to this project will be documented in this file.
+See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+
+## [48.0.0](https://github.com/mbret/prose-reader/compare/v47.0.1...v48.0.0) (2026-12-16)
+
+### Features
+
+* **highlight:** add a package that paints a range over a book ([37f836e](https://github.com/mbret/prose-reader/commit/37f836ec99fb31a2f0e8512e7a38454c2142342d))
+
+### Bug Fixes
+
+* **highlight:** keep the latest highlight of a completed source, and style a draw before it emits ([494ebd1](https://github.com/mbret/prose-reader/commit/494ebd122bb0c3f262619e81ed28b321ddfd1cea))
+* **highlight:** keep the styles that a caller sets on the container ([823e34c](https://github.com/mbret/prose-reader/commit/823e34c7b51e9d1d5e0732a2adfecbec7aefbc7e))

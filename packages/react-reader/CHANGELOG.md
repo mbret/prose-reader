@@ -3,6 +3,37 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [48.0.0](https://github.com/mbret/prose-reader/compare/v47.0.1...v48.0.0) (2026-12-16)
+
+### ⚠ BREAKING CHANGES
+
+* **core:** `reader.cfi.parseCfi` can return `undefined`.
+  `reader.cfi.resolveCfi` no longer returns `itemIndex` and `isCfiRange`.
+  `ConsolidatedResource.itemIndex` and `isCfiRange` are optional.
+* **enhancer-annotations:** `RuntimeAnnotation` has `isCfiRange`.
+* **core:** read a cfi only through parseCfi
+* **enhancer-annotations:** RuntimeAnnotation.itemIndex and .isCfiRange are now
+  annotation.parsedCfi?.itemIndex and annotation.parsedCfi?.isCfiRange.
+
+### Features
+
+* **react-reader:** disable the row of an annotation not found in this book, and give each row a menu to delete its annotation ([c016dcb](https://github.com/mbret/prose-reader/commit/c016dcbdd7607e719e61682778c3f20cebf2a73f))
+* **react-reader:** list an annotation whose cfi cannot be read as not found, and open its drawer from its row ([52f1c87](https://github.com/mbret/prose-reader/commit/52f1c87e54fd95a297f915804cc43f7ba61b5313))
+
+### Bug Fixes
+
+* **core:** read a cfi that cannot be read as nothing ([05a6acd](https://github.com/mbret/prose-reader/commit/05a6acd11c26303153b90fffecb738c2e8c1cc42))
+* **react-reader:** hide the floating time while the quick menu is open ([20a5155](https://github.com/mbret/prose-reader/commit/20a5155eb17e68bf6d524bed68615d3fcdd7ff4c))
+* **react-reader:** make the quick menu compact on short landscape screens ([83a8073](https://github.com/mbret/prose-reader/commit/83a8073aa2f2e69601a93eb199208ac0f79d05de))
+* **react-reader:** trim the quick menu bars on every screen ([1051769](https://github.com/mbret/prose-reader/commit/105176976818cdda9aaf9e4c66b641860ae1de76))
+
+### Code Refactoring
+
+* **core:** read a cfi only through parseCfi ([8aa3af6](https://github.com/mbret/prose-reader/commit/8aa3af67b69687af9e024568f40325178f4a302f))
+* **enhancer-annotations:** a runtime annotation holds the read of its cfi ([0618d96](https://github.com/mbret/prose-reader/commit/0618d96c2be2a7864eeef7be68e6940609aeaf71))
+* **enhancer-annotations:** carry whether the cfi of an annotation is a range ([42eadd9](https://github.com/mbret/prose-reader/commit/42eadd9441840998f9209f161a893266490f85fa))
+
+
 ## [47.0.1](https://github.com/mbret/prose-reader/compare/v47.0.0...v47.0.1) (2026-11-22)
 
 ### Bug Fixes

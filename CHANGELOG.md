@@ -3,6 +3,176 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [48.0.0](https://github.com/mbret/prose-reader/compare/v47.0.1...v48.0.0) (2026-12-16)
+
+### ⚠ BREAKING CHANGES
+
+* **enhancer-gestures:** @prose-reader/enhancer-gestures declares gesturx 9 as a peer dependency. Install it with `npm install gesturx@9`. gesturx 9's types need TypeScript 5.0 or later.
+* **core:** `@prose-reader/core` no longer exports
+  `CfiResolveHookParams`, `CfiTransformHook` or `CfiGenerateHookParams`.
+* **core:** `@prose-reader/core` no longer exports `parseCfi`,
+  `resolveCfi`, `generateRootCfi`, `generateCfiForSpineItemPage`,
+  `generateCfiFromRange` or `getItemAnchor`. Use the methods of
+  `reader.cfi`. The `ProseParsedCfi` type is still exported.
+* **cfi:** `CfiOffset` is a union, `side` is `CfiSideBias`
+  (`"a" | "b"`) and `text` is `[before, after?]`. `parse` throws for a
+  side bias other than `a` or `b`.
+* **cfi:** `CfiPart` and `CfiSubpath` are removed. A parsed
+  point is a `CfiPath`, and the start and the end of a `CfiRange` are
+  `CfiPath`s. `CfiOffset.offset` is `CfiOffset.character`, and
+  `spatial` is an `[x, y]` pair. `collapse` of a parsed CFI returns a
+  `CfiPath`. `parse` throws for a path that does not start with a step,
+  for a part after the offset that ends a path, for an indirection
+  without a step before it, for two assertions in a row, for a spatial
+  offset without two coordinates, for a text assertion with more than
+  two values, and for a range whose parent path does not end at a step,
+  which `collapse` threw for before. An assertion after a step, such as
+  `/2[Hello World]`, is the ID of that step.
+* **core:** `ConsolidatedResource` is a union, without `offset` and
+  `spineItem`. `reader.cfi.parseCfi` returns `ProseParsedCfi | undefined`,
+  without `offset`.
+* **core:** `PageEntry.firstVisibleNode` is a `NodePosition`: its
+  `offset` is optional.
+* **cfi:** `parse` gives the start and the end of a range relative
+  to its parent path, as `CfiPart[][] | CfiOffset`, not with the parent
+  path copied in.
+* **cfi:** `parse` ignores a parameter with a second `=`, a `,` in
+  its name, or a `[`, `(` or `)` that is not escaped. It kept them.
+* **cfi:** `parse` keeps the spaces around a text value.
+  `collapse`, `compare`, `resolve` and core's `parseCfi` throw for a start
+  or end that is only an offset when the parent path ends at no step.
+* **cfi:** `parse` returns a CFI without the parameters that do
+  not parse, where it threw.
+* **cfi:** `parse` throws for an escape outside an assertion, and
+  for a parameter outside the brackets of an assertion or without its
+  name or its value.
+* **core:** `reader.cfi.getSpineItemFromCfi` is removed. Use
+  `reader.spineItemsManager.get(reader.cfi.parseCfi(cfi)?.itemIndex)`.
+* **core:** `reader.cfi.parseCfi` can return `undefined`.
+  `reader.cfi.resolveCfi` no longer returns `itemIndex` and `isCfiRange`.
+  `ConsolidatedResource.itemIndex` and `isCfiRange` are optional.
+* **core:** `reader.cfi.resolveCfi(parsedCfi)` takes the read
+  itself, not `{ cfi }`.
+* **cfi:** `resolve` gives a range around the elements a range CFI
+  starts and ends at, when they have no offset, in place of a range from
+  their first children.
+* **cfi:** `resolve` gives the element, without an offset, for a
+  character offset on an element step, and `(parent, index)` for the end
+  of a chunk that an element ends. `generate` throws for a text offset
+  outside its node and for a node outside the root element.
+* **enhancer-annotations:** `RuntimeAnnotation` has `isCfiRange`.
+* **cfi:** `serialize` throws for a side bias other than `a` or
+  `b`.
+* **cfi:** a `resolve` result has no `temporal`, `spatial`,
+  `side` or `extensions`. Read them from the parsed CFI.
+* **koreader:** convert a pointer between two elements to a CFI and back
+* **core:** InternalNavigationAnchor.isPageElement is now
+  anchor.place.isPageElement, and InternalNavigationAnchor is a union by
+  state.
+* **core:** ProseParsedCfi has parsed and isRootCfi. The resolveCfi
+  export takes a ProseParsedCfi, and the isRootCfi export is removed: use
+  reader.cfi.
+* **core:** read a cfi only through parseCfi
+* **enhancer-annotations:** RuntimeAnnotation is a type, and its itemIndex and
+  isCfiRange are undefined when the cfi cannot be read.
+* **enhancer-annotations:** RuntimeAnnotation.itemIndex and .isCfiRange are now
+  annotation.parsedCfi?.itemIndex and annotation.parsedCfi?.isCfiRange.
+* **cfi:** the `offset` of a `resolve` result is a `number`.
+  `resolveExtensions` is removed.
+* **cfi:** write a position between an element's children as its chunk step
+* **cfi:** write every CFI with serialize
+
+### Features
+
+* **enhancer-annotations:** keep an annotation whose cfi cannot be read, in no spine item ([bcc2d33](https://github.com/mbret/prose-reader/commit/bcc2d332eef4e16781a177d0b6d5446028eb6bb5))
+* **enhancer-narration:** add the engine of the browser's voices ([9d8bfe0](https://github.com/mbret/prose-reader/commit/9d8bfe006779050e3735dd8bfd38175042ee9010))
+* **enhancer-narration:** add the narration enhancer and its source contract ([02ad135](https://github.com/mbret/prose-reader/commit/02ad1354e22edab6f93f88005795516063f20c39)), references [#902](https://github.com/mbret/prose-reader/issues/902)
+* **enhancer-narration:** add the speech source ([ce4612a](https://github.com/mbret/prose-reader/commit/ce4612ab5893eca5473cfa955961fc3adda855d0))
+* **enhancer-narration:** cut a document into the sentences a voice can speak ([101c3df](https://github.com/mbret/prose-reader/commit/101c3df0927cbd35e1052883c7041f5a72496ff1))
+* **enhancer-narration:** start on the visible page, and play from a cfi ([a410260](https://github.com/mbret/prose-reader/commit/a410260b84a41b15ad86d6f6f4b397c4cd5417bc)), references [#902](https://github.com/mbret/prose-reader/issues/902)
+* **highlight:** add a package that paints a range over a book ([37f836e](https://github.com/mbret/prose-reader/commit/37f836ec99fb31a2f0e8512e7a38454c2142342d))
+* **react-reader:** disable the row of an annotation not found in this book, and give each row a menu to delete its annotation ([c016dcb](https://github.com/mbret/prose-reader/commit/c016dcbdd7607e719e61682778c3f20cebf2a73f))
+* **react-reader:** list an annotation whose cfi cannot be read as not found, and open its drawer from its row ([52f1c87](https://github.com/mbret/prose-reader/commit/52f1c87e54fd95a297f915804cc43f7ba61b5313))
+
+### Bug Fixes
+
+* **cfi:** collapse a range from its text, and leave compare as it was ([4bebaba](https://github.com/mbret/prose-reader/commit/4bebabafd3a973cfd4056b6255d241363623fb25))
+* **cfi:** end a range's parent path at a step, and keep generate's output resolvable ([833b110](https://github.com/mbret/prose-reader/commit/833b110b0e3f097bf861456d9c292db4dbb9ac3b))
+* **cfi:** generate one offset per path, and no offset on a range's parent path ([2b802b6](https://github.com/mbret/prose-reader/commit/2b802b6c3daa8b47ffc88ecebb1d5ceafa7ac458))
+* **cfi:** generate one offset per path, and no offset on a range's parent path ([da2e735](https://github.com/mbret/prose-reader/commit/da2e735eebbedf86871849162a54fb4b27cc2792))
+* **cfi:** ignore a parameter that does not parse, and read the rest of the CFI ([1027db7](https://github.com/mbret/prose-reader/commit/1027db775f3921f5556ea19598346d63016b5df0))
+* **cfi:** keep a text assertion as written, and read the spine item once ([6591930](https://github.com/mbret/prose-reader/commit/6591930e52dee26449e64bd71ecb90e869062061))
+* **cfi:** keep the parent path of a range below the root element ([58d4762](https://github.com/mbret/prose-reader/commit/58d4762c3da56989ee14fd8c204684f10c5580fd))
+* **cfi:** leave out the white space around a cfi in collapse ([05393cd](https://github.com/mbret/prose-reader/commit/05393cdf8aac2b87bf79c3ac57e6db5e6fe8ecc2))
+* **cfi:** order a range by the point it starts at, and export collapse ([9e01b89](https://github.com/mbret/prose-reader/commit/9e01b8944b5e11861a7ae1a44da1244fbe1bf087))
+* **cfi:** parse a range start or end that is only an offset as that offset ([2eea067](https://github.com/mbret/prose-reader/commit/2eea0679e7a3528590e4575c23d2e8941782fa01)), closes [#904](https://github.com/mbret/prose-reader/issues/904)
+* **cfi:** parse only what the grammar allows ([3dee6ef](https://github.com/mbret/prose-reader/commit/3dee6efed375221d1a002576a6c081251c18e09e))
+* **cfi:** put a point between two nodes at the start of the later one ([e4b4209](https://github.com/mbret/prose-reader/commit/e4b4209247af4386c983ab33f0a40be8e7ce11a6))
+* **cfi:** refuse a comma after a range's end, a `!` with no step before it, and an empty parameter value ([60e0764](https://github.com/mbret/prose-reader/commit/60e076448866dd58efb0824a392aae8ab52e2b9e))
+* **cfi:** resolve a range boundary without an offset to before or after its node ([f777124](https://github.com/mbret/prose-reader/commit/f7771240bcb3b730e77b5a0cbeaa126181e5d694))
+* **cfi:** throw in serialize for a side bias other than a or b ([b49fd7e](https://github.com/mbret/prose-reader/commit/b49fd7e126de1ff3f671beec7836ce4d212b4227))
+* **cfi:** type an offset as one kind of position, and a side bias as a or b ([3fc25a8](https://github.com/mbret/prose-reader/commit/3fc25a88e4d28b29c1e64bcf6b654383cc5656f0))
+* **cfi:** write a position between an element's children as its chunk step ([dd34cbf](https://github.com/mbret/prose-reader/commit/dd34cbf275f0287241d6083ae0e0c64057e13eb3))
+* **cfi:** write every CFI with serialize ([884ca44](https://github.com/mbret/prose-reader/commit/884ca443edce04e4975801030978ec30d71f1b7e))
+* **cfi:** write no empty end of a range, and the text assertions of a range in one node ([ffeb040](https://github.com/mbret/prose-reader/commit/ffeb0405420d47e390c8fc504381398f8b4fcec5))
+* **core:** a position where no page counts is on the page that holds it ([6e3a27d](https://github.com/mbret/prose-reader/commit/6e3a27dab019839fe6b8f77a8da1b7a2d9c5e676))
+* **core:** an edge where no page counts follows the reading order ([e782093](https://github.com/mbret/prose-reader/commit/e782093b250441e8a17e234e9e676edc9f612a43))
+* **core:** anchor a page that starts at an element at the element itself ([9e208e3](https://github.com/mbret/prose-reader/commit/9e208e3ed050cd5cdf8bd9c8239c5fdda874f29d))
+* **core:** keep the exact CFI of a range around the body element ([3fe3021](https://github.com/mbret/prose-reader/commit/3fe3021cb3f9a911d7531ab58155f3191f13cc9c))
+* **core:** measure the text of an element with no box only when it has display contents ([8e01895](https://github.com/mbret/prose-reader/commit/8e01895b522a0ab318425b658a7fd29f17df8f2b))
+* **core:** read a cfi once on each path, through the cfi.beforeResolve hooks ([64e3802](https://github.com/mbret/prose-reader/commit/64e3802774d5cb7547fe2a9126a477078d5adea0))
+* **core:** read a cfi that cannot be read as nothing ([05a6acd](https://github.com/mbret/prose-reader/commit/05a6acd11c26303153b90fffecb738c2e8c1cc42))
+* **core:** read a headless document in the charset its content type declares ([4f4a458](https://github.com/mbret/prose-reader/commit/4f4a45813b9bde6709c4e5e746d99a33ab864f93))
+* **core:** read a whole code point to find the start of a character ([77c2963](https://github.com/mbret/prose-reader/commit/77c296341a93e13d472de775e20176f33e7fbd95))
+* **core:** render headless a document whose content type has parameters ([1d752de](https://github.com/mbret/prose-reader/commit/1d752de38bfe2ac2640af0deb3aff6ed7032b499))
+* **core:** start a page at its first character in the order of its text ([8576d53](https://github.com/mbret/prose-reader/commit/8576d530743dead1104ce6a3fde836e2ab8b80e4))
+* **core:** start a page in its first text, before the inline elements that follow ([91af491](https://github.com/mbret/prose-reader/commit/91af491c0b058dae8de650af68b1deff5df0a4e6))
+* **core:** start a page of blank preformatted lines in those lines ([088d705](https://github.com/mbret/prose-reader/commit/088d705c6358a92349d2f497908f48014b4f2f82))
+* **core:** take a selector place that no cfi names as finding nothing ([fd938f4](https://github.com/mbret/prose-reader/commit/fd938f401f2359fe95710c28fb87a2c38e1f11f4))
+* **core:** the last page of a spine item ends with the item ([d79426e](https://github.com/mbret/prose-reader/commit/d79426eedf0038f58fca8ba16dd821e433683d17))
+* **core:** the pages of a vertical page turn go down the item ([1b4c9a6](https://github.com/mbret/prose-reader/commit/1b4c9a6dc525ee45cd81987489a86c6fd3deeee6)), references [#788](https://github.com/mbret/prose-reader/issues/788)
+* **enhancer-annotations:** read each cfi once while the lists hold it ([0c67647](https://github.com/mbret/prose-reader/commit/0c67647e10f51a83d321f67195482e9ba0cd0dc4))
+* **enhancer-gestures:** require gesturx 9 ([cb7a805](https://github.com/mbret/prose-reader/commit/cb7a805046039aa6b731da05abc383fcfa5f59ae))
+* **enhancer-narration:** find the spine item of a played cfi from its read ([1383d14](https://github.com/mbret/prose-reader/commit/1383d147b39a9e4dbb56d9336b1432e1792825f9))
+* **enhancer-narration:** give each sentence its own language, and keep the words around what is left out apart ([df0d514](https://github.com/mbret/prose-reader/commit/df0d514eda97579e1070b7840cb494a2c99f6f0f))
+* **enhancer-narration:** give the voices of a speech synthesis that has no events ([6bad8a9](https://github.com/mbret/prose-reader/commit/6bad8a9d2433c55a80274b698b402c80e0970856))
+* **enhancer-narration:** go on when a source throws as its sound is stopped ([72c3905](https://github.com/mbret/prose-reader/commit/72c3905e5b5bd216555abda562d3d46560f97e22)), references [#902](https://github.com/mbret/prose-reader/issues/902)
+* **enhancer-narration:** hold through long books, failed sources and commands sent by subscribers ([103af0c](https://github.com/mbret/prose-reader/commit/103af0c8a457f49031604dfd6c132c6ce840e454)), references [#902](https://github.com/mbret/prose-reader/issues/902)
+* **enhancer-narration:** ignore a cfi that cannot be read, and keep the active unit known ([8f1a6db](https://github.com/mbret/prose-reader/commit/8f1a6db47348a158f782ae33759d9a570dacdda4))
+* **enhancer-narration:** read an empty lang as an unknown language ([bbe718e](https://github.com/mbret/prose-reader/commit/bbe718e80b85e626827b27f2e63fa98b8222e328))
+* **enhancer-narration:** read every block and hidden element of the HTML standard ([3102aef](https://github.com/mbret/prose-reader/commit/3102aef467e703de25e0261d888d2728a0e9ad7d))
+* **enhancer-narration:** report what a source throws in a teardown that runs as it is subscribed to ([c78e54f](https://github.com/mbret/prose-reader/commit/c78e54fbde2144e0eb7540dfeab3a1d8fc2bcc66))
+* **enhancer-narration:** speak the text of a CDATA section ([6a8aa8d](https://github.com/mbret/prose-reader/commit/6a8aa8d36fec90ca80e570c957c0403700a1078a))
+* **enhancer-narration:** start with the unit a place is in, and pause when it cannot be found ([f400518](https://github.com/mbret/prose-reader/commit/f4005187c6ea9ed6b3d952ef8d48d1fc0448b781))
+* **enhancer-narration:** wait for a settled pagination before a first start ([0322646](https://github.com/mbret/prose-reader/commit/0322646b48f7f9b8d32fde8c1a45941da272566c)), references [#902](https://github.com/mbret/prose-reader/issues/902)
+* **highlight:** keep the latest highlight of a completed source, and style a draw before it emits ([494ebd1](https://github.com/mbret/prose-reader/commit/494ebd122bb0c3f262619e81ed28b321ddfd1cea))
+* **highlight:** keep the styles that a caller sets on the container ([823e34c](https://github.com/mbret/prose-reader/commit/823e34c7b51e9d1d5e0732a2adfecbec7aefbc7e))
+* **koreader:** convert a pointer between two elements to a CFI and back ([f3667c8](https://github.com/mbret/prose-reader/commit/f3667c815380055bba5086957072c65fb3dc2d2d))
+* **react-reader:** hide the floating time while the quick menu is open ([20a5155](https://github.com/mbret/prose-reader/commit/20a5155eb17e68bf6d524bed68615d3fcdd7ff4c))
+* **react-reader:** make the quick menu compact on short landscape screens ([83a8073](https://github.com/mbret/prose-reader/commit/83a8073aa2f2e69601a93eb199208ac0f79d05de))
+* **react-reader:** trim the quick menu bars on every screen ([1051769](https://github.com/mbret/prose-reader/commit/105176976818cdda9aaf9e4c66b641860ae1de76))
+
+### Performance Improvements
+
+* **enhancer-narration:** find the start unit by binary search ([0c7138c](https://github.com/mbret/prose-reader/commit/0c7138c6fc915b8f9c09a761cfba37ee66fa3e1a))
+
+### Code Refactoring
+
+* **cfi:** give only the DOM position in the resolve result ([690002d](https://github.com/mbret/prose-reader/commit/690002dae65b417324dffb99f96ba84adc5b90e6))
+* **cfi:** keep the steps and the offset of a path apart ([55b3b6d](https://github.com/mbret/prose-reader/commit/55b3b6d1c515a4234066146c8ca77729c87500a5))
+* **cfi:** read an assertion as one token, and ignore each parameter the grammar does not allow ([6cc3983](https://github.com/mbret/prose-reader/commit/6cc39833bd93aed5ff831edd41030b8b7c2a773c))
+* **cfi:** type the resolved offset as a number, and remove resolveExtensions ([1a452f9](https://github.com/mbret/prose-reader/commit/1a452f90ab69ca679e0a88e75375731e3c44055b))
+* **core:** an anchor's place holds whether it is an element of the page ([e2addcf](https://github.com/mbret/prose-reader/commit/e2addcf7feb694dbae145bc2249dcc60d575e9ec))
+* **core:** drop the cfi hook types that nothing uses ([b0da539](https://github.com/mbret/prose-reader/commit/b0da539d05e2f7f5022df2068918a9b4ccd48ced))
+* **core:** export no cfi function that skips the cfi hooks ([1a4bb0e](https://github.com/mbret/prose-reader/commit/1a4bb0e7e77677e1c5860be460398ddbcd1e1cac))
+* **core:** pass the read of a cfi as the argument of resolveCfi ([7b13d4a](https://github.com/mbret/prose-reader/commit/7b13d4a4e79270a5001905ba8056e94f4e93bf28))
+* **core:** read a cfi only through parseCfi ([8aa3af6](https://github.com/mbret/prose-reader/commit/8aa3af67b69687af9e024568f40325178f4a302f))
+* **core:** remove reader.cfi.getSpineItemFromCfi ([b39dc7c](https://github.com/mbret/prose-reader/commit/b39dc7c2658f22d68f35eb9f8142201b943834ec))
+* **core:** type a located resource as a cfi that can be read or one that cannot ([1a34d46](https://github.com/mbret/prose-reader/commit/1a34d467e253043355ad484c08a4a6986df9083c))
+* **enhancer-annotations:** a runtime annotation holds the read of its cfi ([0618d96](https://github.com/mbret/prose-reader/commit/0618d96c2be2a7864eeef7be68e6940609aeaf71))
+* **enhancer-annotations:** carry whether the cfi of an annotation is a range ([42eadd9](https://github.com/mbret/prose-reader/commit/42eadd9441840998f9209f161a893266490f85fa))
+
+
 ## [47.0.1](https://github.com/mbret/prose-reader/compare/v47.0.0...v47.0.1) (2026-11-22)
 
 ### Bug Fixes

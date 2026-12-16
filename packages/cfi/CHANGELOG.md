@@ -3,6 +3,83 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [48.0.0](https://github.com/mbret/prose-reader/compare/v47.0.1...v48.0.0) (2026-12-16)
+
+### ⚠ BREAKING CHANGES
+
+* **cfi:** `CfiOffset` is a union, `side` is `CfiSideBias`
+  (`"a" | "b"`) and `text` is `[before, after?]`. `parse` throws for a
+  side bias other than `a` or `b`.
+* **cfi:** `CfiPart` and `CfiSubpath` are removed. A parsed
+  point is a `CfiPath`, and the start and the end of a `CfiRange` are
+  `CfiPath`s. `CfiOffset.offset` is `CfiOffset.character`, and
+  `spatial` is an `[x, y]` pair. `collapse` of a parsed CFI returns a
+  `CfiPath`. `parse` throws for a path that does not start with a step,
+  for a part after the offset that ends a path, for an indirection
+  without a step before it, for two assertions in a row, for a spatial
+  offset without two coordinates, for a text assertion with more than
+  two values, and for a range whose parent path does not end at a step,
+  which `collapse` threw for before. An assertion after a step, such as
+  `/2[Hello World]`, is the ID of that step.
+* **cfi:** `parse` gives the start and the end of a range relative
+  to its parent path, as `CfiPart[][] | CfiOffset`, not with the parent
+  path copied in.
+* **cfi:** `parse` ignores a parameter with a second `=`, a `,` in
+  its name, or a `[`, `(` or `)` that is not escaped. It kept them.
+* **cfi:** `parse` keeps the spaces around a text value.
+  `collapse`, `compare`, `resolve` and core's `parseCfi` throw for a start
+  or end that is only an offset when the parent path ends at no step.
+* **cfi:** `parse` returns a CFI without the parameters that do
+  not parse, where it threw.
+* **cfi:** `parse` throws for an escape outside an assertion, and
+  for a parameter outside the brackets of an assertion or without its
+  name or its value.
+* **cfi:** `resolve` gives a range around the elements a range CFI
+  starts and ends at, when they have no offset, in place of a range from
+  their first children.
+* **cfi:** `resolve` gives the element, without an offset, for a
+  character offset on an element step, and `(parent, index)` for the end
+  of a chunk that an element ends. `generate` throws for a text offset
+  outside its node and for a node outside the root element.
+* **cfi:** `serialize` throws for a side bias other than `a` or
+  `b`.
+* **cfi:** a `resolve` result has no `temporal`, `spatial`,
+  `side` or `extensions`. Read them from the parsed CFI.
+* **cfi:** the `offset` of a `resolve` result is a `number`.
+  `resolveExtensions` is removed.
+* **cfi:** write a position between an element's children as its chunk step
+* **cfi:** write every CFI with serialize
+
+### Bug Fixes
+
+* **cfi:** collapse a range from its text, and leave compare as it was ([4bebaba](https://github.com/mbret/prose-reader/commit/4bebabafd3a973cfd4056b6255d241363623fb25))
+* **cfi:** end a range's parent path at a step, and keep generate's output resolvable ([833b110](https://github.com/mbret/prose-reader/commit/833b110b0e3f097bf861456d9c292db4dbb9ac3b))
+* **cfi:** generate one offset per path, and no offset on a range's parent path ([2b802b6](https://github.com/mbret/prose-reader/commit/2b802b6c3daa8b47ffc88ecebb1d5ceafa7ac458))
+* **cfi:** generate one offset per path, and no offset on a range's parent path ([da2e735](https://github.com/mbret/prose-reader/commit/da2e735eebbedf86871849162a54fb4b27cc2792))
+* **cfi:** ignore a parameter that does not parse, and read the rest of the CFI ([1027db7](https://github.com/mbret/prose-reader/commit/1027db775f3921f5556ea19598346d63016b5df0))
+* **cfi:** keep a text assertion as written, and read the spine item once ([6591930](https://github.com/mbret/prose-reader/commit/6591930e52dee26449e64bd71ecb90e869062061))
+* **cfi:** keep the parent path of a range below the root element ([58d4762](https://github.com/mbret/prose-reader/commit/58d4762c3da56989ee14fd8c204684f10c5580fd))
+* **cfi:** leave out the white space around a cfi in collapse ([05393cd](https://github.com/mbret/prose-reader/commit/05393cdf8aac2b87bf79c3ac57e6db5e6fe8ecc2))
+* **cfi:** order a range by the point it starts at, and export collapse ([9e01b89](https://github.com/mbret/prose-reader/commit/9e01b8944b5e11861a7ae1a44da1244fbe1bf087))
+* **cfi:** parse a range start or end that is only an offset as that offset ([2eea067](https://github.com/mbret/prose-reader/commit/2eea0679e7a3528590e4575c23d2e8941782fa01)), closes [#904](https://github.com/mbret/prose-reader/issues/904)
+* **cfi:** parse only what the grammar allows ([3dee6ef](https://github.com/mbret/prose-reader/commit/3dee6efed375221d1a002576a6c081251c18e09e))
+* **cfi:** put a point between two nodes at the start of the later one ([e4b4209](https://github.com/mbret/prose-reader/commit/e4b4209247af4386c983ab33f0a40be8e7ce11a6))
+* **cfi:** refuse a comma after a range's end, a `!` with no step before it, and an empty parameter value ([60e0764](https://github.com/mbret/prose-reader/commit/60e076448866dd58efb0824a392aae8ab52e2b9e))
+* **cfi:** resolve a range boundary without an offset to before or after its node ([f777124](https://github.com/mbret/prose-reader/commit/f7771240bcb3b730e77b5a0cbeaa126181e5d694))
+* **cfi:** throw in serialize for a side bias other than a or b ([b49fd7e](https://github.com/mbret/prose-reader/commit/b49fd7e126de1ff3f671beec7836ce4d212b4227))
+* **cfi:** type an offset as one kind of position, and a side bias as a or b ([3fc25a8](https://github.com/mbret/prose-reader/commit/3fc25a88e4d28b29c1e64bcf6b654383cc5656f0))
+* **cfi:** write a position between an element's children as its chunk step ([dd34cbf](https://github.com/mbret/prose-reader/commit/dd34cbf275f0287241d6083ae0e0c64057e13eb3))
+* **cfi:** write every CFI with serialize ([884ca44](https://github.com/mbret/prose-reader/commit/884ca443edce04e4975801030978ec30d71f1b7e))
+* **cfi:** write no empty end of a range, and the text assertions of a range in one node ([ffeb040](https://github.com/mbret/prose-reader/commit/ffeb0405420d47e390c8fc504381398f8b4fcec5))
+
+### Code Refactoring
+
+* **cfi:** give only the DOM position in the resolve result ([690002d](https://github.com/mbret/prose-reader/commit/690002dae65b417324dffb99f96ba84adc5b90e6))
+* **cfi:** keep the steps and the offset of a path apart ([55b3b6d](https://github.com/mbret/prose-reader/commit/55b3b6d1c515a4234066146c8ca77729c87500a5))
+* **cfi:** read an assertion as one token, and ignore each parameter the grammar does not allow ([6cc3983](https://github.com/mbret/prose-reader/commit/6cc39833bd93aed5ff831edd41030b8b7c2a773c))
+* **cfi:** type the resolved offset as a number, and remove resolveExtensions ([1a452f9](https://github.com/mbret/prose-reader/commit/1a452f90ab69ca679e0a88e75375731e3c44055b))
+
+
 ## [47.0.0](https://github.com/mbret/prose-reader/compare/v46.1.0...v47.0.0) (2026-11-22)
 
 **Note:** Version bump only for package @prose-reader/cfi

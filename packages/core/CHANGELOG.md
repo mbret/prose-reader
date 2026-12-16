@@ -3,6 +3,91 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [48.0.0](https://github.com/mbret/prose-reader/compare/v47.0.1...v48.0.0) (2026-12-16)
+
+### ⚠ BREAKING CHANGES
+
+* **core:** `@prose-reader/core` no longer exports
+  `CfiResolveHookParams`, `CfiTransformHook` or `CfiGenerateHookParams`.
+* **core:** `@prose-reader/core` no longer exports `parseCfi`,
+  `resolveCfi`, `generateRootCfi`, `generateCfiForSpineItemPage`,
+  `generateCfiFromRange` or `getItemAnchor`. Use the methods of
+  `reader.cfi`. The `ProseParsedCfi` type is still exported.
+* **cfi:** `CfiPart` and `CfiSubpath` are removed. A parsed
+  point is a `CfiPath`, and the start and the end of a `CfiRange` are
+  `CfiPath`s. `CfiOffset.offset` is `CfiOffset.character`, and
+  `spatial` is an `[x, y]` pair. `collapse` of a parsed CFI returns a
+  `CfiPath`. `parse` throws for a path that does not start with a step,
+  for a part after the offset that ends a path, for an indirection
+  without a step before it, for two assertions in a row, for a spatial
+  offset without two coordinates, for a text assertion with more than
+  two values, and for a range whose parent path does not end at a step,
+  which `collapse` threw for before. An assertion after a step, such as
+  `/2[Hello World]`, is the ID of that step.
+* **core:** `ConsolidatedResource` is a union, without `offset` and
+  `spineItem`. `reader.cfi.parseCfi` returns `ProseParsedCfi | undefined`,
+  without `offset`.
+* **core:** `PageEntry.firstVisibleNode` is a `NodePosition`: its
+  `offset` is optional.
+* **cfi:** `parse` gives the start and the end of a range relative
+  to its parent path, as `CfiPart[][] | CfiOffset`, not with the parent
+  path copied in.
+* **cfi:** `parse` keeps the spaces around a text value.
+  `collapse`, `compare`, `resolve` and core's `parseCfi` throw for a start
+  or end that is only an offset when the parent path ends at no step.
+* **core:** `reader.cfi.getSpineItemFromCfi` is removed. Use
+  `reader.spineItemsManager.get(reader.cfi.parseCfi(cfi)?.itemIndex)`.
+* **core:** `reader.cfi.parseCfi` can return `undefined`.
+  `reader.cfi.resolveCfi` no longer returns `itemIndex` and `isCfiRange`.
+  `ConsolidatedResource.itemIndex` and `isCfiRange` are optional.
+* **core:** `reader.cfi.resolveCfi(parsedCfi)` takes the read
+  itself, not `{ cfi }`.
+* **core:** InternalNavigationAnchor.isPageElement is now
+  anchor.place.isPageElement, and InternalNavigationAnchor is a union by
+  state.
+* **core:** ProseParsedCfi has parsed and isRootCfi. The resolveCfi
+  export takes a ProseParsedCfi, and the isRootCfi export is removed: use
+  reader.cfi.
+* **core:** read a cfi only through parseCfi
+* **cfi:** the `offset` of a `resolve` result is a `number`.
+  `resolveExtensions` is removed.
+
+### Bug Fixes
+
+* **cfi:** end a range's parent path at a step, and keep generate's output resolvable ([833b110](https://github.com/mbret/prose-reader/commit/833b110b0e3f097bf861456d9c292db4dbb9ac3b))
+* **cfi:** keep a text assertion as written, and read the spine item once ([6591930](https://github.com/mbret/prose-reader/commit/6591930e52dee26449e64bd71ecb90e869062061))
+* **cfi:** parse a range start or end that is only an offset as that offset ([2eea067](https://github.com/mbret/prose-reader/commit/2eea0679e7a3528590e4575c23d2e8941782fa01)), closes [#904](https://github.com/mbret/prose-reader/issues/904)
+* **core:** a position where no page counts is on the page that holds it ([6e3a27d](https://github.com/mbret/prose-reader/commit/6e3a27dab019839fe6b8f77a8da1b7a2d9c5e676))
+* **core:** an edge where no page counts follows the reading order ([e782093](https://github.com/mbret/prose-reader/commit/e782093b250441e8a17e234e9e676edc9f612a43))
+* **core:** anchor a page that starts at an element at the element itself ([9e208e3](https://github.com/mbret/prose-reader/commit/9e208e3ed050cd5cdf8bd9c8239c5fdda874f29d))
+* **core:** keep the exact CFI of a range around the body element ([3fe3021](https://github.com/mbret/prose-reader/commit/3fe3021cb3f9a911d7531ab58155f3191f13cc9c))
+* **core:** measure the text of an element with no box only when it has display contents ([8e01895](https://github.com/mbret/prose-reader/commit/8e01895b522a0ab318425b658a7fd29f17df8f2b))
+* **core:** read a cfi once on each path, through the cfi.beforeResolve hooks ([64e3802](https://github.com/mbret/prose-reader/commit/64e3802774d5cb7547fe2a9126a477078d5adea0))
+* **core:** read a cfi that cannot be read as nothing ([05a6acd](https://github.com/mbret/prose-reader/commit/05a6acd11c26303153b90fffecb738c2e8c1cc42))
+* **core:** read a headless document in the charset its content type declares ([4f4a458](https://github.com/mbret/prose-reader/commit/4f4a45813b9bde6709c4e5e746d99a33ab864f93))
+* **core:** read a whole code point to find the start of a character ([77c2963](https://github.com/mbret/prose-reader/commit/77c296341a93e13d472de775e20176f33e7fbd95))
+* **core:** render headless a document whose content type has parameters ([1d752de](https://github.com/mbret/prose-reader/commit/1d752de38bfe2ac2640af0deb3aff6ed7032b499))
+* **core:** start a page at its first character in the order of its text ([8576d53](https://github.com/mbret/prose-reader/commit/8576d530743dead1104ce6a3fde836e2ab8b80e4))
+* **core:** start a page in its first text, before the inline elements that follow ([91af491](https://github.com/mbret/prose-reader/commit/91af491c0b058dae8de650af68b1deff5df0a4e6))
+* **core:** start a page of blank preformatted lines in those lines ([088d705](https://github.com/mbret/prose-reader/commit/088d705c6358a92349d2f497908f48014b4f2f82))
+* **core:** take a selector place that no cfi names as finding nothing ([fd938f4](https://github.com/mbret/prose-reader/commit/fd938f401f2359fe95710c28fb87a2c38e1f11f4))
+* **core:** the last page of a spine item ends with the item ([d79426e](https://github.com/mbret/prose-reader/commit/d79426eedf0038f58fca8ba16dd821e433683d17))
+* **core:** the pages of a vertical page turn go down the item ([1b4c9a6](https://github.com/mbret/prose-reader/commit/1b4c9a6dc525ee45cd81987489a86c6fd3deeee6)), references [#788](https://github.com/mbret/prose-reader/issues/788)
+* **enhancer-annotations:** read each cfi once while the lists hold it ([0c67647](https://github.com/mbret/prose-reader/commit/0c67647e10f51a83d321f67195482e9ba0cd0dc4))
+
+### Code Refactoring
+
+* **cfi:** keep the steps and the offset of a path apart ([55b3b6d](https://github.com/mbret/prose-reader/commit/55b3b6d1c515a4234066146c8ca77729c87500a5))
+* **cfi:** type the resolved offset as a number, and remove resolveExtensions ([1a452f9](https://github.com/mbret/prose-reader/commit/1a452f90ab69ca679e0a88e75375731e3c44055b))
+* **core:** an anchor's place holds whether it is an element of the page ([e2addcf](https://github.com/mbret/prose-reader/commit/e2addcf7feb694dbae145bc2249dcc60d575e9ec))
+* **core:** drop the cfi hook types that nothing uses ([b0da539](https://github.com/mbret/prose-reader/commit/b0da539d05e2f7f5022df2068918a9b4ccd48ced))
+* **core:** export no cfi function that skips the cfi hooks ([1a4bb0e](https://github.com/mbret/prose-reader/commit/1a4bb0e7e77677e1c5860be460398ddbcd1e1cac))
+* **core:** pass the read of a cfi as the argument of resolveCfi ([7b13d4a](https://github.com/mbret/prose-reader/commit/7b13d4a4e79270a5001905ba8056e94f4e93bf28))
+* **core:** read a cfi only through parseCfi ([8aa3af6](https://github.com/mbret/prose-reader/commit/8aa3af67b69687af9e024568f40325178f4a302f))
+* **core:** remove reader.cfi.getSpineItemFromCfi ([b39dc7c](https://github.com/mbret/prose-reader/commit/b39dc7c2658f22d68f35eb9f8142201b943834ec))
+* **core:** type a located resource as a cfi that can be read or one that cannot ([1a34d46](https://github.com/mbret/prose-reader/commit/1a34d467e253043355ad484c08a4a6986df9083c))
+
+
 ## [47.0.0](https://github.com/mbret/prose-reader/compare/v46.1.0...v47.0.0) (2026-11-22)
 
 **Note:** Version bump only for package @prose-reader/core

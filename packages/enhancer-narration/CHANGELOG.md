@@ -1,0 +1,33 @@
+# Change Log
+
+All notable changes to this project will be documented in this file.
+See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+
+## [48.0.0](https://github.com/mbret/prose-reader/compare/v47.0.1...v48.0.0) (2026-12-16)
+
+### Features
+
+* **enhancer-narration:** add the engine of the browser's voices ([9d8bfe0](https://github.com/mbret/prose-reader/commit/9d8bfe006779050e3735dd8bfd38175042ee9010))
+* **enhancer-narration:** add the narration enhancer and its source contract ([02ad135](https://github.com/mbret/prose-reader/commit/02ad1354e22edab6f93f88005795516063f20c39)), references [#902](https://github.com/mbret/prose-reader/issues/902)
+* **enhancer-narration:** add the speech source ([ce4612a](https://github.com/mbret/prose-reader/commit/ce4612ab5893eca5473cfa955961fc3adda855d0))
+* **enhancer-narration:** cut a document into the sentences a voice can speak ([101c3df](https://github.com/mbret/prose-reader/commit/101c3df0927cbd35e1052883c7041f5a72496ff1))
+* **enhancer-narration:** start on the visible page, and play from a cfi ([a410260](https://github.com/mbret/prose-reader/commit/a410260b84a41b15ad86d6f6f4b397c4cd5417bc)), references [#902](https://github.com/mbret/prose-reader/issues/902)
+
+### Bug Fixes
+
+* **enhancer-narration:** find the spine item of a played cfi from its read ([1383d14](https://github.com/mbret/prose-reader/commit/1383d147b39a9e4dbb56d9336b1432e1792825f9))
+* **enhancer-narration:** give each sentence its own language, and keep the words around what is left out apart ([df0d514](https://github.com/mbret/prose-reader/commit/df0d514eda97579e1070b7840cb494a2c99f6f0f))
+* **enhancer-narration:** give the voices of a speech synthesis that has no events ([6bad8a9](https://github.com/mbret/prose-reader/commit/6bad8a9d2433c55a80274b698b402c80e0970856))
+* **enhancer-narration:** go on when a source throws as its sound is stopped ([72c3905](https://github.com/mbret/prose-reader/commit/72c3905e5b5bd216555abda562d3d46560f97e22)), references [#902](https://github.com/mbret/prose-reader/issues/902)
+* **enhancer-narration:** hold through long books, failed sources and commands sent by subscribers ([103af0c](https://github.com/mbret/prose-reader/commit/103af0c8a457f49031604dfd6c132c6ce840e454)), references [#902](https://github.com/mbret/prose-reader/issues/902)
+* **enhancer-narration:** ignore a cfi that cannot be read, and keep the active unit known ([8f1a6db](https://github.com/mbret/prose-reader/commit/8f1a6db47348a158f782ae33759d9a570dacdda4))
+* **enhancer-narration:** read an empty lang as an unknown language ([bbe718e](https://github.com/mbret/prose-reader/commit/bbe718e80b85e626827b27f2e63fa98b8222e328))
+* **enhancer-narration:** read every block and hidden element of the HTML standard ([3102aef](https://github.com/mbret/prose-reader/commit/3102aef467e703de25e0261d888d2728a0e9ad7d))
+* **enhancer-narration:** report what a source throws in a teardown that runs as it is subscribed to ([c78e54f](https://github.com/mbret/prose-reader/commit/c78e54fbde2144e0eb7540dfeab3a1d8fc2bcc66))
+* **enhancer-narration:** speak the text of a CDATA section ([6a8aa8d](https://github.com/mbret/prose-reader/commit/6a8aa8d36fec90ca80e570c957c0403700a1078a))
+* **enhancer-narration:** start with the unit a place is in, and pause when it cannot be found ([f400518](https://github.com/mbret/prose-reader/commit/f4005187c6ea9ed6b3d952ef8d48d1fc0448b781))
+* **enhancer-narration:** wait for a settled pagination before a first start ([0322646](https://github.com/mbret/prose-reader/commit/0322646b48f7f9b8d32fde8c1a45941da272566c)), references [#902](https://github.com/mbret/prose-reader/issues/902)
+
+### Performance Improvements
+
+* **enhancer-narration:** find the start unit by binary search ([0c7138c](https://github.com/mbret/prose-reader/commit/0c7138c6fc915b8f9c09a761cfba37ee66fa3e1a))

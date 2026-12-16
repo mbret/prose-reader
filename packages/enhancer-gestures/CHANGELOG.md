@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [48.0.0](https://github.com/mbret/prose-reader/compare/v47.0.1...v48.0.0) (2026-12-16)
+
+### ⚠ BREAKING CHANGES
+
+* **enhancer-gestures:** @prose-reader/enhancer-gestures declares gesturx 9 as a peer dependency. Install it with `npm install gesturx@9`. gesturx 9's types need TypeScript 5.0 or later.
+
+### Bug Fixes
+
+* **enhancer-gestures:** require gesturx 9 ([cb7a805](https://github.com/mbret/prose-reader/commit/cb7a805046039aa6b731da05abc383fcfa5f59ae))
+
+
 ## [47.0.0](https://github.com/mbret/prose-reader/compare/v46.1.0...v47.0.0) (2026-11-22)
 
 **Note:** Version bump only for package @prose-reader/enhancer-gestures

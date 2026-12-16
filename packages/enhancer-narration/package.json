@@ -1,6 +1,6 @@
 {
   "name": "@prose-reader/enhancer-narration",
-  "version": "36.0.0",
+  "version": "48.0.0",
   "description": "Read aloud for prose: one player for the sources that can narrate a book, with play, pause and the unit being heard.",
   "keywords": [
     "prose-reader",
