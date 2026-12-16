@@ -157,7 +157,7 @@ const InnerReactReader = memo(
             onNavigate={onNavigate}
           />
           <Presence
-            present={enableFloatingTime || quickMenuOpen}
+            present={enableFloatingTime && !quickMenuOpen}
             animationName={ANIMATION_NAME_IN_OUT}
             animationDuration="slow"
           >

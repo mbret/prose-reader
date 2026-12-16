@@ -23,7 +23,8 @@ export const TopBar = memo(
       <QuickBar
         present={open}
         position="top"
-        height="80px"
+        height="64px"
+        py={2}
         justifyContent="space-between"
       >
         <IconButton
