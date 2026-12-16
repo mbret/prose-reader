@@ -16,7 +16,7 @@ npm install @prose-reader/enhancer-gestures @prose-reader/core gesturx rxjs
 All three are peer dependencies. The enhancer runs against the reader your app
 creates, so it shares that reader's `@prose-reader/core` rather than bringing
 its own. It needs the core it was released with or a later one of the same
-major, gesturx 9 (`^9.0.0`), and rxjs 7.5.5 or any later 7.x (`^7.5.5`).
+major, gesturx 14 (`^14.0.0`), and rxjs 7.5.5 or any later 7.x (`^7.5.5`).
 
 Connect the enhancer to your reader:
 
@@ -58,6 +58,8 @@ Gestures start on a press of the primary button: a left click, a finger or a pen
 
 * **Pinch** to start zooming
 * **Pan** to move zoom position (When zooming)
+
+A pinch is two fingers on a touch screen. A pinch on a trackpad, or the mouse wheel with Ctrl held, does not zoom the book: the browser zooms the page.
 
 ## API
 

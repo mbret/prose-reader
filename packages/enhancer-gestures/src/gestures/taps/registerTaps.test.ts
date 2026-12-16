@@ -43,14 +43,16 @@ const createTapEvent = (
     center: { x, y },
     event: pointer,
     pointers: [pointer],
-    delay: 0,
+    deltaTime: 0,
     deltaX: 0,
     deltaY: 0,
     velocityX: 0,
     velocityY: 0,
+    overallVelocityX: 0,
+    overallVelocityY: 0,
     startTime: 0,
-    deltaPointersAngle: 0,
-    pointersAverageDistance: 0,
+    rotation: 0,
+    distance: 0,
   }
 
   return { event, recognizer }
