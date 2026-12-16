@@ -15,7 +15,6 @@
     "stop:metadata-fetcher": "docker compose -f apps/metadata-fetcher-api/docker-compose.yml down",
     "build": "lerna run build --stream",
     "build:lib": "lerna run build --stream --scope @prose-reader/*",
-    "check:react-reader-enhancers": "pnpm --filter @prose-reader/react-reader run check:enhancers",
     "tsc": "lerna run tsc --parallel && tsc -p tsconfig.configs.json",
     "format": "biome format .",
     "lint": "biome lint .",
@@ -38,7 +37,7 @@
     "lerna": "^10.1.3",
     "lint-staged": "^17.7.0",
     "rollup-plugin-node-externals": "^9.0.3",
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
   },
