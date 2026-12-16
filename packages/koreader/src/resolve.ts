@@ -10,8 +10,7 @@ import { parseXPointer } from "./parse.ts"
 import type { DomPosition, ParsedXPointer, XPointerStep } from "./types.ts"
 
 type Current =
-  | { kind: "parent"; node: Element }
-  | Extract<CrengineChild, { kind: "text" }>
+  { kind: "parent"; node: Element } | Extract<CrengineChild, { kind: "text" }>
 
 /**
  * One step of `createXPointerV2` (crengine/src/lvtinydom.cpp): the N-th child

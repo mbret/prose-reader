@@ -54,7 +54,7 @@
   },
   "devDependencies": {
     "happy-dom": "21.0.3",
-    "sass-embedded": "^1.108.2"
+    "sass-embedded": "^1.109.0"
   },
   "madge": {
     "detectiveOptions": {

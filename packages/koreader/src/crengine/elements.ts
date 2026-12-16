@@ -354,11 +354,7 @@ const LEADING_NEWLINE_STRIPPING_ELEMENTS = new Set(["pre", "textarea"])
  * `none` is invisible, `ruby` is inline with its own layout.
  */
 export type ElementDisplay =
-  | "block"
-  | "inlineBlock"
-  | "inline"
-  | "none"
-  | "ruby"
+  "block" | "inlineBlock" | "inline" | "none" | "ruby"
 
 export type ParentContext = {
   display: ElementDisplay
