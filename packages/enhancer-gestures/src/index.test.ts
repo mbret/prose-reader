@@ -5,6 +5,7 @@ import {
   type Manifest,
   type Navigation,
 } from "@prose-reader/core"
+import { sendWheel } from "gesturx/testing"
 import {
   BehaviorSubject,
   combineLatest,
@@ -534,6 +535,26 @@ describe("Given two fingers that spread while they move, which both pinches and 
     await pinch({ x: viewport.width / 2, distance: -60, spread: 60 })
 
     expect(gestureTypes(gestures)).toEqual(new Set(["pinch"]))
+  })
+})
+
+describe("Given a pinch on a trackpad, which the browser sends as a Ctrl+wheel", () => {
+  it("leaves the zoom to the browser", async () => {
+    const { reader, gestures } = await onFirstPage()
+    const rootElement = reader.context.value.rootElement
+
+    if (!rootElement) throw new Error("the reader is not mounted")
+
+    const wheel = sendWheel(
+      rootElement,
+      { x: viewport.width / 2, y: viewport.height / 2 },
+      { deltaY: -100 },
+    )
+    await vi.runAllTimersAsync()
+
+    expect(wheel.defaultPrevented).toBe(false)
+    expect(gestures).toEqual([])
+    expect(reader.zoom.state.isZooming).toBe(false)
   })
 })
 

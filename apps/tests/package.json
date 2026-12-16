@@ -13,7 +13,7 @@
   "devDependencies": {
     "@chakra-ui/react": "^3.38.0",
     "@emotion/react": "^11.14.0",
-    "@playwright/test": "^1.65.0",
+    "@playwright/test": "^1.66.0",
     "@prose-reader/archive-reader": "workspace:*",
     "@prose-reader/cbz": "workspace:*",
     "@prose-reader/core": "workspace:*",
@@ -27,15 +27,15 @@
     "@prose-reader/koreader": "workspace:*",
     "@prose-reader/react-reader": "workspace:*",
     "@prose-reader/streamer": "workspace:*",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "jszip": "^3.10.2",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-icons": "^5.7.0",
-    "reactjrx": "^7.0.0",
+    "reactjrx": "^7.1.0",
     "rxjs": "^7.8.2",
     "screenfull": "^6.0.2"
   }

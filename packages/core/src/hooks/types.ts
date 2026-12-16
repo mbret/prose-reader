@@ -16,8 +16,7 @@ export interface AsyncHook<Name, Params, Result> {
 }
 
 export type Hook<Name, Params, Result> =
-  | SyncHook<Name, Params, Result>
-  | AsyncHook<Name, Params, Result>
+  SyncHook<Name, Params, Result> | AsyncHook<Name, Params, Result>
 
 export type CoreHook =
   | {

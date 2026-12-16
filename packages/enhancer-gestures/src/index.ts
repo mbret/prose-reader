@@ -58,7 +58,13 @@ export const gesturesEnhancer =
          * Ideally we want pinch to triggers before pan so we can
          * capture zoom before starting panning.
          */
-        posThreshold: 10,
+        threshold: 10,
+        /**
+         * The book's frames pass only their pointer events to the reader's
+         * element, so a pinch from a trackpad or a Ctrl+wheel would zoom the
+         * book only outside them.
+         */
+        wheel: false,
       },
     })
 
@@ -83,7 +89,7 @@ export const gesturesEnhancer =
       failWith: [failWithPinchWhenItCancelsPan, failWithTextSelection],
       options: {
         // we want to have some margin to trigger zoom
-        posThreshold: 20,
+        threshold: 20,
       },
     })
 
