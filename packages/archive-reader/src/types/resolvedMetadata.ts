@@ -134,19 +134,48 @@ export type ResolvedContributor = {
  * Both halves are therefore optional, and an entry stating only a position
  * ("issue 1 of something") is still the source's own fact.
  *
- * `total` is a prose-reader extension: the announced number of entries in
- * the collection (ComicInfo `Count`), useful to library apps.
+ * `positionLabel`, `bookType` and `total` are prose-reader extensions:
+ * Readium states a position as a number only, and nothing about what kind
+ * of entry the publication is or how many entries the collection has.
  */
 export type ResolvedCollection = {
   /** EPUB `belongs-to-collection` value, ComicInfo `Series`. */
   readonly name?: string
   /** EPUB `dcterms:identifier` refinement, catalog series ids. */
   readonly identifiers?: ReadonlyArray<MetadataIdentifier>
-  /** Position of this publication in the collection; floats allowed ("1.5"). */
+  /**
+   * Position of this publication in the collection, to sort by; floats
+   * allowed ("1.5"). Absent when the source's text is not a non-negative
+   * decimal, such as `II`: {@link ResolvedCollection.positionLabel} keeps it.
+   */
   readonly position?: number
+  /**
+   * The position as the source writes it, trimmed, to show: EPUB
+   * `group-position`, calibre `series_index`, ComicInfo `Number`, Google
+   * Books `bookDisplayNumber`. Kept whether or not it reads as a `position`,
+   * so `II`, `1.MU` or `2.2.1` survive.
+   */
+  readonly positionLabel?: string
+  /**
+   * What kind of entry the publication is. An `omnibus` gathers several
+   * entries and has a `position` among the other omnibuses, not among the
+   * entries it holds.
+   */
+  readonly bookType?: ResolvedCollectionBookType | (string & {})
   /** Announced total number of entries in the collection. */
   readonly total?: number
 }
+
+/**
+ * The kinds of collection entry a source can state, from Google Books
+ * `seriesBookType`: a single `issue`, a `collectedEdition` of issues (a
+ * comic's trade volume), or an `omnibus` of several volumes. Unknown source
+ * tokens pass through verbatim.
+ */
+export type ResolvedCollectionBookType =
+  | "issue"
+  | "collectedEdition"
+  | "omnibus"
 
 /**
  * Calendar components of a date. Each component is independently optional

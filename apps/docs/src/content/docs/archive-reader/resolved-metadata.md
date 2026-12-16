@@ -23,7 +23,12 @@ type Collection = {
   name?: string
   /** EPUB `dcterms:identifier` refinement of the collection, catalog series ids */
   identifiers?: { value: string; scheme: string }[]
+  /** to sort by; absent when the source's text is not a non-negative decimal */
   position?: number
+  /** the position as the source writes it, trimmed, to show: "3", "1.5", "II", "2.2.1" */
+  positionLabel?: string
+  /** an omnibus has a position among the omnibuses, not among the entries it holds */
+  bookType?: "issue" | "collectedEdition" | "omnibus" | (string & {})
   total?: number
 }
 
@@ -169,10 +174,10 @@ These mirror the compile-enforced tables shipped next to each resolver — the l
 | `Manga` | `readingDirection` | `YesAndRightToLeft` → `rtl`; also `comicInfo.manga` |
 | `PageCount` | `numberOfPages` | declared count; a page-like container without it is counted at the archive level |
 | `GTIN` | `identifiers` | scheme `GTIN`, the field being broader than an ISBN; `identifierValue(…, "ISBN")` still reads an ISBN-shaped value out of it |
-| `Series`, `Number`, `Count` | `belongsTo.series` | name / position / total; `Number` or `Count` without a `Series` still states this issue's place, so the entry is kept without a name |
+| `Series`, `Number`, `Count` | `belongsTo.series` | name / position and positionLabel / total; `Number` or `Count` without a `Series` still states this issue's place, so the entry is kept without a name |
 | `SeriesGroup` | `belongsTo.collection` | comma-split |
-| `AlternateSeries`, `AlternateNumber`, `AlternateCount` | `comicInfo.alternateSeries` | |
-| `StoryArc`, `StoryArcNumber` | `comicInfo.storyArcs` | comma-split, zipped positionally |
+| `AlternateSeries`, `AlternateNumber`, `AlternateCount` | `comicInfo.alternateSeries` | name / position and positionLabel / total |
+| `StoryArc`, `StoryArcNumber` | `comicInfo.storyArcs` | comma-split, zipped positionally; each number is a position and a positionLabel |
 | `BlackAndWhite` | `comicInfo.blackAndWhite` | Yes/No → boolean |
 | `Volume` | `comicInfo.volume` | numeric |
 | `Format` | `comicInfo.format` | |
@@ -205,9 +210,9 @@ These mirror the compile-enforced tables shipped next to each resolver — the l
 | `rendition:layout` meta | `renditionLayout` | validated |
 | `rendition:flow` meta | `renditionFlow` | validated |
 | `rendition:spread` meta | `renditionSpread` | validated |
-| `belongs-to-collection` metas | `belongsTo` | `collection-type` `series` → series (with `group-position`), else collection |
+| `belongs-to-collection` metas | `belongsTo` | `collection-type` `series` → series, else collection; `group-position` → position and positionLabel |
 | `dcterms:identifier` refinement of a collection | `belongsTo.*[].identifiers` | scheme from an `identifier-type` refinement of that identifier, else inferred |
-| `calibre:series` / `calibre:series_index` | `belongsTo.series` | fallback when no EPUB 3 series meta |
+| `calibre:series` / `calibre:series_index` | `belongsTo.series` | fallback when no EPUB 3 series meta; the index → position and positionLabel |
 | every `<meta>` | `properties` | verbatim, the open-world channel |
 | manifest items, spine itemrefs | `readingOrder` | structural |
 | spine `toc` idref | `toc` | structural |

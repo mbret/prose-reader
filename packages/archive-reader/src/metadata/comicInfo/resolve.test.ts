@@ -260,17 +260,24 @@ describe("resolveComicInfo", () => {
     )
 
     expect(resolveComicInfo(parsed).belongsTo).toEqual({
-      series: [{ name: "Sample Series", position: 1.5, total: 12 }],
+      series: [
+        {
+          name: "Sample Series",
+          position: 1.5,
+          positionLabel: "1.5",
+          total: 12,
+        },
+      ],
     })
   })
 
-  it("keeps a non-numeric Number out of the series position", () => {
+  it("keeps a non-numeric Number as the position label only", () => {
     const parsed = parseComicInfo(
-      comicInfoWrap("<Series>Sample Series</Series><Number>1AU</Number>"),
+      comicInfoWrap("<Series>Sample Series</Series><Number> 1AU </Number>"),
     )
 
     expect(resolveComicInfo(parsed).belongsTo).toEqual({
-      series: [{ name: "Sample Series" }],
+      series: [{ name: "Sample Series", positionLabel: "1AU" }],
     })
   })
 
@@ -287,7 +294,7 @@ describe("resolveComicInfo", () => {
     )
 
     expect(resolveComicInfo(parsed).belongsTo).toEqual({
-      series: [{ position: 1, total: 12 }],
+      series: [{ position: 1, positionLabel: "1", total: 12 }],
     })
   })
 
@@ -309,8 +316,8 @@ describe("resolveComicInfo", () => {
     )
 
     expect(resolveComicInfo(parsed).comicInfo?.storyArcs).toEqual([
-      { name: "Arc One", position: 1 },
-      { name: "Arc Two", position: 3 },
+      { name: "Arc One", position: 1, positionLabel: "1" },
+      { name: "Arc Two", position: 3, positionLabel: "3" },
     ])
   })
 
@@ -326,6 +333,7 @@ describe("resolveComicInfo", () => {
     expect(resolveComicInfo(parsed).comicInfo?.alternateSeries).toEqual({
       name: "Crossover",
       position: 2,
+      positionLabel: "2",
       total: 6,
     })
   })
@@ -442,7 +450,9 @@ describe("resolveComicInfo", () => {
       },
       languages: ["en"],
       subjects: ["Action", "ninja"],
-      belongsTo: { series: [{ name: "Sample Series", position: 1 }] },
+      belongsTo: {
+        series: [{ name: "Sample Series", position: 1, positionLabel: "1" }],
+      },
       comicInfo: { manga: true },
     })
   })

@@ -469,7 +469,7 @@ describe("resolveOpf", () => {
         ],
       }).belongsTo,
     ).toEqual({
-      series: [{ name: "My Series", position: 3 }],
+      series: [{ name: "My Series", position: 3, positionLabel: "3" }],
       collection: [{ name: "My Set" }],
     })
   })
@@ -526,6 +526,21 @@ describe("resolveOpf", () => {
     ])
   })
 
+  it("keeps a group-position that is not a decimal as the position label only", () => {
+    expect(
+      resolveOpf({
+        ...emptyOpf(),
+        metas: [
+          { property: "belongs-to-collection", id: "s1", value: "My Series" },
+          { property: "collection-type", refines: "#s1", value: "series" },
+          { property: "group-position", refines: "#s1", value: " 2.2.1 " },
+        ],
+      }).belongsTo,
+    ).toEqual({
+      series: [{ name: "My Series", positionLabel: "2.2.1" }],
+    })
+  })
+
   it("falls back to calibre series metas when no EPUB 3 series exists", () => {
     expect(
       resolveOpf({
@@ -536,7 +551,7 @@ describe("resolveOpf", () => {
         ],
       }).belongsTo,
     ).toEqual({
-      series: [{ name: "My Series", position: 2.5 }],
+      series: [{ name: "My Series", position: 2.5, positionLabel: "2.5" }],
     })
   })
 
