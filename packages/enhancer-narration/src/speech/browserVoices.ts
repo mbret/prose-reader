@@ -51,70 +51,89 @@ const getSpeechSynthesisOfPage = (): SpeechSynthesis | undefined =>
  */
 export const browserVoices = ({
   getVoice,
-}: BrowserVoicesOptions = {}): BrowserVoicesEngine => ({
-  voices$: defer(() => {
-    const speechSynthesis = getSpeechSynthesisOfPage()
+}: BrowserVoicesOptions = {}): BrowserVoicesEngine => {
+  /** Whether the browser started a text of this engine: the page speaks. */
+  let hasBrowserStartedText = false
 
-    if (!speechSynthesis) return of<SpeechSynthesisVoice[]>([])
-
-    // The speech synthesis of an older Safari has voices, and no events.
-    if (typeof speechSynthesis.addEventListener !== "function") {
-      return of(speechSynthesis.getVoices())
-    }
-
-    return fromEvent(speechSynthesis, "voiceschanged").pipe(
-      startWith(undefined),
-      map(() => speechSynthesis.getVoices()),
-    )
-  }),
-  speak: ({ text, language }) =>
-    defer(() => {
+  return {
+    voices$: defer(() => {
       const speechSynthesis = getSpeechSynthesisOfPage()
 
-      if (!speechSynthesis) {
-        return throwError(
-          () => new Error("This browser has no speech synthesis"),
-        )
+      if (!speechSynthesis) return of<SpeechSynthesisVoice[]>([])
+
+      // The speech synthesis of an older Safari has voices, and no events.
+      if (typeof speechSynthesis.addEventListener !== "function") {
+        return of(speechSynthesis.getVoices())
       }
 
-      const utterance = new SpeechSynthesisUtterance(text)
-      const voice = getVoice?.({
-        language,
-        voices: speechSynthesis.getVoices(),
-      })
-      const languageOfUtterance = voice?.lang ?? language
+      return fromEvent(speechSynthesis, "voiceschanged").pipe(
+        startWith(undefined),
+        map(() => speechSynthesis.getVoices()),
+      )
+    }),
+    onPlaybackRequest: () => {
+      const speechSynthesis = getSpeechSynthesisOfPage()
 
-      if (voice) utterance.voice = voice
-      if (languageOfUtterance) utterance.lang = languageOfUtterance
+      if (!speechSynthesis || hasBrowserStartedText) return
 
-      return new Observable<SpeechEvent>((subscriber) => {
-        utterance.onstart = () => {
-          subscriber.next({ type: "start" })
-        }
-        utterance.onend = () => {
-          subscriber.complete()
-        }
-        utterance.onerror = ({ error }) => {
-          subscriber.error(
-            new Error(`The browser could not speak the text: ${error}`),
+      // Some browsers let a page speak only once it asked to in a click or a
+      // tap, and the first text of a narration can come after that click. An
+      // empty text asked for now opens the speech of the page. It is taken out
+      // of the queue at once, so that the first text does not wait for the
+      // browser to end it.
+      speechSynthesis.speak(new SpeechSynthesisUtterance(""))
+      speechSynthesis.cancel()
+    },
+    speak: ({ text, language }) =>
+      defer(() => {
+        const speechSynthesis = getSpeechSynthesisOfPage()
+
+        if (!speechSynthesis) {
+          return throwError(
+            () => new Error("This browser has no speech synthesis"),
           )
         }
 
-        speechSynthesis.speak(utterance)
+        const utterance = new SpeechSynthesisUtterance(text)
+        const voice = getVoice?.({
+          language,
+          voices: speechSynthesis.getVoices(),
+        })
+        const languageOfUtterance = voice?.lang ?? language
 
-        // The handlers also keep the utterance from being collected while it
-        // is spoken: a browser can drop the events of one that is.
-        return () => {
-          // A browser reports the text it is told to stop as an error.
-          utterance.onstart = null
-          utterance.onend = null
-          utterance.onerror = null
-        }
-      }).pipe(
-        // Only a text that is still spoken is stopped. The synthesis has one
-        // queue for the page: emptied after a text that ended, it could drop
-        // the text that the narration asks for next.
-        tap({ unsubscribe: () => speechSynthesis.cancel() }),
-      )
-    }),
-})
+        if (voice) utterance.voice = voice
+        if (languageOfUtterance) utterance.lang = languageOfUtterance
+
+        return new Observable<SpeechEvent>((subscriber) => {
+          utterance.onstart = () => {
+            hasBrowserStartedText = true
+            subscriber.next({ type: "start" })
+          }
+          utterance.onend = () => {
+            subscriber.complete()
+          }
+          utterance.onerror = ({ error }) => {
+            subscriber.error(
+              new Error(`The browser could not speak the text: ${error}`),
+            )
+          }
+
+          speechSynthesis.speak(utterance)
+
+          // The handlers also keep the utterance from being collected while it
+          // is spoken: a browser can drop the events of one that is.
+          return () => {
+            // A browser reports the text it is told to stop as an error.
+            utterance.onstart = null
+            utterance.onend = null
+            utterance.onerror = null
+          }
+        }).pipe(
+          // Only a text that is still spoken is stopped. The synthesis has one
+          // queue for the page: emptied after a text that ended, it could drop
+          // the text that the narration asks for next.
+          tap({ unsubscribe: () => speechSynthesis.cancel() }),
+        )
+      }),
+  }
+}

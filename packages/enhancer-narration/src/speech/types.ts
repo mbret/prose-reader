@@ -21,6 +21,15 @@ export type SpeechEngine = {
     /** The language of the text, `undefined` when its document names none. */
     language: string | undefined
   }) => Observable<SpeechEvent>
+  /**
+   * Called when a playback is requested, in the same call as the `play()` or
+   * the `playFromCfi()` of the narration, which an app makes from a click or
+   * a tap. The first text can come later than that. An engine does here what
+   * a browser allows only in the click itself.
+   *
+   * An error thrown in the call is reported, and the playback goes on.
+   */
+  onPlaybackRequest?: () => void
 }
 
 /** A sentence of a spine item, as the speech source narrates it. */

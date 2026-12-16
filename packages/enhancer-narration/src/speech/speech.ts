@@ -96,6 +96,7 @@ const loadDocumentOfSpineItem$ = (
  * text layer of a PDF page. It has nothing for the rest, such as an image.
  */
 export const speech = ({ engine }: SpeechSourceOptions): NarrationSource => ({
+  onPlaybackRequest: () => engine.onPlaybackRequest?.(),
   getNarrationOfSpineItem: ({ reader, spineItem }) =>
     loadDocumentOfSpineItem$(reader, spineItem).pipe(
       map((documentOfSpineItem): SpineItemNarration | undefined => {
