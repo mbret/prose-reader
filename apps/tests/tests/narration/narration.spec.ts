@@ -120,9 +120,7 @@ test.describe("Given a reader that speaks its book, from the first page of a cha
   /** More sentences than the pages a test goes through hold. */
   const MAX_NUMBER_OF_SENTENCES = 150
 
-  const openChapterAndPlay = async (
-    page: Parameters<typeof speakNextText>[0],
-  ) => {
+  const openChapterAndPlay = async (page: Page) => {
     await openScenarioInWindow(
       page,
       "http://localhost:3333/tests/narration/index.html",
