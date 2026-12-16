@@ -43,6 +43,18 @@ export type FetchMetadataOptions = {
 
 const DEFAULT_LIMIT = 5
 
+type ScoredCandidate = {
+  readonly candidate: MetadataCandidate
+  readonly score: number
+  readonly signals: MetadataMatch["signals"]
+}
+
+// `sort` is stable, so equally-scored candidates keep the order the provider
+// ranked them in
+const sortByScoreDescending = (
+  scoredCandidates: ReadonlyArray<ScoredCandidate>,
+): ScoredCandidate[] => [...scoredCandidates].sort((a, b) => b.score - a.score)
+
 const toMatch = ({
   candidate,
   providerId,
@@ -101,6 +113,11 @@ const toMatch = ({
  * match?.signals // [{ field: "isbn", score: 1, … }, …]
  * ```
  *
+ * A provider whose search returns summaries, such as Google Books, gives each
+ * candidate a `fetchFullRecord`. The best match of that provider, when
+ * accepted, is fetched in full and scored again, so the match a consumer
+ * keeps carries every field the catalog has.
+ *
  * Error policy mirrors `resolveArchive`: a provider that throws never fails
  * the fetch — it is logged through the debug `Report` and listed in
  * `failedProviders`. An abort is the exception: cancelling through `signal`
@@ -114,6 +131,39 @@ export const fetchMetadata = async (
   const minScore = options.minScore ?? DEFAULT_METADATA_MATCH_MIN_SCORE
   const includeRaw = options.includeRaw === true
 
+  const scoreCandidate = (candidate: MetadataCandidate): ScoredCandidate => ({
+    candidate,
+    ...scoreMetadataCandidate(input, candidate.metadata),
+  })
+
+  const rankCandidatesWithBestMatchInFull = async (
+    candidates: ReadonlyArray<MetadataCandidate>,
+  ): Promise<ReadonlyArray<ScoredCandidate>> => {
+    const [bestMatch, ...otherMatches] = sortByScoreDescending(
+      candidates.map(scoreCandidate),
+    )
+
+    if (bestMatch === undefined) return []
+
+    const isBestMatchAccepted = bestMatch.score >= minScore
+
+    if (
+      !isBestMatchAccepted ||
+      bestMatch.candidate.fetchFullRecord === undefined
+    ) {
+      return [bestMatch, ...otherMatches]
+    }
+
+    const bestMatchInFull = await bestMatch.candidate.fetchFullRecord({
+      signal: options.signal,
+    })
+
+    return sortByScoreDescending([
+      scoreCandidate(bestMatchInFull),
+      ...otherMatches,
+    ])
+  }
+
   const results = await Promise.all(
     options.providers.map(async (provider) => {
       try {
@@ -122,7 +172,11 @@ export const fetchMetadata = async (
           signal: options.signal,
         })
 
-        return { provider, candidates, failure: undefined }
+        return {
+          provider,
+          rankedCandidates: await rankCandidatesWithBestMatchInFull(candidates),
+          failure: undefined,
+        }
       } catch (error) {
         // the caller pulled the plug: their cancellation, their rejection
         if (options.signal?.aborted === true) throw error
@@ -134,7 +188,7 @@ export const fetchMetadata = async (
 
         return {
           provider,
-          candidates: undefined,
+          rankedCandidates: undefined,
           failure: omitUndefined({
             id: provider.id,
             status: responseErrorStatus(error),
@@ -151,29 +205,21 @@ export const fetchMetadata = async (
   const sources: Record<string, FetchedMetadataSource> = {}
   const matches: MetadataMatch[] = []
 
-  for (const { provider, candidates } of results) {
-    if (candidates === undefined) continue
+  for (const { provider, rankedCandidates } of results) {
+    if (rankedCandidates === undefined) continue
 
-    const providerMatches = candidates
-      .map((candidate) => {
-        const { score, signals } = scoreMetadataCandidate(
-          input,
-          candidate.metadata,
-        )
-
-        return toMatch({
+    const providerMatches = rankedCandidates
+      .slice(0, limit)
+      .map(({ candidate, score, signals }) =>
+        toMatch({
           candidate,
           providerId: provider.id,
           score,
           signals,
           accepted: score >= minScore,
           includeRaw,
-        })
-      })
-      // `sort` is stable, so equally-scored candidates keep the order the
-      // provider ranked them in
-      .sort((a, b) => b.score - a.score)
-      .slice(0, limit)
+        }),
+      )
 
     // ids key `sources`, so a duplicate would silently drop a provider's
     // detail — the kind of thing that costs an hour to notice

@@ -34,6 +34,8 @@ type GoogleBooksVolumeRecord = {
   readonly raw: unknown
 }
 
+type GoogleBooksRequestContext = Pick<MetadataProviderContext, "signal">
+
 const QUERY_BREAKING_CHARACTERS = /["\\]+/g
 const FIELD_OPERATOR_SEPARATOR = /:/g
 const TERM_EXCLUSION_PREFIX = /(^|\s)-+/g
@@ -99,16 +101,15 @@ const parseVolumeRecords = (
   })
 }
 
-const toCandidates = (
-  records: ReadonlyArray<GoogleBooksVolumeRecord>,
+const toCandidate = (
+  { volume, raw }: GoogleBooksVolumeRecord,
   resolveOptions: ResolveGoogleBooksVolumeOptions = {},
-): ReadonlyArray<MetadataCandidate> =>
-  records.map(({ volume, raw }) => ({
-    metadata: resolveGoogleBooksVolume(volume, resolveOptions),
-    id: volume.id,
-    url: googleBooksVolumeUrl(volume),
-    raw,
-  }))
+): MetadataCandidate => ({
+  metadata: resolveGoogleBooksVolume(volume, resolveOptions),
+  id: volume.id,
+  url: googleBooksVolumeUrl(volume),
+  raw,
+})
 
 /**
  * Creates the Google Books lookup pipeline. Lookup order is an exact volume
@@ -124,7 +125,7 @@ export const createGoogleBooksSearch = (
 
   const request = async (
     url: URL,
-    context: MetadataProviderContext,
+    context: GoogleBooksRequestContext,
     notFoundIsEmpty = false,
   ): Promise<Response | undefined> => {
     url.searchParams.set("key", options.apiKey)
@@ -152,15 +153,19 @@ export const createGoogleBooksSearch = (
     }, context.signal)
   }
 
+  /**
+   * A volume's own record, the only one Google gives a novel's series in,
+   * and only with `includeNonComicsSeries`. It also links the larger covers.
+   */
   const findByVolumeId = async (
     id: string,
-    context: MetadataProviderContext,
+    context: GoogleBooksRequestContext,
   ): Promise<GoogleBooksVolumeRecord | undefined> => {
-    const response = await request(
-      new URL(`${volumesUrl}/${encodeURIComponent(id)}`),
-      context,
-      true,
-    )
+    const url = new URL(`${volumesUrl}/${encodeURIComponent(id)}`)
+
+    url.searchParams.set("includeNonComicsSeries", "true")
+
+    const response = await request(url, context, true)
 
     if (response === undefined) return undefined
 
@@ -201,6 +206,33 @@ export const createGoogleBooksSearch = (
       : []
   }
 
+  /**
+   * A search result is a summary: it never states a novel's series, and links
+   * only the small covers. `fetchMetadata` fetches the full record of the
+   * best match with `fetchFullRecord`.
+   */
+  const toSummaryCandidates = (
+    records: ReadonlyArray<GoogleBooksVolumeRecord>,
+    resolveOptions: ResolveGoogleBooksVolumeOptions = {},
+  ): ReadonlyArray<MetadataCandidate> =>
+    records.map((record) => {
+      const summaryCandidate = toCandidate(record, resolveOptions)
+      const volumeId = record.volume.id
+
+      if (volumeId === undefined) return summaryCandidate
+
+      return {
+        ...summaryCandidate,
+        fetchFullRecord: async (context) => {
+          const fullRecord = await findByVolumeId(volumeId, context)
+
+          return fullRecord !== undefined
+            ? toCandidate(fullRecord, resolveOptions)
+            : summaryCandidate
+        },
+      }
+    })
+
   return async (input, context) => {
     const volumeId = identifierValue(
       input.identifiers,
@@ -210,7 +242,7 @@ export const createGoogleBooksSearch = (
     if (volumeId !== undefined) {
       const record = await findByVolumeId(volumeId, context)
 
-      if (record !== undefined) return toCandidates([record])
+      if (record !== undefined) return [toCandidate(record)]
     }
 
     const isbn = identifierValue(input.identifiers, "ISBN")
@@ -223,7 +255,7 @@ export const createGoogleBooksSearch = (
       )
 
       if (volumes.length > 0) {
-        return toCandidates(volumes, { matchedIsbn: isbn })
+        return toSummaryCandidates(volumes, { matchedIsbn: isbn })
       }
     }
 
@@ -243,10 +275,10 @@ export const createGoogleBooksSearch = (
     )
 
     if (volumes.length > 0 || terms.author === undefined) {
-      return toCandidates(volumes)
+      return toSummaryCandidates(volumes)
     }
 
-    return toCandidates(
+    return toSummaryCandidates(
       await searchVolumes(titleQuery, context, GOOGLE_BOOKS_TITLE_OVERSAMPLE),
     )
   }
