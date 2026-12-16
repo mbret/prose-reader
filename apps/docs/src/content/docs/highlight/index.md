@@ -11,8 +11,9 @@ again after each layout, and removes them when the document unloads. You give
 it a range and a color, and it does the rest for as long as you subscribe.
 
 The [annotations enhancer](/enhancers/annotations) paints its highlights with
-it. Use it yourself to paint a range that is not an annotation, such as the
-sentence that a narration reads aloud, or the result of a search.
+it. The [narration enhancer](/enhancers/narration#the-active-unit-on-the-page)
+paints the sentence that it reads aloud with it. Use it yourself to paint any
+other range, such as the result of a search.
 
 It paints with elements over the document, so it works in every browser. It
 does not change the document of the book.
@@ -78,9 +79,9 @@ the reader loads, lays out or unloads a document:
 When the document is already laid out, it draws in the call to `subscribe`.
 `highlight$` can complete: the latest highlight stays painted.
 
-To change a highlight that changes often, such as the word being read, emit
-each change on `highlight$`. The highlight keeps its elements and draws its
-boxes again.
+To change a highlight that changes often, such as one that follows the
+selection of the reader, emit each change on `highlight$`. The highlight keeps
+its elements and draws its boxes again.
 
 ## What a highlight covers
 

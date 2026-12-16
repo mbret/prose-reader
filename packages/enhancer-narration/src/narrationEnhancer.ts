@@ -1,4 +1,5 @@
 import type { Reader } from "@prose-reader/core"
+import { paintActiveUnitOfNarration } from "./highlight/paintActiveUnit.ts"
 import { NarrationController } from "./playback/NarrationController.ts"
 import type { NarrationEnhancerAPI, NarrationEnhancerOptions } from "./types.ts"
 
@@ -15,7 +16,14 @@ export const narrationEnhancer =
       options.narration.sources,
     )
 
+    const activeUnitPaintSubscription = paintActiveUnitOfNarration(
+      reader,
+      controller.state$,
+      options.narration.highlightColor,
+    ).subscribe()
+
     const destroy = () => {
+      activeUnitPaintSubscription.unsubscribe()
       controller.destroy()
       reader.destroy()
     }
