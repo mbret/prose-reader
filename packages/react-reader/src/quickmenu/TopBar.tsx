@@ -1,8 +1,9 @@
-import { HStack, IconButton, Stack, Text } from "@chakra-ui/react"
+import { HStack, Stack, Text } from "@chakra-ui/react"
 import { memo } from "react"
 import { IoIosArrowBack, IoMdMore } from "react-icons/io"
 import { MdFullscreen, MdFullscreenExit } from "react-icons/md"
 import { useFullscreen } from "../common/useFullscreen.ts"
+import { LabelledIconButton } from "../components/LabelledIconButton.tsx"
 import { useReader } from "../context/useReader.ts"
 import { QuickBar } from "./QuickBar.tsx"
 
@@ -27,15 +28,15 @@ export const TopBar = memo(
         py={2}
         justifyContent="space-between"
       >
-        <IconButton
-          aria-label="Back"
+        <LabelledIconButton
+          label="Back"
           size="lg"
           variant="ghost"
           flexShrink={0}
           onClick={() => onItemClick("back")}
         >
           <IoIosArrowBack />
-        </IconButton>
+        </LabelledIconButton>
         <Stack
           flex={1}
           maxW={600}
@@ -49,25 +50,25 @@ export const TopBar = memo(
           </Text>
         </Stack>
         <HStack>
-          <IconButton
-            aria-label="More"
+          <LabelledIconButton
+            label="More"
             size="lg"
             flexShrink={0}
             variant="ghost"
             onClick={() => onItemClick("more")}
           >
             <IoMdMore />
-          </IconButton>
+          </LabelledIconButton>
           {isFullscreenSupported && (
-            <IconButton
-              aria-label={isFullscreen ? `Exit fullscreen` : `Enter fullscreen`}
+            <LabelledIconButton
+              label={isFullscreen ? `Exit fullscreen` : `Enter fullscreen`}
               size="lg"
               flexShrink={0}
               variant="ghost"
               onClick={onToggleFullscreenClick}
             >
               {isFullscreen ? <MdFullscreenExit /> : <MdFullscreen />}
-            </IconButton>
+            </LabelledIconButton>
           )}
         </HStack>
       </QuickBar>

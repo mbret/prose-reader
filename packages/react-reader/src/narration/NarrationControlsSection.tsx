@@ -1,4 +1,4 @@
-import { HStack, IconButton, Spinner, Text } from "@chakra-ui/react"
+import { HStack, Spinner, Text } from "@chakra-ui/react"
 import type {
   NarrationEndOfPlayback,
   NarrationEnhancerAPI,
@@ -6,6 +6,7 @@ import type {
 } from "@prose-reader/enhancer-narration"
 import { LuPause, LuPlay, LuSquare } from "react-icons/lu"
 import { useObserve } from "reactjrx"
+import { LabelledIconButton } from "../components/LabelledIconButton.tsx"
 import { BottomBarPlayerCard } from "../quickmenu/BottomBarPlayerCard.tsx"
 
 type NarrationControlsDisplay = {
@@ -113,8 +114,8 @@ export const NarrationControlsSection = ({
 
   return (
     <BottomBarPlayerCard>
-      <IconButton
-        aria-label={playbackButtonLabel}
+      <LabelledIconButton
+        label={playbackButtonLabel}
         size="sm"
         variant="ghost"
         onClick={() => {
@@ -126,7 +127,7 @@ export const NarrationControlsSection = ({
         }}
       >
         {isPlaybackUnderWay ? <LuPause /> : <LuPlay />}
-      </IconButton>
+      </LabelledIconButton>
       <HStack flex={1} minW={0} gap={2}>
         {isPreparing && <Spinner size="xs" />}
         <Text
@@ -138,8 +139,8 @@ export const NarrationControlsSection = ({
           {statusText}
         </Text>
       </HStack>
-      <IconButton
-        aria-label="Stop reading aloud"
+      <LabelledIconButton
+        label="Stop reading aloud"
         size="sm"
         variant="ghost"
         onClick={() => {
@@ -148,7 +149,7 @@ export const NarrationControlsSection = ({
         disabled={!canStop}
       >
         <LuSquare />
-      </IconButton>
+      </LabelledIconButton>
     </BottomBarPlayerCard>
   )
 }
