@@ -1,11 +1,8 @@
-import { docsUrl } from "../landing/links"
+import { docsUrl, links } from "../landing/links"
 
 type Feature = {
   title: string
   description: string
-  /**
-   * The page of the docs that shows how to use the feature.
-   */
   guideUrl: string
 }
 
@@ -18,14 +15,10 @@ type FeatureGroup = {
   eyebrow: string
   title: string
   description: string
-  features: Feature[]
+  features: readonly Feature[]
 }
 
-/**
- * Every feature of prose, so that a developer sees all of them without
- * opening the docs. Each one links to the guide that shows how to use it.
- */
-export const featureGroups: FeatureGroup[] = [
+export const featureGroups = [
   {
     id: "formats",
     eyebrow: "Formats",
@@ -59,14 +52,14 @@ export const featureGroups: FeatureGroup[] = [
       {
         title: "Audiobooks",
         description:
-          "MP3, M4B, AAC, Ogg, FLAC and other audio tracks, played in reading order with play, pause and seek.",
-        guideUrl: docsUrl("/enhancers/audio"),
+          "MP3, M4B, AAC, Ogg, FLAC and other audio tracks, read as the chapters of a book.",
+        guideUrl: docsUrl("/enhancers/audio#supported-formats"),
       },
       {
         title: "Your own formats",
         description:
           "Write an archive for a new container and a renderer for a new kind of page, and prose reads it like any other book.",
-        guideUrl: docsUrl("/learn/renderers"),
+        guideUrl: docsUrl("/archive-reader#the-archive-contract"),
       },
     ],
   },
@@ -92,7 +85,7 @@ export const featureGroups: FeatureGroup[] = [
       {
         title: "Page turns or continuous scrolling",
         description:
-          "Turn one page at a time, or scroll through the book from top to bottom, for webtoons, comics and PDF too. Switch at any time without losing the page.",
+          "Turn one page at a time, or scroll from top to bottom through webtoons, comics and PDF. Switch at any time without losing the page.",
         guideUrl: docsUrl("/learn/page-turn-mode"),
       },
       {
@@ -105,7 +98,7 @@ export const featureGroups: FeatureGroup[] = [
         title: "Themes and typography",
         description:
           "Bright, sepia and night themes, with the font size, line height, font weight and text alignment of your choice, or the book's own.",
-        guideUrl: docsUrl("/learn/settings"),
+        guideUrl: docsUrl("/learn/style-and-css#theme"),
       },
       {
         title: "Zoom",
@@ -114,9 +107,9 @@ export const featureGroups: FeatureGroup[] = [
         guideUrl: docsUrl("/learn/zoom"),
       },
       {
-        title: "Narrower columns on wide screens",
+        title: "Narrower view when scrolling",
         description:
-          "Keep a scrolled book to a tablet width on a large screen, so that lines stay easy to read.",
+          "Narrow the view to a desktop width, a tablet width or one you choose, to see more pages of a comic or a webtoon at once.",
         guideUrl: docsUrl("/enhancers/refit"),
       },
       {
@@ -154,8 +147,9 @@ export const featureGroups: FeatureGroup[] = [
       },
       {
         title: "Keyboard",
-        description: "The arrow keys turn the page.",
-        guideUrl: docsUrl("/learn/navigation#spatial-navigation"),
+        description:
+          "The arrow keys turn the page in the direction the pages turn.",
+        guideUrl: docsUrl("/learn/page-turn-mode#controlled-mode"),
       },
       {
         title: "Links in the book",
@@ -348,4 +342,12 @@ export const featureGroups: FeatureGroup[] = [
       },
     ],
   },
-]
+] as const satisfies readonly FeatureGroup[]
+
+type FeatureGroupId = (typeof featureGroups)[number]["id"]
+
+/**
+ * The address of a group's section on the features page.
+ */
+export const featureGroupUrl = (groupId: FeatureGroupId) =>
+  `${links.features}#${groupId}`

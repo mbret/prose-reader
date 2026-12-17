@@ -20,8 +20,7 @@ export const comparedOn = "December 2026"
 
 /**
  * The other libraries that render ebooks in a browser, with what each one does
- * better or worse than prose. The facts come from each project's README,
- * website and npm releases, as of `comparedOn`.
+ * better or worse than prose.
  */
 export const alternatives: Alternative[] = [
   {

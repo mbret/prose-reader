@@ -19,9 +19,6 @@ export const Eyebrow = (props: TextProps) => (
   />
 )
 
-/**
- * The h1 of a page, and the paragraph under it.
- */
 export const PageTitle = (props: HeadingProps) => (
   <Heading
     as="h1"
@@ -68,16 +65,14 @@ export const SectionIntro = ({
   children,
   ...props
 }: {
-  eyebrow: string
+  eyebrow?: string
   title: string
   titleId: string
   children?: ReactNode
 } & BoxProps) => (
   <Box maxW="760px" {...props}>
-    <Eyebrow>{eyebrow}</Eyebrow>
-    <SectionTitle id={titleId} mt="3">
-      {title}
-    </SectionTitle>
+    {eyebrow !== undefined && <Eyebrow mb="3">{eyebrow}</Eyebrow>}
+    <SectionTitle id={titleId}>{title}</SectionTitle>
     {children !== undefined && (
       <Text
         mt="4"

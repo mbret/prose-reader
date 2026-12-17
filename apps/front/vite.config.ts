@@ -8,11 +8,9 @@ import svgr from "vite-plugin-svgr"
 import { DEMO_BASE_PATH } from "./src/constants.ts"
 
 /**
- * The app is five pages: the landing page, index.html, the features and
- * alternatives pages, features.html and alternatives.html, the demo,
- * demo.html, which answers every path under `DEMO_BASE_PATH`, and 404.html.
- * vercel.json routes them the same way in production, where 404.html answers
- * every other path; here those paths get an empty 404.
+ * The demo, demo.html, answers every path under `DEMO_BASE_PATH`. vercel.json
+ * routes the pages the same way in production, where 404.html answers every
+ * other path; here those paths get an empty 404.
  */
 const serveDemoPage = (): Plugin => {
   const rewriteDemoNavigation: Connect.NextHandleFunction = (

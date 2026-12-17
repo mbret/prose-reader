@@ -1,21 +1,24 @@
-import { Box, Heading, List, SimpleGrid, Table, Text } from "@chakra-ui/react"
+import {
+  Box,
+  Heading,
+  List,
+  SimpleGrid,
+  Table,
+  type TableCellProps,
+  Text,
+} from "@chakra-ui/react"
 import type { IconType } from "react-icons"
 import { LuMinus, LuPlus } from "react-icons/lu"
+import { featureGroupUrl } from "../features/featureGroups"
 import { ArrowLink } from "../landing/components/ArrowLink"
 import { InlineLink } from "../landing/components/InlineLink"
-import { PageContainer } from "../landing/components/PageContainer"
+import { PageIntro } from "../landing/components/PageIntro"
 import { PageLayout } from "../landing/components/PageLayout"
-import {
-  Eyebrow,
-  PageLead,
-  PageTitle,
-  SectionTitle,
-} from "../landing/components/SectionHeading"
+import { PageSection } from "../landing/components/PageSection"
+import { SectionIntro } from "../landing/components/SectionHeading"
 import { links } from "../landing/links"
 import { CallToAction } from "../landing/sections/CallToAction"
 import { alternatives, comparedOn } from "./alternatives"
-
-const featuresUrl = (groupId: string) => `${links.features}#${groupId}`
 
 const choices: { library: string; when: string }[] = [
   {
@@ -39,8 +42,6 @@ const choices: { library: string; when: string }[] = [
     when: "only for a project that already uses it.",
   },
 ]
-
-const sectionPaddingY = "clamp(3rem, 7vw, 5.5rem)"
 
 const TradeOffList = ({
   title,
@@ -68,6 +69,16 @@ const TradeOffList = ({
   </Box>
 )
 
+const LibraryCell = (props: TableCellProps) => (
+  <Table.Cell
+    as="th"
+    scope="row"
+    fontWeight="semibold"
+    whiteSpace="nowrap"
+    {...props}
+  />
+)
+
 const ComparisonTable = () => (
   <Table.ScrollArea
     mt="10"
@@ -90,31 +101,19 @@ const ComparisonTable = () => (
       </Table.Header>
       <Table.Body>
         <Table.Row bg="brand.50">
-          <Table.Cell
-            as="th"
-            scope="row"
-            fontWeight="semibold"
-            whiteSpace="nowrap"
-          >
-            prose
-          </Table.Cell>
+          <LibraryCell>prose</LibraryCell>
           <Table.Cell whiteSpace="nowrap">MIT</Table.Cell>
           <Table.Cell>
             EPUB 3, comics (CBZ, CBR), PDF, plain text, audiobooks, and{" "}
-            <InlineLink href={featuresUrl("formats")}>your own</InlineLink>
+            <InlineLink href={featureGroupUrl("formats")}>your own</InlineLink>
           </Table.Cell>
           <Table.Cell>Active</Table.Cell>
         </Table.Row>
         {alternatives.map(({ id, name, license, formats, status }) => (
           <Table.Row key={id}>
-            <Table.Cell
-              as="th"
-              scope="row"
-              fontWeight="semibold"
-              whiteSpace="nowrap"
-            >
+            <LibraryCell>
               <InlineLink href={`#${id}`}>{name}</InlineLink>
-            </Table.Cell>
+            </LibraryCell>
             <Table.Cell whiteSpace="nowrap">{license}</Table.Cell>
             <Table.Cell>{formats}</Table.Cell>
             <Table.Cell>{status}</Table.Cell>
@@ -125,31 +124,28 @@ const ComparisonTable = () => (
   </Table.ScrollArea>
 )
 
+const isLastSectionShaded = alternatives.length % 2 === 1
+
 /**
  * How prose compares with the other libraries that render ebooks in a
  * browser.
  */
 export const AlternativesPage = () => (
   <PageLayout>
-    <PageContainer
-      as="section"
-      aria-labelledby="alternatives-page-title"
-      pt="clamp(1.5rem, 4vw, 3.5rem)"
-      pb={sectionPaddingY}
+    <PageIntro
+      eyebrow="Alternatives"
+      title={
+        <>
+          prose vs epub.js,{" "}
+          <Box as="span" whiteSpace="nowrap">
+            foliate-js
+          </Box>
+          , Readium and Colibrio
+        </>
+      }
+      titleId="alternatives-page-title"
+      lead="This page compares prose with the other libraries that render ebooks in a browser. For each one, it lists what it does better or worse than prose, not everything it can do."
     >
-      <Eyebrow>Alternatives</Eyebrow>
-      <PageTitle id="alternatives-page-title" mt="4" maxW="880px">
-        prose vs epub.js,{" "}
-        <Box as="span" whiteSpace="nowrap">
-          foliate-js
-        </Box>
-        , Readium and Colibrio
-      </PageTitle>
-      <PageLead mt="6" maxW="640px">
-        This page compares prose with the other libraries that render ebooks in
-        a browser. For each one, it lists what it does better or worse than
-        prose, not everything it can do.
-      </PageLead>
       <Text mt="4" maxW="640px" color="fg.subtle" fontSize="sm">
         The facts come from each project's README, website and npm releases, as
         of {comparedOn}. If you are a library author who wants to be showcased
@@ -163,96 +159,83 @@ export const AlternativesPage = () => (
         <List.Root gap="2.5" mt="4" ps="5" color="fg.muted" lineHeight="1.6">
           <List.Item>
             One engine for{" "}
-            <InlineLink href={featuresUrl("formats")}>
+            <InlineLink href={featureGroupUrl("formats")}>
               EPUB, comics, PDF, plain text and audiobooks
             </InlineLink>
             , read{" "}
-            <InlineLink href={featuresUrl("layout")}>
+            <InlineLink href={featureGroupUrl("layout")}>
               page by page or scrolled
             </InlineLink>
             .
           </List.Item>
           <List.Item>
             No server needed: the{" "}
-            <InlineLink href={featuresUrl("books")}>streamer</InlineLink> serves
-            a book from a service worker in the browser, from your Node server,
-            or from a React Native app.
+            <InlineLink href={featureGroupUrl("books")}>streamer</InlineLink>{" "}
+            serves a book from a service worker in the browser, from your Node
+            server, or from a React Native app.
           </List.Item>
           <List.Item>
             Packages for{" "}
-            <InlineLink href={featuresUrl("platforms")}>
+            <InlineLink href={featureGroupUrl("platforms")}>
               React and React Native
             </InlineLink>
             .
           </List.Item>
           <List.Item>
-            <InlineLink href={featuresUrl("extending")}>Enhancers</InlineLink>{" "}
-            for annotations, search, gestures, read aloud and KOReader progress
-            sync.
+            <InlineLink href={featureGroupUrl("extending")}>
+              Enhancers
+            </InlineLink>{" "}
+            for annotations, search, gestures,{" "}
+            <InlineLink href={featureGroupUrl("audio")}>read aloud</InlineLink>{" "}
+            and{" "}
+            <InlineLink href={featureGroupUrl("navigation")}>
+              KOReader progress sync
+            </InlineLink>
+            .
           </List.Item>
         </List.Root>
       </Box>
-    </PageContainer>
-    {alternatives.map(({ id, name, introduction, pros, cons }) => (
-      <Box
-        as="section"
+    </PageIntro>
+    {alternatives.map(({ id, name, introduction, pros, cons }, index) => (
+      <PageSection
         key={id}
         id={id}
-        aria-labelledby={`${id}-title`}
-        borderTopWidth="1px"
-        borderColor="border.muted"
-        _odd={{ bg: "bg.subtle" }}
+        titleId={`${id}-title`}
+        shaded={index % 2 === 1}
       >
-        <PageContainer py={sectionPaddingY}>
-          <SectionTitle id={`${id}-title`}>{name}</SectionTitle>
-          <Text
-            mt="4"
-            maxW="640px"
-            color="fg.muted"
-            fontSize="lg"
-            lineHeight="1.6"
-            textWrap="pretty"
-          >
-            {introduction}
-          </Text>
-          <SimpleGrid columns={{ base: 1, md: 2 }} gap="8" mt="8">
-            <TradeOffList title="Pros" icon={LuPlus} items={pros} />
-            <TradeOffList title="Cons" icon={LuMinus} items={cons} />
-          </SimpleGrid>
-        </PageContainer>
-      </Box>
+        <SectionIntro title={name} titleId={`${id}-title`}>
+          {introduction}
+        </SectionIntro>
+        <SimpleGrid columns={{ base: 1, md: 2 }} gap="8" mt="8">
+          <TradeOffList title="Pros" icon={LuPlus} items={pros} />
+          <TradeOffList title="Cons" icon={LuMinus} items={cons} />
+        </SimpleGrid>
+      </PageSection>
     ))}
-    <Box
-      as="section"
-      aria-labelledby="which-one-title"
-      borderTopWidth="1px"
-      borderColor="border.muted"
-    >
-      <PageContainer py={sectionPaddingY}>
-        <SectionTitle id="which-one-title">Which one to choose</SectionTitle>
-        <List.Root
-          gap="3"
-          mt="6"
-          ps="5"
-          maxW="760px"
-          color="fg.muted"
-          fontSize="lg"
-          lineHeight="1.6"
-        >
-          {choices.map(({ library, when }) => (
-            <List.Item key={library}>
-              <Box as="strong" color="fg">
-                {library}
-              </Box>{" "}
-              {when}
-            </List.Item>
-          ))}
-        </List.Root>
-        <ArrowLink href={links.features} mt="4">
-          See every feature of prose
-        </ArrowLink>
-      </PageContainer>
-    </Box>
+    <PageSection titleId="which-one-title" shaded={isLastSectionShaded}>
+      <SectionIntro title="Which one to choose" titleId="which-one-title" />
+      <List.Root
+        gap="3"
+        mt="6"
+        ps="5"
+        maxW="760px"
+        color="fg.muted"
+        fontSize="lg"
+        lineHeight="1.6"
+      >
+        {choices.map(({ library, when }) => (
+          <List.Item key={library}>
+            <Box as="strong" color="fg">
+              {library}
+            </Box>{" "}
+            {when}
+          </List.Item>
+        ))}
+      </List.Root>
+      <ArrowLink href={links.features} mt="4">
+        See every feature of prose
+      </ArrowLink>
+    </PageSection>
     <Box borderTopWidth="1px" borderColor="border.muted">
       <CallToAction />
     </Box>
