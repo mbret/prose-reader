@@ -142,6 +142,10 @@ const DOCUMENT_BODY = `
   <span id="widget" tabindex="0">an element the book puts in</span>
   <button id="button">a button</button>
   <a id="anchor">an anchor with no href</a>
+  <img src="" usemap="#map" />
+  <map name="map">
+    <area id="image-map-link" href="#d" shape="rect" coords="0,0,1,1" />
+  </map>
   <svg xmlns:xlink="http://www.w3.org/1999/xlink">
     <a id="svg-link" xlink:href="#c"><text>an SVG link</text></a>
   </svg>
@@ -154,6 +158,7 @@ const ELEMENT_IDS = [
   `widget`,
   `button`,
   `anchor`,
+  `image-map-link`,
   `svg-link`,
   `paragraph`,
 ] as const
@@ -258,6 +263,7 @@ describe("accessibility", () => {
       widget: `-1`,
       button: `-1`,
       anchor: null,
+      "image-map-link": null,
       "svg-link": `-1`,
       paragraph: null,
     })
@@ -271,6 +277,7 @@ describe("accessibility", () => {
       widget: `0`,
       button: null,
       anchor: null,
+      "image-map-link": null,
       "svg-link": null,
       paragraph: null,
     })
