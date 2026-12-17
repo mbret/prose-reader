@@ -1726,6 +1726,47 @@ describe(`HtmlRenderer`, () => {
     })
   })
 
+  describe(`before a load`, () => {
+    it.each([
+      {
+        name: `a document may`,
+        href: `file://EPUB/chapter.xhtml`,
+        spineItem: {},
+        mayContainText: true,
+      },
+      {
+        name: `an image, known by the media type of its item, does not`,
+        href: `file://EPUB/page`,
+        spineItem: { mediaType: `image/png` },
+        mayContainText: false,
+      },
+      {
+        name: `an image, known by the extension of its item, does not`,
+        href: `file://EPUB/page.png`,
+        spineItem: { mediaType: undefined },
+        mayContainText: false,
+      },
+      {
+        name: `an SVG image, which is a document, may`,
+        href: `file://EPUB/page.svg`,
+        spineItem: { mediaType: `image/svg+xml` },
+        mayContainText: true,
+      },
+    ])(
+      `says whether its item may contain text: $name`,
+      ({ href, spineItem, mayContainText }) => {
+        const { renderer } = setup({
+          documentHref: href,
+          spineItem,
+          resources: {},
+        })
+
+        expect(renderer.mayContainText).toBe(mayContainText)
+        expect(renderer.value.loadStatus).toBe(`idle`)
+      },
+    )
+  })
+
   describe(`when it unloads`, () => {
     it(`revokes the blob url of every asset it swapped in`, async () => {
       const { load, waitForLoaded, getDocument, renderer } = setup({

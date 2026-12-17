@@ -207,7 +207,7 @@ The reader turns the page with the narration. When the narration reaches a unit 
 
 ## React Integration
 
-[React Reader](/react-reader/getting-started#read-aloud) shows play, pause and stop for the narration in its quick menu when the reader has this enhancer.
+[React Reader](/react-reader/getting-started#read-aloud) has a Read aloud button in the toolbar of its quick menu when the reader has this enhancer. The button shows play, pause and stop for the narration.
 
 For controls of your own, a component under `ReactReaderProvider` gets the reader from `useReader()`. Once you [declare the type of your reader](/react-reader/getting-started#using-the-reader), `reader.narration` is typed:
 
@@ -261,6 +261,7 @@ What it narrates:
 
 * It reads the document that the reader loads for a spine item: an HTML or XHTML document, or the text layer of a PDF page. It has nothing for a spine item with no document or no text, such as an image: the narration goes on with the next one.
   * It makes the reader load a spine item that is not loaded, and holds it until its document is there. The narration is `loading` meanwhile.
+  * It does not load a spine item whose [renderer](/learn/renderers#writing-a-renderer) says that it has no text, with `mayContainText`: an image, except an SVG one, or an audio track. Play on a comic ends with nothing to narrate, and loads no page for it.
   * The reader loads a document only while its container has a size. Under `display: none`, the narration waits at the first spine item that is not loaded.
   * A document that fails to load pauses the narration: see [Errors](#errors).
   * It reads the tags and the attributes of the document, not its style sheets. Text that only a style hides is spoken, and an element that only a style displays as a block does not end a sentence.
