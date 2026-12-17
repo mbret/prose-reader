@@ -20,7 +20,5 @@ export const createFrameElement = (ownerDocument: Document) => {
   padding: 0px;
 `
 
-  frame.setAttribute(`role`, `main`)
-
   return frame
 }

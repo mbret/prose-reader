@@ -59,6 +59,15 @@ export const accessibilityEnhancer =
             `,
       )
 
+      // A screen reader announces a frame by its name. The title of the
+      // document names the spine item it shows. A label, not a `title`, so
+      // that no tooltip shows over the page.
+      const titleOfDocument = frame.contentDocument?.title
+
+      if (titleOfDocument) {
+        setAttributeIfChanged(frame, `aria-label`, titleOfDocument)
+      }
+
       const links = frame.contentDocument?.body.querySelectorAll(`a`)
 
       links?.forEach((link) => {

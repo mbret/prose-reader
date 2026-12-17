@@ -22,6 +22,10 @@ const defaultLoadingElementCreate = ({
 }) => {
   const loadingElementContainer = container.ownerDocument.createElement(`div`)
   loadingElementContainer.classList.add(CONTAINER_HTML_PREFIX)
+  // A screen reader reads the book, not the page that stands in for a spine
+  // item while it is not loaded. A load error reaches the app through the
+  // item's state.
+  loadingElementContainer.setAttribute(`aria-hidden`, `true`)
 
   const logoElement = loadingElementContainer.ownerDocument.createElement(`div`)
   logoElement.classList.add(LOGO_HTML_PREFIX)
