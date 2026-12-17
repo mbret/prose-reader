@@ -41,6 +41,7 @@ import {
 } from "../context/useReader.ts"
 import { useReaderContextValue } from "../context/useReaderContext.ts"
 import { NarrationControlsSection } from "../narration/NarrationControlsSection.tsx"
+import { NarrationControlsToggle } from "../narration/NarrationControlsToggle.tsx"
 import { PaginationInfoSection } from "./PaginationInfoSection.tsx"
 import { QuickBar } from "./QuickBar.tsx"
 import { Scrubber } from "./Scrubber.tsx"
@@ -90,6 +91,8 @@ export const BottomBar = memo(
       isVerticalDirection || !reader?.context.isRTL()
     const hasAudioControls = useHasVisibleAudioTracks()
     const [isExtraOpen, setIsExtraOpen] = useState(true)
+    const [areNarrationControlsShown, setAreNarrationControlsShown] =
+      useState(false)
 
     useEffect(() => {
       if (!boxRef.current) return
@@ -121,7 +124,7 @@ export const BottomBar = memo(
         gap={1}
       >
         {hasAudioControls && <AudioControlsSection />}
-        {hasNarrationEnhancer(reader) && (
+        {hasNarrationEnhancer(reader) && areNarrationControlsShown && (
           <NarrationControlsSection narration={reader.narration} />
         )}
         <HStack
@@ -237,6 +240,13 @@ export const BottomBar = memo(
                   >
                     <LuSearch />
                   </LabelledIconButton>
+                )}
+                {hasNarrationEnhancer(reader) && (
+                  <NarrationControlsToggle
+                    narration={reader.narration}
+                    areControlsShown={areNarrationControlsShown}
+                    onAreControlsShownChange={setAreNarrationControlsShown}
+                  />
                 )}
                 <LabelledIconButton
                   label={isZoomingIn ? "Zoom out" : "Zoom in"}
