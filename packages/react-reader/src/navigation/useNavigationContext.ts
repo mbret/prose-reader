@@ -16,15 +16,20 @@ export const useNavigationContext = () => {
       ? pagination?.end.pageIndexInSpineItem
       : pagination?.end.absolutePageIndex) ?? 0
 
-  const [leftPageIndex = 0, rightPageIndex = 0] = [
-    beginPageIndex,
-    endPageIndex,
-  ].sort((a, b) => a - b)
-
-  const beginAndEndAreDifferent =
-    pagination?.begin.pageIndexInSpineItem !==
-      pagination?.end.pageIndexInSpineItem ||
-    pagination?.begin.spineItemIndex !== pagination?.end.spineItemIndex
+  /**
+   * The pages the view shows, counted as `beginPageIndex` counts them. When
+   * the pages are counted in a chapter, a spread across two chapters counts
+   * only its page in the chapter the view begins with.
+   */
+  const isEndCountedLikeBegin =
+    !pagination?.hasChapters ||
+    pagination.begin.spineItemIndex === pagination.end.spineItemIndex
+  const firstPageIndexOfView = isEndCountedLikeBegin
+    ? Math.min(beginPageIndex, endPageIndex)
+    : beginPageIndex
+  const lastPageIndexOfView = isEndCountedLikeBegin
+    ? Math.max(beginPageIndex, endPageIndex)
+    : beginPageIndex
 
   const totalApproximatePages = pagination?.hasChapters
     ? pagination?.begin.numberOfPagesInSpineItem
@@ -61,11 +66,9 @@ export const useNavigationContext = () => {
   return {
     hasOnlyOnePage,
     beginPageIndex,
-    endPageIndex,
-    beginAndEndAreDifferent,
+    firstPageIndexOfView,
+    lastPageIndexOfView,
     totalApproximatePages,
-    leftPageIndex,
-    rightPageIndex,
     goToPageIndex,
   }
 }

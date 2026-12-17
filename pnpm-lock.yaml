@@ -467,6 +467,9 @@ importers:
       '@prose-reader/enhancer-pdf':
         specifier: workspace:*
         version: link:../../packages/enhancer-pdf
+      '@prose-reader/enhancer-search':
+        specifier: workspace:*
+        version: link:../../packages/enhancer-search
       '@prose-reader/koreader':
         specifier: workspace:*
         version: link:../../packages/koreader

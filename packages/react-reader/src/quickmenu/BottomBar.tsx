@@ -1,21 +1,5 @@
-import { Box, Collapsible, HStack, Stack } from "@chakra-ui/react"
+import { HStack, Stack } from "@chakra-ui/react"
 import { memo, useEffect, useRef, useState } from "react"
-import { BiFontSize } from "react-icons/bi"
-import { BsBookmarks } from "react-icons/bs"
-import {
-  LuChevronDown,
-  LuCircleHelp,
-  LuColumns2,
-  LuGalleryHorizontal,
-  LuNotebookPen,
-  LuPalette,
-  LuSearch,
-  LuTableOfContents,
-  LuZoomIn,
-  LuZoomOut,
-} from "react-icons/lu"
-import { MdOutlineFitScreen } from "react-icons/md"
-import { RiGalleryView2 } from "react-icons/ri"
 import {
   RxDoubleArrowDown,
   RxDoubleArrowLeft,
@@ -23,26 +7,19 @@ import {
   RxDoubleArrowUp,
 } from "react-icons/rx"
 import { useObserve } from "reactjrx"
-import { map } from "rxjs"
 import { AudioControlsSection } from "../audio/AudioControlsSection.tsx"
 import { useHasVisibleAudioTracks } from "../audio/useHasVisibleAudioTracks.ts"
 import { LabelledIconButton } from "../components/LabelledIconButton.tsx"
-import {
-  type ReaderViewProps,
-  useReaderViewContext,
-} from "../context/ReaderViewContext.ts"
-import {
-  hasAnnotationsEnhancer,
-  hasGalleryEnhancer,
-  hasNarrationEnhancer,
-  hasRefitEnhancer,
-  hasSearchEnhancer,
-  useReader,
-} from "../context/useReader.ts"
+import type { ReaderViewProps } from "../context/ReaderViewContext.ts"
+import { hasNarrationEnhancer, useReader } from "../context/useReader.ts"
 import { useReaderContextValue } from "../context/useReaderContext.ts"
 import { NarrationControlsSection } from "../narration/NarrationControlsSection.tsx"
 import { NarrationControlsToggle } from "../narration/NarrationControlsToggle.tsx"
-import { PaginationInfoSection } from "./PaginationInfoSection.tsx"
+import { BottomBarTools } from "./BottomBarTools.tsx"
+import {
+  ChapterTitleOfPosition,
+  PageCounterOfPosition,
+} from "./PositionInBook.tsx"
 import { QuickBar } from "./QuickBar.tsx"
 import { Scrubber } from "./Scrubber.tsx"
 
@@ -59,8 +36,6 @@ export const BottomBar = memo(
     const { quickMenuBottomBarBoundingBoxSignal } = useReaderContextValue([
       "quickMenuBottomBarBoundingBoxSignal",
     ])
-    const { onFontSizeMenuOpenChange, onRefitMenuOpenChange } =
-      useReaderViewContext()
     const { data: navigation } = useObserve(
       () => reader?.navigation.state$,
       [reader],
@@ -69,28 +44,11 @@ export const BottomBar = memo(
       () => reader?.settings.values$,
       [reader],
     )
-    const { data: zoomState } = useObserve(
-      () =>
-        reader?.zoom.state$.pipe(
-          map((state) =>
-            state.currentScale > 1
-              ? "in"
-              : state.currentScale < 1
-                ? "out"
-                : undefined,
-          ),
-        ),
-      [reader],
-    )
-    const isZoomingIn = zoomState === "in"
-    const isZoomingOut = zoomState === "out"
-    const isScrollingMode = settings?.computedPageTurnMode === "scrollable"
     const isVerticalDirection =
       settings?.computedPageTurnDirection === "vertical"
     const isPreviousChapterOnLeftOrTop =
       isVerticalDirection || !reader?.context.isRTL()
     const hasAudioControls = useHasVisibleAudioTracks()
-    const [isExtraOpen, setIsExtraOpen] = useState(true)
     const [areNarrationControlsToggledOn, setAreNarrationControlsToggledOn] =
       useState(false)
     const narration = hasNarrationEnhancer(reader)
@@ -121,7 +79,8 @@ export const BottomBar = memo(
         position="bottom"
         flexDirection="column"
         overflow="auto"
-        py={2}
+        pt={2}
+        pb={1}
         px={0}
         ref={boxRef}
         gap={1}
@@ -130,234 +89,84 @@ export const BottomBar = memo(
         {narration && areNarrationControlsShown && (
           <NarrationControlsSection narration={narration} />
         )}
-        <HStack
-          flex={1}
+        <Stack
           alignSelf="stretch"
           alignItems="center"
-          justifyContent="center"
-          maxWidth="100%"
-          px={4}
+          gap={0}
+          width="100%"
+          maxWidth="md"
+          marginX="auto"
+          px={2}
         >
-          <LabelledIconButton
-            label={
-              isPreviousChapterOnLeftOrTop ? "Previous chapter" : "Next chapter"
-            }
-            size="lg"
-            variant="ghost"
-            flexShrink={0}
-            onClick={() => reader?.navigation.goToLeftOrTopSpineItem()}
-            disabled={
-              !navigation?.canGoLeftSpineItem && !navigation?.canGoTopSpineItem
-            }
-          >
-            {isVerticalDirection ? <RxDoubleArrowUp /> : <RxDoubleArrowLeft />}
-          </LabelledIconButton>
-          <Stack
-            flex={1}
-            minW={0}
-            maxW={400}
-            gap={2}
-            alignItems="center"
-            overflow="auto"
-            px={4}
-          >
-            <PaginationInfoSection />
-            {/* Note: scrubber takes same space whether it's visible or not. This is to prevent
-            jumping of items up and down between chapters. */}
+          <ChapterTitleOfPosition />
+          <HStack alignSelf="stretch" gap={1}>
+            <LabelledIconButton
+              label={
+                isPreviousChapterOnLeftOrTop
+                  ? "Previous chapter"
+                  : "Next chapter"
+              }
+              size="md"
+              variant="ghost"
+              flexShrink={0}
+              onClick={() => reader?.navigation.goToLeftOrTopSpineItem()}
+              disabled={
+                !navigation?.canGoLeftSpineItem &&
+                !navigation?.canGoTopSpineItem
+              }
+            >
+              {isVerticalDirection ? (
+                <RxDoubleArrowUp />
+              ) : (
+                <RxDoubleArrowLeft />
+              )}
+            </LabelledIconButton>
+            {/* The scrubber keeps its space while it is hidden, so that the
+            controls do not move between chapters. */}
             <Scrubber
               style={{
-                width: "100%",
-                maxWidth: "300px",
+                flex: 1,
+                minWidth: 0,
                 height: "35px",
+                // Room for the half of the handle that passes each end.
+                marginInline: "12px",
               }}
             />
-          </Stack>
-          <LabelledIconButton
-            label={
-              isPreviousChapterOnLeftOrTop ? "Next chapter" : "Previous chapter"
-            }
-            size="lg"
-            flexShrink={0}
-            variant="ghost"
-            disabled={
-              !navigation?.canGoRightSpineItem &&
-              !navigation?.canGoBottomSpineItem
-            }
-            onClick={() => {
-              reader?.navigation.goToRightOrBottomSpineItem()
-            }}
-          >
-            {isVerticalDirection ? (
-              <RxDoubleArrowDown />
-            ) : (
-              <RxDoubleArrowRight />
-            )}
-          </LabelledIconButton>
-        </HStack>
-        <HStack alignSelf="stretch" alignItems="center" justifyContent="center">
-          <Collapsible.Root
-            open={isExtraOpen}
-            flex={1}
-            onOpenChange={({ open }) => {
-              setIsExtraOpen(open)
-            }}
-            width="100%"
-          >
-            <Collapsible.Trigger
-              aria-label="Tools"
-              paddingY="1"
-              width="100%"
-              display="flex"
-              justifyContent="center"
+            <LabelledIconButton
+              label={
+                isPreviousChapterOnLeftOrTop
+                  ? "Next chapter"
+                  : "Previous chapter"
+              }
+              size="md"
+              variant="ghost"
+              flexShrink={0}
+              disabled={
+                !navigation?.canGoRightSpineItem &&
+                !navigation?.canGoBottomSpineItem
+              }
+              onClick={() => {
+                reader?.navigation.goToRightOrBottomSpineItem()
+              }}
             >
-              <LuChevronDown
-                style={{
-                  transform: isExtraOpen ? "rotate(0deg)" : "rotate(180deg)",
-                }}
-              />
-            </Collapsible.Trigger>
-            <Collapsible.Content display="flex" justifyContent="center">
-              <Box display="flex" overflowX="auto" px={4} pb={1}>
-                <LabelledIconButton
-                  label="Help"
-                  size="lg"
-                  variant="ghost"
-                  onClick={() => onItemClick("help")}
-                >
-                  <LuCircleHelp />
-                </LabelledIconButton>
-                <LabelledIconButton
-                  label="Table of contents"
-                  size="lg"
-                  variant="ghost"
-                  onClick={() => onItemClick("toc")}
-                >
-                  <LuTableOfContents />
-                </LabelledIconButton>
-                {hasSearchEnhancer(reader) && (
-                  <LabelledIconButton
-                    label="Search"
-                    size="lg"
-                    variant="ghost"
-                    onClick={() => onItemClick("search")}
-                  >
-                    <LuSearch />
-                  </LabelledIconButton>
-                )}
-                {narration && (
-                  <NarrationControlsToggle
-                    narration={narration}
-                    areControlsShown={areNarrationControlsShown}
-                    onAreControlsShownChange={setAreNarrationControlsToggledOn}
-                  />
-                )}
-                <LabelledIconButton
-                  label={isZoomingIn ? "Zoom out" : "Zoom in"}
-                  size="lg"
-                  variant={isZoomingIn ? "solid" : "ghost"}
-                  onClick={() => {
-                    if (isZoomingIn) {
-                      reader?.zoom.exit({ animate: true })
-                    } else {
-                      reader?.zoom.enter({
-                        animate: true,
-                        scale: 2,
-                      })
-                    }
-                  }}
-                >
-                  {isZoomingIn ? <LuZoomOut /> : <LuZoomIn />}
-                </LabelledIconButton>
-                <LabelledIconButton
-                  label="Font size"
-                  size="lg"
-                  onClick={() => {
-                    onFontSizeMenuOpenChange(true)
-                  }}
-                  variant="ghost"
-                >
-                  <BiFontSize />
-                </LabelledIconButton>
-                <LabelledIconButton
-                  label="Theme"
-                  size="lg"
-                  variant="ghost"
-                  onClick={() => onItemClick("theme")}
-                >
-                  <LuPalette />
-                </LabelledIconButton>
-                <LabelledIconButton
-                  label="Layout"
-                  size="lg"
-                  variant="ghost"
-                  onClick={() => onItemClick("layout")}
-                >
-                  <LuColumns2 />
-                </LabelledIconButton>
-                {hasAnnotationsEnhancer(reader) && (
-                  <LabelledIconButton
-                    label="Bookmarks"
-                    size="lg"
-                    variant="ghost"
-                    onClick={() => onItemClick("bookmarks")}
-                  >
-                    <BsBookmarks />
-                  </LabelledIconButton>
-                )}
-                {hasAnnotationsEnhancer(reader) && (
-                  <LabelledIconButton
-                    label="Annotations"
-                    size="lg"
-                    variant="ghost"
-                    onClick={() => onItemClick("annotations")}
-                  >
-                    <LuNotebookPen />
-                  </LabelledIconButton>
-                )}
-                {hasRefitEnhancer(reader) && (
-                  <LabelledIconButton
-                    label="Viewport fit"
-                    size="lg"
-                    variant="ghost"
-                    onClick={() => {
-                      onRefitMenuOpenChange(true)
-                    }}
-                    disabled={!isScrollingMode}
-                  >
-                    <MdOutlineFitScreen />
-                  </LabelledIconButton>
-                )}
-                <LabelledIconButton
-                  label="Thumbnails"
-                  size="lg"
-                  variant={isZoomingOut ? "solid" : "ghost"}
-                  onClick={() => {
-                    if (isZoomingOut) {
-                      reader?.zoom.exit({ animate: true })
-                    } else {
-                      reader?.zoom.enter({
-                        animate: true,
-                        scale: 0.5,
-                      })
-                    }
-                  }}
-                >
-                  <LuGalleryHorizontal />
-                </LabelledIconButton>
-                {hasGalleryEnhancer(reader) && (
-                  <LabelledIconButton
-                    label="Gallery"
-                    size="lg"
-                    variant="ghost"
-                    onClick={() => onItemClick("gallery")}
-                  >
-                    <RiGalleryView2 />
-                  </LabelledIconButton>
-                )}
-              </Box>
-            </Collapsible.Content>
-          </Collapsible.Root>
-        </HStack>
+              {isVerticalDirection ? (
+                <RxDoubleArrowDown />
+              ) : (
+                <RxDoubleArrowRight />
+              )}
+            </LabelledIconButton>
+          </HStack>
+          <PageCounterOfPosition />
+        </Stack>
+        <BottomBarTools onItemClick={onItemClick}>
+          {narration && (
+            <NarrationControlsToggle
+              narration={narration}
+              areControlsShown={areNarrationControlsShown}
+              onAreControlsShownChange={setAreNarrationControlsToggledOn}
+            />
+          )}
+        </BottomBarTools>
       </QuickBar>
     )
   },

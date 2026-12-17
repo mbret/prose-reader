@@ -26,6 +26,7 @@ import {
 } from "vitest"
 import { ReactReader } from "../ReactReader.tsx"
 import { ReactReaderProvider } from "../ReactReaderProvider.tsx"
+import { selectBottomBarTool } from "../tests/bottomBarTools.ts"
 
 /**
  * Renders each item as an empty element, so it is loaded and ready at once:
@@ -260,9 +261,7 @@ describe("the chapters react-reader loads for annotations", () => {
     })
     const loadedBeforeOpening = getLoadedChapterIndexes(reader)
 
-    await clickButton(
-      (button) => button.getAttribute(`aria-label`) === `Bookmarks`,
-    )
+    await selectBottomBarTool(`Bookmarks`)
     await letTimePass()
     const loadedWhileOpen = getLoadedChapterIndexes(reader)
 
@@ -344,9 +343,7 @@ describe("the tabs of the Annotations dialog", () => {
       ],
     })
 
-    await clickButton(
-      (button) => button.getAttribute(`aria-label`) === `Bookmarks`,
-    )
+    await selectBottomBarTool(`Bookmarks`)
     await letTimePass()
     const loadedForBookmarks = getLoadedChapterIndexes(reader)
     const bookmarkRows =
@@ -373,9 +370,7 @@ describe("an annotation not found in this book", () => {
   it("is listed under Annotations, with its text, as not found in this book, when its cfi cannot be read", async () => {
     await openBook({ annotations: [unreadableHighlight] })
 
-    await clickButton(
-      (button) => button.getAttribute(`aria-label`) === `Bookmarks`,
-    )
+    await selectBottomBarTool(`Bookmarks`)
     const bookmarkRowTexts = getRowTextsOfTheOpenTab()
     await clickButton(isAnnotationsTab)
 
@@ -398,9 +393,7 @@ describe("an annotation not found in this book", () => {
       const { reader } = await openBook({ annotations: [annotation] })
       const goToCfi = vi.spyOn(reader.navigation, "goToCfi")
 
-      await clickButton(
-        (button) => button.getAttribute(`aria-label`) === `Bookmarks`,
-      )
+      await selectBottomBarTool(`Bookmarks`)
       await clickButton(isAnnotationsTab)
       const row = getFirstRowOfTheOpenTab()
       await act(async () => {
@@ -422,9 +415,7 @@ describe("an annotation not found in this book", () => {
 
 describe("the menu of a row of the Annotations dialog", () => {
   const openTheMenuOfTheFirstRow = async (tab: "Bookmarks" | "Annotations") => {
-    await clickButton(
-      (button) => button.getAttribute(`aria-label`) === `Bookmarks`,
-    )
+    await selectBottomBarTool(`Bookmarks`)
 
     if (tab === "Annotations") await clickButton(isAnnotationsTab)
 
@@ -460,9 +451,7 @@ describe("the menu of a row of the Annotations dialog", () => {
 
   it("is not there when the app does not handle deletions", async () => {
     await openBook({ annotations: [createPageBookmark(5)] })
-    await clickButton(
-      (button) => button.getAttribute(`aria-label`) === `Bookmarks`,
-    )
+    await selectBottomBarTool(`Bookmarks`)
 
     expect(
       document.querySelectorAll(
@@ -479,9 +468,7 @@ describe("a row of the Annotations dialog", () => {
     const goToCfi = vi.spyOn(reader.navigation, "goToCfi")
     const pageUrlBeforeTheClick = window.location.href
 
-    await clickButton(
-      (button) => button.getAttribute(`aria-label`) === `Bookmarks`,
-    )
+    await selectBottomBarTool(`Bookmarks`)
     const row = getFirstRowOfTheOpenTab()
     await act(async () => {
       row.click()
@@ -508,9 +495,7 @@ describe("a row of the Annotations dialog", () => {
     const { setAnnotations } = await openBook({ annotations: [] })
 
     await setAnnotations([highlight])
-    await clickButton(
-      (button) => button.getAttribute(`aria-label`) === `Bookmarks`,
-    )
+    await selectBottomBarTool(`Bookmarks`)
     await clickButton(isAnnotationsTab)
 
     expect(getFirstRowOfTheOpenTab().textContent).toContain(
@@ -528,9 +513,7 @@ describe("a row of the Annotations dialog", () => {
      * its first location waits for does not run before the click.
      */
     await setAnnotations([bookmark])
-    await clickButton(
-      (button) => button.getAttribute(`aria-label`) === `Bookmarks`,
-    )
+    await selectBottomBarTool(`Bookmarks`)
 
     const row = getFirstRowOfTheOpenTab()
     const noteIndicator = row.querySelector(`svg`)
