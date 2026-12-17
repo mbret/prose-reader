@@ -225,12 +225,10 @@ export class HtmlRenderer extends DocumentRenderer {
     )
   }
 
-  private isImageType = () => {
-    const mimeType =
-      this.item.mediaType ?? detectMimeTypeFromUrl(this.item.href)
+  private getMediaTypeOfItem = () =>
+    this.item.mediaType ?? detectMimeTypeFromUrl(this.item.href)
 
-    return !!mimeType?.startsWith(`image/`)
-  }
+  private isImageType = () => !!this.getMediaTypeOfItem()?.startsWith(`image/`)
 
   private getFrameElement() {
     const frame = this.documentContainer
@@ -266,6 +264,13 @@ export class HtmlRenderer extends DocumentRenderer {
     if (body) {
       return frame?.contentWindow?.getComputedStyle(body)
     }
+  }
+
+  get mayContainText() {
+    if (!this.isImageType()) return true
+
+    // An SVG image is a document, whose `text` elements hold text.
+    return !!this.getMediaTypeOfItem()?.startsWith(`image/svg+xml`)
   }
 
   get writingMode() {

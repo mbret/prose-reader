@@ -144,6 +144,7 @@ const createHarness = ({
   holdsImages = false,
   servesAtUrls = false,
   fontFamilies = [],
+  spineItem = {},
 }: {
   documentHref: string
   resources: Record<string, Resource>
@@ -152,6 +153,8 @@ const createHarness = ({
   servesAtUrls?: boolean
   /** The fonts the document's text uses, each held once requested. */
   fontFamilies?: string[]
+  /** What the manifest says of the document's item, over the defaults. */
+  spineItem?: Partial<Manifest[`spineItems`][number]>
 }) => {
   const happyDOMWindow = getHappyDOMWindow()
   const stylesheetRequests: HeldRequest[] = []
@@ -210,6 +213,7 @@ const createHarness = ({
     href: documentHref,
     containerUri: `EPUB/Content/page.xhtml`,
     mediaType: `application/xhtml+xml`,
+    ...spineItem,
   }
   const context = new Context(
     createTestManifest({
@@ -1563,6 +1567,47 @@ describe(`HtmlRenderer`, () => {
         )
       })
     })
+  })
+
+  describe(`before a load`, () => {
+    it.each([
+      {
+        name: `a document may`,
+        href: `file://EPUB/chapter.xhtml`,
+        spineItem: {},
+        mayContainText: true,
+      },
+      {
+        name: `an image, known by the media type of its item, does not`,
+        href: `file://EPUB/page`,
+        spineItem: { mediaType: `image/png` },
+        mayContainText: false,
+      },
+      {
+        name: `an image, known by the extension of its item, does not`,
+        href: `file://EPUB/page.png`,
+        spineItem: { mediaType: undefined },
+        mayContainText: false,
+      },
+      {
+        name: `an SVG image, which is a document, may`,
+        href: `file://EPUB/page.svg`,
+        spineItem: { mediaType: `image/svg+xml` },
+        mayContainText: true,
+      },
+    ])(
+      `says whether its item may contain text: $name`,
+      ({ href, spineItem, mayContainText }) => {
+        const { renderer } = setup({
+          documentHref: href,
+          spineItem,
+          resources: {},
+        })
+
+        expect(renderer.mayContainText).toBe(mayContainText)
+        expect(renderer.value.loadStatus).toBe(`idle`)
+      },
+    )
   })
 
   describe(`when it unloads`, () => {
