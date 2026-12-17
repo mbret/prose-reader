@@ -58,6 +58,8 @@ The narration goes through the book one spine item at a time. A source cuts a sp
 4. When that source has played its last unit, the narration continues with the next spine item. A spine item that no source has units for is skipped.
 5. After the last spine item, the narration returns to `idle`, and its state says [how the playback ended](#state--state).
 
+The reader [follows the narration](#the-reader-follows-the-narration) from page to page.
+
 A command replaces what the previous one started. A source that answers after a `pause()` or a `stop()` changes nothing.
 
 ## API
@@ -188,6 +190,20 @@ const reader = createAppReader({
 The enhancer reads `highlightColor` once, when it creates the reader. The color is the `background-color` of elements of your page, so it can be a custom property of your style sheet. With `highlightColor: "var(--narration-color)"`, the highlight follows the value of `--narration-color`, such as one per theme.
 
 The element of the highlight has the `data-prose-reader-narration-active-unit` attribute. It is in the element of the spine item of the unit, over the document of the book and not in it: a style sheet of the page that holds the reader can select it. It covers the document, and its children are the boxes: to style the boxes, select `[data-prose-reader-narration-active-unit] > *`. A unit whose cfi is not a range has the element and no box. [Adding to a highlight](/highlight#adding-to-a-highlight) tells what its boxes are, and which of its style properties belong to the highlight.
+
+## The reader follows the narration
+
+The reader turns the page with the narration. When the narration reaches a unit that has no text on the pages the reader shows, the reader goes to the page that unit starts on.
+
+* A unit with text on a shown page is shown. The reader turns the page when a unit starts on the next page, not in the middle of a sentence that runs over two pages. A reader that opens on the end of a sentence stays there when that sentence is read.
+* **A reader that is asked to go elsewhere is left there**: a page turn of the user, a link, a `navigate()` of the app. The narration plays on.
+* The reader follows again once it shows the active unit.
+* Each `play()` and `playFromCfi()` that starts a playback brings the reader to the narration, also after it was taken elsewhere.
+* A layout that moves the active unit to another page, such as a larger font, is not a request to go elsewhere: the reader is taken to that page.
+* The reader does not move while the narration is `paused` or `idle`.
+* A reader that is asked to go to a unit and then does not show it is not asked again: it is left where it is, until it shows the active unit or a playback starts.
+* A reader whose container is hidden is not asked to move. If it still follows a narration that plays when it is shown again, it goes to the active unit.
+* In [scrollable mode](/learn/page-turn-mode#scrollable-mode), a spine item is one page. The reader goes to the start of the spine item that the narration reaches, when it does not show that spine item yet, and does not scroll inside it.
 
 ## React Integration
 

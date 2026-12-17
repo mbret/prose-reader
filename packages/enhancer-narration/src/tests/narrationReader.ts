@@ -12,8 +12,10 @@ import type {
   SpineItemNarration,
 } from "../types.ts"
 
+const sizeOfShownReader = { width: 400, height: 600 }
+
 /** jsdom has no layout, so every element reports this size. */
-const viewport = { width: 400, height: 600 }
+let viewport = sizeOfShownReader
 
 /** Renders each item as an empty element, so it is ready once loaded. */
 class EmptyRenderer extends DocumentRenderer {
@@ -59,11 +61,54 @@ const createManifest = (numberOfSpineItems: number): Manifest => ({
   })),
 })
 
-/** jsdom has neither observer, and nothing here depends on what they report. */
+/** jsdom has no such observer, and nothing here depends on what it reports. */
 class InertObserver {
   observe() {}
   unobserve() {}
   disconnect() {}
+}
+
+const watchingResizeObservers = new Set<ControlledResizeObserver>()
+
+/**
+ * jsdom has no ResizeObserver. This one reports only when a test hides or
+ * shows the readers.
+ */
+class ControlledResizeObserver {
+  private readonly targets = new Set<Element>()
+
+  constructor(private readonly callback: ResizeObserverCallback) {}
+
+  observe(target: Element) {
+    this.targets.add(target)
+    watchingResizeObservers.add(this)
+  }
+
+  unobserve(target: Element) {
+    this.targets.delete(target)
+
+    if (this.targets.size === 0) watchingResizeObservers.delete(this)
+  }
+
+  disconnect() {
+    this.targets.clear()
+    watchingResizeObservers.delete(this)
+  }
+
+  notify() {
+    // No entries: the reader measures its elements itself.
+    this.callback([], this)
+  }
+}
+
+/**
+ * Hides the container of every reader, as `display: none` does, or shows it
+ * again. Every element of a hidden container measures no size.
+ */
+export const setAreReadersHidden = (areHidden: boolean) => {
+  viewport = areHidden ? { width: 0, height: 0 } : sizeOfShownReader
+
+  for (const observer of [...watchingResizeObservers]) observer.notify()
 }
 
 const giveElementsTheViewportSize = () => {
@@ -75,8 +120,8 @@ const giveElementsTheViewportSize = () => {
     configurable: true,
     get: () => viewport.height,
   })
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
-    new DOMRect(0, 0, viewport.width, viewport.height),
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+    () => new DOMRect(0, 0, viewport.width, viewport.height),
   )
 }
 
@@ -84,7 +129,9 @@ const giveElementsTheViewportSize = () => {
  * jsdom has no layout, and its ranges have no `getClientRects`. This lays out
  * the text of a document on one line, one pixel per character from the left
  * of the document, so that a box tells which characters it covers. It
- * measures a range inside one text node, as the highlight does.
+ * measures a range inside one text node, as the highlight does. The reader
+ * measures with it too, to find the page of a text: every text is on the
+ * first page of its spine item.
  */
 function getClientRectsOfTextOnOneLine(this: Range) {
   if (this.startContainer !== this.endContainer) {
@@ -120,7 +167,7 @@ const readers: { destroy: () => void }[] = []
  */
 export const installNarrationReaderTestEnvironment = () => {
   beforeAll(() => {
-    vi.stubGlobal("ResizeObserver", InertObserver)
+    vi.stubGlobal("ResizeObserver", ControlledResizeObserver)
     vi.stubGlobal("IntersectionObserver", InertObserver)
     giveElementsTheViewportSize()
   })
@@ -128,6 +175,8 @@ export const installNarrationReaderTestEnvironment = () => {
   afterEach(() => {
     for (const reader of readers.splice(0)) reader.destroy()
     document.body.replaceChildren()
+    watchingResizeObservers.clear()
+    viewport = sizeOfShownReader
     vi.useRealTimers()
   })
 }
