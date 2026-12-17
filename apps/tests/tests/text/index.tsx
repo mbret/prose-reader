@@ -4,7 +4,10 @@ import { generateManifestFromArchive, Streamer } from "@prose-reader/streamer"
 import { from } from "rxjs"
 
 async function run() {
-  const archive = await createArchiveFromText(`test`)
+  // A spec gives the text of the book in the url.
+  const textOfBook =
+    new URLSearchParams(window.location.search).get(`text`) ?? `test`
+  const archive = await createArchiveFromText(textOfBook)
   const streamer = new Streamer({
     getArchive: async () => archive,
     cleanArchiveAfter: 5 * 60 * 1000,

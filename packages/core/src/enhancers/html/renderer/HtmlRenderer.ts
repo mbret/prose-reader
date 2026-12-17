@@ -1,5 +1,5 @@
 import { detectMimeTypeFromUrl, parseContentType } from "@prose-reader/shared"
-import { filter, from, map, of, switchMap, tap } from "rxjs"
+import { filter, from, of, switchMap, tap } from "rxjs"
 import { DocumentRenderer } from "../../../spineItem/renderer/DocumentRenderer.ts"
 import { isHtmlTagElement, setAttributeIfChanged } from "../../../utils/dom.ts"
 import {
@@ -11,33 +11,24 @@ import { waitForSwitch } from "../../../utils/rxjs.ts"
 import { loadAssets, unloadAssets } from "./assets.ts"
 import { attachFrameSrc, revokeFrameObjectUrl } from "./attachFrameSrc.ts"
 import { createFrameElement } from "./createFrameElement.ts"
+import {
+  createHtmlPageFromResource,
+  decodeBytesOfContentType,
+  getMediaTypeOfItemResource,
+  IMAGE_MEDIA_TYPES_REQUIRING_TRANSFORM,
+} from "./createHtmlPageFromResource.ts"
 import prePaginatedStyle from "./prePaginated/pre-paginated.css?inline"
 import { renderPrePaginated } from "./prePaginated/renderPrePaginated.ts"
 // import reflowableImageStyle from "./reflowable/reflowable-image.css?inline"
 import { renderReflowable } from "./reflowable/renderReflowable.ts"
 
-/** The media types of a resource that a headless document is parsed from. */
-const HEADLESS_DOCUMENT_MEDIA_TYPES: DOMParserSupportedType[] = [
+/** The media types of a page that is parsed into a headless document. */
+const MEDIA_TYPES_OF_PARSABLE_PAGE: DOMParserSupportedType[] = [
   `application/xhtml+xml`,
   `application/xml`,
   `text/html`,
   `text/xml`,
 ]
-
-/**
- * The decoder of the charset a content type declares, or of UTF-8 when it
- * declares none, or one the browser does not know. `Response.text()` reads
- * every body as UTF-8, whatever its charset.
- */
-const getTextDecoderOfContentType = (contentType: string) => {
-  const charset = /;\s*charset\s*=\s*"?([^";]+)/i.exec(contentType)?.[1]?.trim()
-
-  try {
-    return new TextDecoder(charset)
-  } catch {
-    return new TextDecoder()
-  }
-}
 
 export class HtmlRenderer extends DocumentRenderer {
   onCreateDocument() {
@@ -193,25 +184,40 @@ export class HtmlRenderer extends DocumentRenderer {
   }
 
   onRenderHeadless() {
+    // An image has no text, so its resource is not fetched: a book of
+    // images, such as a comic, has one for each page.
+    if (this.isImageType()) return of(undefined)
+
     return from(this.resourcesHandler.fetchResource()).pipe(
-      switchMap((resource) => {
-        const contentType = resource.headers.get("content-type") ?? ""
-        const mediaTypeOfResource = parseContentType(contentType)
-        const parsableMediaType = HEADLESS_DOCUMENT_MEDIA_TYPES.find(
-          (mediaType) => mediaType === mediaTypeOfResource,
+      switchMap(async (resource) => {
+        const mediaTypeOfResource = getMediaTypeOfItemResource(
+          resource,
+          this.item,
         )
 
-        if (!parsableMediaType) return of(undefined)
+        // An item can be an image without a manifest or an extension that
+        // says so. Its page is not built, which would decode the image.
+        if (
+          IMAGE_MEDIA_TYPES_REQUIRING_TRANSFORM.some(
+            (mediaType) => mediaType === mediaTypeOfResource,
+          )
+        ) {
+          return undefined
+        }
 
-        const textDecoder = getTextDecoderOfContentType(contentType)
+        // The headless document is the page the frame loads, parsed: a cfi
+        // made in one resolves in the other.
+        const page = await createHtmlPageFromResource(resource, this.item)
+        const mediaTypeOfPage = parseContentType(page.type)
+        const parsableMediaType = MEDIA_TYPES_OF_PARSABLE_PAGE.find(
+          (mediaType) => mediaType === mediaTypeOfPage,
+        )
 
-        return from(resource.arrayBuffer()).pipe(
-          map((bytes) =>
-            new DOMParser().parseFromString(
-              textDecoder.decode(bytes),
-              parsableMediaType,
-            ),
-          ),
+        if (!parsableMediaType) return undefined
+
+        return new DOMParser().parseFromString(
+          decodeBytesOfContentType(await page.arrayBuffer(), page.type),
+          parsableMediaType,
         )
       }),
     )
