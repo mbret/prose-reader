@@ -122,7 +122,9 @@ mobile profiles, the desktop browsers once for each way a book reaches the
 reader (`apps/tests/AGENTS.md`, *Loading the book*). A scheduled workflow runs
 it on macOS once a day, without the screenshot comparisons. The image's tag
 follows the version of `@playwright/test`: a change that upgrades Playwright
-updates the tag in `_test.yml` and `find_flaky_browser_tests.yml` too.
+updates the tag in `_test.yml`, `find_flaky_browser_tests.yml` and
+`screenshots.yml` too, and the range in `apps/front`, whose capture of the
+website's screenshots runs in the same image.
 
 The suite needs the browser builds its Playwright version pins. Install them
 once per environment:

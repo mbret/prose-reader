@@ -91,6 +91,7 @@ Build the libraries before you run a test or an app. Workspace packages resolve 
 | Run the website and the demo, on port 9000                           | `pnpm run start:front` |
 | Run the documentation, on port 4321                                  | `pnpm run start:docs`  |
 | Run the library watchers, the website and the documentation together | `pnpm start`           |
+| Capture the website's screenshots of the demo                        | `pnpm run screenshots` |
 
 ### Checks
 
