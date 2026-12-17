@@ -1,5 +1,5 @@
 import { Box, Heading, Image, SimpleGrid, Text } from "@chakra-ui/react"
-import { DEMO_BASE_PATH } from "../../constants"
+import { BOOK_SHELF_PATH } from "../../constants"
 import highlights800 from "../../screenshots/desktop/highlights-800.webp"
 import highlights1600 from "../../screenshots/desktop/highlights-1600.webp"
 import mangaGallery800 from "../../screenshots/desktop/manga-gallery-800.webp"
@@ -72,7 +72,7 @@ export const Showcase = () => (
         Each screen below is the demo, a reader built with prose and its React
         package. Open it with one of its books or with your own.
       </SectionIntro>
-      <ArrowLink href={DEMO_BASE_PATH} mt="4">
+      <ArrowLink href={BOOK_SHELF_PATH} mt="4">
         Open the demo
       </ArrowLink>
       <SimpleGrid columns={{ base: 1, md: 2, lg: 3 }} gap="8" mt="10">

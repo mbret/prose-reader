@@ -1,4 +1,4 @@
-import { Stack, Text } from "@chakra-ui/react"
+import { Spinner, Stack, Text } from "@chakra-ui/react"
 import { SERVICE_WORKER_SUPPORTED } from "../serviceWorker/registerServiceWorker"
 
 export const BookLoading = ({
@@ -8,24 +8,20 @@ export const BookLoading = ({
 }) => {
   return (
     <Stack
-      style={{
-        height: "100%",
-        width: "100%",
-        position: "absolute",
-        top: 0,
-        left: 0,
-        backgroundColor: "white",
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-      color="black"
-      gap={2}
-      textAlign="center"
+      position="absolute"
+      inset={0}
+      alignItems="center"
+      justifyContent="center"
+      gap={3}
       px={4}
+      textAlign="center"
+      bg="bg"
+      color="fg"
     >
-      <Text fontSize="1xl">Loading book</Text>
+      <Spinner size="lg" color="fg.muted" borderWidth="3px" />
+      <Text fontWeight="medium">Opening the book</Text>
       {waitingForServiceWorker && (
-        <Text fontSize="sm" color="gray.500">
+        <Text fontSize="sm" color="fg.muted" maxW="md">
           {SERVICE_WORKER_SUPPORTED
             ? `The service worker is still loading. This can take a moment on some
           browsers. If it takes an unexpectedly long time, try reloading the

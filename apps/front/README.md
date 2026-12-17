@@ -2,13 +2,18 @@
 
 The prose website, made of five pages:
 
-- `/`, from `index.html`: the landing page.
+- `/`, from `index.html`: the landing page. Its book shelf, the section
+  `/#demo`, shows sample books with their covers, each opening in the demo's
+  reader, and opens a book from the visitor's device. Every "Try the demo"
+  link of the website points to it.
 - `/features`, from `features.html`: every feature of prose, grouped, each
   with a link to its guide in the docs.
 - `/alternatives`, from `alternatives.html`: how prose compares with the
   other ebook reader libraries for the browser.
 - `/demo`, from `demo.html`: the official demo, a reader made with React that
-  showcases the capabilities of the engine and its enhancers. It doubles as an
+  showcases the capabilities of the engine and its enhancers. Its first screen
+  is a test bench, which lists every sample book with the reading modes that
+  exercise the engine, and the books opened from the device. It doubles as an
   integration example, see [the demo docs](../docs/src/content/docs/get-started/demo-and-showcase.md).
   Every path under `/demo` serves this page: `vercel.json` routes it in
   production, and a middleware in `vite.config.ts` in development and preview.
@@ -21,7 +26,8 @@ The landing page loads none of the demo's code, so visiting it does not
 download the reading engine. Each page keeps its code in its own folder,
 `src/landing`, `src/features`, `src/alternatives`, `src/demo` and
 `src/notFound`. Every page but the demo shares the landing page's header,
-footer and theme, from `src/landing`.
+footer and theme, from `src/landing`. `src/demoBooks.ts` builds the routes of
+the demo's reader, for the landing page's book shelf and for the demo itself.
 
 Each page has one URL: `vercel.json` redirects `www.prose-reader.com` to
 `prose-reader.com`, and its `cleanUrls` redirects `/index.html`,
@@ -68,8 +74,19 @@ https://github.com/mbret/prose-reader/issues/357.
 
 ## Work on your own book
 
-Visit http://localhost:9000/demo and upload your own book, which you can then
-open.
+Visit http://localhost:9000/demo and open your own book with "Open your own
+book", or drop it on the page. The demo keeps it in the browser's storage, and
+lists it under "Your books". The landing page's book shelf opens one the same
+way.
+
+## Sample books
+
+The sample books are in `public/epubs`. `.gitignore` names the ones checked in,
+so a book copied there for a test stays out of the repository. The landing
+page's book shelf (`src/landing/bookShelf/shelfBooks.ts`) presents some of them
+with their covers, which `src/landing/bookShelf/covers` holds as WebP files 400
+pixels wide, taken from each book. The demo's test bench
+(`src/demo/books/testBenchBooks.ts`) lists them all.
 
 ## Screenshots
 

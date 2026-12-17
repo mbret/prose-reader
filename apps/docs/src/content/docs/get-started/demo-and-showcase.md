@@ -3,11 +3,15 @@ title: "Demo & Showcase"
 description: "Where to see prose running: the web demo, built with React and Chakra UI and free to copy, an Expo app for React Native, and the oboku reading app."
 ---
 
-You can see prose in action in our official [demo](https://prose-reader.com/demo) or in a real app such as [oboku](https://oboku.me/).
+You can see prose in action on the sample books of our official [demo](https://prose-reader.com/#demo) or in a real app such as [oboku](https://oboku.me/).
 
 ## Web Demo
 
-The purpose of the demo is to pack as many features as possible in order to give you a full showcase of what is possible. Its design therefore aims to be neutral and simple. When implementing your own reader, you might want to select only a few features to have a more accessible or polished product. It is still a good reference for developers on how to implement things.
+The [book shelf](https://prose-reader.com/#demo) of the prose website shows sample books: a novel, Japanese set in vertical lines, Arabic, a fixed-layout book, a manga, a webtoon, a comic archive, a book with video, an audiobook and a PDF. Each one opens in the demo, a reader built with [react-reader](/react-reader/introduction). You can also open a book of your own, which stays in your browser.
+
+The [demo](https://prose-reader.com/demo) opens on a test bench. It lists every sample book with the reading modes that exercise the engine, such as vertical or free scrolling, and codes that describe each book. Use it to check a change or to reproduce a bug.
+
+The reader packs as many features as possible, to show what prose can do. When you build your own reader, you might select only a few of them for a more focused product. It is still a good reference for developers on how to implement things.
 
 The demo uses **react** and **chakraui** as base libraries.
 

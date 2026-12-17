@@ -1,5 +1,5 @@
 import { Box, Flex, Link, type LinkProps, Text } from "@chakra-ui/react"
-import { DEMO_BASE_PATH } from "../../constants"
+import { BOOK_SHELF_PATH } from "../../constants"
 import { PageContainer } from "../components/PageContainer"
 import { ProseWordmark } from "../components/ProseWordmark"
 import { links } from "../links"
@@ -59,7 +59,7 @@ export const Footer = () => (
         <FooterLink href={links.features}>Features</FooterLink>
         <FooterLink href={links.alternatives}>Alternatives</FooterLink>
         <FooterLink href={links.docs}>Docs</FooterLink>
-        <FooterLink href={DEMO_BASE_PATH}>Demo</FooterLink>
+        <FooterLink href={BOOK_SHELF_PATH}>Demo</FooterLink>
         <FooterLink href={links.github}>GitHub</FooterLink>
         <FooterLink href={links.discord}>Discord</FooterLink>
         <FooterLink href={links.oboku}>oboku</FooterLink>

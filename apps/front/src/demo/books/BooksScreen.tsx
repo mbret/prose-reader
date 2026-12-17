@@ -1,100 +1,108 @@
 import {
+  Box,
+  Button,
   Link as ChakraLink,
   Container,
   Heading,
-  IconButton,
+  HStack,
   Stack,
-  Table,
   Text,
 } from "@chakra-ui/react"
-import localforage from "localforage"
-import { LuArrowLeft } from "react-icons/lu"
-import { MdDelete } from "react-icons/md"
-import { Link } from "react-router"
+import { LuArrowLeft, LuFolderOpen } from "react-icons/lu"
+import { BOOK_SHELF_PATH } from "../../constants"
 import { BookTable } from "./BookTable"
-import { AUDIOBOOKS, COMICS, EPUBS, PDFS } from "./constants"
 import { Glossary } from "./Glossary"
-import { UploadBook } from "./UploadBook"
-import { useUploadedBooks } from "./useUploadedBooks"
+import { AUDIOBOOKS, COMICS, EPUBS, PDFS } from "./testBenchBooks"
+import { UploadedBooks } from "./UploadedBooks"
+import { useOpenOwnBook } from "./useOpenOwnBook"
 
+/**
+ * The demo's first screen, a test bench: every sample book, with the reading
+ * modes that exercise the engine, and the books the user opened from their
+ * device. A book dropped anywhere on the screen opens too. Visitors pick a
+ * book from the shelf of the landing page instead.
+ */
 export const BooksScreen = () => {
-  const { data: uploadedBooks, refetch } = useUploadedBooks()
+  const { getRootProps, getInputProps, isDragActive, open } = useOpenOwnBook()
 
   return (
-    <Container maxW="2xl" py={4} display="flex" flexDirection="column">
-      <ChakraLink
-        href="/"
-        alignSelf="flex-start"
-        color="fg.muted"
-        textStyle="sm"
-        _hover={{ color: "fg" }}
-      >
-        <LuArrowLeft />
-        Home
-      </ChakraLink>
-
-      <Heading as="h1" size="4xl" mb={2} mt={2}>
-        Books
-      </Heading>
-
-      <Text mb={2}>
-        Find here a selection of <b>copyright free</b> books which covers a
-        variety of different type of content. Additionally you can upload your
-        own book locally to test it.
-      </Text>
-
-      <Heading as="h2" size="xl">
-        Glossary
-      </Heading>
-
-      <Glossary />
-
-      <UploadBook />
-
-      <Stack gap={4}>
-        <Table.Root
-          variant="outline"
-          style={{ tableLayout: `fixed` }}
-          borderRadius={5}
+    <Box {...getRootProps()} minH="100%" position="relative">
+      <input {...getInputProps()} />
+      <Container maxW="4xl" py={4}>
+        <ChakraLink
+          href="/"
+          color="fg.muted"
+          textStyle="sm"
+          _hover={{ color: "fg" }}
         >
-          <Table.Header>
-            <Table.Row>
-              <Table.ColumnHeader>My uploaded books</Table.ColumnHeader>
-              <Table.ColumnHeader width="30%" textAlign="right">
-                Actions
-              </Table.ColumnHeader>
-            </Table.Row>
-          </Table.Header>
-          <Table.Body>
-            {uploadedBooks?.map(({ name, base64Uri }) => (
-              <Table.Row key={name}>
-                <Table.Cell>
-                  <ChakraLink asChild>
-                    <Link to={`/reader/${base64Uri}`}>{name}</Link>
-                  </ChakraLink>
-                </Table.Cell>
-                <Table.Cell textAlign="right">
-                  <IconButton
-                    variant="outline"
-                    aria-label="Remove"
-                    onClick={async () => {
-                      await localforage.removeItem(name)
+          <LuArrowLeft />
+          Home
+        </ChakraLink>
 
-                      refetch()
-                    }}
-                  >
-                    <MdDelete />
-                  </IconButton>
-                </Table.Cell>
-              </Table.Row>
-            ))}
-          </Table.Body>
-        </Table.Root>
-        <BookTable items={COMICS} title="Comics" />
-        <BookTable items={PDFS} title="PDF" />
-        <BookTable items={AUDIOBOOKS} title="Audiobooks" />
-        <BookTable items={EPUBS} title="Epubs" />
-      </Stack>
-    </Container>
+        <Heading as="h1" size="4xl" mt={2}>
+          Test bench
+        </Heading>
+
+        <Text mt={2} color="fg.muted" maxW="2xl">
+          Every sample book, with the reading modes that exercise the engine:
+          scrolling, right to left, fixed layout and more. Use them to check a
+          change or to reproduce a bug. To see prose at its best, start from the{" "}
+          <ChakraLink href={BOOK_SHELF_PATH} variant="underline" color="fg">
+            book shelf
+          </ChakraLink>
+          .
+        </Text>
+
+        <HStack mt={6} gap={4} wrap="wrap">
+          <Button onClick={open}>
+            <LuFolderOpen />
+            Open your own book
+          </Button>
+          <Text color="fg.muted" textStyle="sm">
+            EPUB, CBZ, CBR, PDF or TXT.
+            <Text as="span" hideBelow="md">
+              {" "}
+              You can also drop it on this page.
+            </Text>
+          </Text>
+        </HStack>
+
+        <Stack gap={6} mt={8}>
+          <UploadedBooks />
+          <Glossary />
+          <BookTable items={EPUBS} title="EPUB" />
+          <BookTable items={COMICS} title="Comics" />
+          <BookTable items={PDFS} title="PDF" />
+          <BookTable items={AUDIOBOOKS} title="Audiobooks" />
+        </Stack>
+      </Container>
+
+      {isDragActive && (
+        <Box
+          position="fixed"
+          inset={0}
+          zIndex="overlay"
+          display="flex"
+          alignItems="center"
+          justifyContent="center"
+          bg="bg/90"
+          pointerEvents="none"
+        >
+          <Box
+            borderWidth="2px"
+            borderStyle="dashed"
+            borderColor="border.emphasized"
+            borderRadius="l3"
+            px={10}
+            py={8}
+            bg="bg"
+          >
+            <Text fontSize="lg" fontWeight="semibold">
+              Drop the book to open it
+            </Text>
+          </Box>
+        </Box>
+      )}
+    </Box>
   )
 }

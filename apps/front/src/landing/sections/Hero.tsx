@@ -1,5 +1,5 @@
 import { Box, Button, Flex, Image } from "@chakra-ui/react"
-import { DEMO_BASE_PATH } from "../../constants"
+import { BOOK_SHELF_PATH } from "../../constants"
 import heroSpread800 from "../../screenshots/desktop/fixed-layout-spread-800.webp"
 import heroSpread1600 from "../../screenshots/desktop/fixed-layout-spread-1600.webp"
 import heroPhone from "../../screenshots/phone/fixed-layout-page-520.webp"
@@ -138,7 +138,7 @@ export const Hero = () => (
             fontWeight="semibold"
             _hover={{ bg: "bg.subtle" }}
           >
-            <a href={DEMO_BASE_PATH}>Try the demo</a>
+            <a href={BOOK_SHELF_PATH}>Try the demo</a>
           </Button>
         </Flex>
         <InstallCommand mt="7" />

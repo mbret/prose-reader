@@ -1,44 +1,48 @@
-import { Box, Link, Table, Text } from "@chakra-ui/react"
+import { Badge, HStack, Link, Table } from "@chakra-ui/react"
 import { Link as RouterLink } from "react-router"
+import type { TestBenchBook } from "./testBenchBooks"
 
 export const BookTable = ({
   items,
   title,
 }: {
   title: string
-  items: { name: string; link: string; type: string }[]
+  items: TestBenchBook[]
 }) => (
-  <Box borderWidth={[0, `1px`]} borderRadius="lg" margin="auto">
-    <Table.Root
-      variant="outline"
-      size={["sm", "md"]}
-      style={{ tableLayout: `fixed` }}
-      borderRadius={5}
-    >
+  <Table.ScrollArea borderWidth="1px" borderColor="border" borderRadius="l3">
+    <Table.Root size="sm" interactive>
       <Table.Header>
-        <Table.Row>
-          <Table.ColumnHeader width="70%">{title}</Table.ColumnHeader>
-          <Table.ColumnHeader />
+        <Table.Row bg="bg.subtle">
+          <Table.ColumnHeader>{title}</Table.ColumnHeader>
+          <Table.ColumnHeader textAlign="end">Codes</Table.ColumnHeader>
         </Table.Row>
       </Table.Header>
       <Table.Body>
-        {items.map(({ name, link, type }) => (
-          <Table.Row key={name}>
+        {items.map(({ name, link, codes }) => (
+          <Table.Row key={link}>
             <Table.Cell>
-              <Link asChild>
+              <Link asChild colorPalette="gray" fontWeight="medium">
                 <RouterLink to={link}>{name}</RouterLink>
               </Link>
             </Table.Cell>
-            <Table.Cell textAlign="right">
-              {type.split(` - `).map((e, i) => (
-                <Text key={i} as="span" mr={2} whiteSpace="nowrap">
-                  {e}
-                </Text>
-              ))}
+            <Table.Cell>
+              <HStack gap={1} justifyContent="flex-end">
+                {codes.map((code) => (
+                  <Badge
+                    key={code}
+                    size="sm"
+                    variant="surface"
+                    colorPalette="gray"
+                    fontFamily="mono"
+                  >
+                    {code}
+                  </Badge>
+                ))}
+              </HStack>
             </Table.Cell>
           </Table.Row>
         ))}
       </Table.Body>
     </Table.Root>
-  </Box>
+  </Table.ScrollArea>
 )

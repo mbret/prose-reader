@@ -1,5 +1,5 @@
 import { Button, Flex } from "@chakra-ui/react"
-import { DEMO_BASE_PATH } from "../constants"
+import { BOOK_SHELF_PATH } from "../constants"
 import { ArrowLink } from "../landing/components/ArrowLink"
 import { PageContainer } from "../landing/components/PageContainer"
 import { PageLayout } from "../landing/components/PageLayout"
@@ -27,7 +27,7 @@ export const NotFound = () => (
           <a href="/">Go to the home page</a>
         </Button>
         <ArrowLink href={links.docs}>Read the docs</ArrowLink>
-        <ArrowLink href={DEMO_BASE_PATH}>Try the demo</ArrowLink>
+        <ArrowLink href={BOOK_SHELF_PATH}>Try the demo</ArrowLink>
       </Flex>
     </PageContainer>
   </PageLayout>

@@ -1,4 +1,5 @@
 import { PageLayout } from "./components/PageLayout"
+import { BookShelf } from "./sections/BookShelf"
 import { BuiltWithProse } from "./sections/BuiltWithProse"
 import { CallToAction } from "./sections/CallToAction"
 import { Community } from "./sections/Community"
@@ -15,6 +16,7 @@ export const Landing = () => (
   <PageLayout>
     <Hero />
     <Showcase />
+    <BookShelf />
     <HowItWorks />
     <Features />
     <BuiltWithProse />

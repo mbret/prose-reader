@@ -7,6 +7,7 @@ import "@prose-reader/react-reader/index.css"
 import { type ComponentProps, memo, useCallback, useEffect } from "react"
 import { useLocation, useNavigate, useParams } from "react-router"
 import { signal, useSignalState, useSignalValue } from "reactjrx"
+import { BOOK_SHELF_PATH } from "../../constants"
 import { useDocumentTitle } from "../useDocumentTitle"
 import { useServiceWorkerReady } from "../useServiceWorkerReady"
 import { restoreAnnotations, usePersistAnnotations } from "./annotations"
@@ -67,11 +68,12 @@ const ReaderScreenView = memo(function ReaderScreenView({
       if (item === "back") {
         /**
          * `default` is the key react-router gives an entry it did not create
-         * itself, which means the reader was opened directly (a shared link,
-         * a reload) and there is no in-app history to go back to.
+         * itself, which means the reader was opened from outside the demo (the
+         * book shelf of the landing page, a shared link, a reload) and there
+         * is no in-app history to go back to.
          */
         if (locationKey === "default") {
-          navigate("/")
+          window.location.assign(BOOK_SHELF_PATH)
         } else {
           navigate(-1)
         }
@@ -95,7 +97,7 @@ const ReaderScreenView = memo(function ReaderScreenView({
         },
       }}
     >
-      {hasManifestError && <BookError url={epubKey} />}
+      {hasManifestError && <BookError bookKey={epubKey} />}
       {!reader && !hasManifestError && (
         <BookLoading waitingForServiceWorker={waitingForServiceWorker} />
       )}

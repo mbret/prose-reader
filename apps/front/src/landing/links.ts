@@ -23,6 +23,7 @@ export const links = {
   enhancers: docsUrl("/learn/enhancers"),
   annotations: docsUrl("/learn/annotations"),
   streamer: docsUrl("/learn/streamer"),
+  reactReader: docsUrl("/react-reader/introduction"),
   reactNative: docsUrl("/react-native/introduction"),
   github: "https://github.com/mbret/prose-reader",
   githubIssues: "https://github.com/mbret/prose-reader/issues",
