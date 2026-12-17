@@ -62,7 +62,8 @@ export type ResolvedArchive = {
    * `encodingFormat`, else what its `filename`'s extension registers, else
    * `application/epub+zip` for a container holding `META-INF/container.xml`,
    * else `application/octet-stream`, the type of data of an unknown type. A
-   * declared `application/octet-stream`, or a bare archive format such as
+   * declared type that tells nothing (`isUntypedContentType`), such as
+   * `application/octet-stream`, or a bare archive format such as
    * `application/zip`, gives way to the extension and the container.
    * Always present, whatever the projection: it reads nothing from the book.
    */
