@@ -5,7 +5,7 @@ sidebar:
   label: "Settings"
 ---
 
-Settings affecting the reader. Three of the enhancers `createReader` is built with, fonts, layout and [theme](/learn/style-and-css#theme), add theirs to the same `reader.settings` with [`settings.extend`](#settingsextend). Their types, `EnhancerThemeInputSettings`, `EnhancerFontsInputSettings` and `EnhancerLayoutInputSettings`, are exported by `@prose-reader/core`.
+Settings affecting the reader. Four of the enhancers `createReader` is built with, fonts, hotkeys, layout and [theme](/learn/style-and-css#theme), add theirs to the same `reader.settings` with [`settings.extend`](#settingsextend). Their types, `EnhancerThemeInputSettings`, `EnhancerFontsInputSettings`, `EnhancerHotkeysInputSettings` and `EnhancerLayoutInputSettings`, are exported by `@prose-reader/core`. The hotkeys enhancer adds `pageTurnKeys`, the keys that turn the page, see [Keyboard](/learn/accessibility#keyboard).
 
 ```typescript
 export type InputSettings = {

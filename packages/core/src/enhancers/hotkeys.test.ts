@@ -2,6 +2,7 @@ import { combineLatest, filter, firstValueFrom } from "rxjs"
 import { describe, expect, it, vi } from "vitest"
 import {
   createFullTestReader,
+  createPrePaginatedManifest,
   installReaderTestEnvironment,
   mountTestReader,
   renderTextDocuments,
@@ -13,14 +14,14 @@ const createReaderWatchingPageTurns = (
   options: Parameters<typeof createFullTestReader>[0] = {},
 ) => {
   const reader = createFullTestReader(options)
-  const turnLeft = vi.spyOn(reader.navigation, "turnLeft")
-  const turnRight = vi.spyOn(reader.navigation, "turnRight")
+  const turnLeftOrTop = vi.spyOn(reader.navigation, "turnLeftOrTop")
+  const turnRightOrBottom = vi.spyOn(reader.navigation, "turnRightOrBottom")
 
   mountTestReader(reader)
 
   const getPageTurns = () => ({
-    left: turnLeft.mock.calls.length,
-    right: turnRight.mock.calls.length,
+    left: turnLeftOrTop.mock.calls.length,
+    right: turnRightOrBottom.mock.calls.length,
   })
 
   return { reader, getPageTurns }
@@ -52,6 +53,24 @@ const appendFocusedElement = (element: HTMLElement) => {
   element.focus()
 
   return element
+}
+
+const getDocumentOfLoadedSpineItem = async (
+  reader: ReturnType<typeof createFullTestReader>,
+) => {
+  await firstValueFrom(
+    combineLatest(
+      reader.spineItemsManager.items.map((item) => item.watch("loadStatus")),
+    ).pipe(filter((statuses) => statuses.includes("loaded"))),
+  )
+
+  const loadedDocument = reader.spineItemsManager.items.find(
+    (item) => item.loadedDocument,
+  )?.loadedDocument
+
+  if (!loadedDocument) throw new Error("no spine item is loaded")
+
+  return loadedDocument
 }
 
 describe("hotkeys", () => {
@@ -128,18 +147,7 @@ describe("hotkeys", () => {
     const { reader, getPageTurns } = createReaderWatchingPageTurns({
       getRenderer: renderTextDocuments,
     })
-
-    await firstValueFrom(
-      combineLatest(
-        reader.spineItemsManager.items.map((item) => item.watch("loadStatus")),
-      ).pipe(filter((statuses) => statuses.includes("loaded"))),
-    )
-
-    const loadedDocument = reader.spineItemsManager.items.find(
-      (item) => item.loadedDocument,
-    )?.loadedDocument
-
-    if (!loadedDocument) throw new Error("no spine item is loaded")
+    const loadedDocument = await getDocumentOfLoadedSpineItem(reader)
 
     pressKey(loadedDocument, "ArrowRight")
     pressKey(
@@ -148,5 +156,94 @@ describe("hotkeys", () => {
     )
 
     expect(getPageTurns()).toEqual({ left: 0, right: 1 })
+  })
+
+  it("turns the page in the reading order with Page Up and Page Down", () => {
+    const { getPageTurns } = createReaderWatchingPageTurns()
+
+    const pageDown = pressKey(document, "PageDown")
+    pressKey(document, "PageDown")
+    pressKey(document, "PageUp")
+
+    expect(getPageTurns()).toEqual({ left: 1, right: 2 })
+    expect(pageDown.defaultPrevented).toBe(true)
+  })
+
+  it("turns to the left with Page Down in a right-to-left book, and down when pages turn vertically", () => {
+    const rightToLeftManifest = {
+      ...createPrePaginatedManifest(),
+      readingDirection: "rtl" as const,
+    }
+    const horizontalReader = createReaderWatchingPageTurns({
+      manifest: rightToLeftManifest,
+    })
+
+    pressKey(document, "PageDown")
+
+    expect(horizontalReader.getPageTurns()).toEqual({ left: 1, right: 0 })
+
+    horizontalReader.reader.destroy()
+
+    const verticalReader = createReaderWatchingPageTurns({
+      manifest: rightToLeftManifest,
+      pageTurnDirection: "vertical",
+    })
+
+    pressKey(document, "PageDown")
+
+    expect(verticalReader.getPageTurns()).toEqual({ left: 0, right: 1 })
+  })
+
+  it("turns the page with the keys of pageTurnKeys only, and with none once the app updates it to {}", () => {
+    const { reader, getPageTurns } = createReaderWatchingPageTurns({
+      pageTurnKeys: { j: "next", k: "previous" },
+    })
+
+    pressKey(document, "ArrowRight")
+    pressKey(document, "PageDown")
+    pressKey(document, "j")
+    pressKey(document, "j")
+    pressKey(document, "k")
+
+    expect(getPageTurns()).toEqual({ left: 1, right: 2 })
+
+    reader.settings.update({ pageTurnKeys: {} })
+    const keyDownsAfterUpdate = [
+      pressKey(document, "j"),
+      pressKey(document, "ArrowRight"),
+    ]
+
+    expect(getPageTurns()).toEqual({ left: 1, right: 2 })
+    expect(
+      keyDownsAfterUpdate.map(({ defaultPrevented }) => defaultPrevented),
+    ).toEqual([false, false])
+  })
+
+  it("gives the key downs of the page and of each loaded spine item, except those in an element that takes keyboard input", async () => {
+    const { reader } = createReaderWatchingPageTurns({
+      getRenderer: renderTextDocuments,
+    })
+    const loadedDocument = await getDocumentOfLoadedSpineItem(reader)
+    const keyDowns: { key: string; target: EventTarget | null }[] = []
+
+    reader.hotkeys.keyDown$.subscribe(({ key, target }) => {
+      keyDowns.push({ key, target })
+    })
+
+    pressKey(document, "t")
+    pressKey(loadedDocument.body, "t", { shiftKey: true })
+    const inputOfPage = appendFocusedElement(document.createElement("input"))
+    pressKey(inputOfPage, "x")
+    pressKey(
+      appendFocusedElement(loadedDocument.createElement("textarea")),
+      "y",
+    )
+
+    expect(keyDowns).toEqual([
+      { key: "t", target: document },
+      { key: "t", target: loadedDocument.body },
+    ])
+
+    inputOfPage.remove()
   })
 })
