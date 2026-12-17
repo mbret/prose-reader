@@ -1,0 +1,48 @@
+name: screenshots
+
+# Captures the screenshots of the demo that the website shows
+# (`apps/front/screenshots/scenes.spec.ts`) and uploads them, to commit the
+# images that changed. Run it by hand from the Actions tab. A pull request that
+# changes the capture runs it too, so its images come from CI.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - apps/front/package.json
+      - apps/front/playwright.config.ts
+      - apps/front/screenshots/**
+      - apps/front/tsconfig.screenshots.json
+      - .github/workflows/screenshots.yml
+
+jobs:
+  # The image of the browser suite. Its fonts render the book pages the same
+  # way on every run. Its tag follows the version of @playwright/test, as in
+  # _test.yml.
+  capture:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-resolute
+      # the runner's user, who owns the workspace and the home directory
+      options: --user 1001
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+        with:
+          build: libs
+
+      - name: Capture
+        run: pnpm --filter prose-reader-front screenshots
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: website-screenshots
+          path: apps/front/src/screenshots/
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() }}
+        with:
+          name: playwright-report
+          path: apps/front/test-results/
+          retention-days: 15
+          if-no-files-found: ignore

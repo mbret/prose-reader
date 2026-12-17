@@ -14,6 +14,7 @@ import {
 } from "rxjs"
 import type { ExtendedSettings } from "../../settings/SettingsInterface.ts"
 import type { Pages } from "../../spine/Pages.ts"
+import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import { setStylePropertyIfChanged } from "../../utils/dom.ts"
 import { upsertCSSToFrame } from "../../utils/frames.ts"
 import { isDefined } from "../../utils/isDefined.ts"
@@ -34,10 +35,28 @@ const defaultLayoutSettings: EnhancerLayoutInputSettings = {
   layoutLayerTransition: true,
 }
 
+/**
+ * The space the layout leaves between the edges of a page and its text, in
+ * pixels.
+ */
+export type PageMargins = {
+  /** Above and below the text. */
+  vertical: number
+  /** Left and right of the text. */
+  horizontal: number
+}
+
 export type LayoutEnhancerOutput = {
   layout$: Observable<ObservedValueOf<Pages>>
   layoutInfo$: Observable<ObservedValueOf<Pages>>
   coordinates: ReturnType<typeof createCoordinatesApi>
+  /**
+   * The margins of the pages of `spineItem`: the `pageVerticalMargin` and
+   * `pageHorizontalMargin` settings for a reflowable document, and none for a
+   * pre-paginated document or an image, which fill their page. A user
+   * interface drawn over the book, such as a running head, fits in them.
+   */
+  getPageMargins: (spineItem: SpineItem) => PageMargins
 }
 
 export const layoutEnhancer =
@@ -56,6 +75,27 @@ export const layoutEnhancer =
     const reader = next(options)
     const inheritedSettings: InheritOutput["settings"] = reader.settings
     const settings = inheritedSettings.extend(defaultLayoutSettings, options)
+
+    /**
+     * Whether the layout flows the document into columns, one per page, with
+     * the page margins around its text. A pre-paginated document or an image
+     * fills its page as it is.
+     */
+    const isLaidOutInColumns = (spineItem: SpineItem) => {
+      const mimeType =
+        spineItem.item.mediaType ?? detectMimeTypeFromUrl(spineItem.item.href)
+      const isImage = !!mimeType?.startsWith(`image/`)
+
+      return spineItem.renditionLayout === `reflowable` && !isImage
+    }
+
+    const getPageMargins = (spineItem: SpineItem): PageMargins =>
+      isLaidOutInColumns(spineItem)
+        ? {
+            vertical: settings.values.pageVerticalMargin,
+            horizontal: settings.values.pageHorizontalMargin,
+          }
+        : { vertical: 0, horizontal: 0 }
 
     reader.hookManager.register(`onViewportOffsetAdjust`, () => {
       /**
@@ -96,51 +136,50 @@ export const layoutEnhancer =
      */
     reader.hookManager.register(`item.onBeforeLayout`, ({ item }) => {
       const spineItem = reader.spineItemsManager.get(item.id)
-      const mimeType = item.mediaType ?? detectMimeTypeFromUrl(item.href)
-      const isImageType = !!mimeType?.startsWith(`image/`)
 
-      const { pageHorizontalMargin, pageVerticalMargin } = settings.values
+      if (!spineItem || !isLaidOutInColumns(spineItem)) return
+
+      const { horizontal: pageHorizontalMargin, vertical: pageVerticalMargin } =
+        getPageMargins(spineItem)
       const pageSize = reader.viewport.pageSize
 
-      if (spineItem?.renditionLayout === `reflowable` && !isImageType) {
-        let columnWidth = pageSize.width - pageHorizontalMargin * 2
-        const columnHeight = pageSize.height - pageVerticalMargin * 2
-        let width = pageSize.width - pageHorizontalMargin * 2
-        let columnGap = pageHorizontalMargin * 2
+      let columnWidth = pageSize.width - pageHorizontalMargin * 2
+      const columnHeight = pageSize.height - pageVerticalMargin * 2
+      let width = pageSize.width - pageHorizontalMargin * 2
+      let columnGap = pageHorizontalMargin * 2
 
-        if (spineItem.isUsingVerticalWriting()) {
-          width = pageSize.width - pageHorizontalMargin * 2
-          columnWidth = columnHeight
-          columnGap = pageVerticalMargin * 2
-        }
+      if (spineItem.isUsingVerticalWriting()) {
+        width = pageSize.width - pageHorizontalMargin * 2
+        columnWidth = columnHeight
+        columnGap = pageVerticalMargin * 2
+      }
 
-        const frame = spineItem?.renderer.getDocumentFrame()
+      const frame = spineItem.renderer.getDocumentFrame()
 
-        if (frame) {
-          upsertCSSToFrame(
-            frame,
-            `prose-layout-enhancer-css`,
-            `
-              body {
-                width: ${width}px !important;
-                margin: ${pageVerticalMargin}px ${pageHorizontalMargin}px !important;
-                column-gap: ${columnGap}px !important;
-                column-width: ${columnWidth}px !important;
-                height: ${columnHeight}px !important;
-              }
-              img, video, audio, object, svg {
-                -max-width: ${columnWidth}px !important;
-                -max-height: ${columnHeight}px !important;
-              }
-              table {
-                max-width: ${columnWidth}px !important;
-              }
-              td {
-                max-width: ${columnWidth}px;
-              }
-            `,
-          )
-        }
+      if (frame) {
+        upsertCSSToFrame(
+          frame,
+          `prose-layout-enhancer-css`,
+          `
+            body {
+              width: ${width}px !important;
+              margin: ${pageVerticalMargin}px ${pageHorizontalMargin}px !important;
+              column-gap: ${columnGap}px !important;
+              column-width: ${columnWidth}px !important;
+              height: ${columnHeight}px !important;
+            }
+            img, video, audio, object, svg {
+              -max-width: ${columnWidth}px !important;
+              -max-height: ${columnHeight}px !important;
+            }
+            table {
+              max-width: ${columnWidth}px !important;
+            }
+            td {
+              max-width: ${columnWidth}px;
+            }
+          `,
+        )
       }
     })
 
@@ -248,5 +287,6 @@ export const layoutEnhancer =
       layout$: reader.spine.layout$,
       layoutInfo$,
       coordinates: createCoordinatesApi(reader),
+      getPageMargins,
     }
   }

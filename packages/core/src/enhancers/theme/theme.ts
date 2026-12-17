@@ -51,6 +51,13 @@ const themeColors: Record<Theme, ThemeColors> = {
 export const getThemeBackgroundColor = (theme: Theme) =>
   themeColors[theme].backgroundColor ?? `white`
 
+/**
+ * The text color of `theme`. With `bright` and `publisher`, the book keeps its
+ * own text color, which this assumes dark, as on the white reader they paint.
+ */
+export const getThemeForegroundColor = (theme: Theme) =>
+  themeColors[theme].foregroundColor ?? `black`
+
 const getDocumentStyle = ({
   backgroundColor,
   foregroundColor,
