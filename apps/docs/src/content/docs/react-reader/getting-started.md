@@ -174,6 +174,22 @@ The menus can keep a value per scope: global, the book, or the screen (`mobile`,
 
 react-reader resolves the screen scope to `mobile`, `tablet` or `desktop` from the width of the window, at the `md` and `lg` breakpoints of your Chakra theme. A setting takes the value of its scope when that scope has one, and otherwise the one the global tab stands for. react-reader keeps a value picked for a scope while you give no value for that scope nor a global one: while the provider is mounted, and the book's until the provider destroys the reader. `from` is the scope of the tab the value was chosen in, as its screen for the screen scope: merge `changes` into `settings` for `"global"`, and into `settingsByScope[from]` for the other scopes.
 
+## Page header and footer
+
+In paginated mode, react-reader writes a line in the top and bottom margins of each page of reflowable text, as a printed book does. A page needs a vertical margin, the `pageVerticalMargin` setting, of 32 pixels or more to hold them:
+
+- A single page shows the chapter title above the text, except on the first page of the chapter. Below the text, it shows the pages left in the chapter and the progress in the book, such as `3 pages left in chapter · 12%`.
+- A spread shows the book title above its first page in reading order, and the chapter title above the second. The pages left in the chapter go below the first page, and the progress below the second.
+
+The lines take the text color of the theme, and hide while the quick menu is open. While no page of the view has them, such as in scrollable mode or with smaller margins, react-reader shows the progress in a corner instead. Two props of `ReactReader` turn each off:
+
+| Prop | What it turns off |
+| --- | --- |
+| `enablePageHeaderAndFooter={false}` | The header and footer. The progress then shows in the corner. |
+| `enableFloatingProgress={false}` | The progress in the corner. |
+
+The margins are core's settings: see [Page margins](/learn/style-and-css#page-margins).
+
 ## Toggling features
 
 With the gestures enhancer alone, react-reader offers what the core reader supports. If you want to unlock more features you can enhance your reader with automatically supported enhancers.

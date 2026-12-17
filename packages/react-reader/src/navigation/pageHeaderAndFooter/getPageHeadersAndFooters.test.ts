@@ -1,0 +1,192 @@
+import type { Reader } from "@prose-reader/core"
+import { describe, expect, it } from "vitest"
+import { getPageHeadersAndFooters } from "./getPageHeadersAndFooters.ts"
+
+type Pagination = Reader["pagination"]["state"]
+type PaginationEdge = Pagination["begin"]
+
+const createEdge = ({
+  spineItemIndex,
+  pageIndexInSpineItem,
+  numberOfPagesInSpineItem,
+  chapterTitle,
+}: {
+  spineItemIndex: number
+  pageIndexInSpineItem: number
+  numberOfPagesInSpineItem: number
+  chapterTitle: string
+}): PaginationEdge => ({
+  cfi: undefined,
+  spineItemIndex,
+  pageIndexInSpineItem,
+  numberOfPagesInSpineItem,
+  chapterInfo: {
+    title: `Part One`,
+    path: `part-1.xhtml`,
+    subChapter: { title: chapterTitle, path: `chapter.xhtml` },
+  },
+  spineItemReadingDirection: `ltr`,
+  absolutePageIndex: undefined,
+})
+
+const createPagination = ({
+  begin,
+  end = begin,
+  isUsingSpread = false,
+}: {
+  begin: PaginationEdge
+  end?: PaginationEdge
+  isUsingSpread?: boolean
+}): Pagination => ({
+  begin,
+  end,
+  isSettled: false,
+  isUsingSpread,
+  numberOfTotalPages: 0,
+  percentageEstimateOfBook: 0.184,
+})
+
+const MARGINS_WITH_ROOM = { vertical: 48, horizontal: 24 }
+
+const getLines = (
+  pagination: Pagination,
+  {
+    isRightToLeft = false,
+    getPageMarginsOfEdge = () => MARGINS_WITH_ROOM,
+  }: {
+    isRightToLeft?: boolean
+    getPageMarginsOfEdge?: (
+      edge: PaginationEdge,
+    ) => { vertical: number; horizontal: number } | undefined
+  } = {},
+) =>
+  getPageHeadersAndFooters({
+    pagination,
+    bookTitle: `Pride and Prejudice`,
+    isRightToLeft,
+    getPageMarginsOfEdge,
+  }).map((page) => page && { header: page.header, footer: page.footer })
+
+describe(`getPageHeadersAndFooters`, () => {
+  it(`frames one page with its chapter title, the pages left in its chapter and the progress in the book`, () => {
+    const pagination = createPagination({
+      begin: createEdge({
+        spineItemIndex: 3,
+        pageIndexInSpineItem: 4,
+        numberOfPagesInSpineItem: 12,
+        chapterTitle: `Chapter IV`,
+      }),
+    })
+
+    expect(getLines(pagination)).toEqual([
+      { header: `Chapter IV`, footer: `7 pages left in chapter · 18%` },
+    ])
+  })
+
+  it(`leaves the first page of a chapter without a header, since the chapter opens with its own title`, () => {
+    const pagination = createPagination({
+      begin: createEdge({
+        spineItemIndex: 3,
+        pageIndexInSpineItem: 0,
+        numberOfPagesInSpineItem: 2,
+        chapterTitle: `Chapter IV`,
+      }),
+    })
+
+    expect(getLines(pagination)).toEqual([
+      { header: undefined, footer: `1 page left in chapter · 18%` },
+    ])
+  })
+
+  it(`shares the lines of a spread out as a printed book does, from the left in a left-to-right book`, () => {
+    const pagination = createPagination({
+      isUsingSpread: true,
+      begin: createEdge({
+        spineItemIndex: 3,
+        pageIndexInSpineItem: 4,
+        numberOfPagesInSpineItem: 12,
+        chapterTitle: `Chapter IV`,
+      }),
+      end: createEdge({
+        spineItemIndex: 3,
+        pageIndexInSpineItem: 5,
+        numberOfPagesInSpineItem: 12,
+        chapterTitle: `Chapter IV`,
+      }),
+    })
+
+    expect(getLines(pagination)).toEqual([
+      { header: `Pride and Prejudice`, footer: `6 pages left in chapter` },
+      { header: `Chapter IV`, footer: `18%` },
+    ])
+  })
+
+  it(`puts the first page of a spread on the right in a right-to-left book`, () => {
+    const pagination = createPagination({
+      isUsingSpread: true,
+      begin: createEdge({
+        spineItemIndex: 3,
+        pageIndexInSpineItem: 4,
+        numberOfPagesInSpineItem: 12,
+        chapterTitle: `Chapter IV`,
+      }),
+      end: createEdge({
+        spineItemIndex: 3,
+        pageIndexInSpineItem: 5,
+        numberOfPagesInSpineItem: 12,
+        chapterTitle: `Chapter IV`,
+      }),
+    })
+
+    expect(getLines(pagination, { isRightToLeft: true })).toEqual([
+      { header: `Chapter IV`, footer: `18%` },
+      { header: `Pride and Prejudice`, footer: `6 pages left in chapter` },
+    ])
+  })
+
+  it(`counts the pages left from the first page of a spread whose second page opens the next chapter`, () => {
+    const pagination = createPagination({
+      isUsingSpread: true,
+      begin: createEdge({
+        spineItemIndex: 3,
+        pageIndexInSpineItem: 11,
+        numberOfPagesInSpineItem: 12,
+        chapterTitle: `Chapter IV`,
+      }),
+      end: createEdge({
+        spineItemIndex: 4,
+        pageIndexInSpineItem: 0,
+        numberOfPagesInSpineItem: 9,
+        chapterTitle: `Chapter V`,
+      }),
+    })
+
+    expect(getLines(pagination)).toEqual([
+      { header: `Pride and Prejudice`, footer: `Last page in chapter` },
+      { header: undefined, footer: `18%` },
+    ])
+  })
+
+  it(`leaves out a page whose margin cannot hold a line, such as a pre-paginated page`, () => {
+    const begin = createEdge({
+      spineItemIndex: 0,
+      pageIndexInSpineItem: 0,
+      numberOfPagesInSpineItem: 1,
+      chapterTitle: `Cover`,
+    })
+    const end = createEdge({
+      spineItemIndex: 1,
+      pageIndexInSpineItem: 1,
+      numberOfPagesInSpineItem: 3,
+      chapterTitle: `Chapter I`,
+    })
+    const pagination = createPagination({ isUsingSpread: true, begin, end })
+
+    expect(
+      getLines(pagination, {
+        getPageMarginsOfEdge: (edge) =>
+          edge === begin ? { vertical: 0, horizontal: 0 } : MARGINS_WITH_ROOM,
+      }),
+    ).toEqual([undefined, { header: `Chapter I`, footer: `18%` }])
+  })
+})

@@ -13,7 +13,7 @@ import {
   createTestManifestSpineItems,
 } from "../../tests/utils.ts"
 import { CONTAINER_HTML_PREFIX as PLACEHOLDER_CLASS_NAME } from "../layout/createPlaceholderPages.ts"
-import { getThemeBackgroundColor } from "./theme.ts"
+import { getThemeBackgroundColor, getThemeForegroundColor } from "./theme.ts"
 import type { Theme } from "./types.ts"
 
 installReaderTestEnvironment()
@@ -176,6 +176,52 @@ describe("theme", () => {
       expect({ theme, background: getThemeBackgroundColor(theme) }).toEqual({
         theme,
         background: getComputedStyle(getTestContainer()).backgroundColor,
+      })
+    }
+  })
+
+  it("getThemeForegroundColor gives the text color the reader paints in a reflowable document with each theme that paints one", async () => {
+    const reader = createTestReader({
+      getRenderer: renderTextDocuments,
+      manifest: createTestManifest({
+        spineItems: createTestManifestSpineItems([
+          { renditionLayout: `reflowable` },
+        ]),
+      }),
+    })
+    const getTextColorOfDocument = () => {
+      const frame = reader.spineItemsManager.get(0)?.renderer.getDocumentFrame()
+      const paragraph = frame?.contentDocument?.createElement(`p`)
+
+      if (!paragraph || !frame?.contentWindow) {
+        throw new Error(`the item has no document`)
+      }
+
+      frame.contentDocument?.body.append(paragraph)
+
+      const { color } = frame.contentWindow.getComputedStyle(paragraph)
+
+      paragraph.remove()
+
+      return color
+    }
+    const themesThatPaintText: Theme[] = [`sepia`, `night`]
+
+    mountTestReader(reader)
+    await everyItemReady(reader)
+
+    for (const theme of themesThatPaintText) {
+      reader.settings.update({ theme })
+
+      const paragraph = document.createElement(`p`)
+      paragraph.style.color = getThemeForegroundColor(theme)
+      document.body.append(paragraph)
+      const expectedColor = getComputedStyle(paragraph).color
+      paragraph.remove()
+
+      expect({ theme, color: getTextColorOfDocument() }).toEqual({
+        theme,
+        color: expectedColor,
       })
     }
   })
