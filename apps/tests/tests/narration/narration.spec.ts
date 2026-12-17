@@ -167,12 +167,13 @@ test.describe("Given a reader that speaks its book, from the first page of a cha
     ).toEqual([0, 1, 2])
   })
 
-  test("the reader stays where the user takes it, and follows again once it shows the sentence spoken", async ({
+  test("the reader stays on the later page the user takes it to, and a play() brings it back to the sentence spoken", async ({
     page,
   }) => {
     const { chapterIndex } = await openChapterAndPlay(page)
 
-    // The user goes to a later page while the first page is read.
+    // The user goes to a later page of the chapter while the first page is
+    // read.
     await navigateToPageOfSpineItem({
       page,
       spineItemIndex: chapterIndex,
@@ -200,31 +201,18 @@ test.describe("Given a reader that speaks its book, from the first page of a cha
       "the page the reader shows, where the user took it",
     ).toMatchObject({ spineItemIndex: chapterIndex, beginPageIndex: 5 })
 
-    // The user comes back to the page that is read.
-    await navigateToPageOfSpineItem({
-      page,
-      spineItemIndex: chapterIndex,
-      pageIndex: 1,
+    // A command starts a playback on the sentence spoken, which is on a page
+    // before the one the reader shows.
+    await (await getReader<NarrationReader>(page)).evaluate((reader) => {
+      reader.narration.pause()
+      reader.narration.play()
     })
-    await expect
-      .poll(() => readSettledPagination(page))
-      .toMatchObject({ spineItemIndex: chapterIndex, beginPageIndex: 1 })
 
-    for (
-      let numberOfSentences = 0;
-      numberOfSentences < MAX_NUMBER_OF_SENTENCES && pageOfSentenceSpoken < 2;
-      numberOfSentences++
-    ) {
-      await speakNextText(page)
-      pageOfSentenceSpoken = await readPageOfActiveUnit(page)
-    }
-
-    expect(pageOfSentenceSpoken, "the page of the sentence spoken").toBe(2)
     await expect
       .poll(() => readSettledPagination(page), {
-        message: "the page the reader shows, with the narration again",
+        message: "the page the reader shows, brought back to the narration",
       })
-      .toMatchObject({ spineItemIndex: chapterIndex, beginPageIndex: 2 })
+      .toMatchObject({ spineItemIndex: chapterIndex, beginPageIndex: 1 })
   })
 
   test("the reader stays with the narration when a larger font moves the sentence spoken to another page", async ({
