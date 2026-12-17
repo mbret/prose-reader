@@ -1,6 +1,5 @@
 import path from "node:path"
 import babel from "@rolldown/plugin-babel"
-import replace from "@rollup/plugin-replace"
 import react, { reactCompilerPreset } from "@vitejs/plugin-react"
 import { type Connect, defineConfig, type Plugin } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
@@ -57,7 +56,8 @@ export default defineConfig(({ mode }) => ({
     },
   },
   /**
-   * require('events') uses package events which is a web polyfill
+   * sax, the XML parser of the archive reader and the streamer, reads
+   * `require("stream").Stream`, which browsers do not have.
    */
   resolve: {
     alias: {
@@ -98,10 +98,5 @@ export default defineConfig(({ mode }) => ({
       presets: [reactCompilerPreset()],
     }),
     svgr({}),
-    replace({
-      // fix for util/util.js
-      "process.env.NODE_DEBUG": false,
-      preventAssignment: true,
-    }) as Plugin,
   ],
 }))
