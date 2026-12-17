@@ -128,7 +128,7 @@ export const Hero = () => (
           <Box as="span" whiteSpace="nowrap">
             open-source
           </Box>{" "}
-          engine for building reading apps in the browser
+          engine for building EPUB, comic and PDF readers in the browser
         </Heading>
         <Text
           mt="6"
