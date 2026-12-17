@@ -7,18 +7,16 @@ Read EPUB, CBZ, CBR and text files as archives, and resolve their metadata, cove
 ## Installation
 
 ```bash
-npm install @prose-reader/archive-reader jszip
+npm install @prose-reader/archive-reader
 ```
 
 ## Usage
 
 ```typescript
-import { resolveArchive } from "@prose-reader/archive-reader"
-import { createArchiveFromJszip } from "@prose-reader/archive-reader/archives/createArchiveFromJszip"
-import JSZip from "jszip"
+import { createArchiveFromZip, resolveArchive } from "@prose-reader/archive-reader"
 
-const zip = await JSZip.loadAsync(await (await fetch("book.epub")).blob())
-const archive = await createArchiveFromJszip(zip, { name: "book.epub" })
+const response = await fetch("book.epub")
+const archive = await createArchiveFromZip(await response.blob(), { name: "book.epub" })
 const { metadata, readingOrder, toc } = await resolveArchive(archive)
 ```
 
