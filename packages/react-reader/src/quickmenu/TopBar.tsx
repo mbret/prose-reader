@@ -28,7 +28,7 @@ export const TopBar = memo(
         justifyContent="space-between"
       >
         <IconButton
-          aria-label="left"
+          aria-label="Back"
           size="lg"
           variant="ghost"
           flexShrink={0}
@@ -50,7 +50,7 @@ export const TopBar = memo(
         </Stack>
         <HStack>
           <IconButton
-            aria-label="right"
+            aria-label="More"
             size="lg"
             flexShrink={0}
             variant="ghost"

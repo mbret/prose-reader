@@ -85,6 +85,8 @@ export const BottomBar = memo(
     const isScrollingMode = settings?.computedPageTurnMode === "scrollable"
     const isVerticalDirection =
       settings?.computedPageTurnDirection === "vertical"
+    const isPreviousChapterOnLeftOrTop =
+      isVerticalDirection || !reader?.context.isRTL()
     const hasAudioControls = useHasVisibleAudioTracks()
     const [isExtraOpen, setIsExtraOpen] = useState(true)
 
@@ -130,7 +132,9 @@ export const BottomBar = memo(
           px={4}
         >
           <IconButton
-            aria-label="left"
+            aria-label={
+              isPreviousChapterOnLeftOrTop ? "Previous chapter" : "Next chapter"
+            }
             size="lg"
             variant="ghost"
             flexShrink={0}
@@ -162,7 +166,9 @@ export const BottomBar = memo(
             />
           </Stack>
           <IconButton
-            aria-label="right"
+            aria-label={
+              isPreviousChapterOnLeftOrTop ? "Next chapter" : "Previous chapter"
+            }
             size="lg"
             flexShrink={0}
             variant="ghost"
@@ -191,6 +197,7 @@ export const BottomBar = memo(
             width="100%"
           >
             <Collapsible.Trigger
+              aria-label="Tools"
               paddingY="1"
               width="100%"
               display="flex"
@@ -231,7 +238,7 @@ export const BottomBar = memo(
                   </IconButton>
                 )}
                 <IconButton
-                  aria-label="Zoom"
+                  aria-label={isZoomingIn ? "Zoom out" : "Zoom in"}
                   size="lg"
                   variant={isZoomingIn ? "solid" : "ghost"}
                   onClick={() => {
@@ -248,7 +255,7 @@ export const BottomBar = memo(
                   {isZoomingIn ? <LuZoomOut /> : <LuZoomIn />}
                 </IconButton>
                 <IconButton
-                  aria-label="font size"
+                  aria-label="Font size"
                   size="lg"
                   onClick={() => {
                     onFontSizeMenuOpenChange(true)
@@ -295,7 +302,7 @@ export const BottomBar = memo(
                 )}
                 {hasRefitEnhancer(reader) && (
                   <IconButton
-                    aria-label="Refit"
+                    aria-label="Viewport fit"
                     size="lg"
                     variant="ghost"
                     onClick={() => {
