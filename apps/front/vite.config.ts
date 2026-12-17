@@ -79,6 +79,11 @@ export default defineConfig(({ mode }) => ({
       manifest: false,
       injectManifest: {
         injectionPoint: undefined,
+        /**
+         * The built worker is registered as a classic script, which cannot
+         * hold the `import.meta` of an ES module, such as zip.js's.
+         */
+        rollupFormat: "iife",
       },
       srcDir: "src/demo/serviceWorker",
       filename: "service-worker.ts",
