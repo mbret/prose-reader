@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   cfiOfUnit,
   createControlledSource,
+  getLatest,
   installNarrationReaderTestEnvironment,
   mountNarrationReader,
   recordNarrationStates,
@@ -29,14 +30,6 @@ afterEach(() => {
   config.onUnhandledError = null
   reportedErrors.length = 0
 })
-
-const getLatest = <Entry>(entries: Entry[]) => {
-  const latestEntry = entries.at(-1)
-
-  if (!latestEntry) throw new Error("nothing was asked of the source yet")
-
-  return latestEntry
-}
 
 /**
  * The number of calls on the stack of the caller. V8 keeps ten of them in a
@@ -167,7 +160,7 @@ describe("narration playback", () => {
     },
   )
 
-  it("returns to idle after the last spine item", async () => {
+  it("returns to idle after the last spine item, at the end of the book", async () => {
     const { source, narrationRequests, playbacks } = createControlledSource()
     const reader = await mountNarrationReader([source])
 
@@ -181,6 +174,7 @@ describe("narration playback", () => {
     expect(reader.narration.state).toEqual({
       status: "idle",
       activeUnit: undefined,
+      endOfPlayback: "endOfBook",
     })
     expect(getSpineItemIndexes(narrationRequests)).toEqual([2])
   })
@@ -206,7 +200,7 @@ describe("narration playback", () => {
     title: string
     sources: NarrationSource[]
   }[])(
-    "goes through a book with $title, and ends idle",
+    "goes through a book with $title, and ends idle with nothing to narrate",
     async ({ sources }) => {
       const reader = await mountNarrationReader(sources)
       const states = recordNarrationStates(reader)
@@ -216,7 +210,11 @@ describe("narration playback", () => {
       expect(states).toEqual([
         { status: "idle", activeUnit: undefined },
         { status: "loading", activeUnit: undefined },
-        { status: "idle", activeUnit: undefined },
+        {
+          status: "idle",
+          activeUnit: undefined,
+          endOfPlayback: "nothingToNarrate",
+        },
       ])
     },
   )
@@ -249,9 +247,11 @@ describe("narration playback", () => {
     getLatest(playbacks).reportUnitHeard(0)
     getLatest(playbacks).complete()
 
+    // A unit was heard before the spine items with nothing to narrate.
     expect(reader.narration.state).toEqual({
       status: "idle",
       activeUnit: undefined,
+      endOfPlayback: "endOfBook",
     })
     expect(stackDepthOfRequests).toHaveLength(29)
     // The spine item after the one that was heard starts the queue. Every

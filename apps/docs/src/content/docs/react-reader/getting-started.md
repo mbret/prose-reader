@@ -227,7 +227,8 @@ See [Audio](/enhancers/audio) to install enhancer
 See [Narration](/enhancers/narration) to install enhancer
 
 * The quick menu shows the controls of the narration: one button that plays, pauses and resumes, a button to stop, and a text that says what the narration is doing.
-* The controls show for every book, also for one that no source can narrate, such as a comic. Play then returns to its first state with nothing read.
+* The controls show for every book, also for one that no source can narrate, such as a comic. Play then ends with the text "Nothing to read aloud".
+* At the end of the book, the text is "End of the book". Play starts again from the page that is shown.
 * When a source of the narration fails, the quick menu says that the reading failed. The same button tries again.
 * The reader stays on the page it shows. The narration goes on past that page, and the reader does not turn it.
 

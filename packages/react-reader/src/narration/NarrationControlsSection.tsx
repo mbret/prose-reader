@@ -1,5 +1,6 @@
 import { HStack, IconButton, Spinner, Text } from "@chakra-ui/react"
 import type {
+  NarrationEndOfPlayback,
   NarrationEnhancerAPI,
   NarrationState,
 } from "@prose-reader/enhancer-narration"
@@ -25,13 +26,26 @@ type NarrationControlsDisplay = {
   canStop: boolean
 }
 
+const getStatusTextOfIdleNarration = (
+  endOfPlayback: NarrationEndOfPlayback | undefined,
+): string => {
+  switch (endOfPlayback) {
+    case undefined:
+      return "Read aloud"
+    case "endOfBook":
+      return "End of the book"
+    case "nothingToNarrate":
+      return "Nothing to read aloud"
+  }
+}
+
 const getDisplayOfNarrationState = (
   narrationState: NarrationState,
 ): NarrationControlsDisplay => {
   switch (narrationState.status) {
     case "idle":
       return {
-        statusText: "Read aloud",
+        statusText: getStatusTextOfIdleNarration(narrationState.endOfPlayback),
         playbackButtonLabel: "Read aloud",
         isPlaybackUnderWay: false,
         hasError: false,

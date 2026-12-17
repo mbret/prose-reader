@@ -19,7 +19,11 @@ const activeUnit = {
   unitIndex: 0,
 }
 
-const idleState: NarrationState = { status: `idle`, activeUnit: undefined }
+const idleState: NarrationState = {
+  status: `idle`,
+  activeUnit: undefined,
+  endOfPlayback: undefined,
+}
 const loadingState: NarrationState = { status: `loading`, activeUnit }
 const playingState: NarrationState = { status: `playing`, activeUnit }
 const pausedState: NarrationState = {
@@ -138,6 +142,38 @@ describe(`NarrationControlsSection`, () => {
     expect(narration.play).toHaveBeenCalledTimes(1)
     expect(narration.pause).not.toHaveBeenCalled()
   })
+
+  it.each([
+    {
+      name: `the narration reached the end of the book`,
+      endOfPlayback: `endOfBook`,
+      status: `End of the book`,
+    },
+    {
+      name: `the book had nothing to narrate`,
+      endOfPlayback: `nothingToNarrate`,
+      status: `Nothing to read aloud`,
+    },
+  ] as const)(
+    `says that $name, and offers to read aloud again`,
+    async ({ endOfPlayback, status }) => {
+      const { narration } = createControlledNarration({
+        ...idleState,
+        endOfPlayback,
+      })
+
+      await render(narration)
+
+      expect(getShownControls()).toEqual({
+        playbackButton: `Read aloud`,
+        playbackIcon: PLAY_ICON,
+        stopButton: `Stop reading aloud`,
+        isStopDisabled: true,
+        status,
+        hasSpinner: false,
+      })
+    },
+  )
 
   it.each([
     {
