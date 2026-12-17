@@ -87,6 +87,23 @@ const getRenderedRectAfterNode = (node: Node) => {
 }
 
 /**
+ * Gives the page of an item that a box rendered in its document starts on.
+ * It measures where the frame of that document sits in the item once, for
+ * all the boxes it is then asked about.
+ */
+const createPageIndexLookupForRenderedBoxes = (spineItem: SpineItem) => {
+  const framePlacement = DocumentFramePlacement.measure({
+    itemElement: spineItem.containerElement,
+    frameElement: spineItem.renderer.getDocumentFrame(),
+  })
+
+  return (renderedBox: DOMRect) =>
+    spineItem.pageGeometry.getPageIndexFromPosition(
+      framePlacement.toSpineItemPosition(renderedBox),
+    )
+}
+
+/**
  * The page of its item a node starts on, from `offset` on.
  *
  * A node that isn't rendered, `display: none` or inside it, is where the
@@ -99,20 +116,55 @@ export const getSpineItemPageIndexFromNode = (
   offset: number,
   spineItem: SpineItem,
 ) => {
-  const { pageGeometry } = spineItem
   const renderedBox =
     getRenderedRectOfNode(node, offset) ?? getRenderedRectAfterNode(node)
 
-  if (!renderedBox) return pageGeometry.numberOfPages - 1
+  if (!renderedBox) return spineItem.pageGeometry.numberOfPages - 1
 
-  const framePlacement = DocumentFramePlacement.measure({
-    itemElement: spineItem.containerElement,
-    frameElement: spineItem.renderer.getDocumentFrame(),
-  })
+  return createPageIndexLookupForRenderedBoxes(spineItem)(renderedBox)
+}
 
-  return pageGeometry.getPageIndexFromPosition(
-    framePlacement.toSpineItemPosition(renderedBox),
+/**
+ * The indexes of the pages of its item that a range starts and ends on, as
+ * the document of the item is laid out now: the pages of the first and of the
+ * last box that its contents lay out.
+ *
+ * A box without an area holds no content of the range, as the one of a text
+ * node that the range only reaches the edge of: it does not count. A range
+ * that lays out no box with an area, such as a collapsed one, is on one page:
+ * the one {@link getSpineItemPageIndexFromNode} finds for the point it starts
+ * at.
+ */
+export const getSpineItemPageIndexesFromRange = (
+  range: Range,
+  spineItem: SpineItem,
+) => {
+  const boxesWithContent = Array.from(range.getClientRects()).filter(
+    ({ width, height }) => width > 0 && height > 0,
   )
+  const firstBoxWithContent = boxesWithContent[0]
+  const lastBoxWithContent = boxesWithContent[boxesWithContent.length - 1]
+
+  if (!firstBoxWithContent || !lastBoxWithContent) {
+    const pageIndexOfStartPoint = getSpineItemPageIndexFromNode(
+      range.startContainer,
+      range.startOffset,
+      spineItem,
+    )
+
+    return {
+      beginPageIndex: pageIndexOfStartPoint,
+      endPageIndex: pageIndexOfStartPoint,
+    }
+  }
+
+  const getPageIndexOfRenderedBox =
+    createPageIndexLookupForRenderedBoxes(spineItem)
+
+  return {
+    beginPageIndex: getPageIndexOfRenderedBox(firstBoxWithContent),
+    endPageIndex: getPageIndexOfRenderedBox(lastBoxWithContent),
+  }
 }
 
 /** Where the page a node starts on, from `offset` on, starts in its item. */
