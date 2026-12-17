@@ -1,8 +1,9 @@
-import { HStack, IconButton, Stack, Text } from "@chakra-ui/react"
+import { HStack, Stack, Text } from "@chakra-ui/react"
 import { useCallback, useState } from "react"
 import { LuPause, LuPlay } from "react-icons/lu"
 import { useConstant, useSubscribe } from "reactjrx"
 import { BehaviorSubject, map, tap } from "rxjs"
+import { LabelledIconButton } from "../components/LabelledIconButton.tsx"
 import { BottomBarPlayerCard } from "../quickmenu/BottomBarPlayerCard.tsx"
 import { ThemedSlider } from "../quickmenu/ThemedSlider.tsx"
 import { useAudioReader } from "./useAudioReader.ts"
@@ -79,8 +80,8 @@ export const AudioControlsSection = () => {
 
   return (
     <BottomBarPlayerCard>
-      <IconButton
-        aria-label={audioState.isPlaying ? "Pause audio" : "Play audio"}
+      <LabelledIconButton
+        label={audioState.isPlaying ? "Pause audio" : "Play audio"}
         size="sm"
         variant="ghost"
         onClick={() => {
@@ -89,7 +90,7 @@ export const AudioControlsSection = () => {
         disabled={!hasPlayableTrack || audioState.isLoading}
       >
         {audioState.isPlaying ? <LuPause /> : <LuPlay />}
-      </IconButton>
+      </LabelledIconButton>
       <Stack gap={0} minW={0} flex={1}>
         <ThemedSlider
           value={draftCurrentTime}
