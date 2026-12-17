@@ -17,38 +17,33 @@ In [controlled mode](/learn/page-turn-mode#controlled-mode), the arrow keys of t
 | `vertical` | ArrowUp, ArrowDown | `turnLeft()`, `turnRight()` |
 
 - The keys follow the screen, like the [spatial navigation](/learn/navigation#spatial-navigation) methods: in a right-to-left book, ArrowLeft goes forward.
-- The page turns when the key comes up, on `keyup`. A key held down turns one page.
+- The page turns when the key goes down. A key held down turns one page.
 - The reader listens in the document it is mounted in, and in the document of each loaded spine item. The keys work wherever the focus is.
+- When a key turns the page, the reader prevents its default, so it does not also scroll the page.
 - Other keys, such as Page Down, Space, Home and End, do not turn the page. In [scrollable mode](/learn/page-turn-mode#scrollable-mode), the reader leaves every key to the browser.
 
-:::caution
-The arrow keys also turn the page while the focus is in a control of your app that uses them, such as a text field or a slider. Stop the `keyup` event in that control, so that it does not reach the document:
+The reader leaves an arrow key to your app, and does not turn the page:
 
-```typescript
-searchInput.addEventListener("keyup", (event) => {
-  event.stopPropagation()
-})
-```
-
-In React, `onKeyUp={(event) => event.stopPropagation()}` does the same.
-:::
+- when the focus is in an element that moves its caret or its value with the arrow keys: an `input`, a `textarea`, a `select`, or an editable element;
+- when a handler that ran before the reader's prevented the default of the `keydown`, as a slider or a menu of your app does when it uses the key. The reader listens on the document, so a handler on an element of your app runs first;
+- when Alt, Ctrl, Meta or Shift is held, as for Alt+ArrowLeft, which goes back in the browser's history.
 
 To turn the page with other keys, listen for them in the same documents and call the [navigation methods](/core-api/navigation#turning-pages). A key pressed in the document of a spine item does not reach your document, so listen in each loaded one too:
 
 ```typescript
 import { EMPTY, fromEvent, merge, switchMap } from "rxjs"
 
-const keyups = (target: Document) =>
-  fromEvent<KeyboardEvent>(target, "keyup")
+const keyDowns = (target: Document) =>
+  fromEvent<KeyboardEvent>(target, "keydown")
 
 merge(
-  keyups(document),
+  keyDowns(document),
   ...reader.spineItemsManager.items.map((item) =>
     item
       .watch("loadStatus")
       .pipe(
         switchMap(() =>
-          item.loadedDocument ? keyups(item.loadedDocument) : EMPTY,
+          item.loadedDocument ? keyDowns(item.loadedDocument) : EMPTY,
         ),
       ),
   ),
@@ -76,18 +71,21 @@ Some books remove the outline of the element that has the focus. The reader adds
 
 ## Screen readers
 
-Each spine item shows in its own frame, and the screen reader reads the document in it: its headings, lists, links, images with their `alt` text, and the `lang` of its text. The reader does not change that structure. A screen reader names the document of a frame with its `<title>`.
+Each spine item shows in its own frame, and the screen reader reads the document in it: its headings, lists, links, images with their `alt` text, and the `lang` of its text. The reader does not change that structure.
+
+- A screen reader names each frame with the `<title>` of its document. The reader also gives that title to the frame as its `aria-label`, when the document has one. A frame is not a landmark: the landmarks are those of the book's documents and of your app.
+- A page that the reader makes from an image, a JPEG, PNG, WebP or AVIF spine item such as the page of a comic, has the name of the image file as its title and as the `alt` of the image. The reader knows nothing else about what the image shows. To give a better text, set the `alt` in an [`item.onDocumentLoad` hook](/learn/hooks).
+- A page that the reader makes from a plain text file has the name of the file as its title, and declares no language. A screen reader reads its text with the language of the user's settings, rather than with English.
+- The placeholder page of a spine item that is not loaded is hidden from screen readers.
 
 The reader has these limits today:
 
-- Each loaded frame is a `main` landmark, and it has no name. A screen reader lists one `main` landmark for each loaded spine item.
 - A screen reader reads all the text of a loaded document, also the pages that are not on screen. The pages do not turn as it reads.
-- It reads only the spine items that are loaded: the one on screen and those near it. For each spine item that is not loaded, it reads the placeholder page: "prose", then "loading" and the id of the item.
-- A page that the reader makes from an image (a JPEG, PNG, WebP or AVIF spine item, such as the page of a comic) shows that image with no text alternative.
-- A page that the reader makes from a plain text file declares English as its language, whatever the language of the text.
+- It reads only the spine items that are loaded: the one on screen and those near it.
 
 ### What your app adds
 
+- Put the reader in a landmark of your page, such as a `main` element, with a name: `<main aria-label="Book">`.
 - Give each control a name. An icon button needs an `aria-label`. The buttons of [React Reader](/react-reader/introduction) have one.
 - Give a way to move through the book with no gesture: buttons for the previous and the next page, and a table of contents whose entries go to their place with `reader.navigation.goToUrl()`.
 - Say where the reader is after a turn, in a live region. In a reflowable book, `numberOfTotalPages` is exact only once every spine item has loaded, see [`reader.pagination`](/core-api/pagination#type-extrapaginationinfo):
