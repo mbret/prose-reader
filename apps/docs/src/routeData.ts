@@ -13,8 +13,12 @@ const docsWebSiteStructuredData = {
   "@context": "https://schema.org",
   "@type": "WebSite",
   url: "https://doc.prose-reader.com/",
-  name: "prose docs",
-  alternateName: ["prose documentation", "prose-reader documentation"],
+  name: "prose-reader docs",
+  alternateName: [
+    "prose-reader documentation",
+    "prose docs",
+    "prose documentation",
+  ],
   inLanguage: "en",
 }
 
@@ -34,7 +38,7 @@ export const onRequest = defineRouteMiddleware((context) => {
   if (!docsEntryIdsWithSocialCard.has(docsEntryId)) return
 
   const socialCardUrl = new URL(`/og/${docsEntryId}.png`, context.site).href
-  const socialCardAlt = `${entry.data.title}, in the prose documentation`
+  const socialCardAlt = `${entry.data.title}, in the prose-reader documentation`
 
   head.push(
     { tag: "meta", attrs: { property: "og:image", content: socialCardUrl } },
