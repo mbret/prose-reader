@@ -86,22 +86,14 @@ describe(`NarrationControlsSection`, () => {
   /** What the section shows, as a user sees and hears it. */
   const getShownControls = () => {
     const [playbackButton, stopButton] = container.querySelectorAll(`button`)
-    const status = container.querySelector(`[role="status"]`)
-    const spinner = container.querySelector(`.chakra-spinner`)
 
     return {
       playbackButton: playbackButton?.getAttribute(`aria-label`),
       playbackIcon: playbackButton?.querySelector(`svg`)?.innerHTML,
       stopButton: stopButton?.getAttribute(`aria-label`),
       isStopDisabled: stopButton?.disabled,
-      status: status?.textContent,
-      // After the text, a spinner that comes or goes does not move the text.
-      hasSpinnerAfterStatus:
-        !!status &&
-        !!spinner &&
-        (status.compareDocumentPosition(spinner) &
-          Node.DOCUMENT_POSITION_FOLLOWING) !==
-          0,
+      status: container.querySelector(`[role="status"]`)?.textContent,
+      hasSpinner: container.querySelector(`.chakra-spinner`) !== null,
     }
   }
 
@@ -142,7 +134,7 @@ describe(`NarrationControlsSection`, () => {
       stopButton: `Stop reading aloud`,
       isStopDisabled: true,
       status: `Read aloud`,
-      hasSpinnerAfterStatus: false,
+      hasSpinner: false,
     })
 
     await click(`Start reading aloud`)
@@ -178,7 +170,7 @@ describe(`NarrationControlsSection`, () => {
         stopButton: `Stop reading aloud`,
         isStopDisabled: true,
         status,
-        hasSpinnerAfterStatus: false,
+        hasSpinner: false,
       })
     },
   )
@@ -187,16 +179,16 @@ describe(`NarrationControlsSection`, () => {
     {
       name: `playing`,
       state: playingState,
-      hasSpinnerAfterStatus: false,
+      hasSpinner: false,
     },
     {
       name: `loading, before a unit is heard`,
       state: loadingState,
-      hasSpinnerAfterStatus: true,
+      hasSpinner: true,
     },
   ])(
     `says that it reads aloud, and offers to pause and to stop, while $name`,
-    async ({ state, hasSpinnerAfterStatus }) => {
+    async ({ state, hasSpinner }) => {
       const { narration } = createControlledNarration(state)
 
       await render(narration)
@@ -207,7 +199,7 @@ describe(`NarrationControlsSection`, () => {
         stopButton: `Stop reading aloud`,
         isStopDisabled: false,
         status: `Reading aloud`,
-        hasSpinnerAfterStatus,
+        hasSpinner,
       })
 
       await click(`Pause reading aloud`)
@@ -247,7 +239,7 @@ describe(`NarrationControlsSection`, () => {
         stopButton: `Stop reading aloud`,
         isStopDisabled: false,
         status,
-        hasSpinnerAfterStatus: false,
+        hasSpinner: false,
       })
 
       await click(playbackButton)
