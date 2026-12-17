@@ -22,7 +22,7 @@ export default defineConfig({
     // astro-mermaid has to run before Starlight turns code blocks into Expressive Code
     mermaid({ enableLog: false }),
     starlight({
-      title: "prose",
+      title: "prose-reader",
       // The homepage's meta description, and the fallback of any page without one
       description:
         "Guides and API reference for prose, the open-source engine that renders any format, from EPUB, comics and PDF to your own, in the reading apps you build.",
