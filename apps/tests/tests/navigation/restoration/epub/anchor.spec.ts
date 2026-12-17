@@ -995,7 +995,7 @@ const measureCharacterAtCfi = async (page: Page, cfi: string) =>
 test.describe("Given pages without a horizontal margin", () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize(initialSize)
-    await page.goto(`${url}?pageHorizontalMargin=0`)
+    await page.goto(`${url}?pageHorizontalMargin=0&pageMaxTextWidth=false`)
     await waitForSettled(page)
   })
 

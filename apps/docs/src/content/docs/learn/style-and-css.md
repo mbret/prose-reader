@@ -42,13 +42,17 @@ The reader's container also holds that background in the `--prose-reader-theme-b
 
 ## Page margins
 
-The `pageHorizontalMargin` and `pageVerticalMargin` settings set the space between the edges of a page and its text, in pixels, `24` by default. They apply to reflowable documents. A pre-paginated document or an image fills its page. A change lays the book out again.
+The `pageHorizontalMargin` and `pageVerticalMargin` settings set the space between the edges of a page and its text, in pixels. By default, a page has `24` on each side and `48` above and below, room for a line of interface such as a running head.
+
+The `pageMaxTextWidth` setting caps the width of the text, `520` pixels by default, about 70 characters of a 16 pixel serif. On a wider page, the horizontal margins grow so that the text keeps that width, centered on the page. `false` lets the text fill the page between the horizontal margins. A document written vertically is not capped.
+
+These settings apply to reflowable documents. A pre-paginated document or an image fills its page. A change lays the book out again.
 
 ```typescript
-reader.settings.update({ pageVerticalMargin: 48 })
+reader.settings.update({ pageVerticalMargin: 32, pageMaxTextWidth: false })
 ```
 
-`reader.getPageMargins(spineItem)` gives the margins of the pages of a spine item, as `{ vertical, horizontal }`, and `0` for both when the item fills its pages. Use it to fit an interface in the margins, such as a running head above the text:
+`reader.getPageMargins(spineItem)` gives the margins of the pages of a spine item at the current page size, as `{ vertical, horizontal }`, and `0` for both when the item fills its pages. The horizontal margin includes what `pageMaxTextWidth` adds. Use it to fit an interface in the margins, such as a running head above the text:
 
 ```typescript
 const spineItem = reader.spineItemsManager.get(0)

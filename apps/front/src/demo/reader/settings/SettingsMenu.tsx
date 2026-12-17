@@ -191,6 +191,32 @@ export const SettingsMenu = ({
           />
         </Stack>
       </Field>
+      <Field
+        label="Text width"
+        helperText="The widest the text gets: wider pages center it between larger margins"
+      >
+        <RadioGroup
+          onValueChange={(e) => {
+            reader.settings.update({
+              pageMaxTextWidth:
+                e.value === `none`
+                  ? false
+                  : Number.parseInt(e.value ?? `520`, 10),
+            })
+          }}
+          value={
+            readerSettings?.pageMaxTextWidth === false
+              ? `none`
+              : readerSettings?.pageMaxTextWidth.toString()
+          }
+        >
+          <HStack gap="24px">
+            <Radio value="520">520px (default)</Radio>
+            <Radio value="720">720px</Radio>
+            <Radio value="none">none</Radio>
+          </HStack>
+        </RadioGroup>
+      </Field>
       <SectionHeading>Navigation</SectionHeading>
       <NavigationSettings
         localSettings={localSettings}

@@ -5,6 +5,7 @@ import {
   installReaderTestEnvironment,
   mountTestReader,
   renderTextDocuments,
+  setTestViewport,
 } from "../../tests/readerHarness.ts"
 import {
   createTestManifest,
@@ -23,6 +24,23 @@ const createReaderOfReflowableAndFilledPages = () =>
         { renditionLayout: `reflowable` },
         { renditionLayout: `pre-paginated` },
         { renditionLayout: `reflowable`, mediaType: `image/jpeg` },
+      ]),
+    }),
+  })
+
+/** A reader showing one page of reflowable text at a time. */
+const createReaderOfReflowableText = (settings: {
+  pageHorizontalMargin: number
+  pageMaxTextWidth: number | false
+}) =>
+  createTestReader({
+    getRenderer: renderTextDocuments,
+    spreadMode: `never`,
+    pageVerticalMargin: 40,
+    ...settings,
+    manifest: createTestManifest({
+      spineItems: createTestManifestSpineItems([
+        { renditionLayout: `reflowable` },
       ]),
     }),
   })
@@ -99,6 +117,82 @@ describe("getPageMargins", () => {
     }).toEqual({
       reported: { vertical: 56, horizontal: 12 },
       laidOut: { vertical: `56px`, horizontal: `12px` },
+    })
+  })
+
+  it.each<{
+    page: string
+    pageWidth: number
+    pageMaxTextWidth: number | false
+    horizontalMargin: number
+  }>([
+    {
+      page: `a page wider than the maximum text width and its margins, whose margins center the text`,
+      pageWidth: 1000,
+      pageMaxTextWidth: 300,
+      horizontalMargin: 350,
+    },
+    {
+      page: `a page whose text width is odd, rounded down to whole pixels`,
+      pageWidth: 1001,
+      pageMaxTextWidth: 300,
+      horizontalMargin: 350,
+    },
+    {
+      page: `a page narrower than the maximum text width and its margins`,
+      pageWidth: 320,
+      pageMaxTextWidth: 300,
+      horizontalMargin: 30,
+    },
+    {
+      page: `a wide page without a maximum text width`,
+      pageWidth: 1000,
+      pageMaxTextWidth: false,
+      horizontalMargin: 30,
+    },
+  ])(
+    "keeps the text within the maximum text width, for $page",
+    async ({ pageWidth, pageMaxTextWidth, horizontalMargin }) => {
+      setTestViewport({ width: pageWidth, height: 600 })
+      const reader = createReaderOfReflowableText({
+        pageHorizontalMargin: 30,
+        pageMaxTextWidth,
+      })
+
+      mountTestReader(reader)
+      await everyItemReady(reader)
+
+      expect({
+        reported: getReportedPageMargins(reader, 0),
+        laidOut: getLaidOutBodyMargins(reader, 0),
+      }).toEqual({
+        reported: { vertical: 40, horizontal: horizontalMargin },
+        laidOut: { vertical: `40px`, horizontal: `${horizontalMargin}px` },
+      })
+    },
+  )
+
+  it("follows the maximum text width setting, as the layout does", async () => {
+    setTestViewport({ width: 1000, height: 600 })
+    const reader = createReaderOfReflowableText({
+      pageHorizontalMargin: 30,
+      pageMaxTextWidth: 300,
+    })
+
+    mountTestReader(reader)
+    await everyItemReady(reader)
+
+    const nextLayout = firstValueFrom(reader.layout$.pipe(timeout(2000)))
+
+    reader.settings.update({ pageMaxTextWidth: 600 })
+    await nextLayout
+
+    expect({
+      reported: getReportedPageMargins(reader, 0),
+      laidOut: getLaidOutBodyMargins(reader, 0),
+    }).toEqual({
+      reported: { vertical: 40, horizontal: 200 },
+      laidOut: { vertical: `40px`, horizontal: `200px` },
     })
   })
 })

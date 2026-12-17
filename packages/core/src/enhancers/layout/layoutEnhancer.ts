@@ -34,7 +34,8 @@ import type { EnhancerLayoutInputSettings } from "./types.ts"
 const defaultLayoutSettings: EnhancerLayoutInputSettings = {
   layoutAutoResize: `container`,
   pageHorizontalMargin: 24,
-  pageVerticalMargin: 24,
+  pageVerticalMargin: 48,
+  pageMaxTextWidth: 520,
   layoutLayerTransition: true,
 }
 
@@ -54,10 +55,12 @@ export type LayoutEnhancerOutput = {
   layoutInfo$: Observable<ObservedValueOf<Pages>>
   coordinates: ReturnType<typeof createCoordinatesApi>
   /**
-   * The margins of the pages of `spineItem`: the `pageVerticalMargin` and
-   * `pageHorizontalMargin` settings for a reflowable document, and none for a
-   * pre-paginated document or an image, which fill their page. A user
-   * interface drawn over the book, such as a running head, fits in them.
+   * The margins of the pages of `spineItem`, at the current page size. A
+   * reflowable document has the `pageVerticalMargin` and the
+   * `pageHorizontalMargin`, which grows on a page wider than
+   * `pageMaxTextWidth` and its margins. A pre-paginated document or an image
+   * fills its page and has none. A user interface drawn over the book, such
+   * as a running head, fits in them.
    */
   getPageMargins: (spineItem: SpineItem) => PageMargins
 }
@@ -92,13 +95,25 @@ export const layoutEnhancer =
       return spineItem.renditionLayout === `reflowable` && !isImage
     }
 
-    const getPageMargins = (spineItem: SpineItem): PageMargins =>
-      isLaidOutInColumns(spineItem)
-        ? {
-            vertical: settings.values.pageVerticalMargin,
-            horizontal: settings.values.pageHorizontalMargin,
-          }
-        : { vertical: 0, horizontal: 0 }
+    const getPageMargins = (spineItem: SpineItem): PageMargins => {
+      if (!isLaidOutInColumns(spineItem)) return { vertical: 0, horizontal: 0 }
+
+      const { pageVerticalMargin, pageHorizontalMargin, pageMaxTextWidth } =
+        settings.values
+      /**
+       * The margin that keeps the text within `pageMaxTextWidth`, rounded
+       * down to a whole pixel as the columns are.
+       */
+      const marginThatCapsTheText =
+        pageMaxTextWidth === false || spineItem.isUsingVerticalWriting()
+          ? 0
+          : Math.floor((reader.viewport.pageSize.width - pageMaxTextWidth) / 2)
+
+      return {
+        vertical: pageVerticalMargin,
+        horizontal: Math.max(pageHorizontalMargin, marginThatCapsTheText),
+      }
+    }
 
     reader.hookManager.register(`onViewportOffsetAdjust`, () => {
       /**
@@ -269,7 +284,7 @@ export const layoutEnhancer =
     const movingSafePan$ = createMovingSafePan$(reader)
 
     settings
-      .watch([`pageHorizontalMargin`, `pageVerticalMargin`])
+      .watch([`pageHorizontalMargin`, `pageVerticalMargin`, `pageMaxTextWidth`])
       .pipe(
         skip(1),
         tap(() => {
