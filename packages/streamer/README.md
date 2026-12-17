@@ -7,21 +7,20 @@ Turn a book archive into the manifest prose reads and serve its resources, from 
 ## Installation
 
 ```bash
-npm install @prose-reader/streamer @prose-reader/archive-reader rxjs jszip
+npm install @prose-reader/streamer @prose-reader/archive-reader rxjs
 ```
 
 ## Usage
 
 ```typescript
-import { createArchiveFromJszip } from "@prose-reader/archive-reader/archives/createArchiveFromJszip"
+import { createArchiveFromZip } from "@prose-reader/archive-reader"
 import { Streamer } from "@prose-reader/streamer"
-import JSZip from "jszip"
 
 const streamer = new Streamer({
   getArchive: async () => {
-    const zip = await JSZip.loadAsync(await (await fetch("book.epub")).blob())
+    const response = await fetch("book.epub")
 
-    return createArchiveFromJszip(zip, { name: "book.epub" })
+    return createArchiveFromZip(await response.blob(), { name: "book.epub" })
   },
 })
 

@@ -11,10 +11,10 @@ The streamer consumes archives — it generates manifests and serves resources f
 
 <!-- npm-readme: @prose-reader/streamer install -->
 ```bash
-npm install @prose-reader/streamer @prose-reader/archive-reader rxjs jszip
+npm install @prose-reader/streamer @prose-reader/archive-reader rxjs
 ```
 
-`rxjs` is a peer dependency. `jszip` is the library of the archive creator that the example below uses: install the one of the creator you use, see [Creators](/archive-reader#creators).
+`rxjs` is a peer dependency. The example below reads the book with `createArchiveFromZip`, which needs no other library. Another archive creator may need the library it wraps: see [Creators](/archive-reader#creators).
 
 ## Usage
 
@@ -22,15 +22,14 @@ A `Streamer` gets the archive of a book when it needs it, and answers with HTTP 
 
 <!-- npm-readme: @prose-reader/streamer usage -->
 ```typescript
-import { createArchiveFromJszip } from "@prose-reader/archive-reader/archives/createArchiveFromJszip"
+import { createArchiveFromZip } from "@prose-reader/archive-reader"
 import { Streamer } from "@prose-reader/streamer"
-import JSZip from "jszip"
 
 const streamer = new Streamer({
   getArchive: async () => {
-    const zip = await JSZip.loadAsync(await (await fetch("book.epub")).blob())
+    const response = await fetch("book.epub")
 
-    return createArchiveFromJszip(zip, { name: "book.epub" })
+    return createArchiveFromZip(await response.blob(), { name: "book.epub" })
   },
 })
 
