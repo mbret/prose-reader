@@ -13,9 +13,10 @@ export type EnhancerLayoutInputSettings = {
   /**
    * The widest the text of a page of reflowable text gets, in pixels. On a
    * wider page, the horizontal margins grow and center the text, so that a
-   * line stays easy to read. `520` by default, about 70 characters of a
-   * 16 pixel serif. `false` lets the text fill the page between the
-   * `pageHorizontalMargin`s. A document written vertically is not capped.
+   * line stays easy to read. `520` by default, 70 to 85 characters of
+   * 16 pixel text, depending on the font. `false` lets the text fill the
+   * page between the `pageHorizontalMargin`s. A document written vertically
+   * is not capped.
    */
   pageMaxTextWidth: number | false
   /**

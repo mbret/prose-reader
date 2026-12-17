@@ -44,7 +44,7 @@ The reader's container also holds that background in the `--prose-reader-theme-b
 
 The `pageHorizontalMargin` and `pageVerticalMargin` settings set the space between the edges of a page and its text, in pixels. By default, a page has `24` on each side and `48` above and below, room for a line of interface such as a running head.
 
-The `pageMaxTextWidth` setting caps the width of the text, `520` pixels by default, about 70 characters of a 16 pixel serif. On a wider page, the horizontal margins grow so that the text keeps that width, centered on the page. `false` lets the text fill the page between the horizontal margins. A document written vertically is not capped.
+The `pageMaxTextWidth` setting caps the width of the text, `520` pixels by default, 70 to 85 characters of 16 pixel text, depending on the font. On a wider page, the horizontal margins grow so that the text keeps that width, centered on the page. `false` lets the text fill the page between the horizontal margins. A document written vertically is not capped.
 
 These settings apply to reflowable documents. A pre-paginated document or an image fills its page. A change lays the book out again.
 
