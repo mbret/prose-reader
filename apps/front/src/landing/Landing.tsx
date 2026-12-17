@@ -6,6 +6,7 @@ import { Faq } from "./sections/Faq"
 import { Features } from "./sections/Features"
 import { Hero } from "./sections/Hero"
 import { HowItWorks } from "./sections/HowItWorks"
+import { Showcase } from "./sections/Showcase"
 
 /**
  * The whole landing page.
@@ -13,6 +14,7 @@ import { HowItWorks } from "./sections/HowItWorks"
 export const Landing = () => (
   <PageLayout>
     <Hero />
+    <Showcase />
     <HowItWorks />
     <Features />
     <BuiltWithProse />

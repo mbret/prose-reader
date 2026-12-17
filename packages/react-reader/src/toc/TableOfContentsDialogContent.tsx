@@ -3,6 +3,7 @@ import React, { memo } from "react"
 import { LuCircleCheck } from "react-icons/lu"
 import { useObserve } from "reactjrx"
 import { useReader } from "../context/useReader.ts"
+import { getDeepestChapterInfo } from "../pagination/getDeepestChapterInfo.ts"
 import { usePagination } from "../pagination/usePagination.ts"
 
 export const TableOfContentsDialogContent = memo(
@@ -15,11 +16,9 @@ export const TableOfContentsDialogContent = memo(
     const toc = nav?.toc || []
     const absolutePageIndex = pagination?.begin.absolutePageIndex
 
-    let currentSubChapter = pagination?.begin.chapterInfo
-
-    while (currentSubChapter?.subChapter) {
-      currentSubChapter = currentSubChapter?.subChapter
-    }
+    const currentSubChapter = getDeepestChapterInfo(
+      pagination?.begin.chapterInfo,
+    )
 
     const buildTocForItem = (
       tocItem: (typeof toc)[number],

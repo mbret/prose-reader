@@ -7,7 +7,19 @@ import {
 
 export type ReaderViewProps = {
   enableFloatingTime?: boolean
+  /**
+   * Shows the progress in the book in a corner, while no page of the view has
+   * a header or a footer. `true` by default.
+   */
   enableFloatingProgress?: boolean
+  /**
+   * Frames each page of reflowable text with a header and a footer in its
+   * margins: the chapter title above the text, and the pages left in the
+   * chapter and the progress in the book below it. A page needs a vertical
+   * margin (`pageVerticalMargin`) of 32 pixels or more to hold them. `true`
+   * by default.
+   */
+  enablePageHeaderAndFooter?: boolean
   onItemClick?: (
     item:
       | "annotations"
@@ -33,6 +45,7 @@ export type ReaderViewProps = {
 export type ReaderViewContextType = {
   enableFloatingTime: boolean | undefined
   enableFloatingProgress: boolean
+  enablePageHeaderAndFooter: boolean
   onItemClick: ReaderViewProps["onItemClick"]
   quickMenuOpen: boolean
   onQuickMenuOpenChange: Dispatch<SetStateAction<boolean>>

@@ -1,6 +1,6 @@
 ---
 title: "Style & CSS"
-description: "Style a prose reader: its theme, the stable data attributes, rules scoped to one reader instance, and injecting an enhancer's styles with injectScopedCSS."
+description: "Style a prose reader: its theme, its page margins, the stable data attributes, rules scoped to one reader instance, and injecting an enhancer's styles with injectScopedCSS."
 ---
 
 ## Theme
@@ -37,6 +37,28 @@ reader.settings
 ```
 
 The reader's container also holds that background in the `--prose-reader-theme-background-color` CSS variable, exported as `CSS_VAR_THEME_BACKGROUND_COLOR`, and the placeholder's text color in `--prose-reader-theme-placeholder-color`, exported as `CSS_VAR_THEME_PLACEHOLDER_COLOR`, for the styles of elements you place inside it.
+
+`getThemeForegroundColor()` gives the text color of a theme: the one in the table for `sepia` and `night`, and `black` for `bright` and `publisher`, which keep the book's own. Use it for text you draw over the pages, such as a running head.
+
+## Page margins
+
+The `pageHorizontalMargin` and `pageVerticalMargin` settings set the space between the edges of a page and its text, in pixels, `24` by default. They apply to reflowable documents. A pre-paginated document or an image fills its page. A change lays the book out again.
+
+```typescript
+reader.settings.update({ pageVerticalMargin: 48 })
+```
+
+`reader.getPageMargins(spineItem)` gives the margins of the pages of a spine item, as `{ vertical, horizontal }`, and `0` for both when the item fills its pages. Use it to fit an interface in the margins, such as a running head above the text:
+
+```typescript
+const spineItem = reader.spineItemsManager.get(0)
+
+if (spineItem) {
+  const { vertical } = reader.getPageMargins(spineItem)
+
+  header.style.height = `${vertical}px`
+}
+```
 
 ## Stable constants
 

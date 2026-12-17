@@ -4,6 +4,7 @@ import {
   ProgressRoot,
   ProgressValueText,
 } from "../components/ui/progress.tsx"
+import { getDisplayableBookProgress } from "../navigation/getDisplayableBookProgress.ts"
 import { useNavigationContext } from "../navigation/useNavigationContext.ts"
 import { usePagination } from "../pagination/usePagination.ts"
 
@@ -16,7 +17,9 @@ export const PaginationInfoSection = () => {
     totalApproximatePages,
     beginAndEndAreDifferent,
   } = useNavigationContext()
-  const progress = Math.round((pagination?.percentageEstimateOfBook ?? 0) * 100)
+  const progress = getDisplayableBookProgress(
+    pagination?.percentageEstimateOfBook ?? 0,
+  )
 
   const buildTitleChain = (
     chapterInfo: NonNullable<typeof pagination>["begin"]["chapterInfo"],
