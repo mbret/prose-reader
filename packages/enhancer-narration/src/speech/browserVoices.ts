@@ -8,6 +8,7 @@ import {
   tap,
   throwError,
 } from "rxjs"
+import { pickVoiceOfHigherQuality } from "./pickVoiceOfHigherQuality.ts"
 import type { SpeechEngine, SpeechEvent } from "./types.ts"
 
 export type BrowserVoicesOptions = {
@@ -15,8 +16,10 @@ export type BrowserVoicesOptions = {
    * Picks the voice of a text among the voices of the browser. It is called
    * for each text, so the voice can change while the narration plays.
    *
-   * Without it, or when it gives `undefined`, the browser picks a voice for
-   * the language of the text.
+   * Without it, or when it gives `undefined`, the engine picks a voice of
+   * higher quality that the device has for the language of the text: an
+   * Enhanced or a Premium voice of macOS and iOS, a voice that Windows names
+   * Natural. Where it knows none, the browser picks a voice for the language.
    */
   getVoice?: (params: {
     /** The language of the text, `undefined` when its document names none. */
@@ -24,6 +27,17 @@ export type BrowserVoicesOptions = {
     /** The voices of the browser. It is empty until the browser loaded them. */
     voices: SpeechSynthesisVoice[]
   }) => SpeechSynthesisVoice | undefined
+  /**
+   * Whether the engine also picks among the remote voices: the voices that a
+   * server makes, such as the "Online (Natural)" voices of Edge. A remote
+   * voice needs the network, and its maker receives each text. `false` by
+   * default.
+   *
+   * It does not limit the browser. Where the engine picks no voice, a browser
+   * can use a remote one, as Chrome does on a device that has no voice for
+   * the language.
+   */
+  includeRemoteVoices?: boolean
 }
 
 export type BrowserVoicesEngine = SpeechEngine & {
@@ -51,9 +65,14 @@ const getSpeechSynthesisOfPage = (): SpeechSynthesis | undefined =>
  */
 export const browserVoices = ({
   getVoice,
+  includeRemoteVoices = false,
 }: BrowserVoicesOptions = {}): BrowserVoicesEngine => {
   /** Whether the browser started a text of this engine: the page speaks. */
   let hasBrowserStartedText = false
+
+  // Some browsers load their voices only once a page asks for them. Asked
+  // for now, the voices are there to pick from at the first text.
+  getSpeechSynthesisOfPage()?.getVoices()
 
   return {
     voices$: defer(() => {
@@ -95,10 +114,10 @@ export const browserVoices = ({
         }
 
         const utterance = new SpeechSynthesisUtterance(text)
-        const voice = getVoice?.({
-          language,
-          voices: speechSynthesis.getVoices(),
-        })
+        const voices = speechSynthesis.getVoices()
+        const voice =
+          getVoice?.({ language, voices }) ??
+          pickVoiceOfHigherQuality({ language, voices, includeRemoteVoices })
         const languageOfUtterance = voice?.lang ?? language
 
         if (voice) utterance.voice = voice

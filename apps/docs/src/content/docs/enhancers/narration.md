@@ -279,7 +279,8 @@ What it narrates:
 
 A speech engine that speaks with the voices of the browser, through the Web Speech API. It needs no key. Most voices are those of the device. Chrome and Edge also list voices that a server makes: they need the network, and their `localService` is `false`.
 
-* **`getVoice`** (option) picks the voice of a text among the voices of the browser. It is called for each text, so the voice can change while the narration plays. Without it, or when it gives `undefined`, the browser picks a voice for the language of the text. `voices` can be empty for the first texts, until the browser has loaded its voices.
+* **`getVoice`** (option) picks the voice of a text among the voices of the browser. It is called for each text, so the voice can change while the narration plays. Without it, or when it gives `undefined`, the engine picks a voice of higher quality that the device has for the language of the text, such as a Premium voice of macOS. Where it knows none, the browser picks. `voices` can be empty for the first texts, until the browser has loaded its voices.
+* **`includeRemoteVoices`** (option) lets the engine also pick a remote voice, such as an "Online (Natural)" voice of Edge. A remote voice needs the network, and its maker receives each text. It is `false` by default. It does not limit the browser: where the engine picks no voice, a browser can still use a remote one.
 * **`.voices$`** emits the voices of the browser, and each change of them. A browser can load its voices after the page: the list is then empty at first.
 
 A voice that the user picks:
