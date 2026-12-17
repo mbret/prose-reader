@@ -9,10 +9,13 @@ export const useInterceptExternalLinks = () => {
   const interceptExternalLinks = useCallback(
     () =>
       reader?.links$.subscribe((event) => {
-        if (event.type === "click" && isHtmlTagElement(event.target, "a")) {
-          if (!event.target.href) return
+        // The link listened to, rather than what was clicked inside it.
+        const link = event.currentTarget
 
-          const url = new URL(event.target.href)
+        if (event.type === "click" && isHtmlTagElement(link, "a")) {
+          if (!link.href) return
+
+          const url = new URL(link.href)
 
           if (window.location.host !== url.host) {
             const response = confirm(
@@ -20,7 +23,7 @@ export const useInterceptExternalLinks = () => {
             )
 
             if (response) {
-              window.open(event.target.href, "__blank")
+              window.open(url, "_blank", "noopener")
             }
           }
         }
