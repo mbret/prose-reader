@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [49.3.0](https://github.com/mbret/prose-reader/compare/v49.2.0...v49.3.0) (2026-12-17)
+
+### Features
+
+* **enhancer-narration:** pick a voice of higher quality in browserVoices() ([63eefdf](https://github.com/mbret/prose-reader/commit/63eefdf2b91fa76c94868fcdfae536257e1602e7))
+
+### Bug Fixes
+
+* **enhancer-narration:** prefer the region of the script that a text names ([9a8bac0](https://github.com/mbret/prose-reader/commit/9a8bac083f5136f15de5b7df299282df10e9d8bd))
+
+
 ## [49.2.0](https://github.com/mbret/prose-reader/compare/v49.1.0...v49.2.0) (2026-12-17)
 
 ### Features

@@ -1,6 +1,6 @@
 {
   "name": "@prose-reader/highlight",
-  "version": "49.2.0",
+  "version": "49.3.0",
   "description": "Paint a range of a prose book: boxes over each line of its text, drawn again after each layout and each time its document loads.",
   "keywords": [
     "prose-reader",
