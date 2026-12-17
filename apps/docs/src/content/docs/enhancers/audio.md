@@ -13,6 +13,7 @@ The audio enhancer automatically builds a track list from spine items that have 
 
 ### Getting started
 
+<!-- npm-readme: @prose-reader/enhancer-audio install -->
 ```bash
 npm install @prose-reader/enhancer-audio @prose-reader/core rxjs
 ```
@@ -24,6 +25,7 @@ major.
 
 Connect the enhancer to your reader:
 
+<!-- npm-readme: @prose-reader/enhancer-audio usage -->
 ```typescript
 import { createReader } from "@prose-reader/core"
 import { audioEnhancer } from "@prose-reader/enhancer-audio"

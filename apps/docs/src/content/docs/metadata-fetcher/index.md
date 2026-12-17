@@ -16,8 +16,16 @@ The package has no import-time side effects and ships one module per source file
 
 **`@prose-reader/metadata-fetcher`** fetches a book's metadata from online catalogs. [archive-reader](/archive-reader) reads what the file itself carries; this reads what the world knows about it.
 
+<!-- npm-readme: @prose-reader/metadata-fetcher install -->
+```bash
+npm install @prose-reader/metadata-fetcher @prose-reader/archive-reader
+```
+
+Install `@prose-reader/archive-reader` only to look up a book from its file, as the example below does.
+
 It takes a compact `FetchMetadataInput`, asks a list of **pluggable providers**, scores every rich catalog candidate against that input, and returns the ranked alternatives plus the per-provider detail behind them:
 
+<!-- npm-readme: @prose-reader/metadata-fetcher usage -->
 ```typescript
 import { resolveArchive } from "@prose-reader/archive-reader"
 import {

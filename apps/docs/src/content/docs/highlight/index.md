@@ -20,6 +20,7 @@ does not change the document of the book.
 
 ## Installation
 
+<!-- npm-readme: @prose-reader/highlight install -->
 ```bash
 npm install @prose-reader/highlight @prose-reader/core rxjs
 ```
@@ -33,6 +34,7 @@ reader.
 `paintHighlight(reader, highlight$)` paints the latest highlight of
 `highlight$` while you subscribe to the observable it returns:
 
+<!-- npm-readme: @prose-reader/highlight usage -->
 ```typescript
 import { paintHighlight } from "@prose-reader/highlight"
 import { of } from "rxjs"

@@ -178,6 +178,10 @@ export default defineConfig({
           items: ["highlight"],
         },
         {
+          label: "Shared",
+          items: ["shared"],
+        },
+        {
           label: "KOReader",
           items: ["koreader", "koreader/document-digests"],
         },

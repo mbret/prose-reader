@@ -9,6 +9,7 @@ Prose provides a TypeScript library for working with EPUB Canonical Fragment Ide
 
 ## Installation
 
+<!-- npm-readme: @prose-reader/cfi install -->
 ```bash
 npm install @prose-reader/cfi
 ```
@@ -50,6 +51,7 @@ const textRangeParsed = parse('epubcfi(/6/4[chap01ref]!/4[body01]/10[para05]/1,:
 
 Resolve a CFI to a DOM node or range.
 
+<!-- npm-readme: @prose-reader/cfi usage -->
 ```typescript
 import { resolve } from '@prose-reader/cfi'
 

@@ -11,14 +11,17 @@ description: "Split two-page spreads into single pages, read manga right to left
 
 ### Getting started
 
-Install the CBZ package alongside the reader, streamer and archive-reader packages used by your application.
+Install the CBZ package with its peer dependencies: the reader, the streamer, the archive reader, the CFI and shared packages, and `rxjs` for the reader.
 
+<!-- npm-readme: @prose-reader/cbz install -->
 ```sh
-npm install @prose-reader/cbz @prose-reader/core @prose-reader/streamer @prose-reader/archive-reader
+npm install @prose-reader/cbz @prose-reader/core @prose-reader/streamer @prose-reader/archive-reader \
+  @prose-reader/cfi @prose-reader/shared rxjs
 ```
 
 Wrap the reader with `cbzEnhancer`:
 
+<!-- npm-readme: @prose-reader/cbz usage -->
 ```ts
 import { cbzEnhancer } from "@prose-reader/cbz"
 import { createReader } from "@prose-reader/core"
@@ -28,6 +31,7 @@ export const createComicReader = cbzEnhancer(createReader)
 
 Add the CBZ streamer hooks to the streamer that serves your archive resources:
 
+<!-- npm-readme: @prose-reader/cbz usage -->
 ```ts
 import { streamerHooks } from "@prose-reader/cbz"
 import {
