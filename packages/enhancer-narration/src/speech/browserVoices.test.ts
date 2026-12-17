@@ -44,12 +44,16 @@ class FakeSpeechSynthesis extends EventTarget {
   }
 }
 
-const createVoice = (name: string, lang: string): SpeechSynthesisVoice => ({
+const createVoice = (
+  name: string,
+  lang: string,
+  { localService = true, voiceURI = name } = {},
+): SpeechSynthesisVoice => ({
   name,
   lang,
   default: false,
-  localService: true,
-  voiceURI: name,
+  localService,
+  voiceURI,
 })
 
 let speechSynthesis: FakeSpeechSynthesis
@@ -210,7 +214,11 @@ describe("browserVoices", () => {
     const frenchVoice = createVoice("Amélie", "fr-CA")
     const getVoice = vi.fn(() => frenchVoice)
 
-    speechSynthesis.voices = [createVoice("Samantha", "en-US"), frenchVoice]
+    speechSynthesis.voices = [
+      createVoice("Samantha", "en-US"),
+      frenchVoice,
+      createVoice("Thomas (Premium)", "fr-FR"),
+    ]
     speakAndRecord(browserVoices({ getVoice }), {
       text: "Bonjour.",
       language: "fr",
@@ -250,6 +258,131 @@ describe("browserVoices", () => {
     expect(
       speechSynthesis.spokenUtterances.map(({ voice }) => voice?.name),
     ).toEqual(["Samantha", "Alex"])
+  })
+
+  it.each<{
+    title: string
+    voices: SpeechSynthesisVoice[]
+    language: string | undefined
+    includeRemoteVoices?: boolean
+    nameOfPickedVoice: string | undefined
+  }>([
+    {
+      title: "the Premium voice of the language, before an Enhanced one",
+      voices: [
+        createVoice("Samantha", "en-US"),
+        createVoice("Evan (Enhanced)", "en-US"),
+        createVoice("Ava (Premium)", "en-US"),
+      ],
+      language: "en",
+      nameOfPickedVoice: "Ava (Premium)",
+    },
+    {
+      title: "the voice that Safari names enhanced in its URI",
+      voices: [
+        createVoice("Samantha", "en-US", {
+          voiceURI: "com.apple.voice.compact.en-US.Samantha",
+        }),
+        createVoice("Allison", "en-US", {
+          voiceURI: "com.apple.voice.enhanced.en-US.Allison",
+        }),
+      ],
+      language: "en_US",
+      nameOfPickedVoice: "Allison",
+    },
+    {
+      title: "no voice where the device has only plain voices for the language",
+      voices: [
+        createVoice("Samantha", "en-US"),
+        createVoice("Thomas (Premium)", "fr-FR"),
+      ],
+      language: "en",
+      nameOfPickedVoice: undefined,
+    },
+    {
+      title: "no voice of another region for a text that names its region",
+      voices: [createVoice("Amélie (Enhanced)", "fr-CA")],
+      language: "fr-FR",
+      nameOfPickedVoice: undefined,
+    },
+    {
+      title:
+        "the voice of the most common region for a text that names no region",
+      voices: [
+        createVoice("Daniel (Enhanced)", "en-GB"),
+        createVoice("Samantha (Enhanced)", "en-US"),
+      ],
+      language: "en",
+      nameOfPickedVoice: "Samantha (Enhanced)",
+    },
+    {
+      title: "no remote voice",
+      voices: [
+        createVoice(
+          "Microsoft Aria Online (Natural) - English (United States)",
+          "en-US",
+          { localService: false },
+        ),
+      ],
+      language: "en-US",
+      nameOfPickedVoice: undefined,
+    },
+    {
+      title: "a remote voice once the remote voices are included",
+      voices: [
+        createVoice(
+          "Microsoft Aria Online (Natural) - English (United States)",
+          "en-US",
+          { localService: false },
+        ),
+      ],
+      language: "en-US",
+      includeRemoteVoices: true,
+      nameOfPickedVoice:
+        "Microsoft Aria Online (Natural) - English (United States)",
+    },
+    {
+      title: "a voice of the device before a remote one of the same quality",
+      voices: [
+        createVoice(
+          "Microsoft Aria Online (Natural) - English (United States)",
+          "en-US",
+          { localService: false },
+        ),
+        createVoice(
+          "Microsoft Sonia (Natural) - English (United Kingdom)",
+          "en-GB",
+        ),
+      ],
+      language: "en",
+      includeRemoteVoices: true,
+      nameOfPickedVoice: "Microsoft Sonia (Natural) - English (United Kingdom)",
+    },
+    {
+      title: "no voice for a text that names no language",
+      voices: [createVoice("Ava (Premium)", "en-US")],
+      language: undefined,
+      nameOfPickedVoice: undefined,
+    },
+  ])(
+    "picks $title, when getVoice picks none",
+    ({ voices, language, includeRemoteVoices, nameOfPickedVoice }) => {
+      speechSynthesis.voices = voices
+      speakAndRecord(
+        browserVoices({ getVoice: () => undefined, includeRemoteVoices }),
+        { text: "Hello.", language },
+      )
+
+      expect(getLatestUtterance().voice?.name).toBe(nameOfPickedVoice)
+    },
+  )
+
+  it("asks the browser for its voices once created, so that a browser that loads them late has them for the first text", () => {
+    const getVoices = vi.spyOn(speechSynthesis, "getVoices")
+
+    browserVoices()
+
+    expect(getVoices).toHaveBeenCalledTimes(1)
   })
 
   it("opens the speech of the page when a playback is requested: it asks for an empty text, and takes it out of the queue at once", () => {
