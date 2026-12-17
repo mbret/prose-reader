@@ -7,6 +7,7 @@ sidebar:
 
 ## Installation
 
+<!-- npm-readme: @prose-reader/react-reader install -->
 ```bash
 npm install @prose-reader/react-reader @prose-reader/core @prose-reader/shared \
   @prose-reader/cbz @prose-reader/enhancer-annotations @prose-reader/enhancer-audio \
@@ -22,6 +23,7 @@ This package only uses peerDependencies, all of them required, so don't hesitate
 
 react-reader needs a reader created with the [Gestures](/enhancers/gestures) enhancer: its quick menu, bookmarks and zoom are driven by `reader.gestures`.
 
+<!-- npm-readme: @prose-reader/react-reader usage -->
 ```typescript
 import { createReader } from "@prose-reader/core"
 import { gesturesEnhancer } from "@prose-reader/enhancer-gestures"
@@ -31,6 +33,7 @@ export const createAppReader = gesturesEnhancer(createReader)
 
 `ReactReaderProvider` holds the reader and renders nothing itself. `ReactReader` is the view: the element the book shows in, and react-reader's menus. Render both inside your `ChakraProvider`, since react-reader reads your Chakra theme:
 
+<!-- npm-readme: @prose-reader/react-reader usage -->
 ```tsx
 import type { Manifest } from "@prose-reader/core"
 import { ReactReader, ReactReaderProvider } from "@prose-reader/react-reader"

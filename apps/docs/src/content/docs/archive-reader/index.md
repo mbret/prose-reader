@@ -12,13 +12,23 @@ builds are unaffected. See [Installation](/get-started/getting-started#installat
 
 **`@prose-reader/archive-reader`** is the "book container in → resolved publication out" package: a standalone library usable by any reading or library app, prose or not. An **archive** is its environment-agnostic view of a book's container (an EPUB zip, a CBZ, a folder of images, a PDF, a list of URLs…) — the `Archive` type, the `createArchiveFrom*` creators and the whole resolve layer live here. The [streamer](/learn/streamer) is one consumer among others: its `generateManifestFromArchive` is `resolveArchive` plus a mapping into serving space.
 
+<!-- npm-readme: @prose-reader/archive-reader install -->
+```bash
+npm install @prose-reader/archive-reader jszip
+```
+
+Install the library of the creator you use with it: `jszip` for the example below. Each one is an optional peer dependency, see [Creators](#creators).
+
 Whatever the source, the first step is always to turn it into an `Archive` with a `createArchiveFrom*` creator; the flagship second step is `resolveArchive`:
 
+<!-- npm-readme: @prose-reader/archive-reader usage -->
 ```typescript
 import { resolveArchive } from "@prose-reader/archive-reader"
 import { createArchiveFromJszip } from "@prose-reader/archive-reader/archives/createArchiveFromJszip"
+import { loadAsync } from "jszip"
 
-const archive = await createArchiveFromJszip(zip)
+const zip = await loadAsync(await (await fetch("book.epub")).blob())
+const archive = await createArchiveFromJszip(zip, { name: "book.epub" })
 const { metadata, readingOrder, toc } = await resolveArchive(archive)
 ```
 

@@ -7,6 +7,7 @@ sidebar:
 
 ## Getting Started
 
+<!-- npm-readme: @prose-reader/enhancer-search install -->
 ```bash
 npm install @prose-reader/enhancer-search @prose-reader/core rxjs
 ```
@@ -18,6 +19,7 @@ major. Its `rxjs` range is `^7.5.5`, the same as core's.
 
 Connect the enhancer to your reader:
 
+<!-- npm-readme: @prose-reader/enhancer-search usage -->
 ```typescript
 import { createReader } from "@prose-reader/core"
 import { searchEnhancer } from "@prose-reader/enhancer-search"

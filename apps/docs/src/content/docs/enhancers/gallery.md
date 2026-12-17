@@ -13,6 +13,7 @@ The gallery enhancer does not create a gallery for you, it will help you gather 
 
 ## Getting Started
 
+<!-- npm-readme: @prose-reader/enhancer-gallery install -->
 ```bash
 npm install @prose-reader/enhancer-gallery @prose-reader/core rxjs
 ```
@@ -24,7 +25,9 @@ major.
 
 Connect the enhancer to your reader:
 
+<!-- npm-readme: @prose-reader/enhancer-gallery usage -->
 ```typescript
+import { createReader } from "@prose-reader/core"
 import { galleryEnhancer } from "@prose-reader/enhancer-gallery"
 
 const createAppReader = galleryEnhancer(createReader)

@@ -9,6 +9,7 @@ This enhancer implements common gesture patterns using [https://github.com/mbret
 
 ## Getting Started
 
+<!-- npm-readme: @prose-reader/enhancer-gestures install -->
 ```bash
 npm install @prose-reader/enhancer-gestures @prose-reader/core gesturx rxjs
 ```
@@ -20,7 +21,9 @@ major, gesturx 14 (`^14.0.0`), and rxjs 7.5.5 or any later 7.x (`^7.5.5`).
 
 Connect the enhancer to your reader:
 
+<!-- npm-readme: @prose-reader/enhancer-gestures usage -->
 ```typescript
+import { createReader } from "@prose-reader/core"
 import { gesturesEnhancer } from "@prose-reader/enhancer-gestures"
 
 const createAppReader = gesturesEnhancer(createReader)
