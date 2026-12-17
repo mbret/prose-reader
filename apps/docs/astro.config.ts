@@ -73,7 +73,6 @@ export default defineConfig({
               ],
             },
             "get-started/troubleshooting-faq",
-            "get-started/alternatives",
           ],
         },
         {

@@ -1,8 +1,12 @@
 # prose-reader-front
 
-The prose website, made of three pages:
+The prose website, made of five pages:
 
 - `/`, from `index.html`: the landing page.
+- `/features`, from `features.html`: every feature of prose, grouped, each
+  with a link to its guide in the docs.
+- `/alternatives`, from `alternatives.html`: how prose compares with the
+  other ebook reader libraries for the browser.
 - `/demo`, from `demo.html`: the official demo, a reader made with React that
   showcases the capabilities of the engine and its enhancers. It doubles as an
   integration example, see [the demo docs](../docs/src/content/docs/get-started/demo-and-showcase.md).
@@ -15,11 +19,14 @@ The prose website, made of three pages:
 
 The landing page loads none of the demo's code, so visiting it does not
 download the reading engine. Each page keeps its code in its own folder,
-`src/landing`, `src/demo` and `src/notFound`.
+`src/landing`, `src/features`, `src/alternatives`, `src/demo` and
+`src/notFound`. Every page but the demo shares the landing page's header,
+footer and theme, from `src/landing`.
 
 Each page has one URL: `vercel.json` redirects `www.prose-reader.com` to
-`prose-reader.com`, and its `cleanUrls` redirects `/index.html` and
-`/demo.html` to `/` and `/demo`. `demo.prose-reader.com`, where the demo used
+`prose-reader.com`, and its `cleanUrls` redirects `/index.html`,
+`/features.html`, `/alternatives.html` and `/demo.html` to `/`, `/features`,
+`/alternatives` and `/demo`. `demo.prose-reader.com`, where the demo used
 to live, redirects each of its paths to its place under `/demo`.
 
 The demo's Chakra UI snippets live in `src/demo/components/ui`. The Chakra CLI
@@ -71,6 +78,8 @@ and link previews read:
 
 - `index.html`: the title, description, canonical URL, Open Graph and Twitter
   card tags, and structured data naming the site and the project.
+- `features.html` and `alternatives.html`: the title, description, canonical
+  URL, Open Graph and Twitter card tags of each page.
 - `demo.html`: the title, description and link preview of the demo. The reader
   screen adds `noindex`, so the books the demo opens stay out of search results.
 
