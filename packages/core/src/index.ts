@@ -5,6 +5,7 @@ import { createReaderWithEnhancers as createReader } from "./createReaderWithEnh
 export {
   type EnhancerThemeInputSettings,
   getThemeBackgroundColor,
+  getThemeForegroundColor,
   type Theme,
 } from "./enhancers/theme/index.ts"
 export { HookManager } from "./hooks/HookManager.ts"
