@@ -43,10 +43,11 @@ const reader = createReader({
 })
 
 // While a dialog of your app is open
+const pageTurnKeysBeforeDialog = reader.settings.values.pageTurnKeys
 reader.settings.update({ pageTurnKeys: {} })
 
 // Once it is closed
-reader.settings.update({ pageTurnKeys: reader.settings.defaults.pageTurnKeys })
+reader.settings.update({ pageTurnKeys: pageTurnKeysBeforeDialog })
 ```
 
 ### Shortcuts
