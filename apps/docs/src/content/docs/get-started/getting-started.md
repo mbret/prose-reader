@@ -64,7 +64,6 @@ npm install jszip
 import { createReader } from "@prose-reader/core"
 import { Streamer } from "@prose-reader/streamer"
 import { createArchiveFromJszip } from "@prose-reader/archive-reader/archives/createArchiveFromJszip"
-import { from } from "rxjs"
 import { loadAsync } from "jszip"
 
 async function createStreamer() {
@@ -155,9 +154,7 @@ async function run() {
      *
      * We tried to create streamers that simplify the friction as much as possible.
      */
-    getResource: (item) => {
-      return from(streamer.fetchResource({ resourcePath: item.href }))
-    },
+    getResource: (item) => streamer.fetchResource({ resourcePath: item.href }),
   })
 
   /**

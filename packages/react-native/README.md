@@ -21,7 +21,6 @@ import {
   bridgeReader,
   createReaderBridge,
 } from "@prose-reader/react-native/web"
-import { from, map } from "rxjs"
 
 const bridge = createReaderBridge()
 
@@ -42,13 +41,11 @@ const controller = bridgeReader({
        * straight from a CDN works exactly as it does on the web — the
        * introduction covers the options.
        */
-      getResource: (item) =>
-        from(bridge.getResource(item)).pipe(
-          map(
-            (resource) =>
-              new Response(resource.data, { headers: resource.headers }),
-          ),
-        ),
+      getResource: async (item) => {
+        const resource = await bridge.getResource(item)
+
+        return new Response(resource.data, { headers: resource.headers })
+      },
       // …any other reader option, same as on the web
     }),
 })
