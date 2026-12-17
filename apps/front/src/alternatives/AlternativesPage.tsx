@@ -14,7 +14,7 @@ import { ArrowLink } from "../landing/components/ArrowLink"
 import { InlineLink } from "../landing/components/InlineLink"
 import { PageIntro } from "../landing/components/PageIntro"
 import { PageLayout } from "../landing/components/PageLayout"
-import { PageSection } from "../landing/components/PageSection"
+import { PageBand, PageSection } from "../landing/components/PageSection"
 import { SectionIntro } from "../landing/components/SectionHeading"
 import { links } from "../landing/links"
 import { CallToAction } from "../landing/sections/CallToAction"
@@ -124,8 +124,6 @@ const ComparisonTable = () => (
   </Table.ScrollArea>
 )
 
-const isLastSectionShaded = alternatives.length % 2 === 1
-
 /**
  * How prose compares with the other libraries that render ebooks in a
  * browser.
@@ -197,12 +195,7 @@ export const AlternativesPage = () => (
       </Box>
     </PageIntro>
     {alternatives.map(({ id, name, introduction, pros, cons }, index) => (
-      <PageSection
-        key={id}
-        id={id}
-        titleId={`${id}-title`}
-        shaded={index % 2 === 1}
-      >
+      <PageSection key={id} id={id} titleId={`${id}-title`} index={index}>
         <SectionIntro title={name} titleId={`${id}-title`}>
           {introduction}
         </SectionIntro>
@@ -212,7 +205,7 @@ export const AlternativesPage = () => (
         </SimpleGrid>
       </PageSection>
     ))}
-    <PageSection titleId="which-one-title" shaded={isLastSectionShaded}>
+    <PageSection titleId="which-one-title" index={alternatives.length}>
       <SectionIntro title="Which one to choose" titleId="which-one-title" />
       <List.Root
         gap="3"
@@ -236,8 +229,8 @@ export const AlternativesPage = () => (
         See every feature of prose
       </ArrowLink>
     </PageSection>
-    <Box borderTopWidth="1px" borderColor="border.muted">
+    <PageBand index={alternatives.length + 1}>
       <CallToAction />
-    </Box>
+    </PageBand>
   </PageLayout>
 )

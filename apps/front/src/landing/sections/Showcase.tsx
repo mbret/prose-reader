@@ -62,13 +62,7 @@ const screens = [
 ]
 
 export const Showcase = () => (
-  <Box
-    as="section"
-    aria-labelledby="showcase-title"
-    borderBlockWidth="1px"
-    borderColor="border.muted"
-    bg="bg.subtle"
-  >
+  <Box as="section" aria-labelledby="showcase-title" bg="bg.subtle">
     <PageContainer py="clamp(3.5rem, 8vw, 6.5rem)">
       <SectionIntro
         eyebrow="In the demo"
