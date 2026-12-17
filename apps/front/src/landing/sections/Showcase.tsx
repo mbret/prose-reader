@@ -13,6 +13,7 @@ import reflowableWithMenu1600 from "../../screenshots/desktop/reflowable-with-me
 import search800 from "../../screenshots/desktop/search-800.webp"
 import search1600 from "../../screenshots/desktop/search-1600.webp"
 import { ArrowLink } from "../components/ArrowLink"
+import { DeviceFrame } from "../components/DeviceFrame"
 import { PageContainer } from "../components/PageContainer"
 import { SectionIntro } from "../components/SectionHeading"
 
@@ -83,14 +84,7 @@ export const Showcase = () => (
       <SimpleGrid columns={{ base: 1, md: 2, lg: 3 }} gap="8" mt="10">
         {screens.map(({ title, description, image, alt }) => (
           <Box as="figure" key={title} minW="0">
-            <Box
-              rounded="xl"
-              overflow="hidden"
-              borderWidth="1px"
-              borderColor="border"
-              bg="bg"
-              boxShadow="0 24px 48px -28px rgba(28, 26, 23, 0.35)"
-            >
+            <DeviceFrame device="tablet">
               <Image
                 src={image.large}
                 srcSet={`${image.small} 800w, ${image.large} 1600w`}
@@ -102,8 +96,8 @@ export const Showcase = () => (
                 w="full"
                 h="auto"
               />
-            </Box>
-            <Box as="figcaption" mt="4">
+            </DeviceFrame>
+            <Box as="figcaption" mt="5">
               <Heading as="h3" fontFamily="body" fontSize="lg">
                 {title}
               </Heading>
