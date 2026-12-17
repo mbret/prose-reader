@@ -12,8 +12,10 @@ import type {
   SpineItemNarration,
 } from "../types.ts"
 
+const sizeOfShownReader = { width: 400, height: 600 }
+
 /** jsdom has no layout, so every element reports this size. */
-const viewport = { width: 400, height: 600 }
+let viewport = sizeOfShownReader
 
 /** Renders each item as an empty element, so it is ready once loaded. */
 class EmptyRenderer extends DocumentRenderer {
@@ -59,11 +61,54 @@ const createManifest = (numberOfSpineItems: number): Manifest => ({
   })),
 })
 
-/** jsdom has neither observer, and nothing here depends on what they report. */
+/** jsdom has no such observer, and nothing here depends on what it reports. */
 class InertObserver {
   observe() {}
   unobserve() {}
   disconnect() {}
+}
+
+const watchingResizeObservers = new Set<ControlledResizeObserver>()
+
+/**
+ * jsdom has no ResizeObserver. This one reports only when a test hides or
+ * shows the readers.
+ */
+class ControlledResizeObserver {
+  private readonly targets = new Set<Element>()
+
+  constructor(private readonly callback: ResizeObserverCallback) {}
+
+  observe(target: Element) {
+    this.targets.add(target)
+    watchingResizeObservers.add(this)
+  }
+
+  unobserve(target: Element) {
+    this.targets.delete(target)
+
+    if (this.targets.size === 0) watchingResizeObservers.delete(this)
+  }
+
+  disconnect() {
+    this.targets.clear()
+    watchingResizeObservers.delete(this)
+  }
+
+  notify() {
+    // No entries: the reader measures its elements itself.
+    this.callback([], this)
+  }
+}
+
+/**
+ * Hides the container of every reader, as `display: none` does, or shows it
+ * again. Every element of a hidden container measures no size.
+ */
+export const setAreReadersHidden = (areHidden: boolean) => {
+  viewport = areHidden ? { width: 0, height: 0 } : sizeOfShownReader
+
+  for (const observer of [...watchingResizeObservers]) observer.notify()
 }
 
 const giveElementsTheViewportSize = () => {
@@ -75,9 +120,41 @@ const giveElementsTheViewportSize = () => {
     configurable: true,
     get: () => viewport.height,
   })
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
-    new DOMRect(0, 0, viewport.width, viewport.height),
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+    () => new DOMRect(0, 0, viewport.width, viewport.height),
   )
+}
+
+/**
+ * jsdom has no layout, and its ranges have no `getClientRects`. This lays out
+ * the text of a document on one line, one pixel per character from the left
+ * of the document, so that a box tells which characters it covers. It
+ * measures a range inside one text node, as the highlight does. The reader
+ * measures with it too, to find the page of a text: every text is on the
+ * first page of its spine item.
+ */
+function getClientRectsOfTextOnOneLine(this: Range) {
+  if (this.startContainer !== this.endContainer) {
+    throw new Error("the fake layout measures ranges inside one text node")
+  }
+
+  return [
+    new DOMRect(this.startOffset, 0, this.endOffset - this.startOffset, 1),
+  ]
+}
+
+/**
+ * The characters that a box of a highlight covers, in the fake layout of the
+ * text. `text` is the text of the document of the highlight, which has to be
+ * one text node: the fake layout starts each text node at the left.
+ */
+export const getTextUnderHighlightBox = (
+  { style }: HTMLElement,
+  text: string,
+) => {
+  const left = Number.parseFloat(style.left)
+
+  return text.slice(left, left + Number.parseFloat(style.width))
 }
 
 export type NarrationReader = Reader & NarrationEnhancerAPI
@@ -90,7 +167,7 @@ const readers: { destroy: () => void }[] = []
  */
 export const installNarrationReaderTestEnvironment = () => {
   beforeAll(() => {
-    vi.stubGlobal("ResizeObserver", InertObserver)
+    vi.stubGlobal("ResizeObserver", ControlledResizeObserver)
     vi.stubGlobal("IntersectionObserver", InertObserver)
     giveElementsTheViewportSize()
   })
@@ -98,6 +175,8 @@ export const installNarrationReaderTestEnvironment = () => {
   afterEach(() => {
     for (const reader of readers.splice(0)) reader.destroy()
     document.body.replaceChildren()
+    watchingResizeObservers.clear()
+    viewport = sizeOfShownReader
     vi.useRealTimers()
   })
 }
@@ -127,11 +206,18 @@ const createRendererOfHtmlDocuments = ({
       this.attach()
 
       const frameDocument = this.getDocumentFrame()?.contentDocument
+      const frameWindow = frameDocument?.defaultView
 
-      if (!frameDocument) throw new Error("the frame has no document")
+      if (!frameDocument || !frameWindow) {
+        throw new Error("the frame has no document")
+      }
 
       frameDocument.body.innerHTML =
         getBodyHtmlOfSpineItem(this.item.index) ?? ""
+      Object.defineProperty(frameWindow.Range.prototype, "getClientRects", {
+        configurable: true,
+        value: getClientRectsOfTextOnOneLine,
+      })
 
       return EMPTY
     }
@@ -149,10 +235,12 @@ export const mountNarrationReader = async (
   {
     numberOfSpineItems = 3,
     htmlDocuments,
+    highlightColor,
   }: {
     numberOfSpineItems?: number
     /** No spine item has a document without it. */
     htmlDocuments?: HtmlDocumentsOfBook
+    highlightColor?: string
   } = {},
 ): Promise<NarrationReader> => {
   vi.useFakeTimers()
@@ -165,7 +253,7 @@ export const mountNarrationReader = async (
     manifest: createManifest(numberOfSpineItems),
     getRenderer: () => (props) => new Renderer(props),
     getResource: () => of(new Response("", { status: 200 })),
-    narration: { sources },
+    narration: { sources, highlightColor },
   })
   readers.push(reader)
 
@@ -191,6 +279,15 @@ export const recordNarrationStates = (reader: NarrationReader) => {
   reader.narration.state$.subscribe((state) => states.push(state))
 
   return states
+}
+
+/** The latest thing a test asked of a controlled source, or of its engine. */
+export const getLatest = <Entry>(entries: Entry[]) => {
+  const latestEntry = entries.at(-1)
+
+  if (!latestEntry) throw new Error("nothing was asked of the source yet")
+
+  return latestEntry
 }
 
 /** One call of `play()` on the narration of a spine item. */

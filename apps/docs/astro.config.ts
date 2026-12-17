@@ -174,6 +174,10 @@ export default defineConfig({
           items: ["cfi"],
         },
         {
+          label: "Highlight",
+          items: ["highlight"],
+        },
+        {
           label: "KOReader",
           items: ["koreader", "koreader/document-digests"],
         },

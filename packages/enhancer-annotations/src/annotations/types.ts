@@ -1,22 +1,18 @@
+import type { ProseParsedCfi } from "@prose-reader/core"
 import type { Annotation } from "../types.ts"
 
 /**
- * An annotation as the enhancer reads it, with what its cfi says. A cfi that
- * cannot be read names no spine item, so its annotation shows nowhere in the
+ * An annotation as the enhancer gives it, with its parsed cfi. A cfi that
+ * cannot be parsed names no spine item, so its annotation shows nowhere in the
  * book.
  */
-export type RuntimeAnnotation = Annotation &
-  (
-    | {
-        /** The index of the spine item the cfi names. */
-        itemIndex: number
-        /** Whether the cfi is a range, as a highlight's is, and not a page's. */
-        isCfiRange: boolean
-      }
-    | {
-        /** The cfi cannot be read. */
-        itemIndex: undefined
-        /** The cfi cannot be read. */
-        isCfiRange: undefined
-      }
-  )
+export type RuntimeAnnotation = Annotation & {
+  /**
+   * `cfi` as `reader.cfi.parseCfi` parses it. The enhancer parses `cfi` at
+   * the first list that holds it, with the `cfi.beforeResolve` hooks that are
+   * registered then, and keeps the result until the first list that does not
+   * hold it. Pass it to `reader.cfi.resolveCfi` rather than parsing `cfi`
+   * again. `undefined` when `cfi` cannot be parsed.
+   */
+  parsedCfi: ProseParsedCfi | undefined
+}

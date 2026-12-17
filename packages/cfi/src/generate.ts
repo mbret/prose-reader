@@ -98,9 +98,7 @@ export interface CfiPosition {
 
 /** What `generate` writes a CFI for: a node, a position or a range */
 type GenerateTarget =
-  | Node
-  | CfiPosition
-  | { start: CfiPosition; end: CfiPosition }
+  Node | CfiPosition | { start: CfiPosition; end: CfiPosition }
 
 type CfiPositionInNode = CfiPosition & { node: Node }
 

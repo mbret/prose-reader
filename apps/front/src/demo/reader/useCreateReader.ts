@@ -4,6 +4,11 @@ import { annotationsEnhancer } from "@prose-reader/enhancer-annotations"
 import { audioEnhancer } from "@prose-reader/enhancer-audio"
 import { galleryEnhancer } from "@prose-reader/enhancer-gallery"
 import { gesturesEnhancer } from "@prose-reader/enhancer-gestures"
+import {
+  browserVoices,
+  narrationEnhancer,
+  speech,
+} from "@prose-reader/enhancer-narration"
 import { pdfEnhancer } from "@prose-reader/enhancer-pdf"
 import { refitEnhancer } from "@prose-reader/enhancer-refit"
 import { searchEnhancer } from "@prose-reader/enhancer-search"
@@ -28,15 +33,17 @@ declare global {
   }
 }
 
-export const createAppReader = refitEnhancer(
-  galleryEnhancer(
-    pdfEnhancer(
-      annotationsEnhancer(
-        gesturesEnhancer(
-          searchEnhancer(
-            audioEnhancer(
-              // __
-              cbzEnhancer(createReader),
+export const createAppReader = narrationEnhancer(
+  refitEnhancer(
+    galleryEnhancer(
+      pdfEnhancer(
+        annotationsEnhancer(
+          gesturesEnhancer(
+            searchEnhancer(
+              audioEnhancer(
+                // __
+                cbzEnhancer(createReader),
+              ),
             ),
           ),
         ),
@@ -75,6 +82,9 @@ export const useCreateReader = (
         pdf: {
           pdfjsViewerInlineCss,
           getArchiveForItem: () => webStreamer.accessArchive(bookKey),
+        },
+        narration: {
+          sources: [speech({ engine: browserVoices() })],
         },
       }
 

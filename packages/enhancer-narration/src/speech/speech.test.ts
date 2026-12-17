@@ -59,6 +59,17 @@ const getTextAtCfi = (reader: NarrationReader, cfi: string) =>
   reader.cfi.resolveCfi(reader.cfi.parseCfi(cfi)).range?.toString()
 
 describe("speech source", () => {
+  it("tells its engine of a requested playback, in the same call", () => {
+    const onPlaybackRequest = vi.fn()
+    const { engine } = createControlledEngine()
+
+    speech({
+      engine: { ...engine, onPlaybackRequest },
+    }).onPlaybackRequest?.()
+
+    expect(onPlaybackRequest).toHaveBeenCalledTimes(1)
+  })
+
   it("speaks the sentences of a spine item in order, one at a time", async () => {
     const { reader, utterances } = await mountReaderWithSpeech()
 
@@ -138,6 +149,13 @@ describe("speech source", () => {
 
     if (!frenchSpineItem) throw new Error("the book has three spine items")
 
+    reader.narration.play()
+
+    expect(getLatest(utterances)).toMatchObject({
+      text: "Chapter one",
+      language: undefined,
+    })
+
     reader.narration.playFromCfi(
       reader.cfi.generateRootCfi(frenchSpineItem.item),
     )
@@ -145,14 +163,6 @@ describe("speech source", () => {
     expect(getLatest(utterances)).toMatchObject({
       text: "Une phrase française.",
       language: "fr",
-    })
-
-    reader.narration.stop()
-    reader.narration.play()
-
-    expect(getLatest(utterances)).toMatchObject({
-      text: "Chapter one",
-      language: undefined,
     })
   })
 

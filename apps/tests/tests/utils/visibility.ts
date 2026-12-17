@@ -1,4 +1,9 @@
-import { expect, type JSHandle, type Page } from "@playwright/test"
+import {
+  expect,
+  type JSHandle,
+  type Locator,
+  type Page,
+} from "@playwright/test"
 import { getReader, type SettingsSentIntoPage } from "./reader"
 
 /** An element's box as the page renders it, and the window it is drawn in. */
@@ -198,6 +203,32 @@ export const isCfiPositionVisible = async (page: Page, cfi: string) => {
   const { x, y, window } = position
 
   return x >= 0 && x < window.width && y >= 0 && y < window.height
+}
+
+/**
+ * Expects a box of the page, such as the first box of a highlight, to cover
+ * the exact position a cfi points to.
+ */
+export const expectBoxToCoverCfiPosition = async (
+  page: Page,
+  box: Locator,
+  cfi: string,
+) => {
+  await expect(box).toBeVisible()
+
+  const position = await readCfiPositionInWindow(page, cfi)
+  const boxInWindow = await box.boundingBox()
+
+  if (typeof position === "string") throw new Error(position)
+
+  expect(
+    boxInWindow &&
+      position.x > boxInWindow.x - 1 &&
+      position.x < boxInWindow.x + boxInWindow.width &&
+      position.y > boxInWindow.y - 1 &&
+      position.y < boxInWindow.y + boxInWindow.height,
+    `whether the box, at ${JSON.stringify(boxInWindow)}, covers the position of the cfi, at ${JSON.stringify(position)}`,
+  ).toBe(true)
 }
 
 /**

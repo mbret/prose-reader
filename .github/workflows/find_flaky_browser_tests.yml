@@ -29,7 +29,7 @@ jobs:
   browser:
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.65.0-resolute
+      image: mcr.microsoft.com/playwright:v1.66.0-resolute
       # the runner's user, who owns the workspace and the home directory
       options: --user 1001
     # One run of the suite takes about 21 minutes on the 3 workers of one

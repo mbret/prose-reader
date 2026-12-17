@@ -67,6 +67,14 @@ So:
 - **Hunt duplication, redundancy and deletions on every change**, not only when
   asked. In an rxjs codebase they compound: two sources of the same truth become
   two subscriptions, two orderings and a race. Removing code is a good outcome.
+- **Reuse what another package already does, even when it keeps it private.**
+  When the code your package needs exists in another package, export it from
+  there, or move it to a package below both. That it is private, or that reuse
+  needs a refactor or a new dependency, is not a reason to write a second one.
+  The narration enhancer needed to paint a range of the book, which the
+  annotations enhancer already did with code private to its package. #914
+  wrote a second painter instead. The painter then moved to
+  `@prose-reader/highlight`, a package below both enhancers.
 
 A smaller, simpler surface that is easier to consume beats a larger one that was
 easier to arrive at. Breaking the API to get there is expected — see *API
