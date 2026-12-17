@@ -9,6 +9,7 @@ This enhancer reads a book aloud. It is one player for everything that can narra
 
 ## Getting Started
 
+<!-- npm-readme: @prose-reader/enhancer-narration install -->
 ```bash
 npm install @prose-reader/enhancer-narration @prose-reader/core rxjs
 ```
@@ -20,6 +21,7 @@ major. Its `rxjs` range is `^7.5.5`, the same as core's.
 
 Connect the enhancer to your reader, with the sources it may use:
 
+<!-- npm-readme: @prose-reader/enhancer-narration usage -->
 ```typescript
 import { createReader } from "@prose-reader/core"
 import {

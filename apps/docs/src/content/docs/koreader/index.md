@@ -7,6 +7,7 @@ description: "Convert KOReader sync positions with xPointerToCfi() and cfiToXPoi
 
 The conversions are pure: they take strings and `Document` / `Node` objects and return strings. The package has no reader instance, no network and no sync client: the one function that reads, `getKoreaderFileDigest`, reads at most 12 KiB of a `Blob` it is given. The conversions never throw on bad input: whatever cannot be converted comes back as `undefined`, so a caller can fall back to the spine item alone or to a percentage.
 
+<!-- npm-readme: @prose-reader/koreader install -->
 ```bash
 npm install @prose-reader/koreader
 ```
@@ -18,6 +19,7 @@ this for you: it picks the form of the book's `progress`, navigates to one,
 xpointers even in chapters that are not loaded yet, and converts the reading
 position to one. The functions below are for everything else.
 
+<!-- npm-readme: @prose-reader/koreader usage -->
 ```typescript
 import { cfiToXPointer, xPointerToCfi } from "@prose-reader/koreader"
 

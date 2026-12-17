@@ -9,13 +9,16 @@ This enhancer gives you a convenient way to let the user refit the viewport for 
 
 ## Getting Started
 
+<!-- npm-readme: @prose-reader/enhancer-refit install -->
 ```bash
 npm install @prose-reader/enhancer-refit @prose-reader/core rxjs
 ```
 
 Connect the enhancer to your reader:
 
+<!-- npm-readme: @prose-reader/enhancer-refit usage -->
 ```typescript
+import { createReader } from "@prose-reader/core"
 import { refitEnhancer } from "@prose-reader/enhancer-refit"
 
 const createAppReader = refitEnhancer(createReader)

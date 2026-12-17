@@ -23,6 +23,7 @@ The archive must stay open until the reader is destroyed. The enhancer calls `ge
 We encourage you to visit the [prose reader demo](https://github.com/mbret/prose-reader/tree/master/apps/front/src/demo) to see how the enhancer is being used in a real world example.
 :::
 
+<!-- npm-readme: @prose-reader/enhancer-pdf install -->
 ```bash
 npm install @prose-reader/enhancer-pdf @prose-reader/core @prose-reader/archive-reader rxjs "pdfjs-dist@>=6.2.108 <7"
 ```
@@ -36,6 +37,7 @@ and `6.1.x`. `pdfjs-dist` 6 also requires Node `>=22.13`.
 
 The following integration example is simplified and does not use streamers. The prose reader demo uses a client streamer to streamline the process and have a more unified way to stream documents but it's not required. Since the package provides an archive creator helper it can be used as any other archives.
 
+<!-- npm-readme: @prose-reader/enhancer-pdf usage -->
 ```typescript
 import { createReader } from "@prose-reader/core"
 import { createArchiveFromPdf, pdfEnhancer } from "@prose-reader/enhancer-pdf"
