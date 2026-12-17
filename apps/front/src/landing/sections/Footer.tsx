@@ -56,6 +56,8 @@ export const Footer = () => (
         gap="1"
         mx="-2.5"
       >
+        <FooterLink href={links.features}>Features</FooterLink>
+        <FooterLink href={links.alternatives}>Alternatives</FooterLink>
         <FooterLink href={links.docs}>Docs</FooterLink>
         <FooterLink href={DEMO_BASE_PATH}>Demo</FooterLink>
         <FooterLink href={links.github}>GitHub</FooterLink>

@@ -3,13 +3,19 @@ import "@fontsource-variable/geist-mono"
 import "@fontsource-variable/literata/opsz.css"
 import { ChakraProvider } from "@chakra-ui/react"
 import { type ReactNode, StrictMode } from "react"
+import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 import { landingSystem } from "./theme"
 
 /**
  * Renders a page of the website into its document's #root, in the landing
- * page's theme and fonts. The landing page and the 404 page use it; the demo
- * has a look of its own.
+ * page's theme and fonts. Every page but the demo uses it; the demo has a look
+ * of its own.
+ *
+ * The page renders before the document finishes loading, so that the browser
+ * finds the section a URL's fragment names, as in `/features#formats`, and
+ * scrolls to it. A render that React schedules for later can come after the
+ * browser's last try, and the page then opens at the top.
  */
 export const renderPage = (page: ReactNode) => {
   const container = document.getElementById("root")
@@ -18,9 +24,13 @@ export const renderPage = (page: ReactNode) => {
     throw new Error(`Unable to find the page container`)
   }
 
-  createRoot(container).render(
-    <StrictMode>
-      <ChakraProvider value={landingSystem}>{page}</ChakraProvider>
-    </StrictMode>,
-  )
+  const root = createRoot(container)
+
+  flushSync(function renderPageBeforeTheDocumentLoads() {
+    root.render(
+      <StrictMode>
+        <ChakraProvider value={landingSystem}>{page}</ChakraProvider>
+      </StrictMode>,
+    )
+  })
 }
