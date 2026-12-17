@@ -1,4 +1,5 @@
 import { HStack, Stack } from "@chakra-ui/react"
+import { observeResize } from "@prose-reader/core"
 import { memo, useEffect, useRef, useState } from "react"
 import {
   RxDoubleArrowDown,
@@ -7,6 +8,7 @@ import {
   RxDoubleArrowUp,
 } from "react-icons/rx"
 import { useObserve } from "reactjrx"
+import { animationFrameScheduler, observeOn } from "rxjs"
 import { AudioControlsSection } from "../audio/AudioControlsSection.tsx"
 import { useHasVisibleAudioTracks } from "../audio/useHasVisibleAudioTracks.ts"
 import { LabelledIconButton } from "../components/LabelledIconButton.tsx"
@@ -60,16 +62,23 @@ export const BottomBar = memo(
     useEffect(() => {
       if (!boxRef.current) return
 
-      const resizeObserver = new ResizeObserver((entries) => {
-        for (const entry of entries) {
-          quickMenuBottomBarBoundingBoxSignal.update(entry)
-        }
-      })
-
-      resizeObserver.observe(boxRef.current)
+      /**
+       * The size reaches React in the next frame. An update in the observer's
+       * callback renders at once, while the browser still reports resizes,
+       * along with any other pending render: the bar can grow there, such as
+       * when the book's first layout fills it in. The browser then leaves its
+       * new size undelivered and sends the page an error.
+       */
+      const subscription = observeResize(boxRef.current)
+        .pipe(observeOn(animationFrameScheduler))
+        .subscribe((entries) => {
+          for (const entry of entries) {
+            quickMenuBottomBarBoundingBoxSignal.update(entry)
+          }
+        })
 
       return () => {
-        resizeObserver.disconnect()
+        subscription.unsubscribe()
       }
     }, [quickMenuBottomBarBoundingBoxSignal])
 
