@@ -11,10 +11,12 @@ const XLINK_NAMESPACE = `http://www.w3.org/1999/xlink`
  * The elements of a document that can take the focus, and every `a`: the ones
  * a browser puts in the tab order by default, and the ones the document gives
  * a tab index. `isAnchorWithoutTarget` filters out each `a` that cannot.
+ *
+ * Not the `area` of an image map: it has no box, so an intersection observer
+ * reports it off screen even while its image is on screen.
  */
 const FOCUSABLE_ELEMENTS_SELECTOR = [
   `a`,
-  `area[href]`,
   `button`,
   `input`,
   `select`,
@@ -46,7 +48,8 @@ const isAnchorWithoutTarget = (element: Element) =>
  * some of it is. Without that, Tab moves the focus to a link on a page
  * that is not shown, or to the frame of a spine item that is not shown, and
  * the reader does not go there. It covers the elements of a document when the
- * document loads, not the ones a script of the book adds later.
+ * document loads, not the ones a script of the book adds later, nor the links
+ * of an image map.
  *
  * It also forces a visible focus ring, which some books remove.
  */
