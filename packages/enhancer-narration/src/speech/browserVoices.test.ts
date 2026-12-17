@@ -316,6 +316,16 @@ describe("browserVoices", () => {
       nameOfPickedVoice: "Samantha (Enhanced)",
     },
     {
+      title:
+        "the voice of the most common region of the script that a text names",
+      voices: [
+        createVoice("Tingting (Enhanced)", "zh-CN"),
+        createVoice("Meijia (Enhanced)", "zh-TW"),
+      ],
+      language: "zh-Hant",
+      nameOfPickedVoice: "Meijia (Enhanced)",
+    },
+    {
       title: "no remote voice",
       voices: [
         createVoice(

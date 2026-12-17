@@ -2,11 +2,7 @@ const parseLanguageTag = (languageTag: string) => {
   try {
     // Some books, and some browsers on Android, write a tag with an
     // underscore: "en_US".
-    const { language, region } = new Intl.Locale(
-      languageTag.replaceAll("_", "-"),
-    )
-
-    return { language, region }
+    return new Intl.Locale(languageTag.replaceAll("_", "-"))
   } catch {
     // Not a language tag, such as the "eng-US-f000" of Firefox on Android.
     return undefined
@@ -67,9 +63,9 @@ export const pickVoiceOfHigherQuality = ({
 
   if (!languageOfText) return undefined
 
-  const mostCommonRegionOfLanguage = new Intl.Locale(
-    languageOfText.language,
-  ).maximize().region
+  // Of the language in the script that the text names: Taiwan for "zh-Hant",
+  // China for "zh".
+  const mostCommonRegionOfLanguage = languageOfText.maximize().region
   let pickedVoice: SpeechSynthesisVoice | undefined
   let preferenceForPickedVoice = 0
 
