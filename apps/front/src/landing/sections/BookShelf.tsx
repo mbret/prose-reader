@@ -19,8 +19,6 @@ export const BookShelf = () => (
     as="section"
     id={BOOK_SHELF_SECTION_ID}
     aria-labelledby="book-shelf-title"
-    borderBlockWidth="1px"
-    borderColor="border.muted"
     bg="bg.subtle"
     scrollMarginTop="4"
   >
