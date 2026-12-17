@@ -43,3 +43,7 @@ public/epubs/*
 # built by the service worker dev/build step
 public/service-worker.js
 public/service-worker.js.map
+
+# the screenshot capture (playwright.config.ts)
+/test-results/
+/playwright-report/

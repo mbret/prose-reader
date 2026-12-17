@@ -1,8 +1,8 @@
-import { Box, Flex, Link, SimpleGrid } from "@chakra-ui/react"
+import { Flex, Link, SimpleGrid } from "@chakra-ui/react"
 import { FeatureCard } from "../landing/components/FeatureCard"
 import { PageIntro } from "../landing/components/PageIntro"
 import { PageLayout } from "../landing/components/PageLayout"
-import { PageSection } from "../landing/components/PageSection"
+import { PageBand, PageSection } from "../landing/components/PageSection"
 import { SectionIntro } from "../landing/components/SectionHeading"
 import { CallToAction } from "../landing/sections/CallToAction"
 import { featureGroups } from "./featureGroups"
@@ -51,12 +51,7 @@ export const FeaturesPage = () => (
     </PageIntro>
     {featureGroups.map(
       ({ id, eyebrow, title, description, features }, index) => (
-        <PageSection
-          key={id}
-          id={id}
-          titleId={`${id}-title`}
-          shaded={index % 2 === 1}
-        >
+        <PageSection key={id} id={id} titleId={`${id}-title`} index={index}>
           <SectionIntro eyebrow={eyebrow} title={title} titleId={`${id}-title`}>
             {description}
           </SectionIntro>
@@ -74,8 +69,8 @@ export const FeaturesPage = () => (
         </PageSection>
       ),
     )}
-    <Box borderTopWidth="1px" borderColor="border.muted">
+    <PageBand index={featureGroups.length}>
       <CallToAction />
-    </Box>
+    </PageBand>
   </PageLayout>
 )

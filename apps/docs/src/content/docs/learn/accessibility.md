@@ -131,7 +131,7 @@ Four settings change the text of reflowable documents. Pre-paginated documents, 
 reader.settings.update({ fontScale: 1.5, lineHeight: 1.8 })
 ```
 
-A change lays the book out again, and the reader stays at the [reading position](/learn/navigation#reading-position). To zoom into a pre-paginated page, see [Zoom](/learn/zoom).
+A change lays the book out again, and the reader stays at the [reading position](/learn/navigation#reading-position). `pageHorizontalMargin` and `pageVerticalMargin` set the space around the text, see [Page margins](/learn/style-and-css#page-margins). To zoom into a pre-paginated page, see [Zoom](/learn/zoom).
 
 ### Colors
 

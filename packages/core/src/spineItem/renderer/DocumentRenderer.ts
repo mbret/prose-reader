@@ -418,6 +418,17 @@ export abstract class DocumentRenderer extends ReactiveEntity<DocumentRendererSt
     return this.value.documentContainer
   }
 
+  /**
+   * Whether what the renderer displays for the item may contain text. The
+   * renderer knows it from the item, without a load. `false` says that there
+   * is no text to read, as in an image or an audio track: a feature that
+   * only reads the text of the book, such as a narration, then does not load
+   * the item.
+   */
+  get mayContainText(): boolean {
+    return true
+  }
+
   get writingMode(): `vertical-rl` | `horizontal-tb` | undefined {
     return undefined
   }
