@@ -2,7 +2,6 @@ import { createArchiveFromJszip } from "@prose-reader/archive-reader/archives/cr
 import type { CreateReaderOptions } from "@prose-reader/core"
 import { Streamer } from "@prose-reader/streamer"
 import { loadAsync } from "jszip"
-import { from } from "rxjs"
 import { getScenarioResourceLoading } from "./utils/resourceLoading"
 
 /**
@@ -33,7 +32,6 @@ export const openFixtureBook = async (
 
   return {
     manifest: await manifestResponse.json(),
-    getResource: (item) =>
-      from(streamer.fetchResource({ resourcePath: item.href })),
+    getResource: (item) => streamer.fetchResource({ resourcePath: item.href }),
   }
 }

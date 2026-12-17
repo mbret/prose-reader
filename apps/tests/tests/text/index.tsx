@@ -1,7 +1,6 @@
 import { createArchiveFromText } from "@prose-reader/archive-reader"
 import { createReader } from "@prose-reader/core"
 import { generateManifestFromArchive, Streamer } from "@prose-reader/streamer"
-import { from } from "rxjs"
 
 async function run() {
   // A spec gives the text of the book in the url.
@@ -20,8 +19,7 @@ async function run() {
   const reader = createReaderWithEnhancers({
     manifest,
     pageTurnAnimation: "none",
-    getResource: (item) =>
-      from(streamer.fetchResource({ resourcePath: item.href })),
+    getResource: (item) => streamer.fetchResource({ resourcePath: item.href }),
     layoutLayerTransition: false,
   })
 

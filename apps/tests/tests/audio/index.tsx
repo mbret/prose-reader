@@ -1,6 +1,5 @@
 import { createReader, type Manifest } from "@prose-reader/core"
 import { audioEnhancer } from "@prose-reader/enhancer-audio"
-import { from } from "rxjs"
 
 const playRejectionNames: string[] = []
 const nativePlay = HTMLMediaElement.prototype.play
@@ -50,13 +49,11 @@ const reader = audioEnhancer(createReader)({
   pageTurnAnimation: `none`,
   layoutLayerTransition: false,
   getResource: () =>
-    from(
-      trackResourceReleased.then(
-        () =>
-          new Response(new Uint8Array([0, 1, 2, 3]), {
-            headers: { "Content-Type": `audio/mpeg` },
-          }),
-      ),
+    trackResourceReleased.then(
+      () =>
+        new Response(new Uint8Array([0, 1, 2, 3]), {
+          headers: { "Content-Type": `audio/mpeg` },
+        }),
     ),
 })
 
