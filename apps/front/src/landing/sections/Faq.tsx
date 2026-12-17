@@ -66,13 +66,7 @@ const questions: { question: string; answer: ReactNode }[] = [
 ]
 
 export const Faq = () => (
-  <Box
-    as="section"
-    aria-labelledby="faq-title"
-    borderBlockWidth="1px"
-    borderColor="border.muted"
-    bg="bg.subtle"
-  >
+  <Box as="section" aria-labelledby="faq-title" bg="bg.subtle">
     <PageContainer py="clamp(3.5rem, 8vw, 6.5rem)">
       <SectionIntro
         eyebrow="FAQ"
