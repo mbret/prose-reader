@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [49.2.0](https://github.com/mbret/prose-reader/compare/v49.1.0...v49.2.0) (2026-12-17)
+
+### Features
+
+* **shared:** add isUntypedContentType ([a8d7fb8](https://github.com/mbret/prose-reader/commit/a8d7fb8f8c2c6f8acf238cbe84bd592ab6bdd068)), references [mbret/oboku#1110](https://github.com/mbret/oboku/issues/1110)
+
+### Bug Fixes
+
+* **core:** show the characters of a text file as text, not as markup ([edf44e6](https://github.com/mbret/prose-reader/commit/edf44e63c378959d5c6b2be884c9b9207cd26fbb))
+
+
 ## [49.0.0](https://github.com/mbret/prose-reader/compare/v48.0.0...v49.0.0) (2026-12-16)
 
 **Note:** Version bump only for package @prose-reader/shared

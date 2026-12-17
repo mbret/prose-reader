@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [49.2.0](https://github.com/mbret/prose-reader/compare/v49.1.0...v49.2.0) (2026-12-17)
+
+### Features
+
+* **core:** let a renderer say that its item has no text ([3581071](https://github.com/mbret/prose-reader/commit/3581071cd7fadbc903f7242373d540928336da69))
+
+
 ## [49.0.0](https://github.com/mbret/prose-reader/compare/v48.0.0...v49.0.0) (2026-12-16)
 
 **Note:** Version bump only for package @prose-reader/enhancer-audio

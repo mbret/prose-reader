@@ -3,6 +3,37 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [49.2.0](https://github.com/mbret/prose-reader/compare/v49.1.0...v49.2.0) (2026-12-17)
+
+### Features
+
+* **core:** let a renderer say that its item has no text ([3581071](https://github.com/mbret/prose-reader/commit/3581071cd7fadbc903f7242373d540928336da69))
+* **enhancer-narration:** the reader follows the narration ([3416d43](https://github.com/mbret/prose-reader/commit/3416d434c0a09a774f03968b8db7892e2590ec32))
+* **front:** add a features page and an alternatives page ([8512042](https://github.com/mbret/prose-reader/commit/8512042b0a522d8a871e74aa077f256d8bf8939e))
+* **front:** capture the website's screenshots of the demo with Playwright ([3bb13d6](https://github.com/mbret/prose-reader/commit/3bb13d6f67a7d00ed3011807a803faee07d1a76c))
+* **front:** count the landing page's visits with Vercel Web Analytics ([be54a40](https://github.com/mbret/prose-reader/commit/be54a4046da3ef603bf172155333506e80348326))
+* **front:** name prose-reader and its formats in the landing page's title ([09bad71](https://github.com/mbret/prose-reader/commit/09bad71bba86256edaf6ffc77c65717e0cbaec45))
+* **front:** show six screens of the demo on the landing page ([6248427](https://github.com/mbret/prose-reader/commit/624842787470e4208e9d838dbe1fd3ff9720dbec))
+* **front:** show the landing page's screenshots on a tablet and a phone ([0ee4eff](https://github.com/mbret/prose-reader/commit/0ee4effe53ef86e52882db2c80cf45681ff9c988))
+* **react-reader:** show the Read aloud controls from a button of the toolbar ([a700e31](https://github.com/mbret/prose-reader/commit/a700e315d7d5d26cd973a92843104d23e53a5692))
+* **react-reader:** show what an icon button is for in a tooltip ([4572fe7](https://github.com/mbret/prose-reader/commit/4572fe7091044cc9a75ee343a4b6dd987eb64605))
+* **shared:** add isUntypedContentType ([a8d7fb8](https://github.com/mbret/prose-reader/commit/a8d7fb8f8c2c6f8acf238cbe84bd592ab6bdd068)), references [mbret/oboku#1110](https://github.com/mbret/oboku/issues/1110)
+
+### Bug Fixes
+
+* **core:** do not fetch an image for a headless render ([74241c5](https://github.com/mbret/prose-reader/commit/74241c58b8058dcfd3ad39bef0e55df4b0cfb2fb))
+* **core:** parse the headless document from the page the frame loads ([94d42b4](https://github.com/mbret/prose-reader/commit/94d42b466bb150f2b7c621d80fcbd7de20dad425))
+* **core:** render headless the page a text file is shown as ([98049cd](https://github.com/mbret/prose-reader/commit/98049cdf64563a1a75cbc527bbf3d47de7871af7))
+* **core:** show the characters of a text file as text, not as markup ([edf44e6](https://github.com/mbret/prose-reader/commit/edf44e63c378959d5c6b2be884c9b9207cd26fbb))
+* **enhancer-narration:** do not load a spine item that has no text ([c366f5e](https://github.com/mbret/prose-reader/commit/c366f5ec94a76e4d48357ac03834381ae867696f))
+* **enhancer-narration:** follow the active unit from one read of its cfi ([74c46c0](https://github.com/mbret/prose-reader/commit/74c46c0caca0637779174bd23507fcceb5dd7ecb))
+* **enhancer-narration:** give the state and the place of the playback in one delivery ([7d2019b](https://github.com/mbret/prose-reader/commit/7d2019bdf07309d15b96bc201d6f52179163af84))
+* **enhancer-narration:** hear a request to go elsewhere while the playback has no unit ([0e5aede](https://github.com/mbret/prose-reader/commit/0e5aede27764effaa0436151c2d1a494cc14f59d))
+* **enhancer-narration:** read where the active unit is when the pagination settles ([b11bdf7](https://github.com/mbret/prose-reader/commit/b11bdf72f870ddb1bdbf4c9c190e975e03c15a5c))
+* **react-reader:** name the quick menu buttons after what they do ([9489f33](https://github.com/mbret/prose-reader/commit/9489f339fb9ce79f25db63efa3ec0eeddd304846))
+* **react-reader:** open each external link in a new tab ([4297f22](https://github.com/mbret/prose-reader/commit/4297f22abedcf86930a082b6386fc319f1c3679d)), references [mbret/oboku#847](https://github.com/mbret/oboku/issues/847)
+
+
 ## [49.1.0](https://github.com/mbret/prose-reader/compare/v49.0.0...v49.1.0) (2026-12-17)
 
 ### Features

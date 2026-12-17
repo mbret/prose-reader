@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [49.2.0](https://github.com/mbret/prose-reader/compare/v49.1.0...v49.2.0) (2026-12-17)
+
+### Features
+
+* **react-reader:** show the Read aloud controls from a button of the toolbar ([a700e31](https://github.com/mbret/prose-reader/commit/a700e315d7d5d26cd973a92843104d23e53a5692))
+* **react-reader:** show what an icon button is for in a tooltip ([4572fe7](https://github.com/mbret/prose-reader/commit/4572fe7091044cc9a75ee343a4b6dd987eb64605))
+
+### Bug Fixes
+
+* **react-reader:** name the quick menu buttons after what they do ([9489f33](https://github.com/mbret/prose-reader/commit/9489f339fb9ce79f25db63efa3ec0eeddd304846))
+* **react-reader:** open each external link in a new tab ([4297f22](https://github.com/mbret/prose-reader/commit/4297f22abedcf86930a082b6386fc319f1c3679d)), references [mbret/oboku#847](https://github.com/mbret/oboku/issues/847)
+
+
 ## [49.1.0](https://github.com/mbret/prose-reader/compare/v49.0.0...v49.1.0) (2026-12-17)
 
 ### Features

@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [49.2.0](https://github.com/mbret/prose-reader/compare/v49.1.0...v49.2.0) (2026-12-17)
+
+### Features
+
+* **core:** let a renderer say that its item has no text ([3581071](https://github.com/mbret/prose-reader/commit/3581071cd7fadbc903f7242373d540928336da69))
+
+### Bug Fixes
+
+* **core:** do not fetch an image for a headless render ([74241c5](https://github.com/mbret/prose-reader/commit/74241c58b8058dcfd3ad39bef0e55df4b0cfb2fb))
+* **core:** parse the headless document from the page the frame loads ([94d42b4](https://github.com/mbret/prose-reader/commit/94d42b466bb150f2b7c621d80fcbd7de20dad425))
+* **core:** render headless the page a text file is shown as ([98049cd](https://github.com/mbret/prose-reader/commit/98049cdf64563a1a75cbc527bbf3d47de7871af7))
+* **core:** show the characters of a text file as text, not as markup ([edf44e6](https://github.com/mbret/prose-reader/commit/edf44e63c378959d5c6b2be884c9b9207cd26fbb))
+
+
 ## [49.0.0](https://github.com/mbret/prose-reader/compare/v48.0.0...v49.0.0) (2026-12-16)
 
 **Note:** Version bump only for package @prose-reader/core

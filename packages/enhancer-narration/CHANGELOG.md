@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [49.2.0](https://github.com/mbret/prose-reader/compare/v49.1.0...v49.2.0) (2026-12-17)
+
+### Features
+
+* **enhancer-narration:** the reader follows the narration ([3416d43](https://github.com/mbret/prose-reader/commit/3416d434c0a09a774f03968b8db7892e2590ec32))
+
+### Bug Fixes
+
+* **enhancer-narration:** do not load a spine item that has no text ([c366f5e](https://github.com/mbret/prose-reader/commit/c366f5ec94a76e4d48357ac03834381ae867696f))
+* **enhancer-narration:** follow the active unit from one read of its cfi ([74c46c0](https://github.com/mbret/prose-reader/commit/74c46c0caca0637779174bd23507fcceb5dd7ecb))
+* **enhancer-narration:** give the state and the place of the playback in one delivery ([7d2019b](https://github.com/mbret/prose-reader/commit/7d2019bdf07309d15b96bc201d6f52179163af84))
+* **enhancer-narration:** hear a request to go elsewhere while the playback has no unit ([0e5aede](https://github.com/mbret/prose-reader/commit/0e5aede27764effaa0436151c2d1a494cc14f59d))
+* **enhancer-narration:** read where the active unit is when the pagination settles ([b11bdf7](https://github.com/mbret/prose-reader/commit/b11bdf72f870ddb1bdbf4c9c190e975e03c15a5c))
+
+
 ## [49.1.0](https://github.com/mbret/prose-reader/compare/v49.0.0...v49.1.0) (2026-12-17)
 
 ### Features
