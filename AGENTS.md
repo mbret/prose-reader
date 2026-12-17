@@ -308,3 +308,33 @@ Writing a page:
 - A published URL stays valid: when you move or rename a page, add a permanent redirect from its old path to `redirects` in `apps/docs/vercel.json`. Published npm READMEs and older releases link to these pages.
 - A heading that ends in `{ #id }` keeps the anchor the GitBook site gave it, which published links point to. Keep the `{ #id }` when you reword the heading.
 - `pnpm run start:docs` serves the site while you write.
+
+## A page says what its reader needs, not all that the code does
+
+A page is for someone who builds an app with the library. It says what a
+feature is for, how to set it up, what each command and each option does, and
+what the app has to do or can rely on. It is not the specification of the code.
+"In sync with the code" means that what a page says is true. It does not mean
+that a page says every rule the code has.
+
+- **Leave out a rule that changes nothing for the reader**: the outcome of an
+  edge case that an app cannot change and does not have to handle, the order of
+  internal steps, a timing, the structure of the DOM, a browser quirk that the
+  library already handles.
+- **Keep a limit the reader has to act on**, in one sentence: a call that has
+  to come from a click, a browser that has no speech synthesis.
+- **One or two sentences describe a command or an option.** A list of cases
+  under one is the sign of a specification.
+- **The finer rules of a contract go in the doc comments of its types**, where
+  an editor shows them to whoever implements it, and in the tests that prove
+  them. The page gives the contract, its main rules and an example, and says
+  that the types hold the rest.
+- **A change adds to a page what its reader now does differently**, not one
+  bullet for each rule it implements.
+
+The narration page reached 3,500 words of prose and 79 bullets, about three
+times the other enhancer pages. Each pull request of the feature had added every
+rule it brought: where a playback starts for a cfi between two units, each tag
+that the speech source leaves out, nine rules for how the reader follows the
+narration. The doc comments of the types already held most of them. The page
+was cut to half its prose and 16 bullets, with every example kept.
