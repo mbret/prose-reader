@@ -92,3 +92,50 @@ export const isNumberedSentenceOnScreen = async (
       id: NUMBERED_SENTENCES_ELEMENT_ID,
     },
   )
+
+/**
+ * The element of the highlight that the reader paints for the active unit of
+ * the narration. The reader has none while it paints no active unit.
+ */
+export const locatePaintedActiveUnit = (page: Page) =>
+  page.locator("[data-prose-reader-narration-active-unit]")
+
+/** The boxes of the painted active unit, in the order of its text. */
+export const locateBoxesOfPaintedActiveUnit = (page: Page) =>
+  locatePaintedActiveUnit(page).locator("> *")
+
+/**
+ * The cfi of the active unit of the narration, and the text of its range in
+ * the book.
+ */
+export const readActiveUnit = async (page: Page) =>
+  (await getReader<NarrationReader>(page)).evaluate((reader) => {
+    const cfi = reader.narration.state.activeUnit?.cfi
+
+    if (cfi === undefined) throw new Error("the narration has no active unit")
+
+    return {
+      cfi,
+      text: reader.cfi.resolveCfi(reader.cfi.parseCfi(cfi)).range?.toString(),
+    }
+  })
+
+/**
+ * The tag of each element that a tap reaches at the middle of a box of the
+ * painted active unit, each tag once. A box whose middle is out of the
+ * window has none.
+ */
+export const readTagsOfElementsTappedOnPaintedActiveUnit = (page: Page) =>
+  locateBoxesOfPaintedActiveUnit(page).evaluateAll((boxElements) => [
+    ...new Set(
+      boxElements.flatMap((boxElement) => {
+        const { left, top, right, bottom } = boxElement.getBoundingClientRect()
+        const tappedElement = document.elementFromPoint(
+          (left + right) / 2,
+          (top + bottom) / 2,
+        )
+
+        return tappedElement ? [tappedElement.tagName] : []
+      }),
+    ),
+  ])

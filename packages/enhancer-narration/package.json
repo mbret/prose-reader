@@ -41,6 +41,7 @@
   },
   "dependencies": {
     "@prose-reader/cfi": "workspace:^",
+    "@prose-reader/highlight": "workspace:^",
     "@prose-reader/shared": "workspace:^"
   },
   "peerDependencies": {

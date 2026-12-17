@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   cfiOfUnit,
   createControlledSource,
+  getLatest,
   installNarrationReaderTestEnvironment,
   mountNarrationReader,
   recordNarrationStates,
@@ -29,14 +30,6 @@ afterEach(() => {
   config.onUnhandledError = null
   reportedErrors.length = 0
 })
-
-const getLatest = <Entry>(entries: Entry[]) => {
-  const latestEntry = entries.at(-1)
-
-  if (!latestEntry) throw new Error("nothing was asked of the source yet")
-
-  return latestEntry
-}
 
 /**
  * The number of calls on the stack of the caller. V8 keeps ten of them in a
@@ -167,7 +160,7 @@ describe("narration playback", () => {
     },
   )
 
-  it("returns to idle after the last spine item", async () => {
+  it("returns to idle after the last spine item, at the end of the book", async () => {
     const { source, narrationRequests, playbacks } = createControlledSource()
     const reader = await mountNarrationReader([source])
 
@@ -181,6 +174,7 @@ describe("narration playback", () => {
     expect(reader.narration.state).toEqual({
       status: "idle",
       activeUnit: undefined,
+      endOfPlayback: "endOfBook",
     })
     expect(getSpineItemIndexes(narrationRequests)).toEqual([2])
   })
@@ -206,7 +200,7 @@ describe("narration playback", () => {
     title: string
     sources: NarrationSource[]
   }[])(
-    "goes through a book with $title, and ends idle",
+    "goes through a book with $title, and ends idle with nothing to narrate",
     async ({ sources }) => {
       const reader = await mountNarrationReader(sources)
       const states = recordNarrationStates(reader)
@@ -216,7 +210,11 @@ describe("narration playback", () => {
       expect(states).toEqual([
         { status: "idle", activeUnit: undefined },
         { status: "loading", activeUnit: undefined },
-        { status: "idle", activeUnit: undefined },
+        {
+          status: "idle",
+          activeUnit: undefined,
+          endOfPlayback: "nothingToNarrate",
+        },
       ])
     },
   )
@@ -249,9 +247,11 @@ describe("narration playback", () => {
     getLatest(playbacks).reportUnitHeard(0)
     getLatest(playbacks).complete()
 
+    // A unit was heard before the spine items with nothing to narrate.
     expect(reader.narration.state).toEqual({
       status: "idle",
       activeUnit: undefined,
+      endOfPlayback: "endOfBook",
     })
     expect(stackDepthOfRequests).toHaveLength(29)
     // The spine item after the one that was heard starts the queue. Every
@@ -1247,5 +1247,144 @@ describe("narration states", () => {
       true,
     ])
     expect(reader.narration.state.status).toBe("loading")
+  })
+})
+
+describe("a requested playback", () => {
+  /**
+   * A source that records, at each playback it is told of, the number of
+   * narrations it had been asked for by then, and whether its latest
+   * playback was still listened to.
+   */
+  const createSourceToldOfPlaybacks = () => {
+    const controlledSource = createControlledSource()
+    const numberOfNarrationRequestsAtEachPlaybackRequest: number[] = []
+    const isLatestPlaybackSubscribedAtEachPlaybackRequest: (
+      | boolean
+      | undefined
+    )[] = []
+    const source: NarrationSource = {
+      ...controlledSource.source,
+      onPlaybackRequest: () => {
+        numberOfNarrationRequestsAtEachPlaybackRequest.push(
+          controlledSource.narrationRequests.length,
+        )
+        isLatestPlaybackSubscribedAtEachPlaybackRequest.push(
+          controlledSource.playbacks.at(-1)?.isSubscribed,
+        )
+      },
+    }
+
+    return {
+      ...controlledSource,
+      source,
+      numberOfNarrationRequestsAtEachPlaybackRequest,
+      isLatestPlaybackSubscribedAtEachPlaybackRequest,
+    }
+  }
+
+  it("is told to each source in the call of play(), before a source is asked for its narration", async () => {
+    const first = createSourceToldOfPlaybacks()
+    const second = createSourceToldOfPlaybacks()
+    const reader = await mountNarrationReader([first.source, second.source])
+
+    reader.narration.play()
+
+    expect(first.numberOfNarrationRequestsAtEachPlaybackRequest).toEqual([0])
+    expect(second.numberOfNarrationRequestsAtEachPlaybackRequest).toEqual([0])
+    expect(first.narrationRequests).toHaveLength(1)
+  })
+
+  it("is told in the call of playFromCfi()", async () => {
+    const { source, numberOfNarrationRequestsAtEachPlaybackRequest } =
+      createSourceToldOfPlaybacks()
+    const reader = await mountNarrationReader([source])
+
+    reader.narration.playFromCfi(cfiOfUnit(1, 0))
+
+    expect(numberOfNarrationRequestsAtEachPlaybackRequest).toEqual([0])
+  })
+
+  it("is told once the sound of the playback it replaces is stopped", async () => {
+    const {
+      source,
+      narrationRequests,
+      playbacks,
+      isLatestPlaybackSubscribedAtEachPlaybackRequest,
+    } = createSourceToldOfPlaybacks()
+    const reader = await mountNarrationReader([source])
+
+    reader.narration.play()
+    getLatest(narrationRequests).answerWithUnits([
+      cfiOfUnit(0, 0),
+      cfiOfUnit(0, 1),
+    ])
+    getLatest(playbacks).reportUnitHeard(0)
+    const isPlaybackSubscribedBeforePlayFromCfi =
+      getLatest(playbacks).isSubscribed
+
+    reader.narration.playFromCfi(cfiOfUnit(0, 1))
+
+    expect(isPlaybackSubscribedBeforePlayFromCfi).toBe(true)
+    // No playback at the first request, then the one that is replaced.
+    expect(isLatestPlaybackSubscribedAtEachPlaybackRequest).toEqual([
+      undefined,
+      false,
+    ])
+  })
+
+  it("is told again when a play resumes the narration", async () => {
+    const {
+      source,
+      narrationRequests,
+      numberOfNarrationRequestsAtEachPlaybackRequest,
+    } = createSourceToldOfPlaybacks()
+    const reader = await mountNarrationReader([source])
+
+    reader.narration.play()
+    getLatest(narrationRequests).answerWithUnits([cfiOfUnit(0, 0)])
+    reader.narration.pause()
+    reader.narration.play()
+
+    expect(numberOfNarrationRequestsAtEachPlaybackRequest).toEqual([0, 1])
+  })
+
+  it("is not told for a command that starts no playback", async () => {
+    const { source, numberOfNarrationRequestsAtEachPlaybackRequest } =
+      createSourceToldOfPlaybacks()
+    const reader = await mountNarrationReader([source])
+
+    reader.narration.play()
+    // A playback is under way: this play is dropped.
+    reader.narration.play()
+    reader.narration.pause()
+    reader.narration.stop()
+    reader.narration.playFromCfi("not a cfi")
+
+    expect(numberOfNarrationRequestsAtEachPlaybackRequest).toEqual([0])
+  })
+
+  it("goes on when a source fails there, with the error reported", async () => {
+    const error = new Error("the source cannot open its sound")
+    const failing = createControlledSource()
+    const next = createSourceToldOfPlaybacks()
+    const reader = await mountNarrationReader([
+      {
+        ...failing.source,
+        onPlaybackRequest: () => {
+          throw error
+        },
+      },
+      next.source,
+    ])
+
+    reader.narration.play()
+
+    expect(next.numberOfNarrationRequestsAtEachPlaybackRequest).toEqual([0])
+    expect(failing.narrationRequests).toHaveLength(1)
+    expect(reader.narration.state.status).toBe("loading")
+
+    vi.runAllTimers()
+    expect(reportedErrors).toEqual([error])
   })
 })

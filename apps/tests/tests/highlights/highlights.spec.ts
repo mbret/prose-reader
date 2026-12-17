@@ -15,7 +15,7 @@ import { waitForSettled } from "../utils/pagination"
 import { getReader } from "../utils/reader"
 import type { TextDirectionBook } from "../utils/scenarioBooks"
 import { test } from "../utils/test"
-import { readCfiPositionInWindow } from "../utils/visibility"
+import { expectBoxToCoverCfiPosition } from "../utils/visibility"
 
 type HighlightsReader = Reader & AnnotationsEnhancerAPI
 
@@ -110,28 +110,15 @@ const createAnnotationOverStartOfParagraph = (
 const locateFirstRectOfHighlight = (page: Page, annotationId: string) =>
   page.locator(`[data-highlight-rect="${annotationId}"]`).first()
 
-const expectFirstRectOfHighlightToCoverStartOf = async (
+const expectFirstRectOfHighlightToCoverStartOf = (
   page: Page,
   annotation: Annotation,
-) => {
-  const firstRectOfHighlight = locateFirstRectOfHighlight(page, annotation.id)
-
-  await expect(firstRectOfHighlight).toBeVisible()
-
-  const startOfAnnotation = await readCfiPositionInWindow(page, annotation.cfi)
-  const boxOfFirstRect = await firstRectOfHighlight.boundingBox()
-
-  if (typeof startOfAnnotation === "string") throw new Error(startOfAnnotation)
-
-  expect(
-    boxOfFirstRect &&
-      startOfAnnotation.x > boxOfFirstRect.x - 1 &&
-      startOfAnnotation.x < boxOfFirstRect.x + boxOfFirstRect.width &&
-      startOfAnnotation.y > boxOfFirstRect.y - 1 &&
-      startOfAnnotation.y < boxOfFirstRect.y + boxOfFirstRect.height,
-    `whether the first rect of the highlight, at ${JSON.stringify(boxOfFirstRect)}, covers the first character of the annotation, at ${JSON.stringify(startOfAnnotation)}`,
-  ).toBe(true)
-}
+) =>
+  expectBoxToCoverCfiPosition(
+    page,
+    locateFirstRectOfHighlight(page, annotation.id),
+    annotation.cfi,
+  )
 
 type BoxInWindow = { left: number; top: number; right: number; bottom: number }
 

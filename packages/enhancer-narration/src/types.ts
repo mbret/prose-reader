@@ -74,6 +74,22 @@ export type NarrationSource = {
     reader: Reader
     spineItem: SpineItem
   }) => Observable<SpineItemNarration | undefined>
+  /**
+   * Called at each `play()` and `playFromCfi()` that starts a playback, in
+   * the same call, once the sound of the playback it replaces is stopped
+   * and before anything else.
+   *
+   * Some browsers let a page make sound only from a click or a tap. The
+   * narration can ask for its first sound later than that: it waits for the
+   * pagination and for the units of the spine item. A source does here what
+   * has to happen in the click itself, as `browserVoices()` does for the
+   * speech of the page.
+   *
+   * An error thrown in the call is reported, and the playback goes on. A
+   * promise that rejects is not caught. Do not send a command of the
+   * narration from it.
+   */
+  onPlaybackRequest?: () => void
 }
 
 /** The unit the narration is on. */
@@ -86,11 +102,27 @@ export type NarrationActiveUnit = {
   unitIndex: number
 }
 
+/**
+ * How a playback ended by itself, once the narration went through the last
+ * spine item of the book.
+ *
+ * - `endOfBook`: the narration made at least one unit heard since it left
+ *   `idle`, through its pauses and its `playFromCfi()`.
+ * - `nothingToNarrate`: it made none, as when no source has a unit from the
+ *   place it started at to the end of the book.
+ */
+export type NarrationEndOfPlayback = "endOfBook" | "nothingToNarrate"
+
 export type NarrationState =
   | {
       /** Nothing is narrated. */
       status: "idle"
       activeUnit: undefined
+      /**
+       * How the latest playback ended, when it ended by itself. `undefined`
+       * before a first playback, and after `stop()`.
+       */
+      endOfPlayback: NarrationEndOfPlayback | undefined
     }
   | {
       /**
@@ -134,6 +166,12 @@ export type NarrationEnhancerOptions = {
      * narration comes from the first source that has units for it.
      */
     sources: readonly NarrationSource[]
+    /**
+     * The color of the highlight of the active unit on the page, as a CSS
+     * color. The highlight paints it partly transparent, so the text shows
+     * through. A yellow, `rgb(255 213 0)`, by default.
+     */
+    highlightColor?: string
   }
 }
 
@@ -145,6 +183,9 @@ export type NarrationEnhancerAPI = {
     /**
      * Starts the narration, or resumes it from the active unit. It does
      * nothing while the narration is `playing` or `loading`.
+     *
+     * Call it from a click or a tap: some browsers let a page make sound
+     * only from one.
      *
      * A first start begins at the start of the first visible page, as
      * `playFromCfi()` does for a cfi, once the pagination is settled. From
@@ -160,6 +201,8 @@ export type NarrationEnhancerAPI = {
      *
      * It does nothing for a cfi that cannot be read, or that the reader
      * finds no spine item for.
+     *
+     * Call it from a click or a tap, as `play()`.
      */
     playFromCfi: (cfi: string) => void
     /**
@@ -168,8 +211,8 @@ export type NarrationEnhancerAPI = {
      */
     pause: () => void
     /**
-     * Stops the sound and forgets the place of the narration. The next
-     * `play()` is a first start.
+     * Stops the sound and forgets the place of the narration, and how its
+     * latest playback ended. The next `play()` is a first start.
      */
     stop: () => void
   }
