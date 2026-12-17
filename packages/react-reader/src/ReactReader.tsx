@@ -29,8 +29,8 @@ import { FontSizeControlsDialog } from "./fonts/FontSizeControlsDialog.tsx"
 import { GalleryDialog } from "./gallery/GalleryDialog.tsx"
 import { HelpDialog } from "./help/HelpDialog.tsx"
 import { LayoutDialog } from "./layout/LayoutDialog.tsx"
-import { FloatingProgress } from "./navigation/FloatingProgress.tsx"
 import { FloatingTime } from "./navigation/FloatingTime.tsx"
+import { PageHeadersAndFooters } from "./navigation/pageHeaderAndFooter/PageHeadersAndFooters.tsx"
 import { SpreadRotationHint } from "./navigation/SpreadRotationHint.tsx"
 import { useInterceptExternalLinks } from "./navigation/useInterceptExternalLinks.ts"
 import { useNotifications } from "./notifications/useNotifications.ts"
@@ -127,7 +127,7 @@ const InnerReactReader = memo(
           <Spine>
             <PageBookmarks />
           </Spine>
-          <FloatingProgress />
+          <PageHeadersAndFooters />
           <SpreadRotationHint />
           <GalleryDialog open={isGalleryOpen} setOpen={setIsGalleryOpen} />
           <RefitDialog />
@@ -192,6 +192,7 @@ export const ReactReader = memo(function ReactReader({
   slots,
   enableFloatingTime,
   enableFloatingProgress = true,
+  enablePageHeaderAndFooter = true,
   onItemClick,
   quickMenuOpen,
   onQuickMenuOpenChange,
@@ -207,6 +208,7 @@ export const ReactReader = memo(function ReactReader({
     (): ReaderViewContextType => ({
       enableFloatingTime,
       enableFloatingProgress,
+      enablePageHeaderAndFooter,
       onItemClick,
       quickMenuOpen: isQuickMenuOpen,
       onQuickMenuOpenChange: setIsQuickMenuOpen,
@@ -218,6 +220,7 @@ export const ReactReader = memo(function ReactReader({
     [
       enableFloatingTime,
       enableFloatingProgress,
+      enablePageHeaderAndFooter,
       onItemClick,
       isQuickMenuOpen,
       setIsQuickMenuOpen,

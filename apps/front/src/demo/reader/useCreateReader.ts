@@ -84,7 +84,9 @@ export const useCreateReader = (
           getArchiveForItem: () => webStreamer.accessArchive(bookKey),
         },
         narration: {
-          sources: [speech({ engine: browserVoices() })],
+          sources: [
+            speech({ engine: browserVoices({ includeRemoteVoices: true }) }),
+          ],
         },
       }
 
