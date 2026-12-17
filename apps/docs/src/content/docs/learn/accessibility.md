@@ -62,6 +62,7 @@ Tab goes only through what is on screen:
 - An element of a book's document is in the tab order only while it is on screen. That covers links, form controls, frames, `audio` and `video` with controls, `summary`, editable elements, and every element with a `tabindex`. When the element leaves the screen, the reader gives it `tabindex="-1"`. When it comes back, the reader gives it the `tabindex` of the book again, or removes the attribute if the book gave none.
 - The frame of each loaded spine item follows the same rule: it is in the tab order only while a part of it is on screen. A frame that only touches the edge of the screen, such as the one of the next spine item, is off screen.
 - The rule covers the elements that are in the document when it loads. An element that a script of the book adds later keeps its place in the tab order.
+- The links of an image map, `area` elements, stay in the tab order, also off screen. An `area` has no box of its own, so the reader cannot tell whether it is on screen.
 
 Enter on the focused link follows it, like a click. A link to a place in the book goes there, and you handle the others, see [Handling links](/learn/links). The reader does not turn to the page of the element that has the focus.
 
