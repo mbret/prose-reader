@@ -26,6 +26,10 @@ export * from "./cfi/index.ts"
 export * from "./constants.ts"
 export * from "./context/Context.ts"
 export type { EnhancerFontsInputSettings } from "./enhancers/fonts/index.ts"
+export type {
+  EnhancerHotkeysInputSettings,
+  HotkeysEnhancerOutput,
+} from "./enhancers/hotkeys.ts"
 export * from "./enhancers/html/enhancer.ts"
 export * from "./enhancers/layout/layoutEnhancer.ts"
 export type { EnhancerLayoutInputSettings } from "./enhancers/layout/types.ts"

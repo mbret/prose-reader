@@ -9,51 +9,55 @@ The reader shows the book. Your app shows everything around it: the buttons, the
 
 ### Turning pages
 
-In [controlled mode](/learn/page-turn-mode#controlled-mode), the arrow keys of the page turn direction turn the page:
+In [controlled mode](/learn/page-turn-mode#controlled-mode), these keys turn the page by default:
 
-| `pageTurnDirection` | Keys | Methods they call |
-| --- | --- | --- |
-| `horizontal` | ArrowLeft, ArrowRight | `turnLeft()`, `turnRight()` |
-| `vertical` | ArrowUp, ArrowDown | `turnLeft()`, `turnRight()` |
+| Keys | Page they turn to |
+| --- | --- |
+| ArrowLeft, ArrowRight | the page on that side of the screen, when pages turn horizontally |
+| ArrowUp, ArrowDown | the page above or below, when pages turn vertically |
+| Page Up, Page Down | the previous or the next page in the reading order |
 
-- The keys follow the screen, like the [spatial navigation](/learn/navigation#spatial-navigation) methods: in a right-to-left book, ArrowLeft goes forward.
+- The arrow keys follow the screen, like the [spatial navigation](/learn/navigation#spatial-navigation) methods: in a right-to-left book, ArrowLeft goes forward. Page Down always goes forward.
 - The page turns when the key goes down. A key held down turns one page.
-- The reader listens in the document it is mounted in, and in the document of each loaded spine item. The keys work wherever the focus is.
-- When a key turns the page, the reader prevents its default, so it does not also scroll the page.
-- Other keys, such as Page Down, Space, Home and End, do not turn the page. In [scrollable mode](/learn/page-turn-mode#scrollable-mode), the reader leaves every key to the browser.
+- The keys work wherever the focus is, in your page or in the book. When a key turns the page, the reader prevents its default, so it does not also scroll the page.
+- In [scrollable mode](/learn/page-turn-mode#scrollable-mode), the reader leaves every key to the browser.
 
-The reader leaves an arrow key to your app, and does not turn the page:
+The reader leaves a key to your app, and does not turn the page:
 
-- when the focus is in an element that moves its caret or its value with the arrow keys: an `input`, a `textarea`, a `select`, or an editable element;
+- when the focus is in an element that takes keyboard input: an `input`, a `textarea`, a `select`, or an editable element;
 - when a handler that ran before the reader's prevented the default of the `keydown`, as a slider or a menu of your app does when it uses the key. The reader listens on the document, so a handler on an element of your app runs first;
 - when Alt, Ctrl, Meta or Shift is held, as for Alt+ArrowLeft, which goes back in the browser's history.
 
-To turn the page with other keys, listen for them in the same documents and call the [navigation methods](/core-api/navigation#turning-pages). A key pressed in the document of a spine item does not reach your document, so listen in each loaded one too:
+The `pageTurnKeys` setting chooses the keys. It maps each key, by its `KeyboardEvent.key`, to `left`, `right`, `top`, `bottom`, `previous` or `next`, and replaces the default map. `{}` turns the keys off:
 
 ```typescript
-import { EMPTY, fromEvent, merge, switchMap } from "rxjs"
-
-const keyDowns = (target: Document) =>
-  fromEvent<KeyboardEvent>(target, "keydown")
-
-merge(
-  keyDowns(document),
-  ...reader.spineItemsManager.items.map((item) =>
-    item
-      .watch("loadStatus")
-      .pipe(
-        switchMap(() =>
-          item.loadedDocument ? keyDowns(item.loadedDocument) : EMPTY,
-        ),
-      ),
-  ),
-).subscribe((event) => {
-  if (event.key === "PageDown") reader.navigation.turnRightOrBottom()
-  if (event.key === "PageUp") reader.navigation.turnLeftOrTop()
+const reader = createReader({
+  manifest,
+  // No arrow keys, and J and K as well as Page Down and Page Up.
+  pageTurnKeys: {
+    PageUp: "previous",
+    PageDown: "next",
+    j: "next",
+    k: "previous",
+  },
 })
+
+// While a dialog of your app is open
+reader.settings.update({ pageTurnKeys: {} })
+
+// Once it is closed
+reader.settings.update({ pageTurnKeys: reader.settings.defaults.pageTurnKeys })
 ```
 
-These methods follow the screen too. In a right-to-left book, swap them.
+### Shortcuts
+
+A key pressed in the document of a spine item does not reach your page. [`reader.hotkeys.keyDown$`](/core-api/hotkeys) gives the key downs of your page and of each loaded spine item in one stream, so listen there for the shortcuts of your app:
+
+```typescript
+reader.hotkeys.keyDown$.subscribe((event) => {
+  if (event.key === "t" && !event.repeat) openTableOfContents()
+})
+```
 
 ### Tab order
 

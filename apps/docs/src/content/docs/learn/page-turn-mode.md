@@ -38,7 +38,7 @@ The reader moves the book itself, a page or a spread at a time. A pan follows th
 The page turns:
 
 - on `reader.navigation.turnLeft()`, `turnRight()`, `turnTop()` and `turnBottom()`, see [Spatial navigation](/learn/navigation#spatial-navigation);
-- on the arrow keys of the page turn direction, see [Keyboard](/learn/accessibility#keyboard);
+- on the arrow keys of the page turn direction, Page Up and Page Down, or the keys of `pageTurnKeys`, see [Keyboard](/learn/accessibility#keyboard);
 - on a tap in the margins, a swipe or a pan, with the [Gestures](/enhancers/gestures) enhancer.
 
 ### Direction
@@ -65,7 +65,7 @@ A book written vertically cannot slide. When `pageTurnAnimation` is `slide`, its
 The reader stacks the spine items from top to bottom in an element that scrolls vertically. The user scrolls through the book rather than turning its pages.
 
 - Navigations jump to their target, without animation, and do not snap to a page. `turnRight()` and `turnBottom()` scroll down by the height of the viewport, `turnLeft()` and `turnTop()` scroll up.
-- The reader leaves the arrow keys alone. The [Gestures](/enhancers/gestures) enhancer turns its pan and swipe navigation off, and a tap in the margins does not turn the page.
+- The keys of `pageTurnKeys` do not turn the page. The [Gestures](/enhancers/gestures) enhancer turns its pan and swipe navigation off, and a tap in the margins does not turn the page.
 - The reader follows the user's scrolling: at each move, it navigates to where the book is. A navigation that starts from where the reader is, such as `turnBottom()` or `goToNextSpineItem()`, then starts from where the scroll has taken the book, also while the scroll goes on. The reader does not follow its own scrolls: going to a navigation's target, or the browser adjusting the scroll as a layout moves the spine items.
 - The [reading position](/learn/navigation#reading-position) moves once the scrolling is over. The reader holds a [lock](/learn/navigation#pans-and-locks) while the user scrolls, and records where the user is half a second after the scrolling stops. A scroll still in progress when the page turn mode changes is recorded at once, where it has taken the user. A navigation that the scroll did not make ends the scroll, for example when the user follows a link, opens a bookmark or turns the page. The reader goes to the target of that navigation, and does not record where the scroll was.
 - A layout that moves the spine items keeps the book on the place it showed, also while the user scrolls: the reader scrolls by as much as that place moved, as soon as the spine items are laid out. A spine item that finishes loading while the user scrolls is laid out once the scrolling is over, unless a layout of the reader comes first.

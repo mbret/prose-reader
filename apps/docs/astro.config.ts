@@ -135,6 +135,7 @@ export default defineConfig({
             "core-api/pagination",
             "core-api/spine",
             "core-api/zoom",
+            "core-api/hotkeys",
             "core-api/utilities",
           ],
         },
