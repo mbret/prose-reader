@@ -187,13 +187,20 @@ export type HtmlDocumentsOfBook = {
   getBodyHtmlOfSpineItem: (spineItemIndex: number) => string | undefined
   /** A spine item whose document fails to load, with this error. */
   getLoadErrorOfSpineItem?: (spineItemIndex: number) => Error | undefined
+  /** A spine item whose renderer says that it has no text, as an image. */
+  isSpineItemWithoutText?: (spineItemIndex: number) => boolean
 }
 
 const createRendererOfHtmlDocuments = ({
   getBodyHtmlOfSpineItem,
   getLoadErrorOfSpineItem,
+  isSpineItemWithoutText,
 }: HtmlDocumentsOfBook) =>
   class RendererOfHtmlDocuments extends EmptyRenderer {
+    get mayContainText() {
+      return !isSpineItemWithoutText?.(this.item.index)
+    }
+
     onCreateDocument() {
       return of(this.context.document.createElement("iframe"))
     }
