@@ -7,6 +7,7 @@ import {
   from,
   map,
   type Observable,
+  of,
   take,
 } from "rxjs"
 import type {
@@ -59,9 +60,9 @@ const createSpeechUnit = ({
 
 /**
  * The document the reader loads for a spine item, `undefined` for a spine
- * item that has none, such as an image. It makes the reader load the spine
- * item, and holds it loaded until its document is there. It fails with the
- * error of a document that does not load.
+ * item that the reader displays without one. It makes the reader load the
+ * spine item, and holds it loaded until its document is there. It fails with
+ * the error of a document that does not load.
  *
  * The sentences come from the tree of the document, so it does not wait for
  * the layout of the spine item.
@@ -93,12 +94,15 @@ const loadDocumentOfSpineItem$ = (
  *
  * It reads the document the reader loads for a spine item, so it narrates
  * what the reader shows as a document: an HTML or XHTML document, or the
- * text layer of a PDF page. It has nothing for the rest, such as an image.
+ * text layer of a PDF page. It has nothing for the rest, such as an image,
+ * and does not load a spine item whose renderer says that it has no text.
  */
 export const speech = ({ engine }: SpeechSourceOptions): NarrationSource => ({
   onPlaybackRequest: () => engine.onPlaybackRequest?.(),
-  getNarrationOfSpineItem: ({ reader, spineItem }) =>
-    loadDocumentOfSpineItem$(reader, spineItem).pipe(
+  getNarrationOfSpineItem: ({ reader, spineItem }) => {
+    if (!spineItem.renderer.mayContainText) return of(undefined)
+
+    return loadDocumentOfSpineItem$(reader, spineItem).pipe(
       map((documentOfSpineItem): SpineItemNarration | undefined => {
         if (!documentOfSpineItem) return undefined
 
@@ -121,5 +125,6 @@ export const speech = ({ engine }: SpeechSourceOptions): NarrationSource => ({
             speakUnitsFromIndex(engine, units, startUnitIndex),
         }
       }),
-    ),
+    )
+  },
 })

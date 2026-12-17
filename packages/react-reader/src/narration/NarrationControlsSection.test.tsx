@@ -129,7 +129,7 @@ describe(`NarrationControlsSection`, () => {
     await render(narration)
 
     expect(getShownControls()).toEqual({
-      playbackButton: `Read aloud`,
+      playbackButton: `Start reading aloud`,
       playbackIcon: PLAY_ICON,
       stopButton: `Stop reading aloud`,
       isStopDisabled: true,
@@ -137,7 +137,7 @@ describe(`NarrationControlsSection`, () => {
       hasSpinner: false,
     })
 
-    await click(`Read aloud`)
+    await click(`Start reading aloud`)
 
     expect(narration.play).toHaveBeenCalledTimes(1)
     expect(narration.pause).not.toHaveBeenCalled()
@@ -165,7 +165,7 @@ describe(`NarrationControlsSection`, () => {
       await render(narration)
 
       expect(getShownControls()).toEqual({
-        playbackButton: `Read aloud`,
+        playbackButton: `Start reading aloud`,
         playbackIcon: PLAY_ICON,
         stopButton: `Stop reading aloud`,
         isStopDisabled: true,
@@ -179,18 +179,16 @@ describe(`NarrationControlsSection`, () => {
     {
       name: `playing`,
       state: playingState,
-      status: `Reading aloud`,
       hasSpinner: false,
     },
     {
       name: `loading, before a unit is heard`,
       state: loadingState,
-      status: `Preparing to read aloud...`,
       hasSpinner: true,
     },
   ])(
-    `offers to pause and to stop while $name`,
-    async ({ state, status, hasSpinner }) => {
+    `says that it reads aloud, and offers to pause and to stop, while $name`,
+    async ({ state, hasSpinner }) => {
       const { narration } = createControlledNarration(state)
 
       await render(narration)
@@ -200,7 +198,7 @@ describe(`NarrationControlsSection`, () => {
         playbackIcon: PAUSE_ICON,
         stopButton: `Stop reading aloud`,
         isStopDisabled: false,
-        status,
+        status: `Reading aloud`,
         hasSpinner,
       })
 
@@ -286,7 +284,7 @@ describe(`NarrationControlsSection`, () => {
     }
 
     expect(shownStatuses).toEqual([
-      `Preparing to read aloud...`,
+      `Reading aloud`,
       `Reading aloud`,
       `Reading paused`,
       `Read aloud`,
@@ -316,7 +314,7 @@ describe(`NarrationControlsSection`, () => {
     await render(narrationOfNextReader.narration)
 
     expect(getShownControls()).toMatchObject({
-      playbackButton: `Read aloud`,
+      playbackButton: `Start reading aloud`,
       status: `Read aloud`,
       isStopDisabled: true,
     })
@@ -328,7 +326,7 @@ describe(`NarrationControlsSection`, () => {
 
     expect(getShownControls().status).toBe(`Read aloud`)
 
-    await click(`Read aloud`)
+    await click(`Start reading aloud`)
 
     expect(narrationOfNextReader.narration.play).toHaveBeenCalledTimes(1)
     expect(narrationOfFirstReader.narration.play).not.toHaveBeenCalled()

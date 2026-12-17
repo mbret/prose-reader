@@ -1,8 +1,12 @@
 # prose-reader-front
 
-The prose website, made of three pages:
+The prose website, made of five pages:
 
 - `/`, from `index.html`: the landing page.
+- `/features`, from `features.html`: every feature of prose, grouped, each
+  with a link to its guide in the docs.
+- `/alternatives`, from `alternatives.html`: how prose compares with the
+  other ebook reader libraries for the browser.
 - `/demo`, from `demo.html`: the official demo, a reader made with React that
   showcases the capabilities of the engine and its enhancers. It doubles as an
   integration example, see [the demo docs](../docs/src/content/docs/get-started/demo-and-showcase.md).
@@ -15,11 +19,14 @@ The prose website, made of three pages:
 
 The landing page loads none of the demo's code, so visiting it does not
 download the reading engine. Each page keeps its code in its own folder,
-`src/landing`, `src/demo` and `src/notFound`.
+`src/landing`, `src/features`, `src/alternatives`, `src/demo` and
+`src/notFound`. Every page but the demo shares the landing page's header,
+footer and theme, from `src/landing`.
 
 Each page has one URL: `vercel.json` redirects `www.prose-reader.com` to
-`prose-reader.com`, and its `cleanUrls` redirects `/index.html` and
-`/demo.html` to `/` and `/demo`. `demo.prose-reader.com`, where the demo used
+`prose-reader.com`, and its `cleanUrls` redirects `/index.html`,
+`/features.html`, `/alternatives.html` and `/demo.html` to `/`, `/features`,
+`/alternatives` and `/demo`. `demo.prose-reader.com`, where the demo used
 to live, redirects each of its paths to its place under `/demo`.
 
 The demo's Chakra UI snippets live in `src/demo/components/ui`. The Chakra CLI
@@ -64,6 +71,49 @@ https://github.com/mbret/prose-reader/issues/357.
 Visit http://localhost:9000/demo and upload your own book, which you can then
 open.
 
+## Screenshots
+
+Every screenshot of the demo on the website comes from one Playwright run,
+which opens the demo's books in Chromium and saves each screen it shows as
+WebP, in `src/screenshots`. Capture them again after a change to the demo, to
+`@prose-reader/react-reader`, or to a book the scenes open:
+
+```bash
+pnpm run build:lib
+pnpm run screenshots
+```
+
+The first run needs Playwright's Chromium:
+
+```bash
+pnpm --filter prose-reader-front exec playwright install chromium
+```
+
+`screenshots/scenes.spec.ts` holds two tables:
+
+- **The scenes:** each opens a book from the demo's list and shows one screen,
+  and is named after what that screen shows, such as `manga-spread` or
+  `search`.
+- **The targets:** each sets a viewport and the widths to save, and lists the
+  scenes it captures. `desktop` captures at 1024 × 640 and saves each scene
+  1600 and 800 pixels wide, for a `srcset`. `phone` captures at 390 × 780 and
+  saves each scene 520 pixels wide. `phone` is a narrow desktop window, not
+  an emulated phone: it has no touch and no mobile user agent. A target saves
+  a scene as
+  `<scene>-<width>.webp` in its own folder, and the run fails if that folder
+  holds another image.
+
+Each scene waits for the reader to settle: its pages are laid out, their
+documents have faded in, and their images and fonts are loaded. The run builds
+the app and serves it with `vite preview`, because the development server adds
+react-scan's overlay to the demo.
+
+On the same machine, a run gives the same images as the run before. Fonts
+differ from one machine to the next, so commit the images that CI renders: in
+GitHub, open **Actions**, select **screenshots**, then **Run workflow**, and
+download the `website-screenshots` artifact. A pull request that changes the
+capture runs the workflow too.
+
 ## Search engines and link previews
 
 The pages render in the browser, so each page's `<head>` carries what crawlers
@@ -71,6 +121,8 @@ and link previews read:
 
 - `index.html`: the title, description, canonical URL, Open Graph and Twitter
   card tags, and structured data naming the site and the project.
+- `features.html` and `alternatives.html`: the title, description, canonical
+  URL, Open Graph and Twitter card tags of each page.
 - `demo.html`: the title, description and link preview of the demo. The reader
   screen adds `noindex`, so the books the demo opens stay out of search results.
 

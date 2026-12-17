@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { config, of } from "rxjs"
+import { config, of, skip } from "rxjs"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   createControlledEngine,
@@ -149,6 +149,13 @@ describe("speech source", () => {
 
     if (!frenchSpineItem) throw new Error("the book has three spine items")
 
+    reader.narration.play()
+
+    expect(getLatest(utterances)).toMatchObject({
+      text: "Chapter one",
+      language: undefined,
+    })
+
     reader.narration.playFromCfi(
       reader.cfi.generateRootCfi(frenchSpineItem.item),
     )
@@ -156,14 +163,6 @@ describe("speech source", () => {
     expect(getLatest(utterances)).toMatchObject({
       text: "Une phrase française.",
       language: "fr",
-    })
-
-    reader.narration.stop()
-    reader.narration.play()
-
-    expect(getLatest(utterances)).toMatchObject({
-      text: "Chapter one",
-      language: undefined,
     })
   })
 
@@ -187,6 +186,39 @@ describe("speech source", () => {
 
     expect(utterances).toHaveLength(0)
     expect(reader.narration.state.status).toBe("idle")
+  })
+
+  it("does not make the reader load a spine item whose renderer says that it has no text, as each page of a comic", async () => {
+    const { engine, utterances } = createControlledEngine()
+    const reader = await mountNarrationReader([speech({ engine })], {
+      // More pages than the reader loads around the one it shows.
+      numberOfSpineItems: 10,
+      htmlDocuments: {
+        getBodyHtmlOfSpineItem: () => `<img src="page.png" alt="A page">`,
+        isSpineItemWithoutText: () => true,
+      },
+    })
+    const loadStatusChangesSincePlay: string[] = []
+
+    for (const spineItem of reader.spineItemsManager.items) {
+      spineItem
+        .watch("loadStatus")
+        .pipe(skip(1))
+        .subscribe((loadStatus) => {
+          loadStatusChangesSincePlay.push(`${spineItem.index}: ${loadStatus}`)
+        })
+    }
+
+    reader.narration.play()
+    await vi.runAllTimersAsync()
+
+    expect(loadStatusChangesSincePlay).toEqual([])
+    expect(utterances).toHaveLength(0)
+    expect(reader.narration.state).toEqual({
+      status: "idle",
+      activeUnit: undefined,
+      endOfPlayback: "nothingToNarrate",
+    })
   })
 
   describe("with a spine item that the reader has not loaded", () => {

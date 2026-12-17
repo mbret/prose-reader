@@ -19,6 +19,29 @@ export const Eyebrow = (props: TextProps) => (
   />
 )
 
+export const PageTitle = (props: HeadingProps) => (
+  <Heading
+    as="h1"
+    fontSize="clamp(2.375rem, 4.2vw, 3.5rem)"
+    fontWeight="semibold"
+    lineHeight="1.06"
+    letterSpacing="-0.02em"
+    textWrap="balance"
+    {...props}
+  />
+)
+
+export const PageLead = (props: TextProps) => (
+  <Text
+    maxW="560px"
+    color="fg.muted"
+    fontSize="clamp(1.0625rem, 1.5vw, 1.25rem)"
+    lineHeight="1.55"
+    textWrap="pretty"
+    {...props}
+  />
+)
+
 export const SectionTitle = (props: HeadingProps) => (
   <Heading
     as="h2"
@@ -42,16 +65,14 @@ export const SectionIntro = ({
   children,
   ...props
 }: {
-  eyebrow: string
+  eyebrow?: string
   title: string
   titleId: string
   children?: ReactNode
 } & BoxProps) => (
   <Box maxW="760px" {...props}>
-    <Eyebrow>{eyebrow}</Eyebrow>
-    <SectionTitle id={titleId} mt="3">
-      {title}
-    </SectionTitle>
+    {eyebrow !== undefined && <Eyebrow mb="3">{eyebrow}</Eyebrow>}
+    <SectionTitle id={titleId}>{title}</SectionTitle>
     {children !== undefined && (
       <Text
         mt="4"

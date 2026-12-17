@@ -45,6 +45,10 @@ export class AudioRenderer extends DocumentRenderer {
     return undefined
   }
 
+  get mayContainText() {
+    return false
+  }
+
   /**
    * Audio spine items are always pre-paginated (one track per page).
    * Mixed audio/text books with reflowable audio chapters may need

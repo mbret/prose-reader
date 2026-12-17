@@ -1,4 +1,4 @@
-import { HStack, IconButton, Spinner, Text } from "@chakra-ui/react"
+import { Box, HStack, Spinner, Text } from "@chakra-ui/react"
 import type {
   NarrationEndOfPlayback,
   NarrationEnhancerAPI,
@@ -6,6 +6,7 @@ import type {
 } from "@prose-reader/enhancer-narration"
 import { LuPause, LuPlay, LuSquare } from "react-icons/lu"
 import { useObserve } from "reactjrx"
+import { LabelledIconButton } from "../components/LabelledIconButton.tsx"
 import { BottomBarPlayerCard } from "../quickmenu/BottomBarPlayerCard.tsx"
 
 type NarrationControlsDisplay = {
@@ -46,28 +47,20 @@ const getDisplayOfNarrationState = (
     case "idle":
       return {
         statusText: getStatusTextOfIdleNarration(narrationState.endOfPlayback),
-        playbackButtonLabel: "Read aloud",
+        playbackButtonLabel: "Start reading aloud",
         isPlaybackUnderWay: false,
         hasError: false,
         isPreparing: false,
         canStop: false,
       }
     case "loading":
-      return {
-        statusText: "Preparing to read aloud...",
-        playbackButtonLabel: "Pause reading aloud",
-        isPlaybackUnderWay: true,
-        hasError: false,
-        isPreparing: true,
-        canStop: true,
-      }
     case "playing":
       return {
         statusText: "Reading aloud",
         playbackButtonLabel: "Pause reading aloud",
         isPlaybackUnderWay: true,
         hasError: false,
-        isPreparing: false,
+        isPreparing: narrationState.status === "loading",
         canStop: true,
       }
     case "paused":
@@ -113,8 +106,8 @@ export const NarrationControlsSection = ({
 
   return (
     <BottomBarPlayerCard>
-      <IconButton
-        aria-label={playbackButtonLabel}
+      <LabelledIconButton
+        label={playbackButtonLabel}
         size="sm"
         variant="ghost"
         onClick={() => {
@@ -126,9 +119,8 @@ export const NarrationControlsSection = ({
         }}
       >
         {isPlaybackUnderWay ? <LuPause /> : <LuPlay />}
-      </IconButton>
+      </LabelledIconButton>
       <HStack flex={1} minW={0} gap={2}>
-        {isPreparing && <Spinner size="xs" />}
         <Text
           role="status"
           fontSize="sm"
@@ -137,9 +129,23 @@ export const NarrationControlsSection = ({
         >
           {statusText}
         </Text>
+        {isPreparing && (
+          // After the text, a spinner moves no text. With the delay, a voice
+          // that starts at once shows none.
+          <Box
+            display="flex"
+            flexShrink={0}
+            animationName="fade-in"
+            animationDuration="fast"
+            animationDelay="300ms"
+            animationFillMode="backwards"
+          >
+            <Spinner size="xs" />
+          </Box>
+        )}
       </HStack>
-      <IconButton
-        aria-label="Stop reading aloud"
+      <LabelledIconButton
+        label="Stop reading aloud"
         size="sm"
         variant="ghost"
         onClick={() => {
@@ -148,7 +154,7 @@ export const NarrationControlsSection = ({
         disabled={!canStop}
       >
         <LuSquare />
-      </IconButton>
+      </LabelledIconButton>
     </BottomBarPlayerCard>
   )
 }

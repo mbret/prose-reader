@@ -10,7 +10,7 @@ export const { getStaticPaths, GET } = await OGImageRoute({
   getSlug: (docsEntryId) => `${docsEntryId}.png`,
   getImageOptions: (_docsEntryId, docsPageData) => ({
     title: docsPageData.title,
-    description: "prose",
+    description: "prose-reader",
     bgGradient: [
       [190, 208, 243],
       [255, 255, 255],

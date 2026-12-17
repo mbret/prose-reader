@@ -88,3 +88,25 @@ export const isMediaContentMimeType = (mimeType: string) =>
  */
 export const parseContentType = (contentType: string) =>
   contentType.split(`;`)[0]?.trim().toLowerCase() || undefined
+
+/**
+ * What a server declares for bytes it has no type for, as GitHub does for any
+ * binary file. `application/octet-stream` is also IANA's type for data of an
+ * unknown type.
+ */
+const UNTYPED_MEDIA_TYPES: ReadonlySet<string> = new Set([
+  `application/octet-stream`,
+  `binary/octet-stream`,
+])
+
+/**
+ * Whether a content type tells nothing of what its bytes are: it names no
+ * media type, as an empty `Blob.type` does, or it names one that a server
+ * declares for bytes it has no type for (`application/octet-stream`,
+ * `binary/octet-stream`). Its parameters and its case are ignored.
+ */
+export const isUntypedContentType = (contentType: string) => {
+  const mediaType = parseContentType(contentType)
+
+  return mediaType === undefined || UNTYPED_MEDIA_TYPES.has(mediaType)
+}

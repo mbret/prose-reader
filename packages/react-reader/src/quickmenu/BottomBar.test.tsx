@@ -1,7 +1,11 @@
 /* @vitest-environment happy-dom */
 
 import { ChakraProvider, defaultSystem } from "@chakra-ui/react"
-import { createReader, type Manifest } from "@prose-reader/core"
+import {
+  type CreateReaderOptions,
+  createReader,
+  type Manifest,
+} from "@prose-reader/core"
 import { gesturesEnhancer } from "@prose-reader/enhancer-gestures"
 import { narrationEnhancer } from "@prose-reader/enhancer-narration"
 import { act } from "react"
@@ -31,10 +35,16 @@ const ONE_PAGE_MANIFEST: Manifest = {
   items: [],
 }
 
-const createReaderWithGestures = () =>
+const RIGHT_TO_LEFT_MANIFEST: Manifest = {
+  ...ONE_PAGE_MANIFEST,
+  readingDirection: `rtl`,
+}
+
+const createReaderWithGestures = (options: Partial<CreateReaderOptions> = {}) =>
   gesturesEnhancer(createReader)({
     manifest: ONE_PAGE_MANIFEST,
     getResource: () => NEVER,
+    ...options,
   })
 
 const createReaderWithNarration = () =>
@@ -94,6 +104,52 @@ describe(`BottomBar`, () => {
     container.remove()
   })
 
+  it(`gives a name to every button of the quick menu`, async () => {
+    await renderQuickMenu(createReaderWithNarration)
+
+    const buttonsWithoutName = [...container.querySelectorAll(`button`)].filter(
+      (button) => !button.getAttribute(`aria-label`) && !button.textContent,
+    )
+
+    expect(buttonsWithoutName.map((button) => button.outerHTML)).toEqual([])
+  })
+
+  it.each<{
+    book: string
+    options: Partial<CreateReaderOptions>
+    labelsOfChapterButtons: string[]
+  }>([
+    {
+      book: `a book read from left to right`,
+      options: {},
+      labelsOfChapterButtons: [`Previous chapter`, `Next chapter`],
+    },
+    {
+      book: `a book read from right to left`,
+      options: { manifest: RIGHT_TO_LEFT_MANIFEST },
+      labelsOfChapterButtons: [`Next chapter`, `Previous chapter`],
+    },
+    {
+      book: `a book read from right to left, with pages that turn vertically`,
+      options: {
+        manifest: RIGHT_TO_LEFT_MANIFEST,
+        pageTurnDirection: `vertical`,
+      },
+      labelsOfChapterButtons: [`Previous chapter`, `Next chapter`],
+    },
+  ])(
+    `names the chapter buttons after where they go, for $book`,
+    async ({ options, labelsOfChapterButtons }) => {
+      await renderQuickMenu(() => createReaderWithGestures(options))
+
+      expect(
+        [...container.querySelectorAll(`button`)]
+          .map((button) => button.getAttribute(`aria-label`) ?? ``)
+          .filter((label) => label.endsWith(`chapter`)),
+      ).toEqual(labelsOfChapterButtons)
+    },
+  )
+
   describe(`the controls of the narration`, () => {
     it(`are not shown for a reader without the narration enhancer`, async () => {
       await renderQuickMenu(createReaderWithGestures)
@@ -101,27 +157,75 @@ describe(`BottomBar`, () => {
       expect(getLabelsOfNarrationButtons()).toEqual([])
     })
 
-    it(`play and stop the narration of a reader with the narration enhancer`, async () => {
+    it(`are hidden until the Read aloud button of the toolbar is selected, then play and stop the narration of the reader`, async () => {
       const createReaderOfBook = vi.fn(createReaderWithNarration)
 
       await renderQuickMenu(createReaderOfBook)
       const reader = createReaderOfBook.mock.results[0]?.value
-      const labelsWhileIdle = getLabelsOfNarrationButtons()
+      const labelsBeforeSelection = getLabelsOfNarrationButtons()
       await clickButton(`Read aloud`)
+      const labelsOnceSelected = getLabelsOfNarrationButtons()
+      await clickButton(`Start reading aloud`)
       const statusOncePlayed = reader?.narration.state.status
       const labelsOncePlayed = getLabelsOfNarrationButtons()
       await clickButton(`Stop reading aloud`)
 
       expect({
-        labelsWhileIdle,
+        labelsBeforeSelection,
+        labelsOnceSelected,
         statusOncePlayed,
         labelsOncePlayed,
         statusOnceStopped: reader?.narration.state.status,
       }).toEqual({
-        labelsWhileIdle: [`Read aloud`, `Stop reading aloud`],
+        labelsBeforeSelection: [`Read aloud`],
+        labelsOnceSelected: [
+          `Start reading aloud`,
+          `Stop reading aloud`,
+          `Read aloud`,
+        ],
         statusOncePlayed: `loading`,
-        labelsOncePlayed: [`Pause reading aloud`, `Stop reading aloud`],
+        labelsOncePlayed: [
+          `Pause reading aloud`,
+          `Stop reading aloud`,
+          `Read aloud`,
+        ],
         statusOnceStopped: `idle`,
+      })
+    })
+
+    it(`leave the narration as it is once hidden, and the Read aloud button then has a mark`, async () => {
+      const createReaderOfBook = vi.fn(createReaderWithNarration)
+      const getReadAloudButton = () => {
+        const readAloudButton = container.querySelector(
+          `button[aria-label="Read aloud"]`,
+        )
+
+        return {
+          isExpanded: readAloudButton?.getAttribute(`aria-expanded`),
+          hasMark: !!readAloudButton?.querySelector(`:scope > :not(svg)`),
+        }
+      }
+
+      await renderQuickMenu(createReaderOfBook)
+      const reader = createReaderOfBook.mock.results[0]?.value
+      const readAloudButtonBeforeSelection = getReadAloudButton()
+      await clickButton(`Read aloud`)
+      await clickButton(`Start reading aloud`)
+      const readAloudButtonOncePlayed = getReadAloudButton()
+      await clickButton(`Read aloud`)
+
+      expect({
+        readAloudButtonBeforeSelection,
+        readAloudButtonOncePlayed,
+        readAloudButtonOnceDeselected: getReadAloudButton(),
+        labelsOnceDeselected: getLabelsOfNarrationButtons(),
+        statusOnceDeselected: reader?.narration.state.status,
+      }).toEqual({
+        readAloudButtonBeforeSelection: { isExpanded: `false`, hasMark: false },
+        readAloudButtonOncePlayed: { isExpanded: `true`, hasMark: false },
+        readAloudButtonOnceDeselected: { isExpanded: `false`, hasMark: true },
+        labelsOnceDeselected: [`Read aloud`],
+        statusOnceDeselected: `loading`,
       })
     })
   })

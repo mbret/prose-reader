@@ -1,24 +1,9 @@
-import {
-  Box,
-  Heading,
-  Link,
-  type LinkProps,
-  SimpleGrid,
-  Text,
-} from "@chakra-ui/react"
+import { Box, Heading, SimpleGrid, Text } from "@chakra-ui/react"
 import type { ReactNode } from "react"
+import { InlineLink } from "../components/InlineLink"
 import { PageContainer } from "../components/PageContainer"
 import { SectionIntro } from "../components/SectionHeading"
 import { links } from "../links"
-
-const AnswerLink = (props: LinkProps) => (
-  <Link
-    color="brand.fg"
-    fontWeight="medium"
-    textDecoration="underline"
-    {...props}
-  />
-)
 
 const questions: { question: string; answer: ReactNode }[] = [
   {
@@ -45,7 +30,7 @@ const questions: { question: string; answer: ReactNode }[] = [
         and decrypt each one before the reader gets it. PDF is the exception:
         pdf.js needs the whole file in the page. A more native DRM integration
         is in the works: tell us on{" "}
-        <AnswerLink href={links.discord}>Discord</AnswerLink> if you are
+        <InlineLink href={links.discord}>Discord</InlineLink> if you are
         interested.
       </>
     ),
@@ -59,8 +44,8 @@ const questions: { question: string; answer: ReactNode }[] = [
     question: "How does it compare with epub.js or foliate-js?",
     answer: (
       <>
-        The documentation compares them on its{" "}
-        <AnswerLink href={links.alternatives}>Alternatives</AnswerLink> page.
+        The <InlineLink href={links.alternatives}>Alternatives</InlineLink> page
+        compares prose with epub.js, foliate-js, Readium Web and Colibrio.
       </>
     ),
   },
@@ -73,8 +58,8 @@ const questions: { question: string; answer: ReactNode }[] = [
     question: "Where can I get help?",
     answer: (
       <>
-        Ask on <AnswerLink href={links.discord}>Discord</AnswerLink>, or open an
-        issue on <AnswerLink href={links.githubIssues}>GitHub</AnswerLink>.
+        Ask on <InlineLink href={links.discord}>Discord</InlineLink>, or open an
+        issue on <InlineLink href={links.githubIssues}>GitHub</InlineLink>.
       </>
     ),
   },

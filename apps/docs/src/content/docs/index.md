@@ -4,7 +4,7 @@ sidebar:
   label: "Introduction"
 head:
   - tag: title
-    content: "prose documentation: the open-source engine for reading apps"
+    content: "prose-reader documentation: open-source EPUB reader engine"
 ---
 
 Welcome to the `prose` documentation. prose is a free and open-source **Reading System SDK** that renders any format in the browser. EPUB 3, comics (cbz, cbr, etc) and PDF are ready to use, and you can extend it to more with your own [archive](/archive-reader#the-archive-contract) and [renderer](/learn/renderers).
