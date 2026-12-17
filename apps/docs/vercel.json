@@ -17,6 +17,11 @@
       "permanent": true
     },
     {
+      "source": "/get-started/alternatives",
+      "destination": "https://prose-reader.com/alternatives",
+      "permanent": true
+    },
+    {
       "source": "/sitemap.xml",
       "destination": "/sitemap-index.xml",
       "permanent": true
