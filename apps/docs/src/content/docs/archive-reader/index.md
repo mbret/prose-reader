@@ -14,21 +14,19 @@ builds are unaffected. See [Installation](/get-started/getting-started#installat
 
 <!-- npm-readme: @prose-reader/archive-reader install -->
 ```bash
-npm install @prose-reader/archive-reader jszip
+npm install @prose-reader/archive-reader
 ```
 
-Install the library of the creator you use with it: `jszip` for the example below. Each one is an optional peer dependency, see [Creators](#creators).
+The example below reads a zip with `createArchiveFromZip`, which needs no other library. The other creators each need the library they wrap, an optional peer dependency: see [Creators](#creators).
 
 Whatever the source, the first step is always to turn it into an `Archive` with a `createArchiveFrom*` creator; the flagship second step is `resolveArchive`:
 
 <!-- npm-readme: @prose-reader/archive-reader usage -->
 ```typescript
-import { resolveArchive } from "@prose-reader/archive-reader"
-import { createArchiveFromJszip } from "@prose-reader/archive-reader/archives/createArchiveFromJszip"
-import JSZip from "jszip"
+import { createArchiveFromZip, resolveArchive } from "@prose-reader/archive-reader"
 
-const zip = await JSZip.loadAsync(await (await fetch("book.epub")).blob())
-const archive = await createArchiveFromJszip(zip, { name: "book.epub" })
+const response = await fetch("book.epub")
+const archive = await createArchiveFromZip(await response.blob(), { name: "book.epub" })
 const { metadata, readingOrder, toc } = await resolveArchive(archive)
 ```
 
@@ -82,6 +80,7 @@ A few rules of thumb:
 
 | Creator | Import | Source | Notes |
 | --- | --- | --- | --- |
+| `createArchiveFromZip` | `@prose-reader/archive-reader` | a zip `Blob` or `File`, such as an EPUB or a CBZ | no library: inflates with `DecompressionStream`; zip64; reads each entry from the blob when asked |
 | `createArchiveFromJszip` | `@prose-reader/archive-reader/archives/createArchiveFromJszip` | a loaded `JSZip` instance | optional peer dep `jszip` |
 | `createArchiveFromZipJs` | `@prose-reader/archive-reader/archives/createArchiveFromZipJs` | a `zip.js` `ZipReader` instance | optional peer dep `@zip.js/zip.js`; browser/worker, multi-core, zip64 |
 | `createArchiveFromLibArchive` | `@prose-reader/archive-reader/archives/createArchiveFromLibArchive` | a `libarchive.js` reader (rar, 7z, …) | optional peer dep `libarchive.js`; uses a web worker (not service-worker friendly) |
@@ -94,6 +93,23 @@ A few rules of thumb:
 | `createArchiveFromExpoFileSystemNext` | `@prose-reader/react-native` | an `expo-file-system` `Directory` | see [React Native](/learn/streamer/react-native) |
 
 The `jszip`, `zip.js`, `libarchive.js`, `unzipper` and `node-unrar-js` creators ship as **subpath exports** so the underlying library stays an *optional* peer dependency — you only install (and bundle) the one you use.
+
+### From a zip file
+
+`createArchiveFromZip` reads a zip with no library. It reads the list of entries when you create the archive, and each entry's content from the blob when you ask for it, so it never reads a `File` whole. It reads stored and deflated entries, and zip64 files. An encrypted entry, or one compressed with another method, fails when you read its content.
+
+```typescript
+import { createArchiveFromZip } from "@prose-reader/archive-reader"
+
+// A `File` names the archive and declares its type
+const archive = await createArchiveFromZip(file)
+
+// A `Blob` does not: pass them, as for the other creators
+const blob = await (await fetch("book.cbz")).blob()
+const comic = await createArchiveFromZip(blob, { name: "book.cbz" })
+```
+
+It inflates the entries with `DecompressionStream`, in its `deflate-raw` format, which browsers have since Chrome and Edge 103, Firefox 113 and Safari 16.4, and Node in every version prose supports. React Native has no `DecompressionStream`: use [`createArchiveFromExpoFileSystemNext`](/learn/streamer/react-native) there.
 
 ### From a JSZip archive (browser)
 

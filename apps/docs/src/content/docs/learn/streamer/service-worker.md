@@ -29,9 +29,8 @@ This worker serves the books stored as `/books/<id>.epub` under `/streamer/<id>/
 
 ```typescript
 /// <reference lib="webworker" />
-import { createArchiveFromJszip } from "@prose-reader/archive-reader/archives/createArchiveFromJszip"
+import { createArchiveFromZip } from "@prose-reader/archive-reader"
 import { ServiceWorkerStreamer } from "@prose-reader/streamer"
-import { loadAsync } from "jszip"
 
 declare const self: ServiceWorkerGlobalScope
 
@@ -52,7 +51,7 @@ const streamer = new ServiceWorkerStreamer({
       throw new Error(`No book for ${key}`)
     }
 
-    return createArchiveFromJszip(await loadAsync(await response.blob()))
+    return createArchiveFromZip(await response.blob())
   },
 })
 

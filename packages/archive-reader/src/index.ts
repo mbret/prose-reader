@@ -8,8 +8,9 @@
  * {@link resolveArchiveToc} resolves the table of contents (EPUB nav document,
  * NCX, folder hierarchy) into container-relative JSON.
  *
- * Creators requiring an optional peer dependency (jszip, zip.js, libarchive.js,
- * node-unrar-js, unzipper) ship as subpath exports, e.g.
+ * {@link createArchiveFromZip} reads an EPUB, a CBZ or any other zip with no
+ * library. Creators requiring an optional peer dependency (jszip, zip.js,
+ * libarchive.js, node-unrar-js, unzipper) ship as subpath exports, e.g.
  * `@prose-reader/archive-reader/archives/createArchiveFromJszip`.
  */
 
@@ -22,6 +23,7 @@ export {
 } from "./archives/createArchiveFromEntries.ts"
 export { createArchiveFromText } from "./archives/createArchiveFromText.ts"
 export { createArchiveFromUrls } from "./archives/createArchiveFromUrls.ts"
+export { createArchiveFromZip } from "./archives/createArchiveFromZip.ts"
 export {
   arrayBufferFileAccessors,
   blobFileAccessors,
