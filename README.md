@@ -101,6 +101,7 @@ CI runs these on every pull request, and also builds the metadata fetcher API's 
 | Formatting                                                     | `pnpm run format`                                                             |
 | Lint                                                           | `pnpm run lint`                                                               |
 | Every `AGENTS.md` has its `CLAUDE.md`, every skill its symlink | `pnpm run check:agent-docs`                                                   |
+| Package READMEs match their documentation                      | `pnpm run check:readmes`                                                      |
 | Internal `@prose-reader/*` dependency ranges                   | `pnpm run check:internal-ranges`                                              |
 | `@prose-reader/react-native` against its Expo SDK              | `pnpm run check:expo-sdk`                                                     |
 | Types, after `pnpm run build`                                  | `pnpm run tsc`                                                                |

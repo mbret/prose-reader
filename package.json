@@ -19,6 +19,8 @@
     "format": "biome format .",
     "lint": "biome lint .",
     "check:agent-docs": "node scripts/check-agent-docs.mjs",
+    "readmes": "node scripts/package-readmes.mjs",
+    "check:readmes": "node scripts/package-readmes.mjs --check",
     "test": "lerna run test --parallel",
     "prepare": "husky",
     "check:internal-ranges": "node scripts/check-internal-ranges.mjs",

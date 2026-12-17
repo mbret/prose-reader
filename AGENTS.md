@@ -296,6 +296,7 @@ The pages in `apps/docs/src/content/docs/` are user-facing documentation that mu
 - When adding something that belongs to an existing documented list/table (creators, enhancers, hooks, settings…), add it to that list and add a short usage example next to the sibling examples.
 - If you add a new doc page, also add it to the `sidebar` in `apps/docs/astro.config.ts`.
 - If a change is purely internal (no public surface or documented behavior affected), no doc update is needed — but state that you checked.
+- Never edit a package's `README.md` by hand. It is the package's npm page, and what an assistant reads in `node_modules`. `pnpm run readmes` writes it from the `description` in its `package.json` and from the code blocks that one doc page marks for it, with `<!-- npm-readme: @prose-reader/<name> install -->` or `usage` on the line before the fence. Change the page or the description, then run `pnpm run readmes`. A published package needs a marked install block, so a new package marks one in its page. CI runs `pnpm run check:readmes`, which fails on a README that is out of date.
 
 Writing a page:
 
