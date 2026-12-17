@@ -3,6 +3,7 @@ import { DEMO_BASE_PATH } from "../../constants"
 import heroSpread800 from "../../screenshots/desktop/fixed-layout-spread-800.webp"
 import heroSpread1600 from "../../screenshots/desktop/fixed-layout-spread-1600.webp"
 import heroPhone from "../../screenshots/phone/fixed-layout-page-520.webp"
+import { DeviceFrame } from "../components/DeviceFrame"
 import { InstallCommand } from "../components/InstallCommand"
 import { PageContainer } from "../components/PageContainer"
 import { Eyebrow, PageLead, PageTitle } from "../components/SectionHeading"
@@ -63,18 +64,13 @@ const HeroScreens = () => (
         h="auto"
       />
     </Box>
-    <Box
+    <DeviceFrame
+      device="phone"
       as="figure"
       position="absolute"
       left="0"
       bottom="0"
       w="22%"
-      rounded="22px"
-      borderWidth="6px"
-      borderColor="ink"
-      overflow="hidden"
-      bg="bg"
-      boxShadow="0 30px 50px -20px rgba(28, 26, 23, 0.45)"
     >
       <Image
         src={heroPhone}
@@ -84,7 +80,7 @@ const HeroScreens = () => (
         w="full"
         h="auto"
       />
-    </Box>
+    </DeviceFrame>
   </Box>
 )
 
