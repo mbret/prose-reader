@@ -24,11 +24,11 @@ A `Streamer` gets the archive of a book when it needs it, and answers with HTTP 
 ```typescript
 import { createArchiveFromJszip } from "@prose-reader/archive-reader/archives/createArchiveFromJszip"
 import { Streamer } from "@prose-reader/streamer"
-import { loadAsync } from "jszip"
+import JSZip from "jszip"
 
 const streamer = new Streamer({
   getArchive: async () => {
-    const zip = await loadAsync(await (await fetch("book.epub")).blob())
+    const zip = await JSZip.loadAsync(await (await fetch("book.epub")).blob())
 
     return createArchiveFromJszip(zip, { name: "book.epub" })
   },

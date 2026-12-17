@@ -15,9 +15,9 @@ npm install @prose-reader/archive-reader jszip
 ```typescript
 import { resolveArchive } from "@prose-reader/archive-reader"
 import { createArchiveFromJszip } from "@prose-reader/archive-reader/archives/createArchiveFromJszip"
-import { loadAsync } from "jszip"
+import JSZip from "jszip"
 
-const zip = await loadAsync(await (await fetch("book.epub")).blob())
+const zip = await JSZip.loadAsync(await (await fetch("book.epub")).blob())
 const archive = await createArchiveFromJszip(zip, { name: "book.epub" })
 const { metadata, readingOrder, toc } = await resolveArchive(archive)
 ```
