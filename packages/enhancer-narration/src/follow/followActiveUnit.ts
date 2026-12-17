@@ -13,7 +13,6 @@ import {
   tap,
 } from "rxjs"
 import type { PlaceOfPlaybackUnderWay } from "../playback/NarrationController.ts"
-import { getStartPointOfCfi } from "../playback/startPointOfCfi.ts"
 import type { NarrationActiveUnit } from "../types.ts"
 
 /**
@@ -94,26 +93,6 @@ type SettledPagination = Extract<
   { isSettled: true }
 >
 
-/** What the follow reads of a unit, once, as the narration reaches it. */
-type ReadOfUnit = {
-  parsedCfi: ProseParsedCfi
-  /** The cfi of the point the unit starts at: where the reader goes. */
-  startOfUnitCfi: string
-}
-
-/** `undefined` for a unit whose cfi cannot be read. */
-const readUnit = (
-  reader: Reader,
-  { cfi }: NarrationActiveUnit,
-): ReadOfUnit | undefined => {
-  const parsedCfi = reader.cfi.parseCfi(cfi)
-  const startOfUnitCfi = getStartPointOfCfi(cfi)
-
-  return parsedCfi && startOfUnitCfi !== undefined
-    ? { parsedCfi, startOfUnitCfi }
-    : undefined
-}
-
 /**
  * The pages of its spine item that a unit starts and ends on, as the
  * document of that spine item is laid out now. `undefined` when the unit is
@@ -159,7 +138,7 @@ const isUnitOnShownPages = (
   reader: Reader,
   { begin, end }: SettledPagination,
   { spineItemIndex }: NarrationActiveUnit,
-  { parsedCfi }: ReadOfUnit,
+  parsedCfiOfUnit: ProseParsedCfi,
 ) => {
   if (
     begin.spineItemIndex === undefined ||
@@ -184,7 +163,7 @@ const isUnitOnShownPages = (
   const {
     firstPage: firstPageOfUnit = 0,
     lastPage: lastPageOfUnit = Number.POSITIVE_INFINITY,
-  } = getPagesOfUnitInSpineItem(reader, parsedCfi) ?? {}
+  } = getPagesOfUnitInSpineItem(reader, parsedCfiOfUnit) ?? {}
 
   return lastPageOfUnit >= firstPageShown && firstPageOfUnit <= lastPageShown
 }
@@ -220,14 +199,14 @@ const watchIsUnitShown = (
   reader: Reader,
   paginationOfSizedReader$: PaginationOfSizedReader,
   unit: NarrationActiveUnit,
-  readOfUnit: ReadOfUnit,
+  parsedCfiOfUnit: ProseParsedCfi,
 ) =>
   paginationOfSizedReader$.pipe(
     filter(
       (pagination): pagination is SettledPagination => !!pagination?.isSettled,
     ),
     map((pagination) =>
-      isUnitOnShownPages(reader, pagination, unit, readOfUnit),
+      isUnitOnShownPages(reader, pagination, unit, parsedCfiOfUnit),
     ),
   )
 
@@ -240,30 +219,29 @@ const watchIsUnitShown = (
 const watchFollowEventsAtPlace = (
   reader: Reader,
   paginationOfSizedReader$: PaginationOfSizedReader,
-  { unit, playbackNumber }: PlaceOfPlaybackUnderWay,
-): Observable<FollowEvent> => {
-  const readOfUnit = unit && readUnit(reader, unit)
-
-  return merge(
+  { unit, readOfUnitCfi, playbackNumber }: PlaceOfPlaybackUnderWay,
+): Observable<FollowEvent> =>
+  merge(
     reader.navigation.navigationRequest$.pipe(
       // The request of the follow itself, or one that goes where the
       // follow would take the reader.
       filter(
         ({ target }) =>
           !(
-            target.type === "cfi" && target.value === readOfUnit?.startOfUnitCfi
+            target.type === "cfi" &&
+            target.value === readOfUnitCfi?.startPointCfi
           ),
       ),
       map((): FollowEvent => ({ type: "readerAskedToGoElsewhere" })),
     ),
     // A unit whose cfi cannot be read is not followed: the reader is not
     // taken to it, and the narration plays on.
-    unit && readOfUnit
+    unit && readOfUnitCfi
       ? watchIsUnitShown(
           reader,
           paginationOfSizedReader$,
           unit,
-          readOfUnit,
+          readOfUnitCfi.parsedCfi,
         ).pipe(
           map(
             (isUnitShown): FollowEvent =>
@@ -271,13 +249,12 @@ const watchFollowEventsAtPlace = (
                 ? { type: "unitShown" }
                 : {
                     type: "unitNotShown",
-                    startOfUnitCfi: readOfUnit.startOfUnitCfi,
+                    startOfUnitCfi: readOfUnitCfi.startPointCfi,
                   },
           ),
         )
       : EMPTY,
   ).pipe(startWith<FollowEvent>({ type: "placeChanged", playbackNumber }))
-}
 
 /**
  * Makes the reader follow the narration: when the narration reaches a unit

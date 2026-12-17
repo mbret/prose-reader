@@ -332,8 +332,8 @@ describe("the reader follows the narration", () => {
 
     expect(shownSpineItemIndexOnUnreadableUnit).toBe(1)
     expect(getShownSpineItemIndex(reader)).toBe(2)
-    // The painter of the active unit reports the cfi. The follow does not
-    // report it again.
+    // The cfi is read once for the highlight and the follow, and reported
+    // once.
     expect(reportedErrors).toEqual([
       expect.objectContaining({
         message: expect.stringContaining('"not a cfi"'),
