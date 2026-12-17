@@ -71,6 +71,49 @@ https://github.com/mbret/prose-reader/issues/357.
 Visit http://localhost:9000/demo and upload your own book, which you can then
 open.
 
+## Screenshots
+
+Every screenshot of the demo on the website comes from one Playwright run,
+which opens the demo's books in Chromium and saves each screen it shows as
+WebP, in `src/screenshots`. Capture them again after a change to the demo, to
+`@prose-reader/react-reader`, or to a book the scenes open:
+
+```bash
+pnpm run build:lib
+pnpm run screenshots
+```
+
+The first run needs Playwright's Chromium:
+
+```bash
+pnpm --filter prose-reader-front exec playwright install chromium
+```
+
+`screenshots/scenes.spec.ts` holds two tables:
+
+- **The scenes:** each opens a book from the demo's list and shows one screen,
+  and is named after what that screen shows, such as `manga-spread` or
+  `search`.
+- **The targets:** each sets a viewport and the widths to save, and lists the
+  scenes it captures. `desktop` captures at 1024 × 640 and saves each scene
+  1600 and 800 pixels wide, for a `srcset`. `phone` captures at 390 × 780 and
+  saves each scene 520 pixels wide. `phone` is a narrow desktop window, not
+  an emulated phone: it has no touch and no mobile user agent. A target saves
+  a scene as
+  `<scene>-<width>.webp` in its own folder, and the run fails if that folder
+  holds another image.
+
+Each scene waits for the reader to settle: its pages are laid out, their
+documents have faded in, and their images and fonts are loaded. The run builds
+the app and serves it with `vite preview`, because the development server adds
+react-scan's overlay to the demo.
+
+On the same machine, a run gives the same images as the run before. Fonts
+differ from one machine to the next, so commit the images that CI renders: in
+GitHub, open **Actions**, select **screenshots**, then **Run workflow**, and
+download the `website-screenshots` artifact. A pull request that changes the
+capture runs the workflow too.
+
 ## Search engines and link previews
 
 The pages render in the browser, so each page's `<head>` carries what crawlers
