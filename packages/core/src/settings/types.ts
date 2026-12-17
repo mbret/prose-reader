@@ -1,5 +1,5 @@
 import type { Manifest } from "@prose-reader/shared"
-import type { Observable } from "rxjs"
+import type { ObservableInput } from "rxjs"
 import type {
   DocumentRenderer,
   DocumentRendererParams,
@@ -48,6 +48,7 @@ export type CoreInputSettings = {
    * - Web app with service worker to serve content via http interceptor
    *
    * If for whatever reason you need a specific behavior for your items you can specify a function.
+   * It returns a Promise or an Observable, of which the reader takes the last value.
    * @example
    * - Web app without backend and no service worker
    * - Providing custom font, img, etc with direct import
@@ -74,7 +75,7 @@ export type CoreInputSettings = {
    */
   getResource?: (
     item: Manifest["items"][number],
-  ) => Observable<URL | Response | undefined> | undefined
+  ) => ObservableInput<URL | Response | undefined> | undefined
   getRenderer?: (
     item: Manifest["spineItems"][number],
   ) => undefined | ((props: DocumentRendererParams) => DocumentRenderer)
