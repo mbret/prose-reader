@@ -60,12 +60,15 @@ merge(
 
 These methods follow the screen too. In a right-to-left book, swap them.
 
-### Tab order and links
+### Tab order
 
-- A link in a book is in the tab order only while it is on screen. When a link leaves the screen, the reader gives it `tabindex="-1"`. When it comes back, the reader removes the attribute.
-- Enter on the focused link follows it, like a click. A link to a place in the book goes there, and you handle the others, see [Handling links](/learn/links).
-- The frame of each loaded spine item is in the tab order, also when it is off screen. Tab can stop on the frame of a spine item that is not shown.
-- The reader does not turn to the page of the element that has the focus.
+Tab goes only through what is on screen:
+
+- An element of a book's document is in the tab order only while it is on screen. That covers links, form controls, frames, `audio` and `video` with controls, `summary`, editable elements, and every element with a `tabindex`. When the element leaves the screen, the reader gives it `tabindex="-1"`. When it comes back, the reader gives it the `tabindex` of the book again, or removes the attribute if the book gave none.
+- The frame of each loaded spine item follows the same rule: it is in the tab order only while a part of it is on screen. A frame that only touches the edge of the screen, such as the one of the next spine item, is off screen.
+- The rule covers the elements that are in the document when it loads. An element that a script of the book adds later keeps its place in the tab order.
+
+Enter on the focused link follows it, like a click. A link to a place in the book goes there, and you handle the others, see [Handling links](/learn/links). The reader does not turn to the page of the element that has the focus.
 
 ### Focus ring
 
