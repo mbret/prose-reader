@@ -18,6 +18,7 @@ A runnable example of both sides is in the [demo](https://github.com/mbret/prose
 
 ## Installation
 
+<!-- npm-readme: @prose-reader/react-native install -->
 ```shell
 npm install @prose-reader/react-native @prose-reader/core @prose-reader/streamer \
   @prose-reader/archive-reader @prose-reader/shared rxjs \
@@ -36,6 +37,7 @@ own.
 
 Two calls: create the bridge, then hand it a factory that builds the reader.
 
+<!-- npm-readme: @prose-reader/react-native usage -->
 ```typescript
 import { createReader } from "@prose-reader/core"
 import {
@@ -108,6 +110,7 @@ can reach it. `load` sends the book to the webview: its `manifest`, and the
 `target` to open it at, if any, the two reader options the factory above
 receives. Only a `cfi` or a `spineItem` target can cross the bridge.
 
+<!-- npm-readme: @prose-reader/react-native usage -->
 ```tsx
 import { ReaderProvider, useCreateReader } from "@prose-reader/react-native"
 
