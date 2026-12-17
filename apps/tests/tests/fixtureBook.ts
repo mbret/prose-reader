@@ -1,8 +1,5 @@
-import { createArchiveFromJszip } from "@prose-reader/archive-reader/archives/createArchiveFromJszip"
 import type { CreateReaderOptions } from "@prose-reader/core"
-import { Streamer } from "@prose-reader/streamer"
-import { loadAsync } from "jszip"
-import { from } from "rxjs"
+import { openBook } from "@prose-reader/streamer"
 import { getScenarioResourceLoading } from "./utils/resourceLoading"
 
 /**
@@ -22,18 +19,5 @@ export const openFixtureBook = async (
     return { manifest: await manifestResponse.json() }
   }
 
-  const streamer = new Streamer({
-    getArchive: async () => {
-      const bookResponse = await fetch(`/epubs/${encodeURIComponent(bookName)}`)
-
-      return createArchiveFromJszip(await loadAsync(await bookResponse.blob()))
-    },
-  })
-  const manifestResponse = await streamer.fetchManifest()
-
-  return {
-    manifest: await manifestResponse.json(),
-    getResource: (item) =>
-      from(streamer.fetchResource({ resourcePath: item.href })),
-  }
+  return openBook(`/epubs/${encodeURIComponent(bookName)}`)
 }

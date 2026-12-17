@@ -1,6 +1,7 @@
+import { openAsBlob } from "node:fs"
 import { readFile } from "node:fs/promises"
 import { basename, extname, resolve } from "node:path"
-import { createArchiveFromJszip } from "@prose-reader/archive-reader/archives/createArchiveFromJszip"
+import { createArchiveFromZip } from "@prose-reader/archive-reader"
 import { ServiceWorkerStreamer } from "@prose-reader/streamer"
 // CommonJS in Node, where a named import of it fails
 import JSZip from "jszip"
@@ -283,16 +284,18 @@ const REWRITTEN_BOOKS = new Map<string, RewrittenBook>([
   ],
 ])
 
-/** A file of `public/epubs`, or one of `REWRITTEN_BOOKS`. */
-const loadBook = async (book: string) => {
+/** The file of a book: one of `public/epubs`, or one of `REWRITTEN_BOOKS`. */
+const loadBookFile = async (book: string): Promise<Blob> => {
   const rewrittenBook = REWRITTEN_BOOKS.get(book)
-  const bookZip = await JSZip.loadAsync(
-    await readFile(resolve(BOOKS_DIRECTORY, rewrittenBook?.fixture ?? book)),
-  )
+  const fixturePath = resolve(BOOKS_DIRECTORY, rewrittenBook?.fixture ?? book)
 
-  await rewrittenBook?.rewrite(bookZip)
+  if (!rewrittenBook) return openAsBlob(fixturePath)
 
-  return bookZip
+  const bookZip = await JSZip.loadAsync(await readFile(fixturePath))
+
+  await rewrittenBook.rewrite(bookZip)
+
+  return bookZip.generateAsync({ type: "blob" })
 }
 
 /**
@@ -336,7 +339,9 @@ export const serveBooks = (): Plugin => ({
         getUriInfo: ({ request }) => ({
           baseUrl: `${new URL(request.url).origin}${STREAMER_PATH}`,
         }),
-        getArchive: async () => createArchiveFromJszip(await loadBook(book)),
+        // Read and named like the archive `openBook` makes from the book's url
+        getArchive: async () =>
+          createArchiveFromZip(await loadBookFile(book), { name: book }),
       })
 
       streamersByBook.set(book, streamer)
@@ -351,14 +356,14 @@ export const serveBooks = (): Plugin => ({
       // Vite serves the files
       if (!requestedBook || !REWRITTEN_BOOKS.has(requestedBook)) return next()
 
-      loadBook(requestedBook)
-        .then((bookZip) => bookZip.generateAsync({ type: "nodebuffer" }))
+      loadBookFile(requestedBook)
+        .then((bookFile) => bookFile.arrayBuffer())
         .then((bookFile) => {
           // The type Vite gives a file of `public/epubs`: none for a comic
           if (extname(requestedBook) === ".epub") {
             res.setHeader("Content-Type", "application/epub+zip")
           }
-          res.end(bookFile)
+          res.end(Buffer.from(bookFile))
         }, next)
     })
 

@@ -1,27 +1,16 @@
 import { createArchiveFromText } from "@prose-reader/archive-reader"
 import { createReader } from "@prose-reader/core"
-import { generateManifestFromArchive, Streamer } from "@prose-reader/streamer"
-import { from } from "rxjs"
+import { openBook } from "@prose-reader/streamer"
 
 async function run() {
   // A spec gives the text of the book in the url.
   const textOfBook =
     new URLSearchParams(window.location.search).get(`text`) ?? `test`
-  const archive = await createArchiveFromText(textOfBook)
-  const streamer = new Streamer({
-    getArchive: async () => archive,
-    cleanArchiveAfter: 5 * 60 * 1000,
-  })
+  const book = await openBook(await createArchiveFromText(textOfBook))
 
-  const manifest = await generateManifestFromArchive(archive)
-
-  const createReaderWithEnhancers = createReader
-
-  const reader = createReaderWithEnhancers({
-    manifest,
+  const reader = createReader({
+    ...book,
     pageTurnAnimation: "none",
-    getResource: (item) =>
-      from(streamer.fetchResource({ resourcePath: item.href })),
     layoutLayerTransition: false,
   })
 
