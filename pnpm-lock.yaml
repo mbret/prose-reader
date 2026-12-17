@@ -917,6 +917,10 @@ importers:
       xmldoc:
         specifier: ^3.0.0
         version: 3.0.0
+    devDependencies:
+      jszip:
+        specifier: ^3.10.2
+        version: 3.10.2
 
 packages:
 

@@ -13,5 +13,6 @@ export type {
   StreamerResourceHookContext,
   StreamerResourceHookFactory,
 } from "./hooks.ts"
+export { type OpenedBook, openBook } from "./openBook.ts"
 export { ServiceWorkerStreamer } from "./ServiceWorkerStreamer.ts"
 export { Streamer } from "./Streamer.ts"
