@@ -73,8 +73,19 @@ open.
 
 ## Search engines and link previews
 
-The pages render in the browser, so each page's `<head>` carries what crawlers
-and link previews read:
+The build writes the landing page, `/features` and `/alternatives` as HTML, so
+search engines and AI crawlers that run no JavaScript read their content. After
+`vite build`, `scripts/prerender.mjs` builds `src/prerender.tsx` for Node,
+renders each page with it, and writes the HTML into the page's `#root`:
+
+- A component of these pages renders in Node. It reads `window` or `document`
+  only in an effect or an event handler, or the build fails.
+- In the browser, React renders the page again over that HTML. It does not
+  hydrate it, so a component may render differently in the browser.
+- The dev server serves the pages with an empty `#root`.
+
+Each page's `<head>` carries what link previews read, and what crawlers read
+first:
 
 - `index.html`: the title, description, canonical URL, Open Graph and Twitter
   card tags, and structured data naming the site and the project.
