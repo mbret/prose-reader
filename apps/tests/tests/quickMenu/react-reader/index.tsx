@@ -14,7 +14,8 @@ import { openFixtureBook } from "../../fixtureBook"
 
 /**
  * A reader with the enhancers that add controls to the quick menu: the
- * search adds a button to the bottom bar, and the narration its own row.
+ * search adds a button to the bottom bar, and the narration a Read aloud
+ * button that shows a row of controls.
  */
 const createAppReader = narrationEnhancer(
   galleryEnhancer(

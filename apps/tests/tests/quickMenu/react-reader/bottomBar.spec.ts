@@ -15,6 +15,13 @@ test.describe("Given react-reader with every control of its quick menu, on the n
     await page.goto(url)
     await waitForSettled(page)
 
+    // The controls of the narration take a row of their own: the bar is at
+    // its tallest with them.
+    await page.getByRole("button", { name: "Read aloud" }).click()
+    await expect(
+      page.getByRole("button", { name: "Start reading aloud" }),
+    ).toBeVisible()
+
     const nextChapterButton = page.getByRole("button", { name: "Next chapter" })
 
     await expect(nextChapterButton).toBeVisible()
