@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [49.1.0](https://github.com/mbret/prose-reader/compare/v49.0.0...v49.1.0) (2026-12-17)
+
+### Features
+
+* **enhancer-narration:** say how a playback ended by itself ([095e587](https://github.com/mbret/prose-reader/commit/095e5879c1c6efa523666f7608af91331327f16c))
+* **react-reader:** show the controls of the narration in the quick menu ([7cbbd68](https://github.com/mbret/prose-reader/commit/7cbbd68ec6511459dca6ff65222735ac4a3d3c9e))
+
+### Bug Fixes
+
+* **enhancer-narration:** keep what a narration made heard through its pauses ([6e1b65b](https://github.com/mbret/prose-reader/commit/6e1b65b05dcf7f7fa7f48c18fb4a0914f506d638))
+
+
 ## [49.0.0](https://github.com/mbret/prose-reader/compare/v48.0.0...v49.0.0) (2026-12-16)
 
 **Note:** Version bump only for package @prose-reader/react-reader

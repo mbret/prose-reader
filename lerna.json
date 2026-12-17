@@ -1,6 +1,6 @@
 {
   "npmClient": "pnpm",
-  "version": "49.0.0",
+  "version": "49.1.0",
   "command": {
     "publish": {
       "graphType": "all"

@@ -3,6 +3,25 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [49.1.0](https://github.com/mbret/prose-reader/compare/v49.0.0...v49.1.0) (2026-12-17)
+
+### Features
+
+* **enhancer-narration:** paint the active unit on the page ([95dc39d](https://github.com/mbret/prose-reader/commit/95dc39ddaa55e42fb9bb9e5bb374e4af5b9b6301))
+* **enhancer-narration:** paint the active unit with @prose-reader/highlight, in a color the app sets ([20e6642](https://github.com/mbret/prose-reader/commit/20e6642e2036d7c053345b0f3c71c64c637bc0cc))
+* **enhancer-narration:** say how a playback ended by itself ([095e587](https://github.com/mbret/prose-reader/commit/095e5879c1c6efa523666f7608af91331327f16c))
+* **enhancer-narration:** tell the sources of a playback in the call of play() ([16b48c2](https://github.com/mbret/prose-reader/commit/16b48c2d7b2a65819c89745d8ba710830c684fe9))
+* **front:** read the books of the demo aloud ([7b28afa](https://github.com/mbret/prose-reader/commit/7b28afaad0a965760d5191ea054a4d50a84a4bd1))
+* **react-reader:** show the controls of the narration in the quick menu ([7cbbd68](https://github.com/mbret/prose-reader/commit/7cbbd68ec6511459dca6ff65222735ac4a3d3c9e))
+
+### Bug Fixes
+
+* **enhancer-narration:** keep painting after a unit whose cfi cannot be read, and let the text keep its color ([5053bff](https://github.com/mbret/prose-reader/commit/5053bff9e525573f4bff564839d3ccb9b3cc3319))
+* **enhancer-narration:** keep what a narration made heard through its pauses ([6e1b65b](https://github.com/mbret/prose-reader/commit/6e1b65b05dcf7f7fa7f48c18fb4a0914f506d638))
+* **enhancer-narration:** paint the active unit from the read of its cfi ([21de29f](https://github.com/mbret/prose-reader/commit/21de29f8482ea9e3d221d9050c1dba0b2c9f89d3))
+* **enhancer-narration:** tell the sources once the previous sound is stopped ([abfd628](https://github.com/mbret/prose-reader/commit/abfd628cae178db837ba96ce3a9577693f7f6220))
+
+
 ## [49.0.0](https://github.com/mbret/prose-reader/compare/v48.0.0...v49.0.0) (2026-12-16)
 
 ### ⚠ BREAKING CHANGES
