@@ -81,3 +81,66 @@ test(`wraps avif images into a generated html page`, async () => {
     `<meta name="viewport" content="width=800, height=1200">`,
   )
 })
+
+test(`names an image page and its image after the file of the spine item`, async () => {
+  vi.stubGlobal(`URL`, {
+    createObjectURL: vi.fn(() => `blob:http://localhost/image-3`),
+  })
+  vi.stubGlobal(
+    `createImageBitmap`,
+    vi.fn(async () => ({ width: 800, height: 1200, close: vi.fn() })),
+  )
+
+  const item: Manifest[`spineItems`][number] = {
+    id: `page-3`,
+    index: 2,
+    href: `http://localhost/book/Batman%20%2312%20-%20003.jpg`,
+    containerUri: `Batman #12/Batman #12 - "003".jpg`,
+    mediaType: `image/jpeg`,
+    renditionLayout: `pre-paginated`,
+  }
+  const response = new Response(new Blob([`image`], { type: `image/jpeg` }), {
+    headers: { "Content-Type": `image/jpeg` },
+  })
+
+  const page = new DOMParser().parseFromString(
+    await (await createHtmlPageFromResource(response, item)).text(),
+    `text/html`,
+  )
+
+  expect({
+    title: page.title,
+    alt: page.querySelector(`img`)?.getAttribute(`alt`),
+  }).toEqual({
+    title: `Batman #12 - "003".jpg`,
+    alt: `Batman #12 - "003".jpg`,
+  })
+})
+
+test(`names a text page after its file, and declares no language for its text`, async () => {
+  const item: Manifest[`spineItems`][number] = {
+    id: `text`,
+    index: 0,
+    href: `http://localhost/book/journal.txt`,
+    containerUri: `journal.txt`,
+    mediaType: `text/plain`,
+    renditionLayout: `reflowable`,
+  }
+  const response = new Response(`日記の一頁`, {
+    headers: { "Content-Type": `text/plain` },
+  })
+
+  const page = new DOMParser().parseFromString(
+    await (await createHtmlPageFromResource(response, item)).text(),
+    `text/html`,
+  )
+  const elementsDeclaringLanguage =
+    page.querySelectorAll(`[lang], [xml\\:lang]`)
+
+  expect({
+    title: page.title,
+    languages: [...elementsDeclaringLanguage].map((element) =>
+      element.getAttribute(`lang`),
+    ),
+  }).toEqual({ title: `journal.txt`, languages: [] })
+})

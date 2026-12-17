@@ -1,5 +1,10 @@
 import type { Manifest } from "@prose-reader/shared"
-import { detectMimeTypeFromUrl, parseContentType } from "@prose-reader/shared"
+import {
+  detectMimeTypeFromUrl,
+  escapeXmlAttributeValue,
+  getUriBasename,
+  parseContentType,
+} from "@prose-reader/shared"
 
 /**
  * Raster images we wrap into a generated html page (viewport metadata,
@@ -33,6 +38,15 @@ export const createHtmlPageFromResource = async (
     parseContentType(resourceResponse.headers.get(`Content-Type`) || ``) ||
     detectMimeTypeFromUrl(item.href)
 
+  /**
+   * The page has nothing to say about the file but its name, as the document
+   * a browser makes for an image it opens has. A screen reader names the page
+   * and the image with it rather than with their blob url.
+   */
+  const fileNameOfItem = escapeXmlAttributeValue(
+    getUriBasename(item.containerUri),
+  )
+
   if (
     IMAGE_MEDIA_TYPES_REQUIRING_TRANSFORM.some((mime) => mime === contentType)
   ) {
@@ -47,11 +61,13 @@ export const createHtmlPageFromResource = async (
         `
         <html>
           <head>
+            <title>${fileNameOfItem}</title>
             ${item.renditionLayout === `pre-paginated` ? `<meta name="viewport" content="width=${width}, height=${height}">` : ``}
           </head>
           <body style="margin: 0px;" tab-index="-1;">
              <img
                src="${objectUrl}"
+               alt="${fileNameOfItem}"
                style="max-width:100%;height:100%;object-fit:contain;display:block;"
              >
           </body>
@@ -69,8 +85,9 @@ export const createHtmlPageFromResource = async (
       [
         `
         <!DOCTYPE html>
-        <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="en" lang="en">
+        <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
           <head>
+            <title>${fileNameOfItem}</title>
             <style>
               pre {
                 white-space: pre;
