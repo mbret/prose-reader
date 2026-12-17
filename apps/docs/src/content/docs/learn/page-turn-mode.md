@@ -38,7 +38,7 @@ The reader moves the book itself, a page or a spread at a time. A pan follows th
 The page turns:
 
 - on `reader.navigation.turnLeft()`, `turnRight()`, `turnTop()` and `turnBottom()`, see [Spatial navigation](/learn/navigation#spatial-navigation);
-- on the arrow keys of the page turn direction;
+- on the arrow keys of the page turn direction, see [Keyboard](/learn/accessibility#keyboard);
 - on a tap in the margins, a swipe or a pan, with the [Gestures](/enhancers/gestures) enhancer.
 
 ### Direction

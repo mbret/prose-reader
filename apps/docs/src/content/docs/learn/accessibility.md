@@ -1,0 +1,161 @@
+---
+title: "Accessibility"
+description: "What prose does for keyboard users, screen reader users and readers with low vision, what your app adds around it, and what is not supported yet."
+---
+
+The reader shows the book. Your app shows everything around it: the buttons, the menus, the table of contents and the settings. This page says what the reader does for accessibility, what your app has to add, and what the reader does not do yet.
+
+## Keyboard
+
+### Turning pages
+
+In [controlled mode](/learn/page-turn-mode#controlled-mode), the arrow keys of the page turn direction turn the page:
+
+| `pageTurnDirection` | Keys | Methods they call |
+| --- | --- | --- |
+| `horizontal` | ArrowLeft, ArrowRight | `turnLeft()`, `turnRight()` |
+| `vertical` | ArrowUp, ArrowDown | `turnLeft()`, `turnRight()` |
+
+- The keys follow the screen, like the [spatial navigation](/learn/navigation#spatial-navigation) methods: in a right-to-left book, ArrowLeft goes forward.
+- The page turns when the key comes up, on `keyup`. A key held down turns one page.
+- The reader listens in the document it is mounted in, and in the document of each loaded spine item. The keys work wherever the focus is.
+- Other keys, such as Page Down, Space, Home and End, do not turn the page. In [scrollable mode](/learn/page-turn-mode#scrollable-mode), the reader leaves every key to the browser.
+
+:::caution
+The arrow keys also turn the page while the focus is in a control of your app that uses them, such as a text field or a slider. Stop the `keyup` event in that control, so that it does not reach the document:
+
+```typescript
+searchInput.addEventListener("keyup", (event) => {
+  event.stopPropagation()
+})
+```
+
+In React, `onKeyUp={(event) => event.stopPropagation()}` does the same.
+:::
+
+To turn the page with other keys, listen for them in the same documents and call the [navigation methods](/core-api/navigation#turning-pages). A key pressed in the document of a spine item does not reach your document, so listen in each loaded one too:
+
+```typescript
+import { EMPTY, fromEvent, merge, switchMap } from "rxjs"
+
+const keyups = (target: Document) =>
+  fromEvent<KeyboardEvent>(target, "keyup")
+
+merge(
+  keyups(document),
+  ...reader.spineItemsManager.items.map((item) =>
+    item
+      .watch("loadStatus")
+      .pipe(
+        switchMap(() =>
+          item.loadedDocument ? keyups(item.loadedDocument) : EMPTY,
+        ),
+      ),
+  ),
+).subscribe((event) => {
+  if (event.key === "PageDown") reader.navigation.turnRightOrBottom()
+  if (event.key === "PageUp") reader.navigation.turnLeftOrTop()
+})
+```
+
+These methods follow the screen too. In a right-to-left book, swap them.
+
+### Tab order and links
+
+- A link in a book is in the tab order only while it is on screen. When a link leaves the screen, the reader gives it `tabindex="-1"`. When it comes back, the reader removes the attribute.
+- Enter on the focused link follows it, like a click. A link to a place in the book goes there, and you handle the others, see [Handling links](/learn/links).
+- The frame of each loaded spine item is in the tab order, also when it is off screen. Tab can stop on the frame of a spine item that is not shown.
+- The reader does not turn to the page of the element that has the focus.
+
+### Focus ring
+
+Some books remove the outline of the element that has the focus. The reader adds a focus ring in each document of the book, on `:focus-visible`. A rule of the book that is more specific, such as `a:focus { outline: none }`, still removes it. The body of a reflowable document shows no ring when it has the focus.
+
+## Screen readers
+
+Each spine item shows in its own frame, and the screen reader reads the document in it: its headings, lists, links, images with their `alt` text, and the `lang` of its text. The reader does not change that structure. A screen reader names the document of a frame with its `<title>`.
+
+The reader has these limits today:
+
+- Each loaded frame is a `main` landmark, and it has no name. A screen reader lists one `main` landmark for each loaded spine item.
+- A screen reader reads all the text of a loaded document, also the pages that are not on screen. The pages do not turn as it reads.
+- It reads only the spine items that are loaded: the one on screen and those near it. For each spine item that is not loaded, it reads the placeholder page: "prose", then "loading" and the id of the item.
+- A page that the reader makes from an image (a JPEG, PNG, WebP or AVIF spine item, such as the page of a comic) shows that image with no text alternative.
+- A page that the reader makes from a plain text file declares English as its language, whatever the language of the text.
+
+### What your app adds
+
+- Give each control a name. An icon button needs an `aria-label`. The buttons of [React Reader](/react-reader/introduction) have one.
+- Give a way to move through the book with no gesture: buttons for the previous and the next page, and a table of contents whose entries go to their place with `reader.navigation.goToUrl()`.
+- Say where the reader is after a turn, in a live region. In a reflowable book, `numberOfTotalPages` is exact only once every spine item has loaded, see [`reader.pagination`](/core-api/pagination#type-extrapaginationinfo):
+
+```typescript
+import { distinctUntilChanged, filter, map } from "rxjs"
+
+// <div id="reader-status" role="status"></div>
+const status = document.getElementById("reader-status")
+
+reader.pagination.state$
+  .pipe(
+    filter(({ isSettled }) => isSettled),
+    map(({ begin, numberOfTotalPages }) =>
+      begin.absolutePageIndex === undefined
+        ? ""
+        : `Page ${begin.absolutePageIndex + 1} of ${numberOfTotalPages}`,
+    ),
+    distinctUntilChanged(),
+  )
+  .subscribe((text) => {
+    if (status) status.textContent = text
+  })
+```
+
+- Offer to read the book aloud with the [Narration](/enhancers/narration) enhancer. It speaks the text with the voices of the device, highlights the sentence being read, and turns the pages as it reads.
+
+## Reading settings
+
+### Text
+
+Four settings change the text of reflowable documents. Pre-paginated documents, such as comic pages and PDF pages, keep the fonts of the publisher.
+
+| Setting | Default | Value |
+| --- | --- | --- |
+| `fontScale` | `1` | a factor of the font size: `1.5` makes the text 50% larger |
+| `lineHeight` | `"publisher"` | a number, such as `1.8`, or `"publisher"` for the book's own |
+| `fontWeight` | `"publisher"` | `100` to `900`, by steps of `100`, or `"publisher"` |
+| `fontJustification` | `"publisher"` | `"left"`, `"right"`, `"center"`, `"justify"`, or `"publisher"` |
+
+```typescript
+reader.settings.update({ fontScale: 1.5, lineHeight: 1.8 })
+```
+
+A change lays the book out again, and the reader stays at the [reading position](/learn/navigation#reading-position). To zoom into a pre-paginated page, see [Zoom](/learn/zoom).
+
+### Colors
+
+The `theme` setting sets the colors of the reader: `bright`, `sepia`, `night` or `publisher`. Pre-paginated documents keep their own colors. See [Theme](/learn/style-and-css#theme).
+
+### Motion
+
+The reader does not read the `prefers-reduced-motion` preference of the system. Read it in your app, and turn the animations off:
+
+```typescript
+const reducedMotion = window.matchMedia(
+  "(prefers-reduced-motion: reduce)",
+).matches
+
+const reader = createReader({
+  manifest,
+  pageTurnAnimation: reducedMotion ? "none" : "slide",
+  layoutLayerTransition: !reducedMotion,
+})
+```
+
+- `pageTurnAnimation: "none"` shows the new page at once, see [Animation](/learn/page-turn-mode#animation).
+- `layoutLayerTransition: false` shows a spine item at once when it is ready. By default, it fades in over 800 ms.
+
+## Not supported yet
+
+- EPUB Media Overlays. The Narration enhancer speaks the text with a voice. It has no source that plays the recorded narration of a book.
+- The accessibility metadata of an EPUB package, such as `schema:accessMode`, `schema:accessibilityFeature`, `schema:accessibilityHazard` and `schema:accessibilitySummary`. prose does not read it.
+- The preferences of the system, such as `prefers-reduced-motion`, `prefers-contrast` and `forced-colors`. The reader reads none of them. Your app can read them and change the settings.

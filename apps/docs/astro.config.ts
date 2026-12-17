@@ -106,6 +106,7 @@ export default defineConfig({
             "learn/pdf",
             "learn/page-turn-mode",
             "learn/style-and-css",
+            "learn/accessibility",
             "learn/headless-rendering",
             "learn/annotations",
             "learn/bookmarks",
