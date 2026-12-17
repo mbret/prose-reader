@@ -19,8 +19,9 @@ const HeaderLink = (props: LinkProps) => (
 )
 
 /**
- * On a phone, Demo and GitHub leave the bar: the hero right below links the
- * demo, and Docs and Get started are what someone arriving here looks for.
+ * On a phone, Features, Demo and GitHub leave the bar: the landing page links
+ * the features and the demo, and Docs and Get started are what someone
+ * arriving here looks for.
  */
 export const Header = () => (
   <Box as="header" position="relative" zIndex="1">
@@ -44,6 +45,9 @@ export const Header = () => (
         align="center"
         gap="1"
       >
+        <HeaderLink href={links.features} hideBelow="md">
+          Features
+        </HeaderLink>
         <HeaderLink href={links.docs}>Docs</HeaderLink>
         <HeaderLink href={DEMO_BASE_PATH} hideBelow="md">
           Demo

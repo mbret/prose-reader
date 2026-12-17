@@ -8,10 +8,11 @@ import svgr from "vite-plugin-svgr"
 import { DEMO_BASE_PATH } from "./src/constants.ts"
 
 /**
- * The app is three pages: the landing page, index.html, the demo, demo.html,
- * which answers every path under `DEMO_BASE_PATH`, and 404.html. vercel.json
- * routes them the same way in production, where 404.html answers every other
- * path; here those paths get an empty 404.
+ * The app is five pages: the landing page, index.html, the features and
+ * alternatives pages, features.html and alternatives.html, the demo,
+ * demo.html, which answers every path under `DEMO_BASE_PATH`, and 404.html.
+ * vercel.json routes them the same way in production, where 404.html answers
+ * every other path; here those paths get an empty 404.
  */
 const serveDemoPage = (): Plugin => {
   const rewriteDemoNavigation: Connect.NextHandleFunction = (
@@ -50,6 +51,8 @@ export default defineConfig(({ mode }) => ({
     rollupOptions: {
       input: {
         main: "index.html",
+        features: "features.html",
+        alternatives: "alternatives.html",
         demo: "demo.html",
         notFound: "404.html",
       },

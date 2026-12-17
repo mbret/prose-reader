@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!-- The fonts of the first screen load with the page's script, rather than once the page renders, which would shift it -->
+    <link
+      rel="preload"
+      href="/node_modules/@fontsource-variable/literata/files/literata-latin-opsz-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+
+    <title>prose-reader vs epub.js, foliate-js, Readium and Colibrio</title>
+    <meta
+      name="description"
+      content="Compare prose-reader with epub.js, foliate-js, Readium and Colibrio, the other ebook reader libraries for the browser: formats, license, status and trade-offs."
+    />
+    <meta name="author" content="Maxime Bret" />
+    <link rel="canonical" href="https://prose-reader.com/alternatives" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="prose" />
+    <meta property="og:url" content="https://prose-reader.com/alternatives" />
+    <meta property="og:title" content="prose-reader vs epub.js, foliate-js, Readium and Colibrio" />
+    <meta
+      property="og:description"
+      content="Compare prose-reader with epub.js, foliate-js, Readium and Colibrio, the other ebook reader libraries for the browser: formats, license, status and trade-offs."
+    />
+    <meta property="og:image" content="https://prose-reader.com/social-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="The prose wordmark beside the demo, showing the same book in a browser and on a phone"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Vercel Web Analytics. Vercel serves the script in production only -->
+    <script defer src="/_vercel/insights/script.js" vite-ignore></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/alternatives/main.tsx"></script>
+  </body>
+</html>

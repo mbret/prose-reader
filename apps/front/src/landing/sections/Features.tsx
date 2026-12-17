@@ -102,7 +102,7 @@ const features: {
 
 /**
  * What the last card lists, so the grid does not read as the whole feature
- * set. Each one has its own page in the docs.
+ * set. The features page lists every one.
  */
 const moreFeatures = [
   "Search",
@@ -203,8 +203,8 @@ export const Features = () => (
               </Box>
             ))}
           </Flex>
-          <ArrowLink href={links.docs} mt="auto" color="brand.700">
-            Browse the docs
+          <ArrowLink href={links.features} mt="auto" color="brand.700">
+            See all features
           </ArrowLink>
         </Flex>
       </SimpleGrid>
