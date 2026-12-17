@@ -191,7 +191,7 @@ Everything is **container-relative** (reading-order `uri`s, toc `containerHref`s
 
 A declared type that names no book format gives way to the extension and the container: `application/octet-stream` or `binary/octet-stream`, which a server declares for a file it has no type for (GitHub serves every binary file that way), and a bare archive format such as `application/zip` or `application/vnd.rar`, which an EPUB or a comic also is. So a `Blob` fetched from such a server can pass its `type` as the `encodingFormat`. A declared archive format still stands when neither the extension nor the container tells.
 
-`isUntypedContentType(contentType)`, from `@prose-reader/shared`, tells a type that says nothing of the bytes, for example to decide whether a download may be a book before you open it. It is `true` for `application/octet-stream` and `binary/octet-stream`, whatever their case and parameters, and for a content type that names no media type, such as an empty `Blob.type`.
+`isUntypedContentType(contentType)`, from `@prose-reader/shared`, finds a content type that says nothing of its bytes. Use it, for example, to decide whether a download may be a book before you open it. It is `true` for `application/octet-stream` and `binary/octet-stream`, whatever their case and parameters, and for a content type that names no media type, such as an empty `Blob.type`.
 
 ```typescript
 import { isUntypedContentType } from "@prose-reader/shared"
