@@ -226,10 +226,11 @@ See [Audio](/enhancers/audio) to install enhancer
 
 See [Narration](/enhancers/narration) to install enhancer
 
-* The quick menu shows the controls of the narration: one button that plays, pauses and resumes, a button to stop, and a text that says what the narration is doing.
-* The controls show for every book, also for one that no source can narrate, such as a comic. Play then ends with the text "Nothing to read aloud".
+* The toolbar of the quick menu has a Read aloud button. It shows and hides the controls of the narration: one button that plays, pauses and resumes, a button to stop, and a text that says what the narration is doing.
+* The controls are hidden until the user selects the Read aloud button. A narration goes on when its controls are hidden. The Read aloud button then has a mark, while the narration plays or is paused.
+* The Read aloud button shows for every book, also for one that no source can narrate, such as a comic. Play then ends with the text "Nothing to read aloud".
 * At the end of the book, the text is "End of the book". Play starts again from the page that is shown.
-* When a source of the narration fails, the quick menu says that the reading failed. The same button tries again.
+* When a source of the narration fails, the controls say that the reading failed. The button that plays tries again.
 * The reader turns the page with the narration, and leaves a user who goes to another page where they are: see [The reader follows the narration](/enhancers/narration#the-reader-follows-the-narration).
 
 ### Gallery
