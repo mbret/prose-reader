@@ -1,4 +1,4 @@
-import { Box, Collapsible, HStack, IconButton, Stack } from "@chakra-ui/react"
+import { Box, Collapsible, HStack, Stack } from "@chakra-ui/react"
 import { memo, useEffect, useRef, useState } from "react"
 import { BiFontSize } from "react-icons/bi"
 import { BsBookmarks } from "react-icons/bs"
@@ -26,6 +26,7 @@ import { useObserve } from "reactjrx"
 import { map } from "rxjs"
 import { AudioControlsSection } from "../audio/AudioControlsSection.tsx"
 import { useHasVisibleAudioTracks } from "../audio/useHasVisibleAudioTracks.ts"
+import { LabelledIconButton } from "../components/LabelledIconButton.tsx"
 import {
   type ReaderViewProps,
   useReaderViewContext,
@@ -85,6 +86,8 @@ export const BottomBar = memo(
     const isScrollingMode = settings?.computedPageTurnMode === "scrollable"
     const isVerticalDirection =
       settings?.computedPageTurnDirection === "vertical"
+    const isPreviousChapterOnLeftOrTop =
+      isVerticalDirection || !reader?.context.isRTL()
     const hasAudioControls = useHasVisibleAudioTracks()
     const [isExtraOpen, setIsExtraOpen] = useState(true)
 
@@ -129,8 +132,10 @@ export const BottomBar = memo(
           maxWidth="100%"
           px={4}
         >
-          <IconButton
-            aria-label="left"
+          <LabelledIconButton
+            label={
+              isPreviousChapterOnLeftOrTop ? "Previous chapter" : "Next chapter"
+            }
             size="lg"
             variant="ghost"
             flexShrink={0}
@@ -140,7 +145,7 @@ export const BottomBar = memo(
             }
           >
             {isVerticalDirection ? <RxDoubleArrowUp /> : <RxDoubleArrowLeft />}
-          </IconButton>
+          </LabelledIconButton>
           <Stack
             flex={1}
             minW={0}
@@ -161,8 +166,10 @@ export const BottomBar = memo(
               }}
             />
           </Stack>
-          <IconButton
-            aria-label="right"
+          <LabelledIconButton
+            label={
+              isPreviousChapterOnLeftOrTop ? "Next chapter" : "Previous chapter"
+            }
             size="lg"
             flexShrink={0}
             variant="ghost"
@@ -179,7 +186,7 @@ export const BottomBar = memo(
             ) : (
               <RxDoubleArrowRight />
             )}
-          </IconButton>
+          </LabelledIconButton>
         </HStack>
         <HStack alignSelf="stretch" alignItems="center" justifyContent="center">
           <Collapsible.Root
@@ -191,6 +198,7 @@ export const BottomBar = memo(
             width="100%"
           >
             <Collapsible.Trigger
+              aria-label="Tools"
               paddingY="1"
               width="100%"
               display="flex"
@@ -204,34 +212,34 @@ export const BottomBar = memo(
             </Collapsible.Trigger>
             <Collapsible.Content display="flex" justifyContent="center">
               <Box display="flex" overflowX="auto" px={4} pb={1}>
-                <IconButton
-                  aria-label="Help"
+                <LabelledIconButton
+                  label="Help"
                   size="lg"
                   variant="ghost"
                   onClick={() => onItemClick("help")}
                 >
                   <LuCircleHelp />
-                </IconButton>
-                <IconButton
-                  aria-label="Table of contents"
+                </LabelledIconButton>
+                <LabelledIconButton
+                  label="Table of contents"
                   size="lg"
                   variant="ghost"
                   onClick={() => onItemClick("toc")}
                 >
                   <LuTableOfContents />
-                </IconButton>
+                </LabelledIconButton>
                 {hasSearchEnhancer(reader) && (
-                  <IconButton
-                    aria-label="Search"
+                  <LabelledIconButton
+                    label="Search"
                     size="lg"
                     variant="ghost"
                     onClick={() => onItemClick("search")}
                   >
                     <LuSearch />
-                  </IconButton>
+                  </LabelledIconButton>
                 )}
-                <IconButton
-                  aria-label="Zoom"
+                <LabelledIconButton
+                  label={isZoomingIn ? "Zoom out" : "Zoom in"}
                   size="lg"
                   variant={isZoomingIn ? "solid" : "ghost"}
                   onClick={() => {
@@ -246,9 +254,9 @@ export const BottomBar = memo(
                   }}
                 >
                   {isZoomingIn ? <LuZoomOut /> : <LuZoomIn />}
-                </IconButton>
-                <IconButton
-                  aria-label="font size"
+                </LabelledIconButton>
+                <LabelledIconButton
+                  label="Font size"
                   size="lg"
                   onClick={() => {
                     onFontSizeMenuOpenChange(true)
@@ -256,46 +264,46 @@ export const BottomBar = memo(
                   variant="ghost"
                 >
                   <BiFontSize />
-                </IconButton>
-                <IconButton
-                  aria-label="Theme"
+                </LabelledIconButton>
+                <LabelledIconButton
+                  label="Theme"
                   size="lg"
                   variant="ghost"
                   onClick={() => onItemClick("theme")}
                 >
                   <LuPalette />
-                </IconButton>
-                <IconButton
-                  aria-label="Layout"
+                </LabelledIconButton>
+                <LabelledIconButton
+                  label="Layout"
                   size="lg"
                   variant="ghost"
                   onClick={() => onItemClick("layout")}
                 >
                   <LuColumns2 />
-                </IconButton>
+                </LabelledIconButton>
                 {hasAnnotationsEnhancer(reader) && (
-                  <IconButton
-                    aria-label="Bookmarks"
+                  <LabelledIconButton
+                    label="Bookmarks"
                     size="lg"
                     variant="ghost"
                     onClick={() => onItemClick("bookmarks")}
                   >
                     <BsBookmarks />
-                  </IconButton>
+                  </LabelledIconButton>
                 )}
                 {hasAnnotationsEnhancer(reader) && (
-                  <IconButton
-                    aria-label="Annotations"
+                  <LabelledIconButton
+                    label="Annotations"
                     size="lg"
                     variant="ghost"
                     onClick={() => onItemClick("annotations")}
                   >
                     <LuNotebookPen />
-                  </IconButton>
+                  </LabelledIconButton>
                 )}
                 {hasRefitEnhancer(reader) && (
-                  <IconButton
-                    aria-label="Refit"
+                  <LabelledIconButton
+                    label="Viewport fit"
                     size="lg"
                     variant="ghost"
                     onClick={() => {
@@ -304,10 +312,10 @@ export const BottomBar = memo(
                     disabled={!isScrollingMode}
                   >
                     <MdOutlineFitScreen />
-                  </IconButton>
+                  </LabelledIconButton>
                 )}
-                <IconButton
-                  aria-label="Thumbnails"
+                <LabelledIconButton
+                  label="Thumbnails"
                   size="lg"
                   variant={isZoomingOut ? "solid" : "ghost"}
                   onClick={() => {
@@ -322,16 +330,16 @@ export const BottomBar = memo(
                   }}
                 >
                   <LuGalleryHorizontal />
-                </IconButton>
+                </LabelledIconButton>
                 {hasGalleryEnhancer(reader) && (
-                  <IconButton
-                    aria-label="Gallery"
+                  <LabelledIconButton
+                    label="Gallery"
                     size="lg"
                     variant="ghost"
                     onClick={() => onItemClick("gallery")}
                   >
                     <RiGalleryView2 />
-                  </IconButton>
+                  </LabelledIconButton>
                 )}
               </Box>
             </Collapsible.Content>

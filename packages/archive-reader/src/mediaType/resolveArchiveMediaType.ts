@@ -1,4 +1,8 @@
-import { getUriExtension, parseContentType } from "@prose-reader/shared"
+import {
+  getUriExtension,
+  isUntypedContentType,
+  parseContentType,
+} from "@prose-reader/shared"
 import type { Archive } from "../archives/types.ts"
 import { getArchiveOcfContainerRecord } from "../metadata/ocf/container.ts"
 
@@ -28,15 +32,6 @@ const BOOK_MEDIA_TYPE_BY_EXTENSION: ReadonlyMap<string, string> = new Map([
 const UNKNOWN_BOOK_MEDIA_TYPE = "application/octet-stream"
 
 /**
- * What a server declares for bytes it has no type for, as GitHub does for any
- * binary file: it tells nothing.
- */
-const UNTYPED_MEDIA_TYPES: ReadonlySet<string> = new Set([
-  UNKNOWN_BOOK_MEDIA_TYPE,
-  "binary/octet-stream",
-])
-
-/**
  * Bare archive formats, which an EPUB or a CBZ also is: declared, they tell
  * less than the file's extension or an EPUB container does.
  */
@@ -56,15 +51,18 @@ const ARCHIVE_MEDIA_TYPES: ReadonlySet<string> = new Set([
  * declares (`encodingFormat`), else what its file name's extension registers,
  * else `application/epub+zip` for an EPUB container, else
  * `application/octet-stream`. A declared bare archive format gives way to the
- * extension and the container, and stands only when neither tells, and a
- * declared `application/octet-stream` tells nothing: servers declare them for
- * files they know no better. Any other declared type is returned as declared,
+ * extension and the container, and stands only when neither tells. A declared
+ * type that `isUntypedContentType` finds untyped, such as
+ * `application/octet-stream`, tells nothing: servers declare it for files they
+ * know no better. Any other declared type is returned as declared,
  * in lower case and with its parameters dropped, so an alias such as
  * `application/x-cbz` stays one.
  */
 export const resolveArchiveMediaType = (archive: Archive): string => {
-  const parsed = parseContentType(archive.encodingFormat ?? "") ?? ""
-  const declared = UNTYPED_MEDIA_TYPES.has(parsed) ? "" : parsed
+  const encodingFormat = archive.encodingFormat ?? ""
+  const declared = isUntypedContentType(encodingFormat)
+    ? undefined
+    : parseContentType(encodingFormat)
 
   if (declared && !ARCHIVE_MEDIA_TYPES.has(declared)) return declared
 
@@ -77,5 +75,5 @@ export const resolveArchiveMediaType = (archive: Archive): string => {
   // Every EPUB holds one, and no archive prose synthesizes does.
   if (getArchiveOcfContainerRecord(archive)) return "application/epub+zip"
 
-  return declared || UNKNOWN_BOOK_MEDIA_TYPE
+  return declared ?? UNKNOWN_BOOK_MEDIA_TYPE
 }

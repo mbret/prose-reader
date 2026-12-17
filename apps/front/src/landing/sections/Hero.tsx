@@ -1,11 +1,11 @@
-import { Box, Button, Flex, Heading, Image, Text } from "@chakra-ui/react"
+import { Box, Button, Flex, Image } from "@chakra-ui/react"
 import { DEMO_BASE_PATH } from "../../constants"
 import heroPhone from "../assets/hero-phone.webp"
 import heroSpread800 from "../assets/hero-spread-800.webp"
 import heroSpread1600 from "../assets/hero-spread-1600.webp"
 import { InstallCommand } from "../components/InstallCommand"
 import { PageContainer } from "../components/PageContainer"
-import { Eyebrow } from "../components/SectionHeading"
+import { Eyebrow, PageLead, PageTitle } from "../components/SectionHeading"
 import { links } from "../links"
 
 /**
@@ -114,35 +114,19 @@ export const Hero = () => (
     >
       <Box>
         <Eyebrow>Reading system engine</Eyebrow>
-        <Heading
-          as="h1"
-          id="hero-title"
-          mt="4"
-          fontSize="clamp(2.375rem, 4.2vw, 3.5rem)"
-          fontWeight="semibold"
-          lineHeight="1.06"
-          letterSpacing="-0.02em"
-          textWrap="balance"
-        >
+        <PageTitle id="hero-title" mt="4">
           The{" "}
           <Box as="span" whiteSpace="nowrap">
             open-source
           </Box>{" "}
-          engine for building reading apps in the browser
-        </Heading>
-        <Text
-          mt="6"
-          maxW="560px"
-          color="fg.muted"
-          fontSize="clamp(1.0625rem, 1.5vw, 1.25rem)"
-          lineHeight="1.55"
-          textWrap="pretty"
-        >
+          engine for building EPUB, comic and PDF readers in the browser
+        </PageTitle>
+        <PageLead mt="6">
           Render any format: EPUB 3, comics and PDF are ready, and you can
           extend it to more. Serve books from anywhere, entirely in the browser
           or from your server. One framework-agnostic SDK to ship your own
           reader, your way.
-        </Text>
+        </PageLead>
         <Flex wrap="wrap" gap="3" mt="8">
           <Button asChild size="xl" rounded="xl" fontWeight="semibold">
             <a href={links.gettingStarted}>Get started</a>

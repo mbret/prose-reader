@@ -3,6 +3,7 @@ import {
   detectMimeTypeFromName,
   detectMimeTypeFromUrl,
   isMediaContentMimeType,
+  isUntypedContentType,
   parseContentType,
 } from "./contentType.ts"
 
@@ -32,6 +33,34 @@ describe("parseContentType", () => {
       expect(parseContentType(contentType)).toBeUndefined()
     },
   )
+})
+
+describe("isUntypedContentType", () => {
+  it.each([
+    "application/octet-stream",
+    "binary/octet-stream",
+    "Application/Octet-Stream",
+    " binary/octet-stream ; charset=binary",
+  ])("should find no type in %j", (contentType) => {
+    expect(isUntypedContentType(contentType)).toBe(true)
+  })
+
+  it.each(["", " ", "; charset=binary"])(
+    "should find no type in %j, which names no media type",
+    (contentType) => {
+      expect(isUntypedContentType(contentType)).toBe(true)
+    },
+  )
+
+  it.each([
+    "application/epub+zip",
+    "application/zip",
+    "image/jpeg",
+    "text/plain; charset=utf-8",
+    "octet-stream",
+  ])("should find a type in %j", (contentType) => {
+    expect(isUntypedContentType(contentType)).toBe(false)
+  })
 })
 
 describe("isMediaContentMimeType", () => {

@@ -153,7 +153,7 @@ export const myEnhancer =
         const url = getExternalUrl(reader, event)
 
         if (url && confirm(`You are going to be redirected to external link`)) {
-          window.open(url, "_blank")
+          window.open(url, "_blank", "noopener")
         }
       })
 
@@ -194,7 +194,7 @@ export const myEnhancer =
         const url = getExternalUrl(reader, event)
 
         if (url && confirm(confirmMessage)) {
-          window.open(url, "_blank")
+          window.open(url, "_blank", "noopener")
         }
       })
 
@@ -259,7 +259,7 @@ export const myEnhancer =
         const url = getExternalUrl(reader, event)
 
         if (url && confirm(confirmMessage)) {
-          window.open(url, "_blank")
+          window.open(url, "_blank", "noopener")
         }
       })
 
@@ -357,7 +357,7 @@ export const linkEnhancer =
       const url = getExternalUrl(reader, event)
 
       if (url && reader.dialog.confirm(options.dialog.confirmMessage)) {
-        window.open(url, "_blank")
+        window.open(url, "_blank", "noopener")
       }
     })
 
@@ -525,7 +525,7 @@ export const confirmLinksEnhancer =
       const url = getExternalUrl(reader, event)
 
       if (url && confirm(settings.values.confirmMessage)) {
-        window.open(url, "_blank")
+        window.open(url, "_blank", "noopener")
       }
     })
 
@@ -568,7 +568,7 @@ export const linkHandlerPlugin = (reader: Reader) => {
     const url = getExternalUrl(reader, event)
 
     if (url && confirm(`You are going to be redirected to external link`)) {
-      window.open(url, "_blank")
+      window.open(url, "_blank", "noopener")
     }
   })
 
@@ -590,7 +590,7 @@ export const linkHandlerEnhancer =
       const url = getExternalUrl(reader, event)
 
       if (url && confirm(`You are going to be redirected to external link`)) {
-        window.open(url, "_blank")
+        window.open(url, "_blank", "noopener")
       }
     })
 

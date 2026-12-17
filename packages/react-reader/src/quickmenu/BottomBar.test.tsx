@@ -1,7 +1,11 @@
 /* @vitest-environment happy-dom */
 
 import { ChakraProvider, defaultSystem } from "@chakra-ui/react"
-import { createReader, type Manifest } from "@prose-reader/core"
+import {
+  type CreateReaderOptions,
+  createReader,
+  type Manifest,
+} from "@prose-reader/core"
 import { gesturesEnhancer } from "@prose-reader/enhancer-gestures"
 import { narrationEnhancer } from "@prose-reader/enhancer-narration"
 import { act } from "react"
@@ -31,10 +35,16 @@ const ONE_PAGE_MANIFEST: Manifest = {
   items: [],
 }
 
-const createReaderWithGestures = () =>
+const RIGHT_TO_LEFT_MANIFEST: Manifest = {
+  ...ONE_PAGE_MANIFEST,
+  readingDirection: `rtl`,
+}
+
+const createReaderWithGestures = (options: Partial<CreateReaderOptions> = {}) =>
   gesturesEnhancer(createReader)({
     manifest: ONE_PAGE_MANIFEST,
     getResource: () => NEVER,
+    ...options,
   })
 
 const createReaderWithNarration = () =>
@@ -93,6 +103,52 @@ describe(`BottomBar`, () => {
     })
     container.remove()
   })
+
+  it(`gives a name to every button of the quick menu`, async () => {
+    await renderQuickMenu(createReaderWithNarration)
+
+    const buttonsWithoutName = [...container.querySelectorAll(`button`)].filter(
+      (button) => !button.getAttribute(`aria-label`) && !button.textContent,
+    )
+
+    expect(buttonsWithoutName.map((button) => button.outerHTML)).toEqual([])
+  })
+
+  it.each<{
+    book: string
+    options: Partial<CreateReaderOptions>
+    labelsOfChapterButtons: string[]
+  }>([
+    {
+      book: `a book read from left to right`,
+      options: {},
+      labelsOfChapterButtons: [`Previous chapter`, `Next chapter`],
+    },
+    {
+      book: `a book read from right to left`,
+      options: { manifest: RIGHT_TO_LEFT_MANIFEST },
+      labelsOfChapterButtons: [`Next chapter`, `Previous chapter`],
+    },
+    {
+      book: `a book read from right to left, with pages that turn vertically`,
+      options: {
+        manifest: RIGHT_TO_LEFT_MANIFEST,
+        pageTurnDirection: `vertical`,
+      },
+      labelsOfChapterButtons: [`Previous chapter`, `Next chapter`],
+    },
+  ])(
+    `names the chapter buttons after where they go, for $book`,
+    async ({ options, labelsOfChapterButtons }) => {
+      await renderQuickMenu(() => createReaderWithGestures(options))
+
+      expect(
+        [...container.querySelectorAll(`button`)]
+          .map((button) => button.getAttribute(`aria-label`) ?? ``)
+          .filter((label) => label.endsWith(`chapter`)),
+      ).toEqual(labelsOfChapterButtons)
+    },
+  )
 
   describe(`the controls of the narration`, () => {
     it(`are not shown for a reader without the narration enhancer`, async () => {

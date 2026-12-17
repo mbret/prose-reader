@@ -1,11 +1,4 @@
-import {
-  Box,
-  Flex,
-  Heading,
-  SimpleGrid,
-  Text,
-  VisuallyHidden,
-} from "@chakra-ui/react"
+import { Box, Flex, Heading, SimpleGrid } from "@chakra-ui/react"
 import type { IconType } from "react-icons"
 import {
   LuBookOpen,
@@ -19,6 +12,7 @@ import {
   LuServer,
 } from "react-icons/lu"
 import { ArrowLink } from "../components/ArrowLink"
+import { FeatureCard } from "../components/FeatureCard"
 import { PageContainer } from "../components/PageContainer"
 import { SectionIntro } from "../components/SectionHeading"
 import { links } from "../links"
@@ -28,10 +22,6 @@ const features: {
   title: string
   description: string
   href: string
-  /**
-   * Ends the card's "Learn more" for screen readers and search engines, which
-   * would otherwise read the same text for every card.
-   */
   linkTopic: string
 }[] = [
   {
@@ -102,7 +92,7 @@ const features: {
 
 /**
  * What the last card lists, so the grid does not read as the whole feature
- * set. Each one has its own page in the docs.
+ * set. The features page lists every one.
  */
 const moreFeatures = [
   "Search",
@@ -144,28 +134,14 @@ export const Features = () => (
       />
       <SimpleGrid columns={{ base: 1, md: 2, lg: 3 }} gap="5" mt="12">
         {features.map(({ icon, title, description, href, linkTopic }) => (
-          <Flex
-            as="article"
+          <FeatureCard
             key={title}
-            direction="column"
-            gap="2.5"
-            p={{ base: "5", md: "6" }}
-            borderWidth="1px"
-            borderColor="border"
-            rounded="2xl"
-            bg="bg"
-          >
-            <FeatureIcon icon={icon} bg="brand.subtle" />
-            <Heading as="h3" mt="1.5" fontFamily="body" fontSize="lg">
-              {title}
-            </Heading>
-            <Text color="fg.muted" fontSize="15px" lineHeight="1.55">
-              {description}
-            </Text>
-            <ArrowLink href={href} mt="auto">
-              Learn more<VisuallyHidden> about {linkTopic}</VisuallyHidden>
-            </ArrowLink>
-          </Flex>
+            icon={<FeatureIcon icon={icon} bg="brand.subtle" />}
+            title={title}
+            description={description}
+            href={href}
+            linkTopic={linkTopic}
+          />
         ))}
         <Flex
           as="article"
@@ -203,8 +179,8 @@ export const Features = () => (
               </Box>
             ))}
           </Flex>
-          <ArrowLink href={links.docs} mt="auto" color="brand.700">
-            Browse the docs
+          <ArrowLink href={links.features} mt="auto" color="brand.700">
+            See all features
           </ArrowLink>
         </Flex>
       </SimpleGrid>
