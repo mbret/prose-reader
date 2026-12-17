@@ -8,6 +8,7 @@
     "start": "vite --port 9000",
     "build": "tsc -b --noEmit && vite build",
     "preview": "vite preview --host",
+    "screenshots": "playwright test",
     "test": "echo",
     "tsc": "tsc"
   },
@@ -49,11 +50,13 @@
   },
   "devDependencies": {
     "@babel/core": "^8.1.8",
+    "@playwright/test": "^1.66.0",
     "@rolldown/plugin-babel": "^0.3.2",
     "@rollup/plugin-replace": "^6.1.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "sharp": "^0.35.6",
     "typescript": "*",
     "vite": "^8.4.4",
     "vite-plugin-pwa": "^2.0.0",
