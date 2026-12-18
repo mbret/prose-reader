@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [49.4.0](https://github.com/mbret/prose-reader/compare/v49.3.0...v49.4.0) (2026-12-18)
+
+### Bug Fixes
+
+* **enhancer-narration:** do not count a sentence that ends a page as on the next page ([d5f32d9](https://github.com/mbret/prose-reader/commit/d5f32d9035bb4202720f72490f24c0803d2648b6))
+
+
 ## [49.3.0](https://github.com/mbret/prose-reader/compare/v49.2.0...v49.3.0) (2026-12-17)
 
 ### Features

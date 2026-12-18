@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [49.4.0](https://github.com/mbret/prose-reader/compare/v49.3.0...v49.4.0) (2026-12-18)
+
+### Features
+
+* **core:** give the pages that a range starts and ends on ([fc9e7c9](https://github.com/mbret/prose-reader/commit/fc9e7c9a6cccf463d58a1ffc77b6693b4af80324))
+* **front:** mark the website's sections with a change of color, not a line ([a559c13](https://github.com/mbret/prose-reader/commit/a559c139f084f185ec3db8111531dbdadf7aadae))
+* **front:** open the phone menu of the header as a drawer ([d39dc3f](https://github.com/mbret/prose-reader/commit/d39dc3f3431496742621cdeae3a558fa5eedc36d))
+* **front:** show the header links on phones in a menu ([8fd5be1](https://github.com/mbret/prose-reader/commit/8fd5be1eafa3c2bc21a09f98e3f60091fc5e81e9))
+
+### Bug Fixes
+
+* **core:** leave the links of an image map in the tab order ([15fcfa4](https://github.com/mbret/prose-reader/commit/15fcfa4fc5455af40bc9d1d6d76e90eec8ea6506))
+* **core:** take what is off screen out of the keyboard tab order ([7bbd30f](https://github.com/mbret/prose-reader/commit/7bbd30f1a7295086fbf95082d8203f9fa536ed83))
+* **enhancer-narration:** do not count a sentence that ends a page as on the next page ([d5f32d9](https://github.com/mbret/prose-reader/commit/d5f32d9035bb4202720f72490f24c0803d2648b6))
+
+
 ## [49.3.0](https://github.com/mbret/prose-reader/compare/v49.2.0...v49.3.0) (2026-12-17)
 
 ### Features
