@@ -1,5 +1,5 @@
 import type { Manifest } from "@prose-reader/shared"
-import { lastValueFrom, of } from "rxjs"
+import { from, lastValueFrom, of } from "rxjs"
 import type { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
 
 const defaultGetResource = (item: Manifest["items"][0]) => new URL(item.href)
@@ -12,7 +12,7 @@ export class ResourceHandler {
 
   public async getResource() {
     const resource = await lastValueFrom(
-      this.settings.values.getResource?.(this.item) ?? of(undefined),
+      from(this.settings.values.getResource?.(this.item) ?? of(undefined)),
     )
 
     return resource ?? defaultGetResource(this.item)

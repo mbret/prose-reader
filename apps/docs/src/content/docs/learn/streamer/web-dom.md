@@ -21,7 +21,6 @@ import {
 } from "@prose-reader/streamer";
 import { createArchiveFromJszip } from "@prose-reader/archive-reader/archives/createArchiveFromJszip";
 import JSZip from "jszip";
-import { from } from "rxjs";
 
 (async () => {
   const content = await fetch("content.epub");
@@ -41,16 +40,13 @@ import { from } from "rxjs";
     // By default prose will fetch the resources via http. In our case we don't have
     // a server or a service worker so we want to serve the resource directly from
     // this script.
-    getResource: (item) =>
-      from(
-        (async () => {
-          // The streamer will automatically serve the correct resource for each item
-          // provided the correct href and archive.
-          const resource = await generateResourceFromArchive(archive, item.href);
+    getResource: async (item) => {
+      // The streamer will automatically serve the correct resource for each item
+      // provided the correct href and archive.
+      const resource = await generateResourceFromArchive(archive, item.href);
 
-          return new Response(resource.body, { ...resource.params, status: 200 });
-        })(),
-      ),
+      return new Response(resource.body, { ...resource.params, status: 200 });
+    },
   });
 
   reader.mount(document.getElementById("app")!);
