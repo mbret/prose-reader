@@ -91,8 +91,13 @@ export const BottomBar = memo(
       isVerticalDirection || !reader?.context.isRTL()
     const hasAudioControls = useHasVisibleAudioTracks()
     const [isExtraOpen, setIsExtraOpen] = useState(true)
-    const [areNarrationControlsShown, setAreNarrationControlsShown] =
+    const [areNarrationControlsToggledOn, setAreNarrationControlsToggledOn] =
       useState(false)
+    const narration = hasNarrationEnhancer(reader)
+      ? reader.narration
+      : undefined
+    const areNarrationControlsShown =
+      areNarrationControlsToggledOn && !narration?.hasNothingToNarrate
 
     useEffect(() => {
       if (!boxRef.current) return
@@ -124,8 +129,8 @@ export const BottomBar = memo(
         gap={1}
       >
         {hasAudioControls && <AudioControlsSection />}
-        {hasNarrationEnhancer(reader) && areNarrationControlsShown && (
-          <NarrationControlsSection narration={reader.narration} />
+        {narration && areNarrationControlsShown && (
+          <NarrationControlsSection narration={narration} />
         )}
         <HStack
           flex={1}
@@ -241,11 +246,11 @@ export const BottomBar = memo(
                     <LuSearch />
                   </LabelledIconButton>
                 )}
-                {hasNarrationEnhancer(reader) && (
+                {narration && (
                   <NarrationControlsToggle
-                    narration={reader.narration}
+                    narration={narration}
                     areControlsShown={areNarrationControlsShown}
-                    onAreControlsShownChange={setAreNarrationControlsShown}
+                    onAreControlsShownChange={setAreNarrationControlsToggledOn}
                   />
                 )}
                 <LabelledIconButton

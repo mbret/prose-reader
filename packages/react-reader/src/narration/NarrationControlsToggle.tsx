@@ -39,6 +39,7 @@ export const NarrationControlsToggle = ({
       variant={areControlsShown ? "solid" : "ghost"}
       aria-expanded={areControlsShown}
       onClick={() => onAreControlsShownChange(!areControlsShown)}
+      disabled={narration.hasNothingToNarrate}
     >
       <LuSpeech />
       {hasNarration && !areControlsShown && (
