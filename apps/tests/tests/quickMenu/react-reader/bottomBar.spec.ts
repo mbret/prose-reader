@@ -37,10 +37,26 @@ test.describe("Given react-reader with every control of its quick menu, on the n
 
       if (!bar) throw new Error("the button is in no bar")
 
+      // The bar lays its content out in a box of its own, which scrolls
+      // what does not fit.
+      const scrollingBoxes = [bar, ...bar.querySelectorAll("*")].filter(
+        (box) => {
+          const { overflowX, overflowY } = getComputedStyle(box)
+
+          return [overflowX, overflowY].some((overflow) =>
+            ["auto", "scroll"].includes(overflow),
+          )
+        },
+      )
+
       return {
         height: bar.getBoundingClientRect().height,
-        scrollsHorizontally: bar.scrollWidth > bar.clientWidth,
-        scrollsVertically: bar.scrollHeight > bar.clientHeight,
+        scrollsHorizontally: scrollingBoxes.some(
+          (box) => box.scrollWidth > box.clientWidth,
+        ),
+        scrollsVertically: scrollingBoxes.some(
+          (box) => box.scrollHeight > box.clientHeight,
+        ),
         controls: [...bar.querySelectorAll(`button, [role="slider"]`)].map(
           (control) => {
             const { left, right, top, bottom } = control.getBoundingClientRect()
