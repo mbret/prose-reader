@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [50.0.0](https://github.com/mbret/prose-reader/compare/v49.4.0...v50.0.0) (2026-12-18)
+
+**Note:** Version bump only for package @prose-reader/enhancer-pdf
+
+
+
+
+
 ## [49.4.0](https://github.com/mbret/prose-reader/compare/v49.3.0...v49.4.0) (2026-12-18)
 
 **Note:** Version bump only for package @prose-reader/enhancer-pdf

@@ -3,6 +3,32 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [50.0.0](https://github.com/mbret/prose-reader/compare/v49.4.0...v50.0.0) (2026-12-18)
+
+### ⚠ BREAKING CHANGES
+
+* **enhancer-narration:** the narration no longer asks a source about a spine item whose renderer says `mayContainText: false`, such as an image or an audio track. Before, only the speech source skipped such an item. A source of your own that narrates one needs a renderer that says `mayContainText: true` for it.
+
+### Features
+
+* **enhancer-narration:** say when a book has nothing to narrate ([a5979b6](https://github.com/mbret/prose-reader/commit/a5979b64f56ad294542735de7ac208cad533e572))
+* **front:** let the book shelf share the shaded band of the showcase ([dfc5c5a](https://github.com/mbret/prose-reader/commit/dfc5c5aa2e3e0364a44a0105c2c3d5ec6a5df01f))
+* **front:** put the book shelf and the test bench on one /demo page ([b16fa68](https://github.com/mbret/prose-reader/commit/b16fa682c35113bce9efc0abf6cac77d856ca60e))
+* **front:** show read aloud in the feature grid of the home page ([d894647](https://github.com/mbret/prose-reader/commit/d8946476d2ba71a6c1b8d5bbca1983eb043e9328))
+* **front:** show the sample books on a book shelf of the landing page ([d39ee5e](https://github.com/mbret/prose-reader/commit/d39ee5e7eb887378a2d7bb30c94629e6663e84d5))
+* **react-reader:** disable the Read aloud button on a book with nothing to narrate ([f9f93bc](https://github.com/mbret/prose-reader/commit/f9f93bcedb16d9e4900b0c2337724700d40e6cf4))
+
+### Bug Fixes
+
+* **front:** link the reader's error screen straight to the demo page ([a9f3d36](https://github.com/mbret/prose-reader/commit/a9f3d365290dd197eaf7a36213099b134f9d0d09))
+* **react-reader:** keep the menus clear of the notch and the system bars ([42200cf](https://github.com/mbret/prose-reader/commit/42200cffbda5569453d1af703a318d1eafe52b45))
+
+### Performance Improvements
+
+* **core:** look up toc candidates by href on demand, like the fallback ([05444d0](https://github.com/mbret/prose-reader/commit/05444d08ea29c1e61da561a7973c86545cf0d36b))
+* **core:** resolve offscreen chapter fallbacks on demand ([c79b44c](https://github.com/mbret/prose-reader/commit/c79b44ca18a9b0f5f7eaf8e70d85a559e6d67014))
+
+
 ## [49.4.0](https://github.com/mbret/prose-reader/compare/v49.3.0...v49.4.0) (2026-12-18)
 
 ### Features

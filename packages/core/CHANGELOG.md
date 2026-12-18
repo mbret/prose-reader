@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [50.0.0](https://github.com/mbret/prose-reader/compare/v49.4.0...v50.0.0) (2026-12-18)
+
+### Performance Improvements
+
+* **core:** look up toc candidates by href on demand, like the fallback ([05444d0](https://github.com/mbret/prose-reader/commit/05444d08ea29c1e61da561a7973c86545cf0d36b))
+* **core:** resolve offscreen chapter fallbacks on demand ([c79b44c](https://github.com/mbret/prose-reader/commit/c79b44ca18a9b0f5f7eaf8e70d85a559e6d67014))
+
+
 ## [49.4.0](https://github.com/mbret/prose-reader/compare/v49.3.0...v49.4.0) (2026-12-18)
 
 ### Features

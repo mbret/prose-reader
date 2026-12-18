@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [50.0.0](https://github.com/mbret/prose-reader/compare/v49.4.0...v50.0.0) (2026-12-18)
+
+### ⚠ BREAKING CHANGES
+
+* **enhancer-narration:** the narration no longer asks a source about a spine item whose renderer says `mayContainText: false`, such as an image or an audio track. Before, only the speech source skipped such an item. A source of your own that narrates one needs a renderer that says `mayContainText: true` for it.
+
+### Features
+
+* **enhancer-narration:** say when a book has nothing to narrate ([a5979b6](https://github.com/mbret/prose-reader/commit/a5979b64f56ad294542735de7ac208cad533e572))
+
+
 ## [49.4.0](https://github.com/mbret/prose-reader/compare/v49.3.0...v49.4.0) (2026-12-18)
 
 ### Bug Fixes
