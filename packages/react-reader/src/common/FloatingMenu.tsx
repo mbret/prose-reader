@@ -22,16 +22,20 @@ export const FloatingMenu = memo(
       quickMenuBottomBarBoundingBoxSignal,
     )
     const bottomBarHeight =
-      quickMenuBottomBarBoundingBox?.borderBoxSize?.[0]?.blockSize ||
-      SAFE_MARGIN_FLOATING_BOTTOM_ELEMENTS
+      quickMenuBottomBarBoundingBox?.borderBoxSize?.[0]?.blockSize
+    // The bottom bar keeps clear of the safe area itself. Without it, the
+    // menu has to.
+    const bottom = bottomBarHeight
+      ? `calc(${bottomBarHeight}px + var(--chakra-spacing-4))`
+      : `calc(env(safe-area-inset-bottom) + ${SAFE_MARGIN_FLOATING_BOTTOM_ELEMENTS}px + var(--chakra-spacing-4))`
 
     return (
       <Presence
         animationName={{ _open: "fade-in", _closed: "fade-out" }}
         animationDuration="moderate"
         position="absolute"
-        bottom={`calc(${bottomBarHeight}px + var(--chakra-spacing-4))`}
-        right={4}
+        bottom={bottom}
+        right="calc(var(--chakra-spacing-4) + env(safe-area-inset-right))"
         backgroundColor="bg.panel"
         shadow="sm"
         borderRadius="md"

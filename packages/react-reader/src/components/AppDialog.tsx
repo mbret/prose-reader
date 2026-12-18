@@ -42,7 +42,15 @@ export const AppDialog = ({
       size={{ mdDown: "full", md: "lg" }}
       scrollBehavior="inside"
     >
-      <DialogContent {...contentProps}>
+      {/* Where the dialog fills the screen, its background reaches the edges
+      and its content, close button included, stays in the safe area. */}
+      <DialogContent
+        pt={{ mdDown: "env(safe-area-inset-top)" }}
+        pb={{ mdDown: "env(safe-area-inset-bottom)" }}
+        pl={{ mdDown: "env(safe-area-inset-left)" }}
+        pr={{ mdDown: "env(safe-area-inset-right)" }}
+        {...contentProps}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
@@ -52,7 +60,17 @@ export const AppDialog = ({
             <Button variant="outline">Cancel</Button>
           </DialogActionTrigger>
         </DialogFooter>
-        <DialogCloseTrigger />
+        <DialogCloseTrigger
+          top={{
+            base: "2",
+            mdDown: "calc(var(--chakra-spacing-2) + env(safe-area-inset-top))",
+          }}
+          insetEnd={{
+            base: "2",
+            mdDown:
+              "calc(var(--chakra-spacing-2) + env(safe-area-inset-right))",
+          }}
+        />
       </DialogContent>
     </DialogRoot>
   )

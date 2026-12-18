@@ -114,11 +114,9 @@ export const BottomBar = memo(
       <QuickBar
         present={open}
         position="bottom"
-        display="flex"
         flexDirection="column"
         overflow="auto"
-        pt={2}
-        pb="calc(var(--chakra-spacing-2) + env(safe-area-inset-bottom))"
+        py={2}
         px={0}
         ref={boxRef}
         gap={1}
