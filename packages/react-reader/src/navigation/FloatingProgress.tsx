@@ -26,8 +26,8 @@ export const FloatingProgress = () => {
     >
       <Box
         position="absolute"
-        right={0}
-        bottom={0}
+        right="env(safe-area-inset-right)"
+        bottom="env(safe-area-inset-bottom)"
         p={2}
         WebkitTextStroke="2px black"
         paintOrder="stroke fill"
