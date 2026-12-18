@@ -24,7 +24,9 @@
       "permanent": true
     }
   ],
-  "rewrites": [{ "source": "/demo/:path*", "destination": "/demo" }],
+  "rewrites": [
+    { "source": "/demo/reader/:path*", "destination": "/demo/reader" }
+  ],
   "git": {
     "deploymentEnabled": {
       "**": false,

@@ -1,33 +1,35 @@
 # prose-reader-front
 
-The prose website, made of five pages:
+The prose website, made of six pages:
 
-- `/`, from `index.html`: the landing page. Its book shelf, the section
-  `/#demo`, shows sample books with their covers, each opening in the demo's
-  reader, and opens a book from the visitor's device. Every "Try the demo"
-  link of the website points to it.
+- `/`, from `index.html`: the landing page.
 - `/features`, from `features.html`: every feature of prose, grouped, each
   with a link to its guide in the docs.
 - `/alternatives`, from `alternatives.html`: how prose compares with the
   other ebook reader libraries for the browser.
-- `/demo`, from `demo.html`: the official demo, a reader made with React that
-  showcases the capabilities of the engine and its enhancers. Its first screen
-  is a test bench, which lists every sample book with the reading modes that
-  exercise the engine, and the books opened from the device. It doubles as an
-  integration example, see [the demo docs](../docs/src/content/docs/get-started/demo-and-showcase.md).
-  Every path under `/demo` serves this page: `vercel.json` routes it in
+- `/demo`, from `demo.html`: the demo's page. Its shelves show sample books
+  with their covers, each opening in the demo's reader. Its test bench opens a
+  book from the visitor's device, lists the ones opened before, and lists the
+  test cases: more books and reading modes that exercise the engine. A book
+  dropped anywhere on the page opens too. Every "Try the demo" link of the
+  website points to it.
+- `/demo/reader/<book>`, from `demo/reader.html`: the official demo, a reader
+  made with React that showcases the capabilities of the engine and its
+  enhancers. The last segment of the path is the book's url, in base64. It
+  doubles as an integration example, see [the demo docs](../docs/src/content/docs/get-started/demo-and-showcase.md).
+  Every path under `/demo/reader` serves this page: `vercel.json` routes it in
   production, and a middleware in `vite.config.ts` in development and preview.
 - `404.html`: the page production answers, with a 404 status, for any other
   path. It wears the landing page's header, footer and theme, and is
   `noindex`. Development and preview answer those paths with an empty 404, and
   serve this page at `/404`.
 
-The landing page loads none of the demo's code, so visiting it does not
+No page but the reader loads the reader's code, so visiting them does not
 download the reading engine. Each page keeps its code in its own folder,
-`src/landing`, `src/features`, `src/alternatives`, `src/demo` and
-`src/notFound`. Every page but the demo shares the landing page's header,
-footer and theme, from `src/landing`. `src/demoBooks.ts` builds the routes of
-the demo's reader, for the landing page's book shelf and for the demo itself.
+`src/landing`, `src/features`, `src/alternatives`, `src/demoPage`, `src/demo`
+(the reader) and `src/notFound`. Every page but the reader shares the landing
+page's header, footer and theme, from `src/landing`.
+`src/demoPage/demoReader.ts` builds the reader's address for a book.
 
 Each page has one URL: `vercel.json` redirects `www.prose-reader.com` to
 `prose-reader.com`, and its `cleanUrls` redirects `/index.html`,
@@ -52,14 +54,14 @@ pnpm run build:lib   # or `pnpm run start:lib` to watch them
 pnpm run start:front
 ```
 
-The app is then served on http://localhost:9000, the demo on
+The app is then served on http://localhost:9000, the demo's page on
 http://localhost:9000/demo.
 
 ## Service worker
 
 The demo streams its books through a service worker (`src/demo/serviceWorker`),
 registered at the root scope so that its `/streamer` routes stay reachable from
-the `/demo` pages. It is only registered once the user enters the demo.
+the reader's pages. It is only registered once the user opens a book.
 
 Firefox does not support module service workers in development. To work on it
 with Firefox, build the app and copy the generated `service-worker.js` into
@@ -76,17 +78,17 @@ https://github.com/mbret/prose-reader/issues/357.
 
 Visit http://localhost:9000/demo and open your own book with "Open your own
 book", or drop it on the page. The demo keeps it in the browser's storage, and
-lists it under "Your books". The landing page's book shelf opens one the same
-way.
+lists it under "Your books".
 
 ## Sample books
 
 The sample books are in `public/epubs`. `.gitignore` names the ones checked in,
-so a book copied there for a test stays out of the repository. The landing
-page's book shelf (`src/landing/bookShelf/shelfBooks.ts`) presents some of them
-with their covers, which `src/landing/bookShelf/covers` holds as WebP files 400
-pixels wide, taken from each book. The demo's test bench
-(`src/demo/books/testBenchBooks.ts`) lists them all.
+so a book copied there for a test stays out of the repository. The demo page's
+shelves (`src/demoPage/bookShelf/shelfBooks.ts`) present most of them with
+their covers, which `src/demoPage/bookShelf/covers` holds as WebP files 400
+pixels wide, taken from each book. Its test cases
+(`src/demoPage/testBench/testCases.ts`) list the books and reading modes the
+shelves leave out.
 
 ## Screenshots
 
@@ -108,7 +110,7 @@ pnpm --filter prose-reader-front exec playwright install chromium
 
 `screenshots/scenes.spec.ts` holds two tables:
 
-- **The scenes:** each opens a book from the demo's list and shows one screen,
+- **The scenes:** each opens a book from the demo's page and shows one screen,
   and is named after what that screen shows, such as `manga-spread` or
   `search`.
 - **The targets:** each sets a viewport and the widths to save, and lists the
@@ -138,10 +140,10 @@ and link previews read:
 
 - `index.html`: the title, description, canonical URL, Open Graph and Twitter
   card tags, and structured data naming the site and the project.
-- `features.html` and `alternatives.html`: the title, description, canonical
-  URL, Open Graph and Twitter card tags of each page.
-- `demo.html`: the title, description and link preview of the demo. The reader
-  screen adds `noindex`, so the books the demo opens stay out of search results.
+- `features.html`, `alternatives.html` and `demo.html`: the title,
+  description, canonical URL, Open Graph and Twitter card tags of each page.
+- `demo/reader.html`: the link preview of the demo, and `noindex`, so the
+  books the reader opens stay out of search results.
 
 `public/social-card.jpg` is the link preview image, rendered from
 `assets/brand/social-card.html`. `public/sitemap.xml` lists the pages to index,

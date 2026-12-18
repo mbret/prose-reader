@@ -7,7 +7,7 @@ const docs = "https://doc.prose-reader.com"
 export const docsUrl = (path: string) => `${docs}${path}`
 
 /**
- * Where the website's pages send people. The demo is served by this app, under
+ * Where the website's pages send people. The demo is served by this app, at
  * `DEMO_BASE_PATH`.
  */
 export const links = {

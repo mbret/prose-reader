@@ -1,5 +1,4 @@
-import { DEMO_BASE_PATH } from "../../constants"
-import { getReaderRouteOfSampleBook } from "../../demoBooks"
+import { getReaderHrefOfSampleBook } from "../demoReader"
 import accessibleEpub3Cover from "./covers/accessible-epub-3.webp"
 import eyesOfTheBirdCover from "./covers/eyes-of-the-bird.webp"
 import garibanNoHanashiCover from "./covers/gariban-no-hanashi.webp"
@@ -9,13 +8,6 @@ import privateICover from "./covers/private-i.webp"
 import regimeAnticancerArabicCover from "./covers/regime-anticancer-arabic.webp"
 import sharedCultureCover from "./covers/shared-culture.webp"
 import sousLeVentCover from "./covers/sous-le-vent.webp"
-
-/**
- * Where the demo opens a sample book of `public/epubs`. `options` are the
- * reading modes the demo reads from the query, such as `free&vertical`.
- */
-const getDemoHrefOfSampleBook = (filename: string, options?: string) =>
-  `${DEMO_BASE_PATH}${getReaderRouteOfSampleBook(filename)}${options ? `?${options}` : ""}`
 
 /**
  * The book's own cover, resized to 400 pixels wide, or, for a book without
@@ -56,7 +48,7 @@ export const SHELVES: Shelf[] = [
         format: "EPUB",
         highlight: "A classic novel, paginated like a printed book.",
         cover: { kind: "image", src: prideAndPrejudiceCover },
-        href: getDemoHrefOfSampleBook("pride-and-prejudice.epub"),
+        href: getReaderHrefOfSampleBook("pride-and-prejudice.epub"),
       },
       {
         title: "Accessible EPUB 3",
@@ -64,7 +56,7 @@ export const SHELVES: Shelf[] = [
         format: "EPUB",
         highlight: "A technical book with notes, code samples and links.",
         cover: { kind: "image", src: accessibleEpub3Cover },
-        href: getDemoHrefOfSampleBook("accessible_epub_3.epub"),
+        href: getReaderHrefOfSampleBook("accessible_epub_3.epub"),
       },
       {
         title: "ガリ版の話",
@@ -73,7 +65,7 @@ export const SHELVES: Shelf[] = [
         format: "EPUB",
         highlight: "Japanese set in vertical lines, read from right to left.",
         cover: { kind: "image", src: garibanNoHanashiCover },
-        href: getDemoHrefOfSampleBook("mymedia_lite.epub"),
+        href: getReaderHrefOfSampleBook("mymedia_lite.epub"),
       },
       {
         title: "النظام الغذائي الصحيح للوقاية من السرطان",
@@ -82,7 +74,7 @@ export const SHELVES: Shelf[] = [
         format: "EPUB",
         highlight: "Arabic text, with pages that turn from right to left.",
         cover: { kind: "image", src: regimeAnticancerArabicCover },
-        href: getDemoHrefOfSampleBook("regime-anticancer-arabic.epub"),
+        href: getReaderHrefOfSampleBook("regime-anticancer-arabic.epub"),
       },
       {
         title: "Sous le vent",
@@ -92,7 +84,7 @@ export const SHELVES: Shelf[] = [
         highlight:
           "An illustrated novel, laid out page by page by its publisher.",
         cover: { kind: "image", src: sousLeVentCover },
-        href: getDemoHrefOfSampleBook("sous-le-vent.epub"),
+        href: getReaderHrefOfSampleBook("sous-le-vent.epub"),
       },
     ],
   },
@@ -107,7 +99,7 @@ export const SHELVES: Shelf[] = [
         format: "Manga",
         highlight: "Pages turn from right to left, as in Japan.",
         cover: { kind: "image", src: harukoCover },
-        href: getDemoHrefOfSampleBook("haruko-comic.zip"),
+        href: getReaderHrefOfSampleBook("haruko-comic.zip"),
       },
       {
         title: "鳥の眼",
@@ -116,7 +108,7 @@ export const SHELVES: Shelf[] = [
         format: "Webtoon",
         highlight: "One long strip that scrolls down without pages.",
         cover: { kind: "image", src: eyesOfTheBirdCover },
-        href: getDemoHrefOfSampleBook(
+        href: getReaderHrefOfSampleBook(
           "rendition-flow-webtoon.epub",
           "free&vertical",
         ),
@@ -127,7 +119,7 @@ export const SHELVES: Shelf[] = [
         format: "CBZ",
         highlight: "A comic book archive, the format most comics come in.",
         cover: { kind: "image", src: privateICover },
-        href: getDemoHrefOfSampleBook("sample.cbz"),
+        href: getReaderHrefOfSampleBook("sample.cbz"),
       },
     ],
   },
@@ -141,7 +133,7 @@ export const SHELVES: Shelf[] = [
         format: "EPUB with video",
         highlight: "Videos that play inside the page.",
         cover: { kind: "image", src: sharedCultureCover },
-        href: getDemoHrefOfSampleBook("cc-shared-culture.epub"),
+        href: getReaderHrefOfSampleBook("cc-shared-culture.epub"),
       },
       {
         title: "Aesop’s Fables, Volume One",
@@ -149,7 +141,7 @@ export const SHELVES: Shelf[] = [
         format: "Audiobook",
         highlight: "Nine recorded fables, with a player and a waveform.",
         cover: { kind: "generated", background: "ink" },
-        href: getDemoHrefOfSampleBook("aesop_fables_volume_one_librivox.zip"),
+        href: getReaderHrefOfSampleBook("aesop_fables_volume_one_librivox.zip"),
       },
       {
         title: "Sample report",
@@ -157,7 +149,7 @@ export const SHELVES: Shelf[] = [
         format: "PDF",
         highlight: "A PDF, rendered page by page with pdf.js.",
         cover: { kind: "generated", background: "brand.700" },
-        href: getDemoHrefOfSampleBook("sample-3.pdf"),
+        href: getReaderHrefOfSampleBook("sample-3.pdf"),
       },
     ],
   },

@@ -1,5 +1,5 @@
 import { Box, Button, chakra, Flex, Heading, Text } from "@chakra-ui/react"
-import { BOOK_SHELF_PATH } from "../../constants"
+import { DEMO_BASE_PATH } from "../../constants"
 import { PageContainer } from "../components/PageContainer"
 import { links } from "../links"
 
@@ -83,7 +83,7 @@ export const CallToAction = () => (
           fontWeight="semibold"
           _hover={{ bg: "whiteAlpha.200" }}
         >
-          <a href={BOOK_SHELF_PATH}>Try the demo</a>
+          <a href={DEMO_BASE_PATH}>Try the demo</a>
         </Button>
       </Flex>
     </Box>

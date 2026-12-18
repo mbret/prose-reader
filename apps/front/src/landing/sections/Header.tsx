@@ -12,7 +12,7 @@ import {
 } from "@chakra-ui/react"
 import { useState } from "react"
 import { LuMenu } from "react-icons/lu"
-import { BOOK_SHELF_PATH } from "../../constants"
+import { DEMO_BASE_PATH } from "../../constants"
 import { PageContainer } from "../components/PageContainer"
 import { ProseWordmark } from "../components/ProseWordmark"
 import { links } from "../links"
@@ -20,7 +20,7 @@ import { links } from "../links"
 const NAVIGATION_LINKS = [
   { label: "Features", href: links.features },
   { label: "Docs", href: links.docs },
-  { label: "Demo", href: BOOK_SHELF_PATH },
+  { label: "Demo", href: DEMO_BASE_PATH },
   { label: "GitHub", href: links.github },
 ]
 
