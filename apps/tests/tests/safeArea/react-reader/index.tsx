@@ -9,9 +9,17 @@ import { openFixtureBook } from "../../fixtureBook"
 
 const createAppReader = gesturesEnhancer(createReader)
 
+const searchParams = new URLSearchParams(window.location.search)
+
 /** `?quickMenu=open` opens the quick menu, which stays as the page opens it. */
-const isQuickMenuOpen =
-  new URLSearchParams(window.location.search).get("quickMenu") === "open"
+const isQuickMenuOpen = searchParams.get("quickMenu") === "open"
+
+/**
+ * `?pageHeaderAndFooter=on` frames the pages with their header and footer,
+ * with page margins large enough to hold them. Without it, the progress
+ * floats in a corner, beside the floating time.
+ */
+const hasPageHeaderAndFooter = searchParams.get("pageHeaderAndFooter") === "on"
 
 function App({
   book,
@@ -21,6 +29,10 @@ function App({
   const createBookReader = useCallback(() => {
     const reader = createAppReader({
       ...book,
+      ...(hasPageHeaderAndFooter && {
+        pageMarginTop: 48,
+        pageMarginBottom: 48,
+      }),
       pageTurnAnimation: "none",
       layoutLayerTransition: false,
     })
@@ -34,12 +46,10 @@ function App({
   return (
     <ChakraProvider value={defaultSystem}>
       <ReactReaderProvider createReader={createBookReader}>
-        {/* Without the page header and footer, the progress floats in a
-        corner, beside the floating time. */}
         <ReactReader
           quickMenuOpen={isQuickMenuOpen}
           enableFloatingTime
-          enablePageHeaderAndFooter={false}
+          enablePageHeaderAndFooter={hasPageHeaderAndFooter}
         />
       </ReactReaderProvider>
     </ChakraProvider>

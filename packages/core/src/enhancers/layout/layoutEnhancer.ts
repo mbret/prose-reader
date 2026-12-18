@@ -1,8 +1,11 @@
-import { detectMimeTypeFromUrl } from "@prose-reader/shared"
+import { detectMimeTypeFromUrl, isShallowEqual } from "@prose-reader/shared"
 import {
+  BehaviorSubject,
   debounceTime,
+  distinctUntilChanged,
   EMPTY,
   filter,
+  map,
   merge,
   type Observable,
   type ObservedValueOf,
@@ -26,7 +29,12 @@ import { createPlaceholderPages } from "./createPlaceholderPages.ts"
 import { fixIframeScrollbar } from "./fixIframeScrollbar.ts"
 import { fixReflowable } from "./fixReflowable.ts"
 import { flagSpineItems } from "./flagSpineItems.ts"
-import type { EnhancerLayoutInputSettings } from "./types.ts"
+import {
+  measureSafeAreaInsetsOverReader,
+  NO_SAFE_AREA_INSETS,
+  observeScreenOrientationChange,
+} from "./safeAreaInsets.ts"
+import type { EnhancerLayoutInputSettings, SafeAreaInsets } from "./types.ts"
 
 const defaultLayoutSettings: EnhancerLayoutInputSettings = {
   layoutAutoResize: `container`,
@@ -34,6 +42,7 @@ const defaultLayoutSettings: EnhancerLayoutInputSettings = {
   pageMarginRight: 24,
   pageMarginBottom: 24,
   pageMarginLeft: 24,
+  safeAreaInsets: `auto`,
   layoutLayerTransition: true,
 }
 
@@ -47,6 +56,21 @@ export type PageMargins = {
   right: number
   bottom: number
   left: number
+  /**
+   * The part of each margin that keeps the text clear of what covers the
+   * edges of the screen, such as a notch, from the edge of the page inwards.
+   * A user interface drawn in a margin, such as a running head, goes in the
+   * rest of it.
+   */
+  safeAreaInsets: SafeAreaInsets
+}
+
+const NO_PAGE_MARGINS: PageMargins = {
+  top: 0,
+  right: 0,
+  bottom: 0,
+  left: 0,
+  safeAreaInsets: NO_SAFE_AREA_INSETS,
 }
 
 export type LayoutEnhancerOutput = {
@@ -54,11 +78,14 @@ export type LayoutEnhancerOutput = {
   layoutInfo$: Observable<ObservedValueOf<Pages>>
   coordinates: ReturnType<typeof createCoordinatesApi>
   /**
-   * The margins of the pages of `spineItem`: the `pageMarginTop`,
-   * `pageMarginRight`, `pageMarginBottom` and `pageMarginLeft` settings for a
-   * reflowable document, and none for a pre-paginated document or an image,
-   * which fill their page. Every page of a document has the same margins. A
-   * user interface drawn over the book, such as a running head, fits in them.
+   * The margins of the pages of `spineItem` in the current layout. A
+   * reflowable document gets the `pageMarginTop`, `pageMarginRight`,
+   * `pageMarginBottom` and `pageMarginLeft` settings, each grown by the safe
+   * area inset on its side, as the `safeAreaInsets` setting gives them. A
+   * pre-paginated document or an image fills its page and gets none. Every
+   * page of a document has the same margins. A user interface drawn over the
+   * book, such as a running head, fits in them. They change only with a
+   * layout: read them again on `layout$`.
    */
   getPageMargins: (spineItem: SpineItem) => PageMargins
 }
@@ -93,19 +120,65 @@ export const layoutEnhancer =
       return spineItem.renditionLayout === `reflowable` && !isImage
     }
 
+    /**
+     * The safe area insets of the screen over the reader, or none while it
+     * is not mounted.
+     */
+    const measureSafeAreaInsetsOfScreen = (): SafeAreaInsets => {
+      const { rootElement } = reader.context.value
+
+      return rootElement
+        ? measureSafeAreaInsetsOverReader({
+            viewportElement: reader.viewport.value.element,
+            readerRootElement: rootElement,
+          })
+        : NO_SAFE_AREA_INSETS
+    }
+
+    /** The safe area insets that the `safeAreaInsets` setting gives now. */
+    const resolveSafeAreaInsets = (): SafeAreaInsets => {
+      const { safeAreaInsets } = settings.values
+
+      if (safeAreaInsets === false) return NO_SAFE_AREA_INSETS
+      if (safeAreaInsets === `auto`) return measureSafeAreaInsetsOfScreen()
+
+      return safeAreaInsets
+    }
+
+    /**
+     * The safe area insets of the current layout. Each layout of the reader
+     * resolves them as it measures the viewport, before it lays out any
+     * item, so the margins of a layout stay the same from its start to the
+     * next layout.
+     */
+    const safeAreaInsetsOfLayout = new BehaviorSubject(NO_SAFE_AREA_INSETS)
+
+    reader.viewport.layout$
+      .pipe(
+        map(resolveSafeAreaInsets),
+        distinctUntilChanged(isShallowEqual),
+        takeUntil(reader.$.destroy$),
+      )
+      .subscribe(safeAreaInsetsOfLayout)
+
     const getPageMargins = (spineItem: SpineItem): PageMargins => {
-      if (!isLaidOutInColumns(spineItem)) {
-        return { top: 0, right: 0, bottom: 0, left: 0 }
-      }
+      if (!isLaidOutInColumns(spineItem)) return NO_PAGE_MARGINS
 
       const {
-        pageMarginTop: top,
-        pageMarginRight: right,
-        pageMarginBottom: bottom,
-        pageMarginLeft: left,
+        pageMarginTop,
+        pageMarginRight,
+        pageMarginBottom,
+        pageMarginLeft,
       } = settings.values
+      const safeAreaInsets = safeAreaInsetsOfLayout.value
 
-      return { top, right, bottom, left }
+      return {
+        top: pageMarginTop + safeAreaInsets.top,
+        right: pageMarginRight + safeAreaInsets.right,
+        bottom: pageMarginBottom + safeAreaInsets.bottom,
+        left: pageMarginLeft + safeAreaInsets.left,
+        safeAreaInsets,
+      }
     }
 
     reader.hookManager.register(`onViewportOffsetAdjust`, () => {
@@ -259,6 +332,50 @@ export const layoutEnhancer =
       }),
     )
 
+    /**
+     * Turned from one landscape to the other, a phone moves its notch to the
+     * other side without resizing anything, so no layout would follow. With
+     * the insets read from the screen, a turn that changes them lays out
+     * again.
+     */
+    const layoutOnScreenTurnThatMovesSafeArea$ = settings
+      .watch([`safeAreaInsets`])
+      .pipe(
+        switchMap(({ safeAreaInsets }) => {
+          const window = reader.context.document.defaultView
+
+          return safeAreaInsets === `auto` && window
+            ? observeScreenOrientationChange(window)
+            : EMPTY
+        }),
+        filter(
+          () =>
+            !isShallowEqual(
+              measureSafeAreaInsetsOfScreen(),
+              safeAreaInsetsOfLayout.value,
+            ),
+        ),
+        tap(() => {
+          reader.layout()
+        }),
+      )
+
+    /**
+     * A new `safeAreaInsets` lays out again, unless it gives the same insets:
+     * an app that hands a new object with the same values each time changes
+     * nothing.
+     */
+    const layoutOnSafeAreaInsetsSettingChange$ = settings
+      .watch([`safeAreaInsets`])
+      .pipe(
+        map(({ safeAreaInsets }) => safeAreaInsets),
+        distinctUntilChanged(isShallowEqual),
+        skip(1),
+        tap(() => {
+          reader.layout()
+        }),
+      )
+
     const movingSafePan$ = createMovingSafePan$(reader)
 
     settings
@@ -289,6 +406,8 @@ export const layoutEnhancer =
       revealItemOnReady$,
       movingSafePan$,
       layoutOnContainerResize$,
+      layoutOnScreenTurnThatMovesSafeArea$,
+      layoutOnSafeAreaInsetsSettingChange$,
       layoutInfo$,
       flagSpineItems$,
       placeholderPages$,

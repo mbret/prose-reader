@@ -125,6 +125,24 @@ export const goToLongChapter = async (page: Page) => {
   return { chapterIndex, numberOfPages }
 }
 
+/**
+ * The title of the innermost chapter of the page the view begins with, which
+ * react-reader writes above the text of that page.
+ */
+export const readChapterTitleOfBeginPage = async (page: Page) => {
+  const chapterTitle = await (await getReader(page)).evaluate((reader) => {
+    let chapterInfo = reader.pagination.state.begin.chapterInfo
+
+    while (chapterInfo?.subChapter) chapterInfo = chapterInfo.subChapter
+
+    return chapterInfo?.title
+  })
+
+  expect(chapterTitle, "the reader knows the page's chapter").toBeTruthy()
+
+  return chapterTitle ?? ""
+}
+
 /** The number of pages of a spine item, as the reader counts them now. */
 export const getNumberOfPagesOfSpineItem = async (page: Page, index: number) =>
   (await getReader(page)).evaluate(

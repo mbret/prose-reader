@@ -2,6 +2,7 @@ import { expect } from "@playwright/test"
 import {
   goToLongChapter,
   navigateToPageOfSpineItem,
+  readChapterTitleOfBeginPage,
   updateSettings,
 } from "../../utils"
 import { readSettledPagination, waitForSettled } from "../../utils/pagination"
@@ -34,17 +35,9 @@ test.describe("Given a reflowable book whose page margins can hold a line, in re
       beginPageIndex: 2,
     })
 
-    const chapterTitle = await (await getReader(page)).evaluate((reader) => {
-      let chapterInfo = reader.pagination.state.begin.chapterInfo
-
-      while (chapterInfo?.subChapter) chapterInfo = chapterInfo.subChapter
-
-      return chapterInfo?.title
+    const header = page.getByText(await readChapterTitleOfBeginPage(page), {
+      exact: true,
     })
-
-    expect(chapterTitle, "the reader knows the page's chapter").toBeTruthy()
-
-    const header = page.getByText(chapterTitle ?? "", { exact: true })
     const footer = page.getByText(/^\d+ pages left in chapter · \d+% of book$/)
 
     await expect(header).toBeVisible()

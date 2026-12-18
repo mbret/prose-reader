@@ -46,6 +46,9 @@ const readPageMarginSettings = async (page: Page) =>
     left: values.pageMarginLeft,
   }))
 
+/** No notch or system bars cover the edges of a desktop window. */
+const NO_SAFE_AREA_INSETS = { top: 0, right: 0, bottom: 0, left: 0 }
+
 /** The margins the reader reports for the page shown. */
 const readPageMarginsOfPageShown = async (page: Page) =>
   (await getReader(page)).evaluate((reader) => {
@@ -76,7 +79,10 @@ test.describe("Given a reflowable book", () => {
     expect({
       reported: await readPageMarginsOfPageShown(page),
       onScreen: await readSpaceAroundTextOfPageShown(page),
-    }).toEqual({ reported: settings, onScreen: settings })
+    }).toEqual({
+      reported: { ...settings, safeAreaInsets: NO_SAFE_AREA_INSETS },
+      onScreen: settings,
+    })
   })
 
   test("a change of the top margin moves only the top of the text, and a change of the bottom margin only its bottom", async ({
@@ -102,6 +108,7 @@ test.describe("Given a reflowable book", () => {
       ...initialMargins,
       top: 60,
       bottom: 8,
+      safeAreaInsets: NO_SAFE_AREA_INSETS,
     })
   })
 })

@@ -7,6 +7,7 @@ import { useReaderViewContext } from "../../context/ReaderViewContext.ts"
 import { useReader } from "../../context/useReader.ts"
 import { FloatingProgress } from "../FloatingProgress.tsx"
 import {
+  getMarginOutsideSafeArea,
   getPageHeadersAndFooters,
   type PageHeadersAndFooters as PageHeadersAndFootersOfView,
 } from "./getPageHeadersAndFooters.ts"
@@ -18,9 +19,10 @@ type ReactReaderReader = NonNullable<ReturnType<typeof useReader>>
 /**
  * The headers and footers of the pages the view shows, in the color of the
  * book's text. A book that scrolls has no page to frame, so it has none.
- * `getPageMargins` gives the margin settings, which the text takes at the
- * next layout. The lines read them again at each layout, so they end where
- * the text is, even when the pagination stays the same.
+ * `getPageMargins` gives the margin settings and the safe area insets, which
+ * the text takes at the next layout. The lines read them again at each
+ * layout, so they end where the text is, even when the pagination stays the
+ * same.
  */
 const observePageHeadersAndFooters = (reader: ReactReaderReader) =>
   combineLatest([
@@ -51,6 +53,10 @@ const observePageHeadersAndFooters = (reader: ReactReaderReader) =>
     }),
   )
 
+/**
+ * A line in the top or bottom margin of a page, past the part of the margin
+ * that keeps the text clear of a notch or the system bars.
+ */
 const MarginLine = ({
   children,
   side,
@@ -64,9 +70,11 @@ const MarginLine = ({
     position="absolute"
     left={0}
     right={0}
-    top={side === "top" ? 0 : undefined}
-    bottom={side === "bottom" ? 0 : undefined}
-    height={`${margins[side]}px`}
+    top={side === "top" ? `${margins.safeAreaInsets.top}px` : undefined}
+    bottom={
+      side === "bottom" ? `${margins.safeAreaInsets.bottom}px` : undefined
+    }
+    height={`${getMarginOutsideSafeArea(margins, side)}px`}
     pl={`${margins.left}px`}
     pr={`${margins.right}px`}
     alignItems="center"
