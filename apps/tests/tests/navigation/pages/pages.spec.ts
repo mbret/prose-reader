@@ -23,6 +23,7 @@ import {
   readFirstShownNode,
   readPagesOfRangeInShownChapter,
   readPagesOfShownSpineItem,
+  readPointInTopMarginOfPage,
   readStartOfFirstShownPage,
   splitTextNodeOfShownChapter,
   startShownChapterWithBlankLinesOfPreformattedText,
@@ -91,8 +92,6 @@ const WINDOWS = [
   { name: "a spread", window: SPREAD_WINDOW },
   { name: "a spread of an odd width", window: ODD_SPREAD_WINDOW },
 ]
-
-const TAP_POINT = { x: 200, y: 300 }
 
 const LATIN_WORD = "Reader"
 const LATIN_SENTENCE = "The quick brown fox jumps over the lazy dog."
@@ -438,10 +437,12 @@ for (const {
         book,
       )
 
-      expect(await tapAndReadTappedPage(page, TAP_POINT)).toEqual({
+      const tapPoint = await readPointInTopMarginOfPage(page, chapterIndex)
+
+      expect(await tapAndReadTappedPage(page, tapPoint)).toEqual({
         spineItemIndex: chapterIndex,
         spineItemPageIndex: 0,
-        spineItemPagePosition: TAP_POINT,
+        spineItemPagePosition: tapPoint,
         pageSize: SINGLE_PAGE_WINDOW.size,
       })
     })
@@ -462,10 +463,12 @@ for (const {
         numberOfScreens: 3,
       })
 
-      expect(await tapAndReadTappedPage(page, TAP_POINT)).toEqual({
+      const tapPoint = await readPointInTopMarginOfPage(page, chapterIndex)
+
+      expect(await tapAndReadTappedPage(page, tapPoint)).toEqual({
         spineItemIndex: chapterIndex,
         spineItemPageIndex: 3,
-        spineItemPagePosition: TAP_POINT,
+        spineItemPagePosition: tapPoint,
         pageSize: SINGLE_PAGE_WINDOW.size,
       })
     })

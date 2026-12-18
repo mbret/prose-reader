@@ -378,6 +378,30 @@ export const moveSpaceBeforeText = async (page: Page) =>
     spacerAfterText.style.blockSize = "0px"
   })
 
+/**
+ * A point in the top margin of a page of a spine item. The margin holds no
+ * text, so no link of the book lies under it: a tap on a link does not reach
+ * the beforeTapGesture hooks.
+ */
+export const readPointInTopMarginOfPage = async (
+  page: Page,
+  spineItemIndex: number,
+) => {
+  const pageMargins = await (await getReader(page)).evaluate(
+    (reader, spineItemIndex) => {
+      const spineItem = reader.spineItemsManager.get(spineItemIndex)
+
+      return spineItem && reader.getPageMargins(spineItem)
+    },
+    spineItemIndex,
+  )
+  const topMargin = pageMargins?.vertical ?? 0
+
+  expect(topMargin, "the page has a top margin to tap").toBeGreaterThan(1)
+
+  return { x: 200, y: Math.floor(topMargin / 2) }
+}
+
 export const tapAndReadTappedPage = async (
   page: Page,
   point: { x: number; y: number },

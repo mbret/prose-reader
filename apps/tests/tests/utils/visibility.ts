@@ -313,3 +313,40 @@ export const isElementStartOnScreen = async (
     },
     { spineItemIndex, id },
   )
+
+/**
+ * Where the text of the page the view begins with lies in the window: the
+ * column of its document's body that holds that page. The layout fits the
+ * columns between the page margins.
+ */
+export const readTextColumnOfBeginPage = async (page: Page) =>
+  (await getReader(page)).evaluate((reader) => {
+    const { spineItemIndex, pageIndexInSpineItem } =
+      reader.pagination.state.begin
+    const frame =
+      spineItemIndex === undefined
+        ? undefined
+        : reader.spineItemsManager
+            .get(spineItemIndex)
+            ?.renderer.getDocumentFrame()
+    const body = frame?.contentDocument?.body
+
+    if (!frame || !body || pageIndexInSpineItem === undefined) {
+      throw new Error("the page has no document")
+    }
+
+    const frameBox = frame.getBoundingClientRect()
+    const bodyBox = body.getBoundingClientRect()
+    // a page is a column and its gap, as wide as the page
+    const left =
+      frameBox.left +
+      bodyBox.left +
+      pageIndexInSpineItem * reader.viewport.pageSize.width
+
+    return {
+      left,
+      right: left + bodyBox.width,
+      top: frameBox.top + bodyBox.top,
+      bottom: frameBox.top + bodyBox.top + bodyBox.height,
+    }
+  })
