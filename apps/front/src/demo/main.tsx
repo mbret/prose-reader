@@ -2,7 +2,7 @@ import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { BrowserRouter } from "react-router"
 import "./index.css"
-import { DEMO_BASE_PATH } from "../constants"
+import { DEMO_READER_PATH } from "../constants"
 import { Provider } from "./components/ui/provider"
 import { DemoRoutes } from "./DemoRoutes"
 
@@ -13,13 +13,13 @@ if (!container) {
 }
 
 /**
- * demo.html is served for every path under `DEMO_BASE_PATH`, the router's
- * basename. The landing page is a page of its own, so a link to it is a plain
- * anchor, not a route.
+ * demo/reader.html is served for every path under `DEMO_READER_PATH`, the
+ * router's basename. The website's pages, the demo's page among them, are
+ * pages of their own, so a link to one is a plain anchor, not a route.
  */
 createRoot(container).render(
   <StrictMode>
-    <BrowserRouter basename={DEMO_BASE_PATH}>
+    <BrowserRouter basename={DEMO_READER_PATH}>
       <Provider>
         <DemoRoutes />
       </Provider>

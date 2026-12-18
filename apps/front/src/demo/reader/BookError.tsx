@@ -1,29 +1,46 @@
-import { Box, Text } from "@chakra-ui/react"
+import { Button, Stack, Text } from "@chakra-ui/react"
+import { LuArrowLeft } from "react-icons/lu"
+import { DEMO_BASE_PATH } from "../../constants"
 
-export const BookError = ({ url }: { url: string }) => {
+/**
+ * Where the book was to be read from, from the key in the reader's path:
+ * the url of a sample book, or the `file://` url of a book from the device.
+ */
+const getBookSourceOfKey = (bookKey: string) => {
+  try {
+    return decodeURIComponent(atob(bookKey))
+  } catch {
+    return bookKey
+  }
+}
+
+export const BookError = ({ bookKey }: { bookKey: string }) => {
   return (
-    <Box
+    <Stack
+      position="absolute"
+      inset={0}
+      alignItems="center"
+      justifyContent="center"
+      gap={3}
       p={4}
-      style={{
-        height: "100%",
-        width: "100%",
-        position: "absolute",
-        top: 0,
-        left: 0,
-        backgroundColor: "white",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        flexDirection: `column`,
-        textAlign: `center`,
-        color: "black",
-      }}
+      textAlign="center"
+      bg="bg"
+      color="fg"
     >
-      <Text wordBreak="break-word">Unable to load your book {url}</Text>
-      <Text>
-        Make sure to have CORS enabled if you are linking to an external
-        resource
+      <Text fontSize="lg" fontWeight="semibold">
+        This book cannot be opened
       </Text>
-    </Box>
+      <Text color="fg.muted" maxW="md" wordBreak="break-word">
+        The demo could not load {getBookSourceOfKey(bookKey)}. If the book is on
+        another website, that website must allow requests from this one (CORS).
+      </Text>
+      <Button asChild variant="outline" mt={2}>
+        {/* The demo's page is a page of its own, not a route of the reader. */}
+        <a href={DEMO_BASE_PATH}>
+          <LuArrowLeft />
+          Back to the books
+        </a>
+      </Button>
+    </Stack>
   )
 }
