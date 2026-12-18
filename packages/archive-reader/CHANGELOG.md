@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [50.1.0](https://github.com/mbret/prose-reader/compare/v50.0.0...v50.1.0) (2026-12-18)
+
+### Features
+
+* **archive-reader:** keep a collection position as the source writes it ([5299853](https://github.com/mbret/prose-reader/commit/52998537d3bfcc2d8c1a1af251760aa6d014ece2))
+
+
 ## [50.0.0](https://github.com/mbret/prose-reader/compare/v49.4.0...v50.0.0) (2026-12-18)
 
 **Note:** Version bump only for package @prose-reader/archive-reader

@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [50.1.0](https://github.com/mbret/prose-reader/compare/v50.0.0...v50.1.0) (2026-12-18)
+
+### Features
+
+* **metadata-fetcher:** fetch the full Google Books record of the best match ([e026d17](https://github.com/mbret/prose-reader/commit/e026d17a24d587ddffaa9a43415d4f264f138bd7))
+
+
 ## [50.0.0](https://github.com/mbret/prose-reader/compare/v49.4.0...v50.0.0) (2026-12-18)
 
 **Note:** Version bump only for package @prose-reader/metadata-fetcher
