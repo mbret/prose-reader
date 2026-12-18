@@ -52,7 +52,7 @@ const flattenToc = (
   })
 }
 
-const getSpineItemIndexByHref = (manifest: Manifest) => {
+export const getSpineItemIndexByHref = (manifest: Manifest) => {
   const indexByHref = new Map<string, number>()
 
   manifest.spineItems.forEach((item, index) => {
@@ -64,9 +64,10 @@ const getSpineItemIndexByHref = (manifest: Manifest) => {
   return indexByHref
 }
 
-export const buildTocIndex = (toc: Toc, manifest: Manifest): FlatTocEntry[] => {
-  const spineItemIndexByHref = getSpineItemIndexByHref(manifest)
-
+export const buildTocIndex = (
+  toc: Toc,
+  spineItemIndexByHref: ReadonlyMap<string, number>,
+): FlatTocEntry[] => {
   return flattenToc(toc).map((entry) => {
     const hrefWithoutAnchor = stripAnchor(entry.href)
     const spineItemIndex = spineItemIndexByHref.get(hrefWithoutAnchor) ?? -1

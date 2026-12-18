@@ -1,6 +1,10 @@
 export { resolveChapterInfoFromVisibleNode } from "./node.ts"
-export { buildTocCandidatesBySpineHref, buildTocIndex } from "./shared.ts"
-export { buildChaptersInfo, buildStaticChaptersInfo } from "./static.ts"
+export {
+  buildTocCandidatesBySpineHref,
+  buildTocIndex,
+  getSpineItemIndexByHref,
+} from "./shared.ts"
+export { buildChaptersInfo, createStaticChapterResolver } from "./static.ts"
 export type {
   ChapterInfo,
   TocCandidatesBySpineHref,

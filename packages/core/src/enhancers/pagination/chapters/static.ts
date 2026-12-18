@@ -2,6 +2,7 @@ import type { Manifest } from "@prose-reader/shared"
 import {
   buildChapterInfoFromChain,
   buildTocIndex,
+  getSpineItemIndexByHref,
   isPossibleTocItemCandidateForHref,
   stripAnchor,
 } from "./shared.ts"
@@ -31,17 +32,15 @@ const shouldSkipAnchorSubChapter = ({
 const findChapterChainByHref = ({
   href,
   tocIndex,
-  manifest,
+  spineItemIndexByHref,
 }: {
   href: string
   tocIndex: FlatTocEntry[]
-  manifest: Manifest
+  spineItemIndexByHref: ReadonlyMap<string, number>
 }): TocPathEntry[] | undefined => {
   const hrefWithoutAnchor = stripAnchor(href)
   const hrefHasAnchor = href.includes(`#`)
-  const spineItemIndex = manifest.spineItems.findIndex(
-    (item) => item.href === hrefWithoutAnchor,
-  )
+  const spineItemIndex = spineItemIndexByHref.get(hrefWithoutAnchor) ?? -1
 
   let bestChain: TocPathEntry[] | undefined
 
@@ -70,38 +69,38 @@ export const buildChaptersInfo = (
   tocItem: NonNullable<Manifest["nav"]>["toc"],
   manifest: Manifest,
 ): ChapterInfo | undefined => {
-  const tocIndex = buildTocIndex(tocItem, manifest)
-  const chapterChain = findChapterChainByHref({ href, tocIndex, manifest })
-
-  return chapterChain ? buildChapterInfoFromChain(chapterChain) : undefined
+  const spineItemIndexByHref = getSpineItemIndexByHref(manifest)
+  const tocIndex = buildTocIndex(tocItem, spineItemIndexByHref)
+  return resolveStaticChapter(href, tocIndex, spineItemIndexByHref)
 }
 
-const buildChapterInfoFromSpineItem = (
-  manifest: Manifest,
+const resolveStaticChapter = (
+  href: string,
   tocIndex: TocIndex,
-  item: Manifest[`spineItems`][number],
+  spineItemIndexByHref: ReadonlyMap<string, number>,
 ) => {
-  const { href } = item
-
-  const chapterChain = findChapterChainByHref({ href, tocIndex, manifest })
-
-  return chapterChain ? buildChapterInfoFromChain(chapterChain) : undefined
+  const chain = findChapterChainByHref({ href, tocIndex, spineItemIndexByHref })
+  return chain && buildChapterInfoFromChain(chain)
 }
 
-export const buildStaticChaptersInfo = (
+export const createStaticChapterResolver = (
   manifest: Manifest,
   tocIndex: TocIndex,
-): { [key: string]: ChapterInfo | undefined } => {
-  if (!manifest) return {}
+  spineItemIndexByHref: ReadonlyMap<string, number>,
+) => {
+  const hrefById = new Map<string, string>()
+  for (const item of manifest.spineItems) hrefById.set(item.id, item.href)
 
-  const chaptersInfo = manifest.spineItems.reduce(
-    (acc, item) => {
-      acc[item.id] = buildChapterInfoFromSpineItem(manifest, tocIndex, item)
-
-      return acc
-    },
-    {} as { [key: string]: ChapterInfo | undefined },
-  )
-
-  return chaptersInfo
+  const chapterById = new Map<string, ChapterInfo | undefined>()
+  return (id: string) => {
+    const href = hrefById.get(id)
+    if (href === undefined) return undefined
+    if (!chapterById.has(id)) {
+      chapterById.set(
+        id,
+        resolveStaticChapter(href, tocIndex, spineItemIndexByHref),
+      )
+    }
+    return chapterById.get(id)
+  }
 }

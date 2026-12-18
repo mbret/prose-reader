@@ -16,9 +16,10 @@ import { Pages, type PagesState } from "../../spine/Pages.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import type { LayoutEnhancerOutput } from "../layout/layoutEnhancer.ts"
 import {
-  buildStaticChaptersInfo,
   buildTocCandidatesBySpineHref,
   buildTocIndex,
+  createStaticChapterResolver,
+  getSpineItemIndexByHref,
   resolveChapterInfoFromVisibleNode,
   type TocCandidatesBySpineHref,
 } from "./chapters/index.ts"
@@ -27,7 +28,7 @@ import type { EnhancerPaginationEdge, ExtraPaginationInfo } from "./types.ts"
 
 type ChaptersData = {
   tocCandidatesBySpineHref: TocCandidatesBySpineHref
-  chaptersInfo: ReturnType<typeof buildStaticChaptersInfo>
+  getStaticChapter: ReturnType<typeof createStaticChapterResolver>
 }
 
 type ChapterPaginationEdge = Pick<
@@ -87,7 +88,9 @@ const mapEdgeChapterInfo = ({
   return {
     chapterInfo:
       chapterInfoFromVisibleNode ??
-      (spineItem ? chaptersData.chaptersInfo[spineItem.item.id] : undefined),
+      (spineItem
+        ? chaptersData.getStaticChapter(spineItem.item.id)
+        : undefined),
     spineItemReadingDirection: spineItem?.readingDirection,
     absolutePageIndex: pageEntry?.absolutePageIndex,
   }
@@ -165,7 +168,11 @@ const getProgressionForPagination = ({
 const observeChaptersData = (reader: Reader & LayoutEnhancerOutput) =>
   of(reader.context.manifest).pipe(
     map((manifest): ChaptersData => {
-      const tocIndex = buildTocIndex(manifest.nav?.toc ?? [], manifest)
+      const spineItemIndexByHref = getSpineItemIndexByHref(manifest)
+      const tocIndex = buildTocIndex(
+        manifest.nav?.toc ?? [],
+        spineItemIndexByHref,
+      )
       const tocCandidatesBySpineHref = buildTocCandidatesBySpineHref({
         manifest,
         tocIndex,
@@ -173,7 +180,11 @@ const observeChaptersData = (reader: Reader & LayoutEnhancerOutput) =>
 
       return {
         tocCandidatesBySpineHref,
-        chaptersInfo: buildStaticChaptersInfo(manifest, tocIndex),
+        getStaticChapter: createStaticChapterResolver(
+          manifest,
+          tocIndex,
+          spineItemIndexByHref,
+        ),
       }
     }),
   )

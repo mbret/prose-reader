@@ -1,8 +1,13 @@
 import type { Manifest } from "@prose-reader/shared"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import templateManifest from "../tests/chapters-template-a.json"
 import templateManifestB from "../tests/chapters-template-b.json"
-import { buildChaptersInfo } from "./index.ts"
+import {
+  buildChaptersInfo,
+  buildTocIndex,
+  createStaticChapterResolver,
+  getSpineItemIndexByHref,
+} from "./index.ts"
 
 const manifest = templateManifest as unknown as Manifest
 const manifestB = templateManifestB as unknown as Manifest
@@ -209,5 +214,64 @@ describe("buildChaptersInfo (anchor-only toc href)", () => {
         path: "OPS/ch01.xhtml#intro",
       },
     })
+  })
+})
+
+describe("static chapter fallback", () => {
+  it("resolves only requested chapters, remembering missing chapters too", () => {
+    const spineItemIndexByHref = getSpineItemIndexByHref(manifest)
+    const tocIndex = buildTocIndex(
+      manifest.nav?.toc ?? [],
+      spineItemIndexByHref,
+    )
+    const scans = vi.spyOn(tocIndex, Symbol.iterator)
+    const resolve = createStaticChapterResolver(
+      manifest,
+      tocIndex,
+      spineItemIndexByHref,
+    )
+    expect(scans).not.toHaveBeenCalled()
+
+    const cover = manifest.spineItems[0]
+    const chapter = manifest.spineItems.find((item) =>
+      item.href.includes("section-0007.html"),
+    )
+    if (!cover || !chapter) throw new Error("expected cover and chapter")
+    expect(resolve(cover.id)).toBeUndefined()
+    const first = resolve(chapter.id)
+    expect(first?.title).toBe("Chapter 1: The Nosferatu and the Zilant")
+    scans.mockClear()
+    expect(resolve(cover.id)).toBeUndefined()
+    expect(resolve(chapter.id)).toBe(first)
+    expect(scans).not.toHaveBeenCalled()
+  })
+
+  it("uses the last duplicate ID but the first matching spine href", () => {
+    const first = manifest.spineItems.find((item) =>
+      item.href.includes("section-0007.html"),
+    )
+    const later = manifest.spineItems.find((item) =>
+      item.href.includes("section-0012.html"),
+    )
+    if (!first || !later) throw new Error("expected two chapters")
+    const repeated = {
+      ...manifest,
+      spineItems: [first, later, { ...first, id: later.id }],
+    }
+    const spineItemIndexByHref = getSpineItemIndexByHref(repeated)
+    const toc = [first, later].map(({ href }) => ({
+      title: href,
+      href,
+      path: href,
+      contents: [],
+    }))
+    const tocIndex = buildTocIndex(toc, spineItemIndexByHref)
+    const resolve = createStaticChapterResolver(
+      repeated,
+      tocIndex,
+      spineItemIndexByHref,
+    )
+    expect(resolve(later.id)).toEqual({ title: first.href, path: first.href })
+    expect(resolve("absent-id")).toBeUndefined()
   })
 })

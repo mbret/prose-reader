@@ -8,6 +8,7 @@ import { createTestManifest } from "../../../tests/utils.ts"
 import {
   buildTocCandidatesBySpineHref,
   buildTocIndex,
+  getSpineItemIndexByHref,
   resolveChapterInfoFromVisibleNode,
 } from "./index.ts"
 
@@ -86,7 +87,10 @@ describe("resolveChapterInfoFromVisibleNode", () => {
       href: chapterHref,
       doc,
     })
-    const tocIndex = buildTocIndex(manifest.nav?.toc ?? [], manifest)
+    const tocIndex = buildTocIndex(
+      manifest.nav?.toc ?? [],
+      getSpineItemIndexByHref(manifest),
+    )
     const candidates =
       buildTocCandidatesBySpineHref({ manifest, tocIndex }).get(chapterHref) ??
       []
@@ -189,7 +193,10 @@ describe("resolveChapterInfoFromVisibleNode", () => {
         href: chapterHref,
         doc,
       })
-      const tocIndex = buildTocIndex(manifest.nav?.toc ?? [], manifest)
+      const tocIndex = buildTocIndex(
+        manifest.nav?.toc ?? [],
+        getSpineItemIndexByHref(manifest),
+      )
       const candidates =
         buildTocCandidatesBySpineHref({ manifest, tocIndex }).get(
           chapterHref,
@@ -259,7 +266,10 @@ describe("resolveChapterInfoFromVisibleNode", () => {
       href: chapterHref,
       doc,
     })
-    const tocIndex = buildTocIndex(manifest.nav?.toc ?? [], manifest)
+    const tocIndex = buildTocIndex(
+      manifest.nav?.toc ?? [],
+      getSpineItemIndexByHref(manifest),
+    )
     const candidates =
       buildTocCandidatesBySpineHref({ manifest, tocIndex }).get(chapterHref) ??
       []
