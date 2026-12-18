@@ -93,7 +93,8 @@ type ServedRequest = {
 
 /**
  * Serves `book` at every url, as a server that answers range requests or one
- * that ignores them, and counts the bytes of the book that it sends.
+ * that ignores them, and counts the bytes of the book that it sends. While
+ * `stalls.requests` is set, a request gets no answer until its signal aborts.
  */
 const serveBook = (
   book: Blob,
@@ -101,12 +102,23 @@ const serveBook = (
 ) => {
   const requests: ServedRequest[] = []
   const sent = { bytes: 0 }
+  const stalls = { requests: false, stalledRequests: 0 }
 
   const fetchSpy = vi
     .spyOn(globalThis, `fetch`)
     .mockImplementation(async (_input, init) => {
       // as fetch does, a request whose signal aborted fails
       init?.signal?.throwIfAborted()
+
+      if (stalls.requests) {
+        stalls.stalledRequests += 1
+
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener(`abort`, () =>
+            reject(init.signal?.reason),
+          )
+        })
+      }
 
       const range = new Headers(init?.headers).get(`Range`)
       const [, start, end] = range?.match(/^bytes=(\d+)-(\d+)$/) ?? []
@@ -153,7 +165,7 @@ const serveBook = (
       )
     })
 
-  return { fetchSpy, requests, sent }
+  return { fetchSpy, requests, sent, stalls }
 }
 
 /**
@@ -399,6 +411,55 @@ describe(`streamerEnhancer`, () => {
   })
 
   describe(`Given a signal`, () => {
+    it(`sends no request when it has aborted already`, async () => {
+      const { requests } = serveBook(await createLargeComicFile(), {
+        answersRanges: true,
+      })
+      const { createBookReader, readerOptions } = createObservedReader()
+
+      await expect(
+        createBookReader({
+          book: `/books/comic.cbz`,
+          signal: AbortSignal.abort(new Error(`the user left`)),
+        }),
+      ).rejects.toThrow(`the user left`)
+      expect(requests).toHaveLength(0)
+      expect(readerOptions).toHaveLength(0)
+    })
+
+    it(`cancels the requests that read a book at a url while its manifest is made`, async () => {
+      const { stalls } = serveBook(await createEpubFile(), {
+        answersRanges: true,
+      })
+      const getEntries = ZipReader.prototype.getEntries
+      vi.spyOn(ZipReader.prototype, `getEntries`).mockImplementation(
+        async function (this: ZipReader<unknown>, options) {
+          const entries = await getEntries.call(this, options)
+
+          // the manifest reads the book once its index is read
+          stalls.requests = true
+
+          return entries
+        },
+      )
+      const abortController = new AbortController()
+      const { createBookReader, readerOptions } = createObservedReader()
+
+      const bookReader = createBookReader({
+        book: `/books/book.epub`,
+        signal: abortController.signal,
+      })
+
+      await vi.waitFor(() => {
+        expect(stalls.stalledRequests).toBeGreaterThan(0)
+      })
+
+      abortController.abort(new Error(`the user left`))
+
+      await expect(bookReader).rejects.toThrow(`the user left`)
+      expect(readerOptions).toHaveLength(0)
+    })
+
     it(`cancels the fetch of a url and creates no reader`, async () => {
       vi.spyOn(globalThis, `fetch`).mockImplementation(
         (_url, init) =>

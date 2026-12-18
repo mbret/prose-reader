@@ -119,45 +119,49 @@ const fetchRange = async (url: string, init: RequestInit | undefined) => {
 /**
  * Opens the zip at a url with range requests: zip.js reads the zip's index,
  * then each entry when the reader asks for it, so the book is never
- * downloaded whole. `signal` cancels the requests of the open only: the
- * requests that read an entry later share a signal that nothing aborts.
+ * downloaded whole. Every range request of the book carries `signal`.
  */
-const openZipBookArchiveWithRanges = async (
-  url: string,
-  signal: AbortSignal | undefined,
-): Promise<Archive> => {
-  const openRequests = new AbortController()
-  const cancelOpenRequests = () => openRequests.abort(signal?.reason)
-
-  signal?.addEventListener(`abort`, cancelOpenRequests)
-
-  try {
-    return await createArchiveFromZipJs(
-      new ZipReader(
-        new HttpRangeReader(url, {
-          fetch: (input, init) =>
-            fetchRange(input, { ...init, signal: openRequests.signal }),
-        }),
-      ),
-      { name: getServedFileName(url) },
-    )
-  } finally {
-    signal?.removeEventListener(`abort`, cancelOpenRequests)
-  }
-}
+const openZipBookArchiveWithRanges = (url: string, signal: AbortSignal) =>
+  createArchiveFromZipJs(
+    new ZipReader(
+      new HttpRangeReader(url, {
+        fetch: (input, init) => fetchRange(input, { ...init, signal }),
+      }),
+    ),
+    { name: getServedFileName(url) },
+  )
 
 const openUrlBookArchive = async (
   url: string | URL,
-  signal: AbortSignal | undefined,
+  signal: AbortSignal,
 ): Promise<Archive> => {
   try {
     return await openZipBookArchiveWithRanges(String(url), signal)
   } catch {
-    signal?.throwIfAborted()
+    signal.throwIfAborted()
 
     // the server refuses range requests, the book is not a zip, or a request
     // failed: the whole book is downloaded, which reads it or names the error
     return openBookArchive(await fetchBookFile(url, signal))
+  }
+}
+
+/**
+ * A signal that aborts with `signal` until it is disconnected, then never
+ * aborts. The requests of an open follow the caller's signal, and the reads
+ * of the reader that come after the open carry it without being cancelled.
+ */
+const followSignalUntilDisconnected = (signal: AbortSignal | undefined) => {
+  const controller = new AbortController()
+  const abort = () => controller.abort(signal?.reason)
+
+  if (signal?.aborted) abort()
+
+  signal?.addEventListener(`abort`, abort)
+
+  return {
+    signal: controller.signal,
+    disconnect: () => signal?.removeEventListener(`abort`, abort),
   }
 }
 
@@ -196,42 +200,48 @@ export const streamerEnhancer =
     ...readerOptions
   }: Omit<InheritOptions, keyof BookReaderOptions> &
     StreamerEnhancerOptions): Promise<InheritOutput> => {
-    const archive =
-      book instanceof Blob
-        ? await openBookArchive({
-            file: book,
-            name: book instanceof File ? book.name : undefined,
-          })
-        : await openUrlBookArchive(book, signal)
-    const streamer = new Streamer({
-      getArchive: async () => archive,
-      // the enhancer owns the archive: it closes it with the reader
-      cleanArchiveAfter: Infinity,
-    })
+    const openRequests = followSignalUntilDisconnected(signal)
 
     try {
-      const manifest = await fetchBookManifest(streamer, archive)
+      const archive =
+        book instanceof Blob
+          ? await openBookArchive({
+              file: book,
+              name: book instanceof File ? book.name : undefined,
+            })
+          : await openUrlBookArchive(book, openRequests.signal)
+      const streamer = new Streamer({
+        getArchive: async () => archive,
+        // the enhancer owns the archive: it closes it with the reader
+        cleanArchiveAfter: Infinity,
+      })
 
-      signal?.throwIfAborted()
+      try {
+        const manifest = await fetchBookManifest(streamer, archive)
 
-      const bookReaderOptions: BookReaderOptions = {
-        manifest,
-        getResource: (item) =>
-          streamer.fetchResource({ resourcePath: item.href }),
+        openRequests.signal.throwIfAborted()
+
+        const bookReaderOptions: BookReaderOptions = {
+          manifest,
+          getResource: (item) =>
+            streamer.fetchResource({ resourcePath: item.href }),
+        }
+        const reader = next({
+          ...readerOptions,
+          ...bookReaderOptions,
+          // TypeScript cannot prove that the options without `manifest` and
+          // `getResource`, with both given back, are the options `next` takes.
+        } as InheritOptions)
+
+        reader.$.destroy$.subscribe(() => archive.close())
+
+        return reader
+      } catch (error) {
+        await archive.close()
+
+        throw error
       }
-      const reader = next({
-        ...readerOptions,
-        ...bookReaderOptions,
-        // TypeScript cannot prove that the options without `manifest` and
-        // `getResource`, with both given back, are the options `next` takes.
-      } as InheritOptions)
-
-      reader.$.destroy$.subscribe(() => archive.close())
-
-      return reader
-    } catch (error) {
-      await archive.close()
-
-      throw error
+    } finally {
+      openRequests.disconnect()
     }
   }
