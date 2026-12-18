@@ -6,8 +6,8 @@ import type { PageEntry } from "../../../spine/Pages.ts"
 import type { SpineItem } from "../../../spineItem/SpineItem.ts"
 import { createTestManifest } from "../../../tests/utils.ts"
 import {
-  buildTocCandidatesBySpineHref,
   buildTocIndex,
+  createTocCandidatesLookup,
   getSpineItemIndexByHref,
   resolveChapterInfoFromVisibleNode,
 } from "./index.ts"
@@ -91,9 +91,7 @@ describe("resolveChapterInfoFromVisibleNode", () => {
       manifest.nav?.toc ?? [],
       getSpineItemIndexByHref(manifest),
     )
-    const candidates =
-      buildTocCandidatesBySpineHref({ manifest, tocIndex }).get(chapterHref) ??
-      []
+    const candidates = createTocCandidatesLookup(tocIndex)(chapterHref)
 
     const result = resolveChapterInfoFromVisibleNode({
       node: heading.firstChild ?? heading,
@@ -197,10 +195,7 @@ describe("resolveChapterInfoFromVisibleNode", () => {
         manifest.nav?.toc ?? [],
         getSpineItemIndexByHref(manifest),
       )
-      const candidates =
-        buildTocCandidatesBySpineHref({ manifest, tocIndex }).get(
-          chapterHref,
-        ) ?? []
+      const candidates = createTocCandidatesLookup(tocIndex)(chapterHref)
 
       const result = resolveChapterInfoFromVisibleNode({
         node: betweenAAndB,
@@ -270,9 +265,7 @@ describe("resolveChapterInfoFromVisibleNode", () => {
       manifest.nav?.toc ?? [],
       getSpineItemIndexByHref(manifest),
     )
-    const candidates =
-      buildTocCandidatesBySpineHref({ manifest, tocIndex }).get(chapterHref) ??
-      []
+    const candidates = createTocCandidatesLookup(tocIndex)(chapterHref)
 
     const result = resolveChapterInfoFromVisibleNode({
       node: heading.firstChild ?? heading,
