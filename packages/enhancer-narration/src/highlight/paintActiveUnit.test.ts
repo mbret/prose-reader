@@ -152,6 +152,33 @@ describe("the active unit in the book", () => {
     ).toBe(highlightWhileLoading)
   })
 
+  it("is painted when the subscribers of the state receive the state it is the active unit of", async () => {
+    const { reader, utterances } = await mountReaderWithSpeech()
+    const paintedTextAtEachState: {
+      unitIndex: number | undefined
+      paintedText: string[] | undefined
+    }[] = []
+
+    reader.narration.state$.subscribe(({ activeUnit }) => {
+      paintedTextAtEachState.push({
+        unitIndex: activeUnit?.unitIndex,
+        paintedText: getPaintedTextOfSpineItem(reader, 0),
+      })
+    })
+    reader.narration.play()
+    getLatest(utterances).end()
+    getLatest(utterances).start()
+    reader.narration.stop()
+
+    expect(paintedTextAtEachState).toEqual([
+      { unitIndex: undefined, paintedText: undefined },
+      { unitIndex: undefined, paintedText: undefined },
+      { unitIndex: 0, paintedText: ["First sentence of chapter 0."] },
+      { unitIndex: 1, paintedText: ["Second sentence."] },
+      { unitIndex: undefined, paintedText: undefined },
+    ])
+  })
+
   it("is painted in yellow when the app gives no color", async () => {
     const { reader } = await mountReaderWithSpeech()
 

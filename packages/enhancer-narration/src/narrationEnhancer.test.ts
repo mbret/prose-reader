@@ -190,6 +190,58 @@ describe("narration playback", () => {
     expect(reader.narration.state.activeUnit?.unitIndex).toBe(0)
   })
 
+  it("reads the cfi of a unit once as the narration reaches it, for the highlight and the follow", async () => {
+    const { source, narrationRequests, playbacks } = createControlledSource()
+    const reader = await mountNarrationReader([source])
+    const cfisOfUnits = [cfiOfUnit(0, 0), cfiOfUnit(0, 1)]
+    const cfisTheReaderParsed: string[] = []
+
+    // The reader runs these hooks each time it parses a cfi.
+    reader.hookManager.register("cfi.beforeResolve", ({ cfi }) => {
+      cfisTheReaderParsed.push(cfi)
+
+      return undefined
+    })
+
+    reader.narration.play()
+    getLatest(narrationRequests).answerWithUnits(cfisOfUnits)
+    getLatest(playbacks).reportUnitHeard(0)
+    getLatest(playbacks).reportUnitHeard(1)
+    await vi.runAllTimersAsync()
+
+    expect(
+      cfisTheReaderParsed.filter((cfi) => cfisOfUnits.includes(cfi)),
+    ).toEqual(cfisOfUnits)
+  })
+
+  it("plays on, with its state, when a cfi.beforeResolve hook throws for the cfi of a unit", async () => {
+    const { source, narrationRequests, playbacks } = createControlledSource()
+    const reader = await mountNarrationReader([source])
+
+    reader.hookManager.register("cfi.beforeResolve", ({ cfi }) => {
+      if (cfi === cfiOfUnit(0, 0)) throw new Error("the hook failed")
+
+      return undefined
+    })
+
+    reader.narration.play()
+    getLatest(narrationRequests).answerWithUnits([
+      cfiOfUnit(0, 0),
+      cfiOfUnit(0, 1),
+    ])
+    getLatest(playbacks).reportUnitHeard(0)
+    getLatest(playbacks).reportUnitHeard(1)
+    await vi.runAllTimersAsync()
+
+    expect(reader.narration.state).toEqual({
+      status: "playing",
+      activeUnit: { cfi: cfiOfUnit(0, 1), spineItemIndex: 0, unitIndex: 1 },
+    })
+    expect(reportedErrors).toEqual([
+      expect.objectContaining({ message: "the hook failed" }),
+    ])
+  })
+
   it.each([
     {
       title: "a source that answers at once with nothing",
