@@ -16,10 +16,12 @@ a live reader.
 
 ## Getting Started
 
+<!-- npm-readme: @prose-reader/enhancer-koreader install -->
 ```bash
 npm install @prose-reader/enhancer-koreader @prose-reader/core rxjs
 ```
 
+<!-- npm-readme: @prose-reader/enhancer-koreader usage -->
 ```typescript
 import { createReader } from "@prose-reader/core"
 import { koreaderEnhancer } from "@prose-reader/enhancer-koreader"

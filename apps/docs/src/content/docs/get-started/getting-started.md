@@ -5,6 +5,7 @@ description: "Install @prose-reader/core, the streamer and the archive reader, t
 
 ## Installation
 
+<!-- npm-readme: @prose-reader/core install -->
 ```shell
 npm install @prose-reader/core @prose-reader/streamer @prose-reader/archive-reader rxjs
 ```

@@ -107,21 +107,19 @@ const getPagesOfUnitInSpineItem = (
 
   if (!node || !spineItem) return undefined
 
-  const { getSpineItemPageIndexFromNode } = reader.spine.locator
+  const { getSpineItemPageIndexFromNode, getSpineItemPageIndexesFromRange } =
+    reader.spine.locator
+
+  if (range) return getSpineItemPageIndexesFromRange(range, spineItem)
 
   // A unit whose cfi is a point starts and ends on the page of that point.
-  return {
-    firstPage: getSpineItemPageIndexFromNode(
-      range?.startContainer ?? node,
-      range ? range.startOffset : offset,
-      spineItem,
-    ),
-    lastPage: getSpineItemPageIndexFromNode(
-      range?.endContainer ?? node,
-      range ? range.endOffset : offset,
-      spineItem,
-    ),
-  }
+  const pageIndexOfPoint = getSpineItemPageIndexFromNode(
+    node,
+    offset,
+    spineItem,
+  )
+
+  return { beginPageIndex: pageIndexOfPoint, endPageIndex: pageIndexOfPoint }
 }
 
 /**
@@ -161,8 +159,8 @@ const isUnitOnShownPages = (
       ? (end.pageIndexInSpineItem ?? Number.POSITIVE_INFINITY)
       : Number.POSITIVE_INFINITY
   const {
-    firstPage: firstPageOfUnit = 0,
-    lastPage: lastPageOfUnit = Number.POSITIVE_INFINITY,
+    beginPageIndex: firstPageOfUnit = 0,
+    endPageIndex: lastPageOfUnit = Number.POSITIVE_INFINITY,
   } = getPagesOfUnitInSpineItem(reader, parsedCfiOfUnit) ?? {}
 
   return lastPageOfUnit >= firstPageShown && firstPageOfUnit <= lastPageShown

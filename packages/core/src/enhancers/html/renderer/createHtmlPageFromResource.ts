@@ -110,7 +110,7 @@ export const createHtmlPageFromResource = async (
           <head>
             ${item.renditionLayout === `pre-paginated` ? `<meta name="viewport" content="width=${width}, height=${height}">` : ``}
           </head>
-          <body style="margin: 0px;" tab-index="-1;">
+          <body style="margin: 0px;">
              <img
                src="${objectUrl}"
                style="max-width:100%;height:100%;object-fit:contain;display:block;"

@@ -21,8 +21,10 @@ import {
   moveSpaceBeforeText,
   openBook,
   readFirstShownNode,
+  readPagesOfRangeInShownChapter,
   readPagesOfShownSpineItem,
   readStartOfFirstShownPage,
+  splitTextNodeOfShownChapter,
   startShownChapterWithBlankLinesOfPreformattedText,
   startShownChapterWithParagraph,
   startShownChapterWithTextBeforeInlineElement,
@@ -289,6 +291,84 @@ for (const {
         ).toBe(1)
       })
     }
+
+    /**
+     * A range is on the pages that hold its content. The first character
+     * after a range that ends a page is on the next page, and that range is
+     * not. A text node that a range only reaches the edge of holds none of
+     * its content, and some engines still give the range a box there.
+     */
+    test("finds the pages that hold the content of a range, around the start of a page", async ({
+      page,
+    }) => {
+      // Each word has three characters or more.
+      const text = `${LATIN_SENTENCE} `.repeat(
+        NUMBER_OF_SENTENCES_IN_LONG_QUOTE,
+      )
+
+      await openBook(page, book, SINGLE_PAGE_WINDOW)
+      const { chapterIndex } = await goToLongChapterOfTextDirectionBook(
+        page,
+        book,
+      )
+
+      await startShownChapterWithParagraph(page, { text, direction: "ltr" })
+      await layOutAndSettle(page)
+      await goToPageOfChapter(page, { chapterIndex, pageIndex: 1 })
+
+      const startOfSecondPage = await readStartOfFirstShownPage(page)
+
+      expect(startOfSecondPage.text, "the text the second page starts in").toBe(
+        text,
+      )
+
+      const textNode = startOfSecondPage.node
+      const offsetOfSecondPage = startOfSecondPage.offset ?? 0
+      const endOfFirstPage = text.slice(0, offsetOfSecondPage).trimEnd().length
+      const lastCharactersOfFirstPage = {
+        textNode,
+        offset: endOfFirstPage - 3,
+      }
+
+      expect(
+        endOfFirstPage,
+        "the first page ends after a word of the text",
+      ).toBeGreaterThanOrEqual(3)
+      expect(
+        await readPagesOfRangeInShownChapter(page, {
+          start: lastCharactersOfFirstPage,
+          end: { textNode, offset: endOfFirstPage },
+        }),
+        "the pages of a range that ends with the last character of the first page",
+      ).toEqual({ beginPageIndex: 0, endPageIndex: 0 })
+      expect(
+        await readPagesOfRangeInShownChapter(page, {
+          start: lastCharactersOfFirstPage,
+          end: { textNode, offset: offsetOfSecondPage + 3 },
+        }),
+        "the pages of a range that goes from the first page to the second",
+      ).toEqual({ beginPageIndex: 0, endPageIndex: 1 })
+
+      const textOfSecondPage = await splitTextNodeOfShownChapter(
+        textNode,
+        offsetOfSecondPage,
+      )
+
+      expect(
+        await readPagesOfRangeInShownChapter(page, {
+          start: lastCharactersOfFirstPage,
+          end: { textNode: textOfSecondPage, offset: 0 },
+        }),
+        "the pages of a range that ends at the edge of the text of the second page",
+      ).toEqual({ beginPageIndex: 0, endPageIndex: 0 })
+      expect(
+        await readPagesOfRangeInShownChapter(page, {
+          start: { textNode, offset: offsetOfSecondPage },
+          end: { textNode: textOfSecondPage, offset: 3 },
+        }),
+        "the pages of a range that starts at the edge of the text of the first page",
+      ).toEqual({ beginPageIndex: 1, endPageIndex: 1 })
+    })
 
     /**
      * Blank lines of preformatted text have boxes, and can fill pages. Each

@@ -14,5 +14,6 @@ jobs:
           pnpm run format
           pnpm run lint
           pnpm run check:agent-docs
+          pnpm run check:readmes
           pnpm run check:internal-ranges
           pnpm run check:expo-sdk
