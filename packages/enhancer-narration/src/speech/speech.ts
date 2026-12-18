@@ -7,7 +7,6 @@ import {
   from,
   map,
   type Observable,
-  of,
   take,
 } from "rxjs"
 import type {
@@ -94,15 +93,12 @@ const loadDocumentOfSpineItem$ = (
  *
  * It reads the document the reader loads for a spine item, so it narrates
  * what the reader shows as a document: an HTML or XHTML document, or the
- * text layer of a PDF page. It has nothing for the rest, such as an image,
- * and does not load a spine item whose renderer says that it has no text.
+ * text layer of a PDF page. It has nothing for the rest.
  */
 export const speech = ({ engine }: SpeechSourceOptions): NarrationSource => ({
   onPlaybackRequest: () => engine.onPlaybackRequest?.(),
-  getNarrationOfSpineItem: ({ reader, spineItem }) => {
-    if (!spineItem.renderer.mayContainText) return of(undefined)
-
-    return loadDocumentOfSpineItem$(reader, spineItem).pipe(
+  getNarrationOfSpineItem: ({ reader, spineItem }) =>
+    loadDocumentOfSpineItem$(reader, spineItem).pipe(
       map((documentOfSpineItem): SpineItemNarration | undefined => {
         if (!documentOfSpineItem) return undefined
 
@@ -125,6 +121,5 @@ export const speech = ({ engine }: SpeechSourceOptions): NarrationSource => ({
             speakUnitsFromIndex(engine, units, startUnitIndex),
         }
       }),
-    )
-  },
+    ),
 })

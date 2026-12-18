@@ -246,7 +246,7 @@ See [Audio](/enhancers/audio) to install enhancer
 
 See [Narration](/enhancers/narration) to install enhancer
 
-* The toolbar of the quick menu has a Read aloud button. It shows and hides the controls of the narration: play and pause, stop, and a text that says what the narration is doing.
+* The toolbar of the quick menu has a Read aloud button. It shows and hides the controls of the narration: play and pause, stop, and a text that says what the narration is doing. The button is disabled for a book with [nothing to narrate](/enhancers/narration#hasnothingtonarrate), such as a comic.
 * A narration goes on when its controls are hidden. The Read aloud button then has a mark.
 * The reader turns the page with the narration, and leaves a user who goes to another page where they are: see [The reader follows the narration](/enhancers/narration#the-reader-follows-the-narration).
 

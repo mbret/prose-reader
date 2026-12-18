@@ -35,6 +35,15 @@ const ONE_PAGE_MANIFEST: Manifest = {
   items: [],
 }
 
+const COMIC_MANIFEST: Manifest = {
+  ...ONE_PAGE_MANIFEST,
+  spineItems: ONE_PAGE_MANIFEST.spineItems.map((spineItem) => ({
+    ...spineItem,
+    href: `/page_1.jpg`,
+    mediaType: `image/jpeg`,
+  })),
+}
+
 const RIGHT_TO_LEFT_MANIFEST: Manifest = {
   ...ONE_PAGE_MANIFEST,
   readingDirection: `rtl`,
@@ -47,15 +56,18 @@ const createReaderWithGestures = (options: Partial<CreateReaderOptions> = {}) =>
     ...options,
   })
 
-const createReaderWithNarration = () =>
+const createReaderWithNarration = (manifest = ONE_PAGE_MANIFEST) =>
   narrationEnhancer(gesturesEnhancer(createReader))({
-    manifest: ONE_PAGE_MANIFEST,
+    manifest,
     getResource: () => NEVER,
     // A first play waits for a settled pagination, which this environment
     // never gives: the narration stays loading. With one, this source would
     // keep it loading too.
     narration: { sources: [{ getNarrationOfSpineItem: () => NEVER }] },
   })
+
+const createReaderOfComicWithNarration = () =>
+  createReaderWithNarration(COMIC_MANIFEST)
 
 describe(`BottomBar`, () => {
   let container: HTMLDivElement
@@ -190,6 +202,30 @@ describe(`BottomBar`, () => {
           `Read aloud`,
         ],
         statusOnceStopped: `idle`,
+      })
+    })
+
+    it(`are hidden, and the Read aloud button is disabled, for a comic: also when it replaces a book that they are shown for`, async () => {
+      await renderQuickMenu(createReaderWithNarration)
+      await clickButton(`Read aloud`)
+      const labelsForBookWithText = getLabelsOfNarrationButtons()
+      await renderQuickMenu(createReaderOfComicWithNarration)
+
+      expect({
+        labelsForBookWithText,
+        labelsForComic: getLabelsOfNarrationButtons(),
+        isReadAloudButtonDisabledForComic:
+          container.querySelector(
+            `button[aria-label="Read aloud"]:disabled`,
+          ) !== null,
+      }).toEqual({
+        labelsForBookWithText: [
+          `Start reading aloud`,
+          `Stop reading aloud`,
+          `Read aloud`,
+        ],
+        labelsForComic: [`Read aloud`],
+        isReadAloudButtonDisabledForComic: true,
       })
     })
 

@@ -45,7 +45,7 @@ A renderer extends `DocumentRenderer`, which runs the lifecycle of its document:
 
 It can also override the `renditionLayout`, `writingMode` and `readingDirection` getters when it knows them from its document. The spine item is `this.item`, its resource is fetched with `this.resourcesHandler`, and the reader's `this.context`, `this.settings` and `this.viewport` are at hand.
 
-A renderer that knows from its item, without a load, that what it displays has no text overrides the `mayContainText` getter to say `false`. A feature that only reads the text of the book, such as the [speech source](/enhancers/narration#speech) of the narration, then does not load the item. The html renderer says it for an image, except an SVG one, and the audio renderer for a track.
+A renderer that knows from its item, without a load, that what it displays has no text overrides the `mayContainText` getter to say `false`. A feature that only reads the text of the book, such as the [narration](/enhancers/narration#how-it-works), then does not load the item. The html renderer says it for an image, except an SVG one, and the audio renderer for a track.
 
 The reader lays a renderer out in every load status, a load in progress included. A renderer that measures its document gives `undefined` unless `this.value.loadStatus` is `loaded`, as the html renderer does for a reflowable document. A size measured in another status is not the size of the document.
 
