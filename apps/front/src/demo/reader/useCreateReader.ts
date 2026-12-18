@@ -13,10 +13,11 @@ import { pdfEnhancer } from "@prose-reader/enhancer-pdf"
 import { refitEnhancer } from "@prose-reader/enhancer-refit"
 import { searchEnhancer } from "@prose-reader/enhancer-search"
 import { BOOKMARK_AREA_DATA_ATTRIBUTE } from "@prose-reader/react-reader"
-import type { Manifest } from "@prose-reader/shared"
 import pdfjsViewerInlineCss from "pdfjs-dist/web/pdf_viewer.css?inline"
 import { useMemo } from "react"
+import { useSearchParams } from "react-router"
 import { webStreamer } from "../streamer/webStreamer"
+import type { DemoBook } from "./streaming"
 import { getReadingPositionKey } from "./usePersistReadingPosition"
 
 export type ReaderInstance = ReturnType<typeof createAppReader>
@@ -53,26 +54,29 @@ export const createAppReader = narrationEnhancer(
 )
 
 export const useCreateReader = (
-  manifest: Manifest | undefined,
+  book: DemoBook | undefined,
   bookKey: string,
-) =>
-  useMemo(() => {
-    if (!manifest) return undefined
+) => {
+  const [searchParams] = useSearchParams()
+
+  return useMemo(() => {
+    if (!book) return undefined
 
     return function createReaderForBook() {
-      const query = new URLSearchParams(window.location.search)
       const readingPosition = localStorage.getItem(
         getReadingPositionKey(bookKey),
       )
 
       const readerOptions: Parameters<typeof createAppReader>[0] = {
-        manifest,
+        ...book,
         target: readingPosition
           ? { type: "cfi", value: readingPosition }
           : undefined,
         pageTurnAnimation: `slide`,
-        pageTurnDirection: query.has("vertical") ? `vertical` : `horizontal`,
-        pageTurnMode: query.has("free") ? `scrollable` : `controlled`,
+        pageTurnDirection: searchParams.has("vertical")
+          ? `vertical`
+          : `horizontal`,
+        pageTurnMode: searchParams.has("free") ? `scrollable` : `controlled`,
         gestures: {
           ignore: [
             // ignore gestures within the bookmark area
@@ -92,4 +96,5 @@ export const useCreateReader = (
 
       return createAppReader(readerOptions)
     }
-  }, [manifest, bookKey])
+  }, [book, bookKey, searchParams])
+}
