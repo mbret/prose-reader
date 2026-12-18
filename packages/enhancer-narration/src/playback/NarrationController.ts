@@ -304,10 +304,20 @@ export class NarrationController {
     distinctUntilChanged(hasSameMembersTwoLevelsDeep),
   )
 
+  /**
+   * Worked out once: the spine items of a reader do not change, and neither
+   * do their renderers.
+   */
+  public readonly hasNothingToNarrate: boolean
+
   constructor(
     private readonly reader: Reader,
     private readonly sources: readonly NarrationSource[],
   ) {
+    this.hasNothingToNarrate = !reader.spineItemsManager.items.some(
+      (spineItem) => spineItem.renderer.mayContainText,
+    )
+
     /**
      * The one place that makes the state. A command replaces what the
      * previous one started: `switchScan` unsubscribes from it, which stops the
@@ -635,11 +645,14 @@ export class NarrationController {
   /**
    * The narration of the first source that has units for the spine item, in
    * the order of the sources. A source is asked only when those before it
-   * have nothing.
+   * have nothing. None is asked about a spine item with no text, which has
+   * no unit: a unit is a range of text.
    */
   private askSourcesForNarrationOfSpineItem$(
     spineItem: SpineItem,
   ): Observable<SpineItemNarration | undefined> {
+    if (!spineItem.renderer.mayContainText) return of(undefined)
+
     return from(this.sources).pipe(
       concatMap((source) =>
         source

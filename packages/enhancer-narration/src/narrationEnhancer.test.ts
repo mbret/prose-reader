@@ -643,6 +643,39 @@ describe("narration sources", () => {
   })
 })
 
+describe("spine items whose renderer says that they have no text", () => {
+  const mountReaderOfBookWithoutTextIn = async (
+    isSpineItemWithoutText: (spineItemIndex: number) => boolean,
+  ) => {
+    const { source, narrationRequests } = createControlledSource()
+    const reader = await mountNarrationReader([source], {
+      htmlDocuments: {
+        getBodyHtmlOfSpineItem: () => undefined,
+        isSpineItemWithoutText,
+      },
+    })
+
+    return { reader, narrationRequests }
+  }
+
+  it("are not offered to the sources: the narration goes on with the next spine item", async () => {
+    const { reader, narrationRequests } = await mountReaderOfBookWithoutTextIn(
+      (spineItemIndex) => spineItemIndex === 0,
+    )
+
+    reader.narration.play()
+
+    expect(getSpineItemIndexes(narrationRequests)).toEqual([1])
+    expect(reader.narration.hasNothingToNarrate).toBe(false)
+  })
+
+  it("make a book with nothing to narrate when each spine item is one, which is known without a playback", async () => {
+    const { reader } = await mountReaderOfBookWithoutTextIn(() => true)
+
+    expect(reader.narration.hasNothingToNarrate).toBe(true)
+  })
+})
+
 describe("narration commands", () => {
   it("pause stops the sound and keeps the unit, and play resumes from that unit", async () => {
     const { reader, narrationRequests, playbacks } =

@@ -44,6 +44,7 @@ export const narrationEnhancer =
         get state() {
           return controller.state
         },
+        hasNothingToNarrate: controller.hasNothingToNarrate,
         play: () => controller.play(),
         playFromCfi: (cfi) => controller.playFromCfi(cfi),
         pause: () => controller.pause(),

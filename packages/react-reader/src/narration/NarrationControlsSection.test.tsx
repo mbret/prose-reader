@@ -45,6 +45,7 @@ const createControlledNarration = (initialState: NarrationState) => {
     get state() {
       return stateSubject.value
     },
+    hasNothingToNarrate: false,
     play: vi.fn(),
     playFromCfi: vi.fn(),
     pause: vi.fn(),
