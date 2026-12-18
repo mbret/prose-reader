@@ -2,7 +2,7 @@ import type { Manifest } from "@prose-reader/shared"
 import type {
   ChapterInfo,
   FlatTocEntry,
-  TocCandidatesBySpineHref,
+  TocIndex,
   TocPathEntry,
 } from "./types.ts"
 
@@ -52,7 +52,7 @@ const flattenToc = (
   })
 }
 
-const getSpineItemIndexByHref = (manifest: Manifest) => {
+export const getSpineItemIndexByHref = (manifest: Manifest) => {
   const indexByHref = new Map<string, number>()
 
   manifest.spineItems.forEach((item, index) => {
@@ -64,9 +64,10 @@ const getSpineItemIndexByHref = (manifest: Manifest) => {
   return indexByHref
 }
 
-export const buildTocIndex = (toc: Toc, manifest: Manifest): FlatTocEntry[] => {
-  const spineItemIndexByHref = getSpineItemIndexByHref(manifest)
-
+export const buildTocIndex = (
+  toc: Toc,
+  spineItemIndexByHref: ReadonlyMap<string, number>,
+): FlatTocEntry[] => {
   return flattenToc(toc).map((entry) => {
     const hrefWithoutAnchor = stripAnchor(entry.href)
     const spineItemIndex = spineItemIndexByHref.get(hrefWithoutAnchor) ?? -1
@@ -79,78 +80,37 @@ export const buildTocIndex = (toc: Toc, manifest: Manifest): FlatTocEntry[] => {
   })
 }
 
-/**
- * Build the candidate TOC entries for each spine href.
- *
- * Decision:
- * - We pre-group `tocIndex` once by normalized href (`hrefWithoutAnchor`)
- *   and cache matches per normalized spine href.
- * - This avoids filtering the full `tocIndex` for each spine item, which can
- *   become expensive on books with many anchored TOC entries in the same file.
- *
- * Behavioral guarantees:
- * - Result order still follows original TOC order (via stored entry indices).
- * - Matching logic is unchanged (`hrefMatches*`), so chapter semantics stay
- *   equivalent to the previous implementation.
- */
-export const buildTocCandidatesBySpineHref = ({
-  manifest,
-  tocIndex,
-}: {
-  manifest: Manifest
-  tocIndex: FlatTocEntry[]
-}): TocCandidatesBySpineHref => {
-  const tocEntryIndicesByNormalizedHref = new Map<string, number[]>()
-  tocIndex.forEach((entry, index) => {
-    const indices = tocEntryIndicesByNormalizedHref.get(entry.hrefWithoutAnchor)
+export const memoizeByKey = <Value>(computeValue: (key: string) => Value) => {
+  const entryByKey = new Map<string, { value: Value }>()
 
-    if (indices) {
-      indices.push(index)
-      return
-    }
+  return (key: string): Value => {
+    const entry = entryByKey.get(key)
+    if (entry) return entry.value
 
-    tocEntryIndicesByNormalizedHref.set(entry.hrefWithoutAnchor, [index])
-  })
+    const value = computeValue(key)
+    entryByKey.set(key, { value })
 
-  const candidatesByHref = new Map<string, FlatTocEntry[]>()
-  const candidatesByNormalizedSpineHref = new Map<string, FlatTocEntry[]>()
-
-  for (const spineItem of manifest.spineItems) {
-    if (candidatesByHref.has(spineItem.href)) continue
-
-    const spineHrefWithoutAnchor = stripAnchor(spineItem.href)
-    let candidates = candidatesByNormalizedSpineHref.get(spineHrefWithoutAnchor)
-
-    if (!candidates) {
-      const matchedIndices: number[] = []
-
-      for (const [
-        tocHrefWithoutAnchor,
-        indices,
-      ] of tocEntryIndicesByNormalizedHref) {
-        if (
-          !hrefMatchesWithoutAnchor(
-            spineHrefWithoutAnchor,
-            tocHrefWithoutAnchor,
-          )
-        ) {
-          continue
-        }
-
-        matchedIndices.push(...indices)
-      }
-
-      matchedIndices.sort((a, b) => a - b)
-      candidates = matchedIndices.map(
-        (index) => tocIndex[index] as FlatTocEntry,
-      )
-      candidatesByNormalizedSpineHref.set(spineHrefWithoutAnchor, candidates)
-    }
-
-    candidatesByHref.set(spineItem.href, candidates)
+    return value
   }
+}
 
-  return candidatesByHref
+/**
+ * The toc entries that may hold the chapter of a spine item's document, in toc
+ * order. They are computed the first time a document asks for them.
+ */
+export const createTocCandidatesLookup = (tocIndex: TocIndex) => {
+  const getTocCandidatesForHrefWithoutAnchor = memoizeByKey(
+    (spineHrefWithoutAnchor) =>
+      tocIndex.filter((entry) =>
+        hrefMatchesWithoutAnchor(
+          spineHrefWithoutAnchor,
+          entry.hrefWithoutAnchor,
+        ),
+      ),
+  )
+
+  return (spineHref: string) =>
+    getTocCandidatesForHrefWithoutAnchor(stripAnchor(spineHref))
 }
 
 const hrefMatchesWithoutAnchor = (

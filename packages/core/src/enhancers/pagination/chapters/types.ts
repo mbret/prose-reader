@@ -22,5 +22,3 @@ export type FlatTocEntry = {
 }
 
 export type TocIndex = FlatTocEntry[]
-
-export type TocCandidatesBySpineHref = Map<string, FlatTocEntry[]>

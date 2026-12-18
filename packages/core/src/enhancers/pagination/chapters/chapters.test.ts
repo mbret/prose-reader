@@ -2,19 +2,26 @@ import type { Manifest } from "@prose-reader/shared"
 import { describe, expect, it } from "vitest"
 import templateManifest from "../tests/chapters-template-a.json"
 import templateManifestB from "../tests/chapters-template-b.json"
-import { buildChaptersInfo } from "./index.ts"
+import { createChapterLookups } from "./index.ts"
+import {
+  buildTocIndex,
+  createTocCandidatesLookup,
+  getSpineItemIndexByHref,
+} from "./shared.ts"
+import { createStaticChapterInfoLookup } from "./static.ts"
+import type { TocIndex } from "./types.ts"
 
 const manifest = templateManifest as unknown as Manifest
 const manifestB = templateManifestB as unknown as Manifest
 
-describe("buildChaptersInfo", () => {
-  const toc: NonNullable<Manifest["nav"]>["toc"] =
-    manifest.nav?.toc ?? ([] as NonNullable<Manifest["nav"]>["toc"])
+const getStaticChapterInfo = (href: string, bookManifest: Manifest) =>
+  createChapterLookups(bookManifest).getStaticChapterInfoForSpineHref(href)
 
+describe("createStaticChapterInfoLookup", () => {
   it("returns undefined for spine items not in TOC (e.g. cover)", () => {
     const coverHref = manifest.spineItems[0]?.href
     if (!coverHref) throw new Error("expected spine item")
-    const result = buildChaptersInfo(coverHref, toc, manifest)
+    const result = getStaticChapterInfo(coverHref, manifest)
     expect(result).toBeUndefined()
   })
 
@@ -23,7 +30,7 @@ describe("buildChaptersInfo", () => {
       item.href.includes("TableOfContents.html"),
     )
     if (!tocSpineItem) throw new Error("expected spine item")
-    const result = buildChaptersInfo(tocSpineItem.href, toc, manifest)
+    const result = getStaticChapterInfo(tocSpineItem.href, manifest)
     expect(result).toEqual({
       title: "Table of Contents",
       path: "OEBPS/Text/TableOfContents.html#tableofcontents",
@@ -35,7 +42,7 @@ describe("buildChaptersInfo", () => {
       item.href.includes("section-0007.html"),
     )
     if (!chapter1Item) throw new Error("expected spine item")
-    const result = buildChaptersInfo(chapter1Item.href, toc, manifest)
+    const result = getStaticChapterInfo(chapter1Item.href, manifest)
     expect(result).toEqual({
       title: "Chapter 1: The Nosferatu and the Zilant",
       path: "OEBPS/Text/section-0007.html#auto_bookmark_toc_top",
@@ -47,7 +54,7 @@ describe("buildChaptersInfo", () => {
       item.href.includes("section-0012.html"),
     )
     if (!chapter5Item) throw new Error("expected spine item")
-    const result = buildChaptersInfo(chapter5Item.href, toc, manifest)
+    const result = getStaticChapterInfo(chapter5Item.href, manifest)
     expect(result).toEqual({
       title: "Chapter 5: The Territory of the Gods",
       path: "OEBPS/Text/section-0012.html#auto_bookmark_toc_top",
@@ -59,7 +66,7 @@ describe("buildChaptersInfo", () => {
       item.href.includes("section-0016.html"),
     )
     if (!newsletterItem) throw new Error("expected spine item")
-    const result = buildChaptersInfo(newsletterItem.href, toc, manifest)
+    const result = getStaticChapterInfo(newsletterItem.href, manifest)
     expect(result).toEqual({
       title: "Newsletter",
       path: "OEBPS/Text/section-0016.html#auto_bookmark_toc_top",
@@ -67,17 +74,14 @@ describe("buildChaptersInfo", () => {
   })
 })
 
-describe("buildChaptersInfo (template-b)", () => {
-  const toc: NonNullable<Manifest["nav"]>["toc"] =
-    manifestB.nav?.toc ?? ([] as NonNullable<Manifest["nav"]>["toc"])
-
+describe("createStaticChapterInfoLookup (template-b)", () => {
   it("returns expected chapter and subchapter for ch03s02", () => {
     const item = manifestB.spineItems.find((spineItem) =>
       spineItem.href.includes("ch03s02.xhtml"),
     )
     if (!item) throw new Error("expected spine item")
 
-    const result = buildChaptersInfo(item.href, toc, manifestB)
+    const result = getStaticChapterInfo(item.href, manifestB)
 
     expect(result).toEqual({
       title: "3. It’s Alive: Rich Content Accessibility",
@@ -95,7 +99,7 @@ describe("buildChaptersInfo (template-b)", () => {
     )
     if (!item) throw new Error("expected spine item")
 
-    const result = buildChaptersInfo(item.href, toc, manifestB)
+    const result = getStaticChapterInfo(item.href, manifestB)
 
     expect(result).toEqual({
       title: "2. Building a Better EPUB: Fundamental Accessibility",
@@ -113,9 +117,8 @@ describe("buildChaptersInfo (template-b)", () => {
     )
     if (!item) throw new Error("expected spine item")
 
-    const result = buildChaptersInfo(
+    const result = getStaticChapterInfo(
       `${item.href}#_page_numbering`,
-      toc,
       manifestB,
     )
 
@@ -134,7 +137,7 @@ describe("buildChaptersInfo (template-b)", () => {
   })
 })
 
-describe("buildChaptersInfo (anchor-only toc href)", () => {
+describe("createStaticChapterInfoLookup (anchor-only toc href)", () => {
   const manifestWithAnchorOnlyHref: Manifest = {
     filename: "",
     mediaType: "application/epub+zip",
@@ -191,13 +194,8 @@ describe("buildChaptersInfo (anchor-only toc href)", () => {
   }
 
   it("resolves chapter chain when toc href is anchor-only", () => {
-    const toc: NonNullable<Manifest["nav"]>["toc"] =
-      manifestWithAnchorOnlyHref.nav?.toc ??
-      ([] as NonNullable<Manifest["nav"]>["toc"])
-
-    const result = buildChaptersInfo(
+    const result = getStaticChapterInfo(
       "OPS/ch01.xhtml#intro",
-      toc,
       manifestWithAnchorOnlyHref,
     )
 
@@ -210,4 +208,81 @@ describe("buildChaptersInfo (anchor-only toc href)", () => {
       },
     })
   })
+})
+
+describe("chapter lookups", () => {
+  const coverHref = manifest.spineItems[0]?.href
+  const chapterHref = manifest.spineItems.find((item) =>
+    item.href.includes("section-0007.html"),
+  )?.href
+
+  /**
+   * A lookup's work is the toc entries it reads, so this index counts the
+   * reads of the one field every scan of the toc compares.
+   */
+  const createTocIndexCountingReads = () => {
+    const spineItemIndexByHref = getSpineItemIndexByHref(manifest)
+    let tocEntryReads = 0
+    const tocIndex: TocIndex = buildTocIndex(
+      manifest.nav?.toc ?? [],
+      spineItemIndexByHref,
+    ).map((entry) => ({
+      ...entry,
+      get hrefWithoutAnchor() {
+        tocEntryReads++
+
+        return entry.hrefWithoutAnchor
+      },
+    }))
+
+    const countTocEntryReads = <Result>(run: () => Result) => {
+      const readsBefore = tocEntryReads
+      const result = run()
+
+      return { result, tocEntryReads: tocEntryReads - readsBefore }
+    }
+
+    return { tocIndex, spineItemIndexByHref, countTocEntryReads }
+  }
+
+  it.each([
+    {
+      lookup: "createTocCandidatesLookup",
+      createLookup: ({ tocIndex }: { tocIndex: TocIndex }) =>
+        createTocCandidatesLookup(tocIndex),
+    },
+    {
+      lookup: "createStaticChapterInfoLookup",
+      createLookup: ({
+        tocIndex,
+        spineItemIndexByHref,
+      }: {
+        tocIndex: TocIndex
+        spineItemIndexByHref: ReadonlyMap<string, number>
+      }) => createStaticChapterInfoLookup({ tocIndex, spineItemIndexByHref }),
+    },
+  ])(
+    "$lookup reads the toc at most once per href, and only when asked",
+    ({ createLookup }) => {
+      if (!coverHref || !chapterHref) throw new Error("expected spine items")
+      const { tocIndex, spineItemIndexByHref, countTocEntryReads } =
+        createTocIndexCountingReads()
+
+      const { result: lookUp, tocEntryReads: tocEntryReadsOnCreation } =
+        countTocEntryReads(() =>
+          createLookup({ tocIndex, spineItemIndexByHref }),
+        )
+      expect(tocEntryReadsOnCreation).toBe(0)
+
+      for (const href of [coverHref, chapterHref]) {
+        const firstLookup = countTocEntryReads(() => lookUp(href))
+        expect(firstLookup.tocEntryReads).toBeGreaterThan(0)
+        expect(firstLookup.tocEntryReads).toBeLessThanOrEqual(tocIndex.length)
+
+        const repeatedLookup = countTocEntryReads(() => lookUp(href))
+        expect(repeatedLookup.tocEntryReads).toBe(0)
+        expect(repeatedLookup.result).toBe(firstLookup.result)
+      }
+    },
+  )
 })
