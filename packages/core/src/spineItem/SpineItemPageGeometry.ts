@@ -1,5 +1,6 @@
 import type { Context } from "../context/Context.ts"
 import type { ReaderSettingsManager } from "../settings/ReaderSettingsManager.ts"
+import { getNumberOfPagesAlongAxis } from "../utils/numberOfPages.ts"
 import type { Viewport } from "../viewport/Viewport.ts"
 import { SpineItemPosition, UnboundSpineItemPagePosition } from "./types.ts"
 
@@ -26,17 +27,6 @@ export const clampPositionInSpineItem = (
     x: Math.min(Math.max(0, position.x), itemSize.width),
     y: Math.min(Math.max(0, position.y), itemSize.height),
   })
-
-/**
- * A page for each page length of the item, the last one ending with the item.
- * A part shorter than a pixel after the last whole page is a rounding of the
- * layout, not a page.
- */
-const getNumberOfPagesAlongAxis = (itemLength: number, pageLength: number) => {
-  if (!itemLength || !pageLength) return 1
-
-  return Math.max(1, Math.ceil((itemLength - 1) / pageLength))
-}
 
 /**
  * Where a page starts. Each page starts a page length after the one before,
