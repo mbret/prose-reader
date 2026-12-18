@@ -5,7 +5,7 @@ import {
 } from "@prose-reader/react-reader"
 import "@prose-reader/react-reader/index.css"
 import { type ComponentProps, memo, useCallback, useEffect } from "react"
-import { useParams } from "react-router"
+import { useParams, useSearchParams } from "react-router"
 import { signal, useSignalState, useSignalValue } from "reactjrx"
 import { DEMO_BASE_PATH } from "../../constants"
 import { useDocumentTitle } from "../useDocumentTitle"
@@ -45,21 +45,22 @@ const goBackToDemoPage = () => {
 }
 
 const ReaderScreenView = memo(function ReaderScreenView({
-  epubKey,
+  bookKey,
   hasManifestError,
+  isClientStreamed,
 }: {
-  epubKey: string
+  bookKey: string
   hasManifestError: boolean
+  isClientStreamed: boolean
 }) {
   const reader = useReader()
   const serviceWorkerReady = useServiceWorkerReady()
-  const waitingForServiceWorker =
-    !isClientStreamedBook(epubKey) && !serviceWorkerReady
+  const waitingForServiceWorker = !isClientStreamed && !serviceWorkerReady
   const [localSettings, setLocalSettings] = useSettings()
   const isQuickMenuOpen = useSignalValue(isQuickMenuOpenSignal)
 
   useUpdateReaderSettings({ localSettings })
-  usePersistReadingPosition(epubKey)
+  usePersistReadingPosition(bookKey)
   useBookBoundariesReachedToast()
 
   useEffect(
@@ -104,7 +105,7 @@ const ReaderScreenView = memo(function ReaderScreenView({
         },
       }}
     >
-      {hasManifestError && <BookError bookKey={epubKey} />}
+      {hasManifestError && <BookError bookKey={bookKey} />}
       {!reader && !hasManifestError && (
         <BookLoading waitingForServiceWorker={waitingForServiceWorker} />
       )}
@@ -117,22 +118,26 @@ const ReaderScreenView = memo(function ReaderScreenView({
 })
 
 export const ReaderScreen = memo(() => {
-  const { url = `` } = useParams<`url`>()
-  const epubKey = url
-  const { data: manifest, error: manifestError } = useManifest(epubKey)
+  const { url: bookKey = `` } = useParams<`url`>()
+  const [searchParams] = useSearchParams()
+  const isClientStreamed = isClientStreamedBook(bookKey, searchParams)
+  const { data: manifest, error: manifestError } = useManifest(
+    bookKey,
+    isClientStreamed,
+  )
   const [annotations, annotationsSignal] = useSignalState(() =>
     signal({
-      default: restoreAnnotations(epubKey),
+      default: restoreAnnotations(bookKey),
     }),
   )
-  const [_, __, bookSettingsSignal] = useBookSettings(epubKey)
-  const createReader = useCreateReader(manifest, epubKey)
+  const [_, __, bookSettingsSignal] = useBookSettings(bookKey)
+  const createReader = useCreateReader(manifest, bookKey, isClientStreamed)
   const reactReaderSettingsProps =
     useReactReaderSettingsProps(bookSettingsSignal)
 
   useDocumentTitle(manifest?.title ?? `Reader - prose reader demo`)
   useResetStateOnUnMount()
-  usePersistAnnotations(annotationsSignal, epubKey)
+  usePersistAnnotations(annotationsSignal, bookKey)
 
   return (
     <ReactReaderProvider
@@ -156,7 +161,11 @@ export const ReaderScreen = memo(() => {
         annotationsSignal.update((state) => state.filter((a) => a.id !== id))
       }}
     >
-      <ReaderScreenView epubKey={epubKey} hasManifestError={!!manifestError} />
+      <ReaderScreenView
+        bookKey={bookKey}
+        hasManifestError={!!manifestError}
+        isClientStreamed={isClientStreamed}
+      />
     </ReactReaderProvider>
   )
 })

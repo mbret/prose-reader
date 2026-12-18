@@ -1,24 +1,21 @@
 import type { Manifest } from "@prose-reader/core"
 import { useQuery } from "@tanstack/react-query"
-import { STREAMER_URL_PREFIX } from "../constants.shared"
-import { getStreamerBaseUrl } from "../streamer/utils.shared"
 import { webStreamer } from "../streamer/webStreamer"
 import { useServiceWorkerReady } from "../useServiceWorkerReady"
-import { isClientStreamedBook } from "./streaming"
+import { getBookResourcesBaseUrl } from "./streaming"
 
-export const useManifest = (epubKey: string) => {
+export const useManifest = (bookKey: string, isClientStreamed: boolean) => {
   const serviceWorkerReady = useServiceWorkerReady()
-  const isClientStreamed = isClientStreamedBook(epubKey)
 
   return useQuery({
-    queryKey: ["manifest", epubKey],
+    queryKey: ["manifest", bookKey, isClientStreamed],
     retry: false,
     enabled: isClientStreamed || serviceWorkerReady,
     queryFn: async () => {
       if (isClientStreamed) {
         const response = await webStreamer.fetchManifest({
-          key: epubKey,
-          baseUrl: `${getStreamerBaseUrl(new URL(window.location.href))}/${epubKey}/`,
+          key: bookKey,
+          baseUrl: getBookResourcesBaseUrl(bookKey),
         })
 
         if (response.status >= 400) {
@@ -31,7 +28,7 @@ export const useManifest = (epubKey: string) => {
       }
 
       const response = await fetch(
-        `${window.location.origin}/${STREAMER_URL_PREFIX}/${epubKey}/manifest`,
+        `${getBookResourcesBaseUrl(bookKey)}manifest`,
         {
           mode: `no-cors`,
         },

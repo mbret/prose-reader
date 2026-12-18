@@ -17,6 +17,7 @@ import type { Manifest } from "@prose-reader/shared"
 import pdfjsViewerInlineCss from "pdfjs-dist/web/pdf_viewer.css?inline"
 import { useMemo } from "react"
 import { webStreamer } from "../streamer/webStreamer"
+import { getClientStreamedBookResource } from "./streaming"
 import { getReadingPositionKey } from "./usePersistReadingPosition"
 
 export type ReaderInstance = ReturnType<typeof createAppReader>
@@ -55,6 +56,7 @@ export const createAppReader = narrationEnhancer(
 export const useCreateReader = (
   manifest: Manifest | undefined,
   bookKey: string,
+  isClientStreamed: boolean,
 ) =>
   useMemo(() => {
     if (!manifest) return undefined
@@ -73,6 +75,9 @@ export const useCreateReader = (
         pageTurnAnimation: `slide`,
         pageTurnDirection: query.has("vertical") ? `vertical` : `horizontal`,
         pageTurnMode: query.has("free") ? `scrollable` : `controlled`,
+        getResource: isClientStreamed
+          ? (item) => getClientStreamedBookResource(bookKey, item)
+          : undefined,
         gestures: {
           ignore: [
             // ignore gestures within the bookmark area
@@ -92,4 +97,4 @@ export const useCreateReader = (
 
       return createAppReader(readerOptions)
     }
-  }, [manifest, bookKey])
+  }, [manifest, bookKey, isClientStreamed])
