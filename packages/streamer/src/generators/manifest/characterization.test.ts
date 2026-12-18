@@ -837,12 +837,14 @@ describe(`Given a flat audiobook archive`, () => {
 
 describe(`Given text content`, () => {
   it(`should generate a reflowable single-item manifest through the generated OPF`, async () => {
-    const archive = await createArchiveFromText(`Hello world`)
+    const archive = await createArchiveFromText(`Hello world`, {
+      name: `story.txt`,
+    })
 
     const manifest = await generateManifestFromArchive(archive)
 
     expect(manifest).toEqual({
-      filename: `content.txt`,
+      filename: `story.txt`,
       mediaType: `text/plain`,
       title: ``,
       renditionLayout: `reflowable`,

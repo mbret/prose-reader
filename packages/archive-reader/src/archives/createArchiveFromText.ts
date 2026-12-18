@@ -3,17 +3,20 @@ import { createArchive } from "./createArchive.ts"
 import { blobFileAccessors } from "./fileAccessors.ts"
 
 /**
- * Useful to create archive from txt content
+ * Wraps plain text as a single-page reflowable book. `name` is the name of the
+ * text's file, when it has one: the archive's `filename`.
  */
 export const createArchiveFromText = async (
   content: string | Blob,
   {
-    mimeType,
-    direction,
+    name,
+    mimeType = `text/plain`,
+    direction = `ltr`,
   }: {
+    name?: string
     direction?: `ltr` | `rtl`
     mimeType?: string
-  } = { mimeType: "text/plain" },
+  } = {},
 ) => {
   const txtOpfContent = `
       <?xml version="1.0" encoding="UTF-8"?>
@@ -26,14 +29,14 @@ export const createArchiveFromText = async (
         <manifest>
             <item id="p01" href="p01.txt" media-type="text/plain"/>
         </manifest>
-        <spine page-progression-direction="${direction ?? `ltr`}">
+        <spine page-progression-direction="${direction}">
           <itemref idref="p01" />
         </spine>
       </package>
     `
 
   const archive = createArchive({
-    filename: `content.txt`,
+    filename: name,
     encodingFormat: mimeType,
     records: [
       {

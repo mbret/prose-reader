@@ -143,7 +143,7 @@ const archive = await createArchiveFromNodeUnrarJs(extractor, { name: "book.cbr"
 ```typescript
 import { createArchiveFromText } from "@prose-reader/archive-reader"
 
-const archive = await createArchiveFromText("Hello world", { direction: "ltr" })
+const archive = await createArchiveFromText("Hello world", { name: "story.txt" })
 ```
 
 ### From a list of image URLs
