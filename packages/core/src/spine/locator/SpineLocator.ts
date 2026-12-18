@@ -361,6 +361,8 @@ export const createSpineLocator = ({
       }),
     getSpineItemFromIframe,
     getSpineItemPageIndexFromNode,
+    getSpineItemPageIndexesFromRange:
+      nodeLocation.getSpineItemPageIndexesFromRange,
     getVisibleSpineItemsFromPosition: (
       params: Omit<
         Parameters<typeof getVisibleSpineItemsFromPosition>[0],

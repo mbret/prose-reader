@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test"
+import { expect, type JSHandle, type Page } from "@playwright/test"
 import { goToLongChapter, navigateToPageOfSpineItem } from "../../utils"
 import { readSettledPagination } from "../../utils/pagination"
 import { getReader } from "../../utils/reader"
@@ -289,6 +289,55 @@ export const readStartOfFirstShownPage = async (page: Page) => {
     offset: await start.evaluate((start) => start?.offset),
   }
 }
+
+/**
+ * Splits a text node of the chapter shown in two at `offset`, and gives the
+ * node of the text after `offset`. The text is laid out as before.
+ */
+export const splitTextNodeOfShownChapter = (
+  textNode: JSHandle<Node>,
+  offset: number,
+) =>
+  textNode.evaluateHandle((textNode, offset) => {
+    const text = textNode.textContent ?? ""
+    const textAfterOffset = textNode.ownerDocument?.createTextNode(
+      text.slice(offset),
+    )
+
+    if (!textAfterOffset) throw new Error("the text node is in no document")
+
+    textNode.textContent = text.slice(0, offset)
+    textNode.parentNode?.insertBefore(textAfterOffset, textNode.nextSibling)
+
+    return textAfterOffset
+  }, offset)
+
+type PointInText = { textNode: JSHandle<Node>; offset: number }
+
+/**
+ * The pages of the chapter shown that the reader finds for a range of the
+ * text of that chapter.
+ */
+export const readPagesOfRangeInShownChapter = async (
+  page: Page,
+  range: { start: PointInText; end: PointInText },
+) =>
+  (await getReader(page)).evaluate((reader, { start, end }) => {
+    const spineItem = reader.spineItemsManager.get(
+      reader.pagination.state.begin.spineItemIndex,
+    )
+    const range = start.textNode.ownerDocument?.createRange()
+
+    if (!spineItem || !range) throw new Error("the reader shows no chapter")
+
+    range.setStart(start.textNode, start.offset)
+    range.setEnd(end.textNode, end.offset)
+
+    return reader.spine.locator.getSpineItemPageIndexesFromRange(
+      range,
+      spineItem,
+    )
+  }, range)
 
 /**
  * Puts a spacer before the text of the chapter shown and another after it,
