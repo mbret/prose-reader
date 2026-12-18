@@ -16,29 +16,12 @@ import { Pages, type PagesState } from "../../spine/Pages.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import type { LayoutEnhancerOutput } from "../layout/layoutEnhancer.ts"
 import {
-  buildTocIndex,
-  createStaticChapterInfoLookup,
-  createTocCandidatesLookup,
-  getSpineItemIndexByHref,
+  type ChapterLookups,
+  createChapterLookups,
   resolveChapterInfoFromVisibleNode,
 } from "./chapters/index.ts"
 import { getPercentageEstimate } from "./progression.ts"
 import type { EnhancerPaginationEdge, ExtraPaginationInfo } from "./types.ts"
-
-const createChapterLookups = (manifest: Manifest) => {
-  const spineItemIndexByHref = getSpineItemIndexByHref(manifest)
-  const tocIndex = buildTocIndex(manifest.nav?.toc ?? [], spineItemIndexByHref)
-
-  return {
-    getTocCandidatesForSpineHref: createTocCandidatesLookup(tocIndex),
-    getStaticChapterInfoForSpineHref: createStaticChapterInfoLookup({
-      tocIndex,
-      spineItemIndexByHref,
-    }),
-  }
-}
-
-type ChapterLookups = ReturnType<typeof createChapterLookups>
 
 type ChapterPaginationEdge = Pick<
   PaginationEdge,

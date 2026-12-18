@@ -1,8 +1,3 @@
+export { type ChapterLookups, createChapterLookups } from "./lookups.ts"
 export { resolveChapterInfoFromVisibleNode } from "./node.ts"
-export {
-  buildTocIndex,
-  createTocCandidatesLookup,
-  getSpineItemIndexByHref,
-} from "./shared.ts"
-export { createStaticChapterInfoLookup } from "./static.ts"
-export type { ChapterInfo, TocIndex } from "./types.ts"
+export type { ChapterInfo } from "./types.ts"

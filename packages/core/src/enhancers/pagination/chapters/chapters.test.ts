@@ -2,26 +2,20 @@ import type { Manifest } from "@prose-reader/shared"
 import { describe, expect, it } from "vitest"
 import templateManifest from "../tests/chapters-template-a.json"
 import templateManifestB from "../tests/chapters-template-b.json"
+import { createChapterLookups } from "./index.ts"
 import {
   buildTocIndex,
-  createStaticChapterInfoLookup,
   createTocCandidatesLookup,
   getSpineItemIndexByHref,
-  type TocIndex,
-} from "./index.ts"
+} from "./shared.ts"
+import { createStaticChapterInfoLookup } from "./static.ts"
+import type { TocIndex } from "./types.ts"
 
 const manifest = templateManifest as unknown as Manifest
 const manifestB = templateManifestB as unknown as Manifest
 
-const getStaticChapterInfo = (href: string, bookManifest: Manifest) => {
-  const spineItemIndexByHref = getSpineItemIndexByHref(bookManifest)
-  const tocIndex = buildTocIndex(
-    bookManifest.nav?.toc ?? [],
-    spineItemIndexByHref,
-  )
-
-  return createStaticChapterInfoLookup({ tocIndex, spineItemIndexByHref })(href)
-}
+const getStaticChapterInfo = (href: string, bookManifest: Manifest) =>
+  createChapterLookups(bookManifest).getStaticChapterInfoForSpineHref(href)
 
 describe("createStaticChapterInfoLookup", () => {
   it("returns undefined for spine items not in TOC (e.g. cover)", () => {
