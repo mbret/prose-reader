@@ -124,7 +124,6 @@ type FetchedMetadata = {
   matches: MetadataMatch[]
   /** per-provider detail, keyed by provider id */
   sources: Record<string, { provider: { id, name }; matches: MetadataMatch[] }>
-  /** providers whose search threw */
   /** providers that dropped out, with the HTTP status when there was one */
   failedProviders: { id: string; status?: number }[]
 }
@@ -260,7 +259,7 @@ const fetched = await fetchMetadata(input, {
 
 ### Error policy
 
-Mirrors `resolveArchive`: a provider that throws — a rate limit, an outage, a network error, a malformed response — never fails the fetch. Providers are asked concurrently and each is isolated, so one failing costs you that catalog and nothing else. It is logged through the debug `Report` and listed in `failedProviders`, the only trace left:
+Mirrors `resolveArchive`: a provider that throws — a rate limit, an outage, a network error, a malformed response, in its search or in the [full record](#full-records) of its best match — never fails the fetch. Providers are asked concurrently and each is isolated, so one failing costs you that catalog and nothing else. It is logged through the debug `Report` and listed in `failedProviders`, the only trace left:
 
 ```typescript
 // don't persist "we found nothing" when we simply couldn't ask
@@ -282,6 +281,12 @@ Each entry carries the catalog's HTTP `status` when the failure was a response �
 A provider that exhausts its retries, or gives up on a long `Retry-After`, is reported here normally, with its status.
 
 Cancelling through `signal` is the one exception: it rejects, since the caller asked for it.
+
+### Full records
+
+Some catalogs answer a search with summaries that leave fields out. Google Books is one: a search result never states a novel's series, and links only the small covers. A provider like that gives each candidate a `fetchFullRecord`. For each provider, `fetchMetadata` fetches the full record of the best match when that match is accepted, then scores the full record in its place and ranks it again. That costs one request per provider and book. The other matches keep the summary.
+
+A provider whose `fetchFullRecord` throws is listed in `failedProviders` without its matches, as if its search had thrown: a summary in place of the record that a later fetch gets would change the stored answer from one fetch to the next.
 
 ## Choosing metadata
 
@@ -373,6 +378,8 @@ Unquoted also means Google parses the term as syntax rather than reading it lite
 
 For the same reason a title search asks Google for four times `limit`: those candidates arrive in Google's relevance order rather than the matcher's, so the edition the caller described can sit below the ones Google finds most popular. `fetchMetadata` scores the wider page and trims to `limit` afterwards. Exact identifier and ISBN lookups need no such room and ask for `limit`.
 
+A search result is a summary: it never states a novel's series, and links only the small covers. So each candidate of an ISBN or title search can fetch its volume's full record, and `fetchMetadata` does so for the [best accepted match](#full-records). The full record comes from the same lookup as an authored `GoogleBooks` id, with `includeNonComicsSeries=true`: without it, Google states a series for comics and manga only. Its `description` can carry simple HTML, where a search result's is plain text. A candidate of an exact identifier lookup is already the full record.
+
 To replace Oboku's `googleVolumeId`, pass it directly:
 
 ```typescript
@@ -393,7 +400,8 @@ Each request follows the built-in providers' [retry policy](#error-policy): rate
 | `id` | `identifiers` | scheme `GoogleBooks`; also `id` on the match |
 | `volumeInfo.title` | `titles` | verbatim; the main title (first entry) |
 | `subtitle` | `titles` | its own entry, typed `subtitle` — never appended to the main title |
-| `seriesInfo.volumeSeries` | `belongsTo.series` | `seriesId` as a `GoogleBooks` identifier, `orderNumber` as `position`. Google never states the series *name*, and `bookDisplayNumber` / `shortSeriesBookTitle` are display strings by its own definition, so neither is mapped |
+| `seriesInfo.volumeSeries` | `belongsTo.series` | `seriesId` as a `GoogleBooks` identifier, `orderNumber` as `position`, `seriesBookType` (`ISSUE`, `COLLECTED_EDITION`, `OMNIBUS`) as `bookType` (`issue`, `collectedEdition`, `omnibus`; another value verbatim). Only a [full record](#full-records) states a novel's series. Google never states the series *name*, and `shortSeriesBookTitle` is the volume's own short title, so neither is mapped |
+| `seriesInfo.bookDisplayNumber` | `belongsTo.series[].positionLabel` | only when the volume is in one series: Google states one display number per volume, not one per series |
 | `authors` | `contributors` | role `author` |
 | `publisher`, `publishedDate` | `publication.edition` | partial dates retain the available year/month/day |
 | `description` | `description` | Google may provide simple HTML formatting |
@@ -409,9 +417,9 @@ Google-specific values without a cross-format home (access and sale data, readin
 
 #### Covers
 
-A Google Books match carries the largest cover the provider can link without another request, and without the page curl Google draws on its covers.
+A Google Books match carries the largest cover its record links, without the page curl Google draws on its covers.
 
-Google's search links only two small sizes, at most about 128 px wide. A volume's own record also links `large` (800 px wide) and `extraLarge` when Google holds the publisher's cover, but only a lookup by `GoogleBooks` id reads that record. So the provider picks:
+Google's search links only two small sizes, at most about 128 px wide. A volume's own record also links `large` (800 px wide) and `extraLarge` when Google holds the publisher's cover, but only a lookup by `GoogleBooks` id reads that record: an exact lookup, and the [full record](#full-records) of the best accepted match. So the provider picks:
 
 1. `extraLarge` or `large`, when the record links them.
 2. Else `thumbnail`, with `fife=w1280` added. Google's image server then serves the same cover at most 1,280 px wide.
@@ -597,6 +605,7 @@ Rules of thumb:
     },
   )
   ```
+- **Give a candidate `fetchFullRecord`** when your search returns summaries that leave fields out. It receives the fetch's `signal` and resolves to the full candidate, without a `fetchFullRecord` of its own. Leave it out of a candidate that is already the full record. See [Full records](#full-records).
 - **Forward `signal`** to every request you make.
 - **Treat `limit` as a page-size hint**; the fetch caps the ranked result anyway.
 - **Normalize honestly.** Populate a field only when the record actually states it — a fabricated value is a signal the matcher will score, and a wrong `ISBN` identifier is the single most damaging thing you can emit.

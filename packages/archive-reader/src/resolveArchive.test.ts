@@ -710,7 +710,9 @@ describe(`Given a CBZ with a ComicInfo sidecar`, () => {
       numberOfPages: 2,
       readingDirection: `rtl`,
       contributors: [{ name: `Jane Author`, roles: [`author`] }],
-      belongsTo: { series: [{ name: `My Comics`, position: 3 }] },
+      belongsTo: {
+        series: [{ name: `My Comics`, position: 3, positionLabel: "3" }],
+      },
       comicInfo: { manga: true },
     })
     expect(resolved.readingOrder).toEqual([

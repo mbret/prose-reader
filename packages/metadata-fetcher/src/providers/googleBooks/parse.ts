@@ -23,16 +23,19 @@ export type GoogleBooksImageLinks = {
 
 export type GoogleBooksVolumeSeries = {
   readonly seriesId?: string
+  /** `ISSUE`, `COLLECTED_EDITION` or `OMNIBUS`. */
+  readonly seriesBookType?: string
   readonly orderNumber?: number
 }
 
 /**
- * Only the volume's place in its series is retained. `bookDisplayNumber` and
- * `shortSeriesBookTitle` are display strings by Google's own definition — the
- * sequence is `orderNumber` — and the payload never states the series name,
- * only an id, so a name would have to be invented.
+ * The volume's place in its series. Google states the sequence as
+ * `orderNumber` and the number to show as `bookDisplayNumber`. It never
+ * states the series name, only an id, and `shortSeriesBookTitle` is the
+ * volume's own short title, so neither is retained.
  */
 export type GoogleBooksSeriesInfo = {
+  readonly bookDisplayNumber?: string
   readonly volumeSeries?: ReadonlyArray<GoogleBooksVolumeSeries>
 }
 
@@ -127,14 +130,19 @@ const parseSeriesInfo = (
     (record) => {
       const parsed = omitUndefined({
         seriesId: readString(record, "seriesId"),
+        seriesBookType: readString(record, "seriesBookType"),
         orderNumber: readNumber(record, "orderNumber"),
       })
 
       return Object.keys(parsed).length > 0 ? [parsed] : []
     },
   )
+  const parsed = omitUndefined({
+    bookDisplayNumber: readString(seriesInfo, "bookDisplayNumber"),
+    volumeSeries: volumeSeries.length > 0 ? volumeSeries : undefined,
+  })
 
-  return volumeSeries.length > 0 ? { volumeSeries } : undefined
+  return Object.keys(parsed).length > 0 ? parsed : undefined
 }
 
 const parseVolumeInfo = (

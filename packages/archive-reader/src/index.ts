@@ -125,6 +125,7 @@ export type {
   ResolvedAggregateRating,
   ResolvedAppleMetadata,
   ResolvedCollection,
+  ResolvedCollectionBookType,
   ResolvedComicInfoMetadata,
   ResolvedConfidence,
   ResolvedContributor,

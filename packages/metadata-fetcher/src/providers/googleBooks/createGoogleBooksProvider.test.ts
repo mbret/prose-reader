@@ -83,6 +83,8 @@ describe("createGoogleBooksProvider", () => {
 
     expect(url.pathname).toBe("/books/v1/volumes/zyTCAlFPjgYC")
     expect(url.searchParams.get("key")).toBe("secret")
+    expect(url.searchParams.get("includeNonComicsSeries")).toBe("true")
+    expect(candidate?.fetchFullRecord).toBeUndefined()
     expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
       signal: controller.signal,
       headers: { Accept: "application/json" },
@@ -162,6 +164,82 @@ describe("createGoogleBooksProvider", () => {
       value: "9780441013593",
       scheme: "ISBN",
     })
+  })
+
+  it("fetches a search match's full record, where Google states a novel's series", async () => {
+    const { industryIdentifiers: _, ...fullVolumeInfo } = DUNE_VOLUME.volumeInfo
+    const fetchMock = fetchReturning(
+      jsonResponse({ items: [DUNE_VOLUME] }),
+      jsonResponse({
+        ...DUNE_VOLUME,
+        volumeInfo: {
+          ...fullVolumeInfo,
+          seriesInfo: {
+            bookDisplayNumber: "1",
+            volumeSeries: [
+              {
+                seriesId: "dune-series",
+                seriesBookType: "ISSUE",
+                orderNumber: 1,
+              },
+            ],
+          },
+        },
+      }),
+    )
+    const provider = createGoogleBooksProvider({
+      apiKey: "secret",
+      fetch: fetchMock,
+    })
+    const [summaryCandidate] = await provider.search(
+      { identifiers: [{ value: "9780441013593", scheme: "ISBN" }] },
+      context,
+    )
+
+    expect(summaryCandidate?.metadata.belongsTo).toBeUndefined()
+
+    const controller = new AbortController()
+    const fullCandidate = await summaryCandidate?.fetchFullRecord?.({
+      signal: controller.signal,
+    })
+    const url = requestedUrl(fetchMock, 1)
+
+    expect(url.pathname).toBe("/books/v1/volumes/zyTCAlFPjgYC")
+    expect(url.searchParams.get("includeNonComicsSeries")).toBe("true")
+    expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
+      signal: controller.signal,
+    })
+    expect(fullCandidate?.fetchFullRecord).toBeUndefined()
+    expect(fullCandidate?.metadata.belongsTo).toEqual({
+      series: [
+        {
+          identifiers: [{ value: "dune-series", scheme: "GoogleBooks" }],
+          position: 1,
+          positionLabel: "1",
+          bookType: "issue",
+        },
+      ],
+    })
+    expect(fullCandidate?.metadata.identifiers).toContainEqual({
+      value: "9780441013593",
+      scheme: "ISBN",
+    })
+  })
+
+  it("keeps a search match as it is when its volume is gone", async () => {
+    const fetchMock = fetchReturning(
+      jsonResponse({ items: [DUNE_VOLUME] }),
+      jsonResponse({ error: { code: 404 } }, 404),
+    )
+    const provider = createGoogleBooksProvider({
+      apiKey: "secret",
+      fetch: fetchMock,
+    })
+    const [summaryCandidate] = await provider.search({ title: "Dune" }, context)
+    const fullCandidate = await summaryCandidate?.fetchFullRecord?.({})
+    const { fetchFullRecord: _, ...summaryRecord } = summaryCandidate ?? {}
+
+    expect(fullCandidate).toStrictEqual(summaryRecord)
   })
 
   it("falls back from a missing id and ISBN to title plus author", async () => {

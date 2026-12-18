@@ -6,6 +6,7 @@ import type {
   ResolvedMetadata,
   ResolvedTitle,
 } from "../../types/resolvedMetadata.ts"
+import { collectionPosition } from "../../utils/collectionPosition.ts"
 import { inferIdentifierScheme } from "../../utils/inferIdentifierScheme.ts"
 import { normalizeIdentifierScheme } from "../../utils/normalizeIdentifierScheme.ts"
 import { omitUndefined } from "../../utils/omitUndefined.ts"
@@ -83,13 +84,6 @@ const refinedIdentifierType = (
         meta.value !== undefined,
     ),
   )
-}
-
-const parseDecimal = (raw: string | undefined): number | undefined => {
-  const trimmed = raw?.trim()
-  if (trimmed === undefined || !/^\d+(\.\d+)?$/.test(trimmed)) return undefined
-  const n = Number.parseFloat(trimmed)
-  return Number.isFinite(n) ? n : undefined
 }
 
 const parseNonNegativeInt = (raw: string | undefined): number | undefined => {
@@ -210,7 +204,7 @@ const collectionsFromOpfMetas = (
     const entry = omitUndefined({
       name: meta.value,
       identifiers: collectionIdentifiers(metas, id),
-      position: parseDecimal(refining("group-position")),
+      ...collectionPosition(refining("group-position")),
     })
 
     if (type === "series") series.push(entry)
@@ -228,7 +222,7 @@ const collectionsFromOpfMetas = (
       series.push(
         omitUndefined({
           name: calibreSeries,
-          position: parseDecimal(
+          ...collectionPosition(
             metas.find(
               (meta) => meta.name?.toLowerCase() === "calibre:series_index",
             )?.content,
