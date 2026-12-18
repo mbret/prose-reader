@@ -1,6 +1,16 @@
 import { expect, type Locator, type Page } from "@playwright/test"
+import {
+  goToLongChapter,
+  navigateToPageOfSpineItem,
+  readChapterTitleOfBeginPage,
+} from "../../utils"
 import { readSettledPagination } from "../../utils/pagination"
+import {
+  emulateSafeAreaInsets,
+  SAFE_AREA_INSETS_EMULATION_SKIP_REASON,
+} from "../../utils/safeArea"
 import { test } from "../../utils/test"
+import { readTextBoxOfBeginPage } from "../../utils/visibility"
 
 const scenarioUrl =
   "http://localhost:3333/tests/safeArea/react-reader/index.html"
@@ -20,17 +30,19 @@ const safeAreaInsets = { top: 48, right: 20, bottom: 34, left: 28 }
  */
 const openScenarioOnScreenWithNotch = async (
   page: Page,
-  { isQuickMenuOpen }: { isQuickMenuOpen: boolean },
+  {
+    isQuickMenuOpen,
+    hasPageHeaderAndFooter = false,
+  }: { isQuickMenuOpen: boolean; hasPageHeaderAndFooter?: boolean },
 ) => {
-  const session = await page.context().newCDPSession(page)
+  const url = new URL(scenarioUrl)
 
-  await session.send("Emulation.setSafeAreaInsetsOverride", {
-    insets: safeAreaInsets,
-  })
+  if (isQuickMenuOpen) url.searchParams.set("quickMenu", "open")
+  if (hasPageHeaderAndFooter) url.searchParams.set("pageHeaderAndFooter", "on")
+
+  await emulateSafeAreaInsets(page, safeAreaInsets)
   await page.setViewportSize(windowSize)
-  await page.goto(
-    isQuickMenuOpen ? `${scenarioUrl}?quickMenu=open` : scenarioUrl,
-  )
+  await page.goto(url.href)
   await readSettledPagination(page)
 }
 
@@ -109,7 +121,7 @@ const getButton = (page: Page, name: string) =>
 test.describe("Given a phone whose notch and system bars cover the edges of the page, in react-reader", () => {
   test.skip(
     ({ browserName }) => browserName !== "chromium",
-    "Only Chromium can emulate the safe area insets of a screen.",
+    SAFE_AREA_INSETS_EMULATION_SKIP_REASON,
   )
 
   test("the quick menu keeps its controls clear of them, and its bars reach the edges", async ({
@@ -175,6 +187,55 @@ test.describe("Given a phone whose notch and system bars cover the edges of the 
       page.getByText(/^\d+ %$/),
       "the floating progress",
     )
+  })
+
+  test("the page header and footer keep clear of them, and of the text, which keeps clear of them too", async ({
+    page,
+  }) => {
+    await openScenarioOnScreenWithNotch(page, {
+      isQuickMenuOpen: false,
+      hasPageHeaderAndFooter: true,
+    })
+
+    const { chapterIndex } = await goToLongChapter(page)
+
+    await navigateToPageOfSpineItem({
+      page,
+      spineItemIndex: chapterIndex,
+      pageIndex: 2,
+    })
+
+    expect(await readSettledPagination(page)).toMatchObject({
+      spineItemIndex: chapterIndex,
+      beginPageIndex: 2,
+    })
+
+    const header = page.getByText(await readChapterTitleOfBeginPage(page), {
+      exact: true,
+    })
+    const footer = page.getByText(/^\d+ pages left in chapter · \d+%$/)
+
+    await expectClearOfSafeAreaInsets(header, "the page header")
+    await expectClearOfSafeAreaInsets(footer, "the page footer")
+
+    const textBox = await readTextBoxOfBeginPage(page)
+    const headerBox = await header.boundingBox()
+    const footerBox = await footer.boundingBox()
+
+    if (!headerBox || !footerBox) throw new Error("a line has no box")
+
+    expect({
+      isHeaderAboveText: headerBox.y + headerBox.height <= textBox.top,
+      isFooterBelowText: footerBox.y >= textBox.bottom,
+      isTextBelowTopInset: textBox.top >= safeAreaInsets.top,
+      isTextAboveBottomInset:
+        textBox.bottom <= windowSize.height - safeAreaInsets.bottom,
+    }).toEqual({
+      isHeaderAboveText: true,
+      isFooterBelowText: true,
+      isTextBelowTopInset: true,
+      isTextAboveBottomInset: true,
+    })
   })
 
   test("a dialog that fills the screen keeps its content clear of them, and reaches the edges", async ({

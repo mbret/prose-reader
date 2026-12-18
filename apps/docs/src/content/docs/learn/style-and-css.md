@@ -1,6 +1,6 @@
 ---
 title: "Style & CSS"
-description: "Style a prose reader: its theme, its page margins, the stable data attributes, rules scoped to one reader instance, and injecting an enhancer's styles with injectScopedCSS."
+description: "Style a prose reader: its theme, its page margins and the safe area of a phone, the stable data attributes, rules scoped to one reader instance, and injecting an enhancer's styles with injectScopedCSS."
 ---
 
 ## Theme
@@ -48,16 +48,27 @@ The `pageHorizontalMargin` and `pageVerticalMargin` settings set the space betwe
 reader.settings.update({ pageVerticalMargin: 48 })
 ```
 
-`reader.getPageMargins(spineItem)` gives the margins of the pages of a spine item, as `{ vertical, horizontal }`, and `0` for both when the item fills its pages. Use it to fit an interface in the margins, such as a running head above the text:
+On a phone, the margins also keep the text clear of the notch, the system bars and the rounded corners. Each margin grows by the [safe area inset](https://developer.mozilla.org/docs/Web/CSS/env#safe-area-inset-top) that covers the reader on its side. The left and right margins both grow by the larger of the two side insets, so the text stays clear when the phone turns from one landscape to the other. A browser reports the insets only to a page that draws under them, with `viewport-fit=cover` in its viewport meta tag. Set `pageMarginsIncludeSafeArea` to `false` to keep the margins at their settings:
+
+```typescript
+reader.settings.update({ pageMarginsIncludeSafeArea: false })
+```
+
+The reader reads the insets each time it lays the book out, as it does when its element resizes. If your app moves the reader's element closer to an edge of the screen without a resize, call `reader.layout()`.
+
+`reader.getPageMargins(spineItem)` gives the margins of the pages of a spine item in the current layout, as `{ top, right, bottom, left }` in pixels, and `0` for each when the item fills its pages. `safeAreaInsets` gives the part of each margin that is under the notch or the system bars. Use them to fit an interface in the margins, such as a running head above the text, and read them again on `reader.layout$`:
 
 ```typescript
 const spineItem = reader.spineItemsManager.get(0)
 
-if (spineItem) {
-  const { vertical } = reader.getPageMargins(spineItem)
+reader.layout$.subscribe(() => {
+  if (!spineItem) return
 
-  header.style.height = `${vertical}px`
-}
+  const { top, safeAreaInsets } = reader.getPageMargins(spineItem)
+
+  header.style.top = `${safeAreaInsets.top}px`
+  header.style.height = `${top - safeAreaInsets.top}px`
+})
 ```
 
 ## Stable constants

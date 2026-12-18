@@ -313,3 +313,68 @@ export const isElementStartOnScreen = async (
     },
     { spineItemIndex, id },
   )
+
+/**
+ * Where the text of the page the view begins with lies in the window. Its top
+ * and bottom are those of its document's body, whose content box the layout
+ * fits between the page margins. Its left and right are those of the lines of
+ * text on screen, since the box of the body spans every column of the
+ * document: a line can stop short of the right edge of its column, never pass
+ * it.
+ */
+export const readTextBoxOfBeginPage = async (page: Page) =>
+  (await getReader(page)).evaluate((reader) => {
+    const spineItemIndex = reader.pagination.state.begin.spineItemIndex
+    const frame =
+      spineItemIndex === undefined
+        ? undefined
+        : reader.spineItemsManager
+            .get(spineItemIndex)
+            ?.renderer.getDocumentFrame()
+    const frameDocument = frame?.contentDocument
+    const body = frameDocument?.body
+
+    if (!frame || !frameDocument || !body) {
+      throw new Error("the page has no document")
+    }
+
+    const frameBox = frame.getBoundingClientRect()
+    const bodyBox = body.getBoundingClientRect()
+    const textNodes = frameDocument.createTreeWalker(body, NodeFilter.SHOW_TEXT)
+    const range = frameDocument.createRange()
+    let leftOfLinesOnScreen = Number.POSITIVE_INFINITY
+    let rightOfLinesOnScreen = Number.NEGATIVE_INFINITY
+
+    for (
+      let textNode = textNodes.nextNode();
+      textNode;
+      textNode = textNodes.nextNode()
+    ) {
+      if (!textNode.textContent?.trim()) continue
+
+      range.selectNodeContents(textNode)
+
+      for (const line of range.getClientRects()) {
+        const left = frameBox.left + line.left
+        const right = frameBox.left + line.right
+        const isOnScreen =
+          line.width > 0 && right > 0 && left < window.innerWidth
+
+        if (!isOnScreen) continue
+
+        leftOfLinesOnScreen = Math.min(leftOfLinesOnScreen, left)
+        rightOfLinesOnScreen = Math.max(rightOfLinesOnScreen, right)
+      }
+    }
+
+    if (!Number.isFinite(leftOfLinesOnScreen)) {
+      throw new Error("no line of text is on screen")
+    }
+
+    return {
+      top: frameBox.top + bodyBox.top,
+      right: rightOfLinesOnScreen,
+      bottom: frameBox.top + bodyBox.bottom,
+      left: leftOfLinesOnScreen,
+    }
+  })

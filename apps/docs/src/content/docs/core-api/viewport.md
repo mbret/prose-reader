@@ -1,6 +1,6 @@
 ---
 title: "reader.viewport"
-description: "The reader.viewport reference: its size and page size at each layout, whether it shows a spread, its scale while zoomed, and whether it is moving."
+description: "The reader.viewport reference: its size, page size and safe area insets at each layout, whether it shows a spread, its scale while zoomed, and whether it is moving."
 sidebar:
   label: ".viewport"
 ---
@@ -19,7 +19,8 @@ The viewport is measured at the start of each layout of the reader:
 - when a setting that moves the pages changes, such as `spreadMode`, the page
   turn mode or direction, or the page margins.
 
-Its size, its page size and whether it shows a spread change only then. A
+Its size, its page size, its safe area insets and whether it shows a spread
+change only then. A
 spine item that finishes loading lays the items out again, but does not
 measure the viewport.
 
@@ -49,6 +50,7 @@ on its own, it records a size the book was not laid out for.
   pageSize: { width: number; height: number }
   width: number
   height: number
+  safeAreaInsets: { top: number; right: number; bottom: number; left: number }
 }
 ```
 
@@ -60,9 +62,11 @@ The state of the latest layout, read synchronously.
 | `width`, `height` | The size of the element in CSS pixels at the last layout, from its `clientWidth` and `clientHeight`, which leave out a scrollbar and ignore a transform. This is the absolute viewport |
 | `isSpread` | Whether two pages share the viewport: the `spreadMode` setting, resolved against the viewport's size and the book. See [Spread mode](/learn/viewport#spread-mode) |
 | `pageSize` | The size of one page: the viewport's size, or half its width in a spread |
+| `safeAreaInsets` | How far the notch, the system bars and the rounded corners of the screen reach over the container the reader is mounted into, in CSS pixels from each of its edges. They come from the [safe area insets](https://developer.mozilla.org/docs/Web/CSS/env#safe-area-inset-top) of the screen, which a browser reports only to a page with `viewport-fit=cover`. The page margins grow by them, see [Page margins](/learn/style-and-css#page-margins) |
 
 Before the reader is first laid out, the state is a placeholder: `width`,
-`height` and both sides of `pageSize` are `1`, and `isSpread` is `false`.
+`height` and both sides of `pageSize` are `1`, `isSpread` is `false`, and each
+side of `safeAreaInsets` is `0`.
 
 ### `.state$` { #stateusd }
 
