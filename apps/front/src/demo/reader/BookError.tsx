@@ -1,6 +1,6 @@
 import { Button, Stack, Text } from "@chakra-ui/react"
 import { LuArrowLeft } from "react-icons/lu"
-import { Link } from "react-router"
+import { DEMO_BASE_PATH } from "../../constants"
 
 /**
  * Where the book was to be read from, from the key in the reader's path:
@@ -35,10 +35,11 @@ export const BookError = ({ bookKey }: { bookKey: string }) => {
         another website, that website must allow requests from this one (CORS).
       </Text>
       <Button asChild variant="outline" mt={2}>
-        <Link to="/">
+        {/* The demo's page is a page of its own, not a route of the reader. */}
+        <a href={DEMO_BASE_PATH}>
           <LuArrowLeft />
           Back to the books
-        </Link>
+        </a>
       </Button>
     </Stack>
   )
