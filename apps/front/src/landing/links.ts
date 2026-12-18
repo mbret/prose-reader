@@ -7,7 +7,7 @@ const docs = "https://doc.prose-reader.com"
 export const docsUrl = (path: string) => `${docs}${path}`
 
 /**
- * Where the website's pages send people. The demo is served by this app, under
+ * Where the website's pages send people. The demo is served by this app, at
  * `DEMO_BASE_PATH`.
  */
 export const links = {
@@ -22,7 +22,9 @@ export const links = {
   pagination: docsUrl("/learn/pagination"),
   enhancers: docsUrl("/learn/enhancers"),
   annotations: docsUrl("/learn/annotations"),
+  narration: docsUrl("/enhancers/narration"),
   streamer: docsUrl("/learn/streamer"),
+  reactReader: docsUrl("/react-reader/introduction"),
   reactNative: docsUrl("/react-native/introduction"),
   github: "https://github.com/mbret/prose-reader",
   githubIssues: "https://github.com/mbret/prose-reader/issues",

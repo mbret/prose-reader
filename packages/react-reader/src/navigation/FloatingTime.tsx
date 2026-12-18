@@ -6,8 +6,8 @@ export const FloatingTime = memo(() => {
   return (
     <Box
       position="absolute"
-      left={0}
-      bottom={0}
+      left="env(safe-area-inset-left)"
+      bottom="env(safe-area-inset-bottom)"
       p={2}
       color="white"
       WebkitTextStroke="2px black"

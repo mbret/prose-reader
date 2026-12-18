@@ -5,8 +5,9 @@ import {
 } from "@prose-reader/react-reader"
 import "@prose-reader/react-reader/index.css"
 import { type ComponentProps, memo, useCallback, useEffect } from "react"
-import { useLocation, useNavigate, useParams } from "react-router"
+import { useParams } from "react-router"
 import { signal, useSignalState, useSignalValue } from "reactjrx"
+import { DEMO_BASE_PATH } from "../../constants"
 import { useDocumentTitle } from "../useDocumentTitle"
 import { useServiceWorkerReady } from "../useServiceWorkerReady"
 import { restoreAnnotations, usePersistAnnotations } from "./annotations"
@@ -24,6 +25,25 @@ import { useCreateReader } from "./useCreateReader"
 import { useManifest } from "./useManifest"
 import { usePersistReadingPosition } from "./usePersistReadingPosition"
 
+/**
+ * Leaves the reader for the demo's page. When the reader was opened from it,
+ * in this tab, the browser goes back in its history, so the page comes back
+ * as the visitor left it, scrolled to the book they picked. A reader opened
+ * from anywhere else, such as a shared link, opens the demo's page.
+ */
+const goBackToDemoPage = () => {
+  const referrer = document.referrer ? new URL(document.referrer) : undefined
+  const wasOpenedFromDemoPage =
+    referrer?.origin === window.location.origin &&
+    referrer.pathname === DEMO_BASE_PATH
+
+  if (wasOpenedFromDemoPage && window.history.length > 1) {
+    window.history.back()
+  } else {
+    window.location.assign(DEMO_BASE_PATH)
+  }
+}
+
 const ReaderScreenView = memo(function ReaderScreenView({
   epubKey,
   hasManifestError,
@@ -37,8 +57,6 @@ const ReaderScreenView = memo(function ReaderScreenView({
     !isClientStreamedBook(epubKey) && !serviceWorkerReady
   const [localSettings, setLocalSettings] = useSettings()
   const isQuickMenuOpen = useSignalValue(isQuickMenuOpenSignal)
-  const navigate = useNavigate()
-  const { key: locationKey } = useLocation()
 
   useUpdateReaderSettings({ localSettings })
   usePersistReadingPosition(epubKey)
@@ -65,19 +83,10 @@ const ReaderScreenView = memo(function ReaderScreenView({
         isMenuOpenSignal.next(true)
       }
       if (item === "back") {
-        /**
-         * `default` is the key react-router gives an entry it did not create
-         * itself, which means the reader was opened directly (a shared link,
-         * a reload) and there is no in-app history to go back to.
-         */
-        if (locationKey === "default") {
-          navigate("/")
-        } else {
-          navigate(-1)
-        }
+        goBackToDemoPage()
       }
     },
-    [navigate, locationKey],
+    [],
   )
 
   return (
@@ -95,7 +104,7 @@ const ReaderScreenView = memo(function ReaderScreenView({
         },
       }}
     >
-      {hasManifestError && <BookError url={epubKey} />}
+      {hasManifestError && <BookError bookKey={epubKey} />}
       {!reader && !hasManifestError && (
         <BookLoading waitingForServiceWorker={waitingForServiceWorker} />
       )}
@@ -126,35 +135,28 @@ export const ReaderScreen = memo(() => {
   usePersistAnnotations(annotationsSignal, epubKey)
 
   return (
-    <>
-      {/* React hoists it into the head: the books the demo opens stay out of search results */}
-      <meta name="robots" content="noindex" />
-      <ReactReaderProvider
-        createReader={createReader}
-        {...reactReaderSettingsProps}
-        annotations={annotations}
-        onAnnotationCreate={(annotation) => {
-          annotationsSignal.update([
-            ...annotations,
-            { ...annotation, id: crypto.randomUUID() },
-          ])
-        }}
-        onAnnotationUpdate={(annotation) => {
-          annotationsSignal.update((state) =>
-            state.map((a) =>
-              a.id === annotation.id ? { ...a, ...annotation } : a,
-            ),
-          )
-        }}
-        onAnnotationDelete={(id) => {
-          annotationsSignal.update((state) => state.filter((a) => a.id !== id))
-        }}
-      >
-        <ReaderScreenView
-          epubKey={epubKey}
-          hasManifestError={!!manifestError}
-        />
-      </ReactReaderProvider>
-    </>
+    <ReactReaderProvider
+      createReader={createReader}
+      {...reactReaderSettingsProps}
+      annotations={annotations}
+      onAnnotationCreate={(annotation) => {
+        annotationsSignal.update([
+          ...annotations,
+          { ...annotation, id: crypto.randomUUID() },
+        ])
+      }}
+      onAnnotationUpdate={(annotation) => {
+        annotationsSignal.update((state) =>
+          state.map((a) =>
+            a.id === annotation.id ? { ...a, ...annotation } : a,
+          ),
+        )
+      }}
+      onAnnotationDelete={(id) => {
+        annotationsSignal.update((state) => state.filter((a) => a.id !== id))
+      }}
+    >
+      <ReaderScreenView epubKey={epubKey} hasManifestError={!!manifestError} />
+    </ReactReaderProvider>
   )
 })

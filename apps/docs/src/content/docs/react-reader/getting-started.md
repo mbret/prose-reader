@@ -194,6 +194,16 @@ The lines take the text color of the theme, and hide while the quick menu is ope
 
 The margins are core's settings: see [Page margins](/learn/style-and-css#page-margins).
 
+## Notch and system bars
+
+On a phone, react-reader keeps the quick menu, the floating time and progress, and the dialogs clear of the notch, the system bars and the rounded corners. Their backgrounds still reach the edges of the screen. It reads where these are from the [safe area insets](https://developer.mozilla.org/docs/Web/CSS/env#safe-area-inset-top), which a browser reports only to a page that draws under them. An app that fills the screen, such as an installed web app, opts in with `viewport-fit=cover`:
+
+```html
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+```
+
+The insets are those of the screen, so `ReactReader` should fill it. The pages of the book do not follow them: set [page margins](/learn/style-and-css#page-margins) wide enough to clear them.
+
 ## Toggling features
 
 With the gestures enhancer alone, react-reader offers what the core reader supports. If you want to unlock more features you can enhance your reader with automatically supported enhancers.
@@ -246,7 +256,7 @@ See [Audio](/enhancers/audio) to install enhancer
 
 See [Narration](/enhancers/narration) to install enhancer
 
-* The toolbar of the quick menu has a Read aloud button. It shows and hides the controls of the narration: play and pause, stop, and a text that says what the narration is doing.
+* The toolbar of the quick menu has a Read aloud button. It shows and hides the controls of the narration: play and pause, stop, and a text that says what the narration is doing. The button is disabled for a book with [nothing to narrate](/enhancers/narration#hasnothingtonarrate), such as a comic.
 * A narration goes on when its controls are hidden. The Read aloud button then has a mark.
 * The reader turns the page with the narration, and leaves a user who goes to another page where they are: see [The reader follows the narration](/enhancers/narration#the-reader-follows-the-narration).
 

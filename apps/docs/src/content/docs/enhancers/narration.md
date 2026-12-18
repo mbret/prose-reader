@@ -56,6 +56,8 @@ The narration goes through the book one spine item at a time. A source cuts a sp
 
 `play()` starts on the first visible page. When a source has played the last unit of a spine item, the narration continues with the next spine item, and skips one that no source has units for. After the last spine item, the narration returns to `idle`.
 
+The narration skips a spine item with no text, such as an image, and does not make the reader load it. A [renderer](/learn/renderers#writing-a-renderer) of your own says that it has no text with `mayContainText`.
+
 While it plays, the enhancer [marks the active unit on the page](#the-active-unit-on-the-page), and the reader [follows the narration](#the-reader-follows-the-narration).
 
 ## API
@@ -144,6 +146,14 @@ reader.narration.state$.subscribe(({ status, activeUnit }) => {
 })
 ```
 
+### `.hasNothingToNarrate`
+
+Whether no spine item of the book may contain text, as in a comic. It does not change for a reader: use it to disable a control of the narration.
+
+```typescript
+playButton.disabled = reader.narration.hasNothingToNarrate
+```
+
 ## The active unit on the page
 
 The enhancer paints the active unit in the book: the sentence being read is marked on the page. It paints it with [`@prose-reader/highlight`](/highlight), which installs with the enhancer. The highlight does not change the document of the book, and a tap goes through it.
@@ -225,8 +235,6 @@ const source = speech({ engine: browserVoices() })
 * **`engine`** makes a text heard: [`browserVoices()`](#browservoices), or [an engine you write](#writing-a-speech-engine). It is required.
 
 The source reads the document that the reader loads for a spine item: an HTML or XHTML document, or the text layer of a PDF page. It leaves out what is not read aloud, such as the mark of a note, a page number of the print edition and an element marked as hidden.
-
-It skips a spine item with no text, such as an image. A [renderer](/learn/renderers#writing-a-renderer) of your own says so with `mayContainText`, and the source then does not load the item.
 
 The reader loads a document only while its container has a size: under `display: none`, the narration waits at a spine item that is not loaded yet.
 

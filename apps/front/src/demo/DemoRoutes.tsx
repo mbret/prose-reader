@@ -3,9 +3,9 @@ import {
   QueryClient,
   QueryClientProvider,
 } from "@tanstack/react-query"
-import { memo } from "react"
-import { Navigate, Route, Routes } from "react-router"
-import { BooksScreen } from "./books/BooksScreen"
+import { memo, useEffect } from "react"
+import { Route, Routes } from "react-router"
+import { DEMO_BASE_PATH } from "../constants"
 import { Toaster } from "./components/ui/toaster"
 import { ReaderScreen } from "./reader/ReaderScreen"
 import { useRegisterServiceWorker } from "./serviceWorker/useRegisterServiceWorker"
@@ -17,7 +17,20 @@ const queryClient = new QueryClient({
 })
 
 /**
- * Every path is relative to `DEMO_BASE_PATH`, the router's basename.
+ * A reader address without a book opens the demo's page, which is a page of
+ * its own, not a route of the reader.
+ */
+const OpenDemoPage = () => {
+  useEffect(() => {
+    window.location.replace(DEMO_BASE_PATH)
+  }, [])
+
+  return null
+}
+
+/**
+ * Every path is relative to `DEMO_READER_PATH`, the router's basename. Its
+ * last segment names the book.
  */
 export const DemoRoutes = memo(() => {
   useRegisterServiceWorker()
@@ -25,9 +38,8 @@ export const DemoRoutes = memo(() => {
   return (
     <QueryClientProvider client={queryClient}>
       <Routes>
-        <Route path="/" element={<BooksScreen />} />
-        <Route path="reader/:url" element={<ReaderScreen />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path=":url" element={<ReaderScreen />} />
+        <Route path="*" element={<OpenDemoPage />} />
       </Routes>
       <Toaster />
     </QueryClientProvider>

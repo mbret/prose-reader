@@ -4,37 +4,39 @@ import react, { reactCompilerPreset } from "@vitejs/plugin-react"
 import { type Connect, defineConfig, type Plugin } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
 import svgr from "vite-plugin-svgr"
-import { DEMO_BASE_PATH } from "./src/constants.ts"
+import { DEMO_READER_PATH } from "./src/constants.ts"
 
 /**
- * The demo, demo.html, answers every path under `DEMO_BASE_PATH`. vercel.json
- * routes the pages the same way in production, where 404.html answers every
- * other path; here those paths get an empty 404.
+ * The demo's reader, demo/reader.html, answers every path under
+ * `DEMO_READER_PATH`. vercel.json routes the pages the same way in
+ * production, where 404.html answers every other path; here those paths get
+ * an empty 404.
  */
-const serveDemoPage = (): Plugin => {
-  const rewriteDemoNavigation: Connect.NextHandleFunction = (
+const serveDemoReaderPage = (): Plugin => {
+  const rewriteDemoReaderNavigation: Connect.NextHandleFunction = (
     request,
     _response,
     next,
   ) => {
     const pathname = request.url?.split("?")[0] ?? "/"
-    const isDemoPath =
-      pathname === DEMO_BASE_PATH || pathname.startsWith(`${DEMO_BASE_PATH}/`)
+    const isDemoReaderPath =
+      pathname === DEMO_READER_PATH ||
+      pathname.startsWith(`${DEMO_READER_PATH}/`)
 
-    if (isDemoPath && request.headers.accept?.includes("text/html")) {
-      request.url = "/demo.html"
+    if (isDemoReaderPath && request.headers.accept?.includes("text/html")) {
+      request.url = "/demo/reader.html"
     }
 
     next()
   }
 
   return {
-    name: "prose-reader-front:serve-demo-page",
+    name: "prose-reader-front:serve-demo-reader-page",
     configureServer: (server) => {
-      server.middlewares.use(rewriteDemoNavigation)
+      server.middlewares.use(rewriteDemoReaderNavigation)
     },
     configurePreviewServer: (server) => {
-      server.middlewares.use(rewriteDemoNavigation)
+      server.middlewares.use(rewriteDemoReaderNavigation)
     },
   }
 }
@@ -51,6 +53,7 @@ export default defineConfig(({ mode }) => ({
         features: "features.html",
         alternatives: "alternatives.html",
         demo: "demo.html",
+        demoReader: "demo/reader.html",
         notFound: "404.html",
       },
     },
@@ -65,7 +68,7 @@ export default defineConfig(({ mode }) => ({
     },
   },
   plugins: [
-    serveDemoPage(),
+    serveDemoReaderPage(),
     /**
      * The service worker streams the demo books. It is registered at the root
      * scope so that its `/streamer` routes stay reachable from the `/demo`

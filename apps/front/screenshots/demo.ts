@@ -54,7 +54,7 @@ export async function waitForReaderToSettle(page: Page) {
   }, reader)
 }
 
-/** Opens a book from the demo's list, by the name the list gives it. */
+/** Opens a book from the demo's page, by the title its shelf gives it. */
 export async function openDemoBook(page: Page, name: string) {
   await page.goto("/demo")
   await page.getByRole("link", { name, exact: true }).click()

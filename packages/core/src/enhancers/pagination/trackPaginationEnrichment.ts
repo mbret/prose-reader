@@ -16,19 +16,12 @@ import { Pages, type PagesState } from "../../spine/Pages.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import type { LayoutEnhancerOutput } from "../layout/layoutEnhancer.ts"
 import {
-  buildStaticChaptersInfo,
-  buildTocCandidatesBySpineHref,
-  buildTocIndex,
+  type ChapterLookups,
+  createChapterLookups,
   resolveChapterInfoFromVisibleNode,
-  type TocCandidatesBySpineHref,
 } from "./chapters/index.ts"
 import { getPercentageEstimate } from "./progression.ts"
 import type { EnhancerPaginationEdge, ExtraPaginationInfo } from "./types.ts"
-
-type ChaptersData = {
-  tocCandidatesBySpineHref: TocCandidatesBySpineHref
-  chaptersInfo: ReturnType<typeof buildStaticChaptersInfo>
-}
 
 type ChapterPaginationEdge = Pick<
   PaginationEdge,
@@ -55,12 +48,12 @@ type ChaptersInfo = {
 const mapEdgeChapterInfo = ({
   spineItem,
   pageIndexInSpineItem,
-  chaptersData,
+  chapterLookups,
   pagesState,
 }: {
   spineItem: SpineItem | undefined
   pageIndexInSpineItem: number | undefined
-  chaptersData: ChaptersData
+  chapterLookups: ChapterLookups
   pagesState: PagesState
 }): EdgeEnrichment => {
   const pageEntry =
@@ -75,8 +68,9 @@ const mapEdgeChapterInfo = ({
   const chapterInfoFromVisibleNode = spineItem
     ? resolveChapterInfoFromVisibleNode({
         node: pageEntry?.firstVisibleNode?.node,
-        candidates:
-          chaptersData.tocCandidatesBySpineHref.get(spineItem.item.href) ?? [],
+        candidates: chapterLookups.getTocCandidatesForSpineHref(
+          spineItem.item.href,
+        ),
         spineItem,
         nextPageEntry: pageEntry
           ? Pages.fromNextPageWithinSameSpineItem(pagesState, pageEntry)
@@ -87,7 +81,9 @@ const mapEdgeChapterInfo = ({
   return {
     chapterInfo:
       chapterInfoFromVisibleNode ??
-      (spineItem ? chaptersData.chaptersInfo[spineItem.item.id] : undefined),
+      (spineItem
+        ? chapterLookups.getStaticChapterInfoForSpineHref(spineItem.item.href)
+        : undefined),
     spineItemReadingDirection: spineItem?.readingDirection,
     absolutePageIndex: pageEntry?.absolutePageIndex,
   }
@@ -162,22 +158,6 @@ const getProgressionForPagination = ({
     : of(0)
 }
 
-const observeChaptersData = (reader: Reader & LayoutEnhancerOutput) =>
-  of(reader.context.manifest).pipe(
-    map((manifest): ChaptersData => {
-      const tocIndex = buildTocIndex(manifest.nav?.toc ?? [], manifest)
-      const tocCandidatesBySpineHref = buildTocCandidatesBySpineHref({
-        manifest,
-        tocIndex,
-      })
-
-      return {
-        tocCandidatesBySpineHref,
-        chaptersInfo: buildStaticChaptersInfo(manifest, tocIndex),
-      }
-    }),
-  )
-
 const mapChapterPaginationEdge = ({
   spineItemIndex,
   pageIndexInSpineItem,
@@ -209,9 +189,7 @@ export const trackPaginationEnrichment = (
 ) => {
   const pagination$ = reader.pagination.state$
   const pagesState$ = reader.spine.pages.layout$
-  const chaptersData$ = observeChaptersData(reader).pipe(
-    shareReplay({ bufferSize: 1, refCount: true }),
-  )
+  const chapterLookups = createChapterLookups(reader.context.manifest)
   const chapterPaginationInfo$ = pagination$.pipe(
     map(mapChapterPaginationInfo),
     distinctUntilChanged(isSamePaginationResult),
@@ -219,15 +197,14 @@ export const trackPaginationEnrichment = (
 
   const chaptersInfo$ = combineLatest([
     chapterPaginationInfo$,
-    chaptersData$,
     pagesState$,
   ]).pipe(
-    map(([paginationInfo, chaptersData, pagesState]) => {
+    map(([paginationInfo, pagesState]) => {
       const mapEdge = (edge: ChapterPaginationEdge) =>
         mapEdgeChapterInfo({
           spineItem: reader.spineItemsManager.get(edge.spineItemIndex),
           pageIndexInSpineItem: edge.pageIndexInSpineItem,
-          chaptersData,
+          chapterLookups,
           pagesState,
         })
 

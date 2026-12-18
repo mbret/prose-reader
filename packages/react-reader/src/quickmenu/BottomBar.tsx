@@ -91,8 +91,13 @@ export const BottomBar = memo(
       isVerticalDirection || !reader?.context.isRTL()
     const hasAudioControls = useHasVisibleAudioTracks()
     const [isExtraOpen, setIsExtraOpen] = useState(true)
-    const [areNarrationControlsShown, setAreNarrationControlsShown] =
+    const [areNarrationControlsToggledOn, setAreNarrationControlsToggledOn] =
       useState(false)
+    const narration = hasNarrationEnhancer(reader)
+      ? reader.narration
+      : undefined
+    const areNarrationControlsShown =
+      areNarrationControlsToggledOn && !narration?.hasNothingToNarrate
 
     useEffect(() => {
       if (!boxRef.current) return
@@ -114,18 +119,16 @@ export const BottomBar = memo(
       <QuickBar
         present={open}
         position="bottom"
-        display="flex"
         flexDirection="column"
         overflow="auto"
-        pt={2}
-        pb="calc(var(--chakra-spacing-2) + env(safe-area-inset-bottom))"
+        py={2}
         px={0}
         ref={boxRef}
         gap={1}
       >
         {hasAudioControls && <AudioControlsSection />}
-        {hasNarrationEnhancer(reader) && areNarrationControlsShown && (
-          <NarrationControlsSection narration={reader.narration} />
+        {narration && areNarrationControlsShown && (
+          <NarrationControlsSection narration={narration} />
         )}
         <HStack
           flex={1}
@@ -241,11 +244,11 @@ export const BottomBar = memo(
                     <LuSearch />
                   </LabelledIconButton>
                 )}
-                {hasNarrationEnhancer(reader) && (
+                {narration && (
                   <NarrationControlsToggle
-                    narration={reader.narration}
+                    narration={narration}
                     areControlsShown={areNarrationControlsShown}
-                    onAreControlsShownChange={setAreNarrationControlsShown}
+                    onAreControlsShownChange={setAreNarrationControlsToggledOn}
                   />
                 )}
                 <LabelledIconButton

@@ -110,7 +110,13 @@ export const AnnotationDrawer = memo(() => {
   return (
     <DrawerRoot placement="bottom" onOpenChange={onOpenChange} open={isOpen}>
       <DrawerBackdrop />
-      <DrawerContent>
+      {/* The drawer's background reaches the bottom edge, and its content
+      stays in the safe area. */}
+      <DrawerContent
+        pb="env(safe-area-inset-bottom)"
+        pl="env(safe-area-inset-left)"
+        pr="env(safe-area-inset-right)"
+      >
         <DrawerHeader borderBottomWidth="1px">
           {highlight
             ? "Highlight"

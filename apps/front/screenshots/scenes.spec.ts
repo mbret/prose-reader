@@ -30,7 +30,7 @@ const ACCESSIBLE_EPUB_CHAPTER_ONE = {
 }
 
 async function openAccessibleEpubOnChapterOne(page: Page) {
-  await openDemoBook(page, "accessible_epub_3.epub")
+  await openDemoBook(page, "Accessible EPUB 3")
   await goToSpineItem(page, ACCESSIBLE_EPUB_CHAPTER_ONE.spineItemIndex)
   const chapterOne = documentFrame(page, ACCESSIBLE_EPUB_CHAPTER_ONE.path)
 
@@ -114,11 +114,11 @@ async function waitForGalleryThumbnailsOnScreen(page: Page) {
  */
 const SCENES = {
   "fixed-layout-spread": async function showMapSpread(page) {
-    await openDemoBook(page, "sous-le-vent.epub")
+    await openDemoBook(page, "Sous le vent")
     await goToSpineItem(page, SOUS_LE_VENT_MAP_SPINE_ITEM_INDEX)
   },
   "fixed-layout-page": async function showTextPage(page) {
-    await openDemoBook(page, "sous-le-vent.epub")
+    await openDemoBook(page, "Sous le vent")
     await goToSpineItem(page, SOUS_LE_VENT_TEXT_SPINE_ITEM_INDEX)
   },
   "reflowable-with-menu": async function showChapterOneWithTheMenu(page) {
@@ -147,14 +147,14 @@ const SCENES = {
     )
   },
   "manga-spread": async function showMangaSpread(page) {
-    await openDemoBook(page, "Manga, horizontal scrolling")
+    await openDemoBook(page, "ハルコさんの彼氏")
     await goToSpineItem(page, HARUKO_SPREAD_SPINE_ITEM_INDEX)
   },
   pdf: async function showPdf(page) {
-    await openDemoBook(page, "sample-3.pdf")
+    await openDemoBook(page, "Sample report")
   },
   "manga-gallery": async function showMangaGallery(page) {
-    await openDemoBook(page, "Manga, horizontal scrolling")
+    await openDemoBook(page, "ハルコさんの彼氏")
     await showReaderMenu(page)
     await page.getByRole("button", { name: "Gallery", exact: true }).click()
     await expect(page.getByRole("dialog")).toBeVisible()
