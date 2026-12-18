@@ -1,7 +1,9 @@
 import type { Manifest } from "@prose-reader/shared"
 import {
   detectMimeTypeFromUrl,
+  escapeXmlAttributeValue,
   escapeXmlText,
+  getUriBasename,
   parseContentType,
 } from "@prose-reader/shared"
 
@@ -62,10 +64,22 @@ export const decodeBytesOfContentType = (
   }
 }
 
-const createHtmlPageOfPlainText = (text: string) => `
+/**
+ * The page of a plain text file. It declares no language: the file says
+ * nothing about its own, and a wrong one makes a screen reader or a voice read
+ * the text with the rules of another language.
+ */
+const createHtmlPageOfPlainText = ({
+  text,
+  escapedTitle,
+}: {
+  text: string
+  escapedTitle: string
+}) => `
         <!DOCTYPE html>
-        <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="en" lang="en">
+        <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
           <head>
+            <title>${escapedTitle}</title>
             <style>
               pre {
                 white-space: pre;
@@ -92,6 +106,15 @@ export const createHtmlPageFromResource = async (
 ): Promise<Blob> => {
   const mediaTypeOfResource = getMediaTypeOfItemResource(resourceResponse, item)
 
+  /**
+   * The page has nothing to say about the file but its name, as the document
+   * a browser makes for an image it opens has. A screen reader names the page
+   * and the image with it rather than with their blob url.
+   */
+  const fileNameOfItem = escapeXmlAttributeValue(
+    getUriBasename(item.containerUri),
+  )
+
   if (
     IMAGE_MEDIA_TYPES_REQUIRING_TRANSFORM.some(
       (mediaType) => mediaType === mediaTypeOfResource,
@@ -108,11 +131,13 @@ export const createHtmlPageFromResource = async (
         `
         <html>
           <head>
+            <title>${fileNameOfItem}</title>
             ${item.renditionLayout === `pre-paginated` ? `<meta name="viewport" content="width=${width}, height=${height}">` : ``}
           </head>
           <body style="margin: 0px;">
              <img
                src="${objectUrl}"
+               alt="${fileNameOfItem}"
                style="max-width:100%;height:100%;object-fit:contain;display:block;"
              >
           </body>
@@ -130,9 +155,12 @@ export const createHtmlPageFromResource = async (
     )
 
     // A page with no charset is read in the charset of the page of the app.
-    return new Blob([createHtmlPageOfPlainText(text)], {
-      type: `text/html;charset=utf-8`,
-    })
+    return new Blob(
+      [createHtmlPageOfPlainText({ text, escapedTitle: fileNameOfItem })],
+      {
+        type: `text/html;charset=utf-8`,
+      },
+    )
   }
 
   return await resourceResponse.blob()
