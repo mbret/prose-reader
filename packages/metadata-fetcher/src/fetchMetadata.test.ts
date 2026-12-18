@@ -199,6 +199,134 @@ describe("fetchMetadata", () => {
     ).toEqual(["Dune", "Duna"])
   })
 
+  it("fetches a provider's best accepted match in full and scores the full record", async () => {
+    const controller = new AbortController()
+    const fetchFullRecord = vi.fn<
+      NonNullable<MetadataCandidate["fetchFullRecord"]>
+    >(() =>
+      Promise.resolve({
+        id: "dune",
+        metadata: {
+          titles: [{ value: "Dune" }],
+          belongsTo: { series: [{ name: "Dune", position: 1 }] },
+        },
+      }),
+    )
+    const fetched = await fetchMetadata(book, {
+      providers: [
+        providerReturning("a", [
+          {
+            id: "dune",
+            metadata: { titles: [{ value: "Dune" }] },
+            fetchFullRecord,
+          },
+        ]),
+      ],
+      signal: controller.signal,
+    })
+
+    expect(fetchFullRecord).toHaveBeenCalledExactlyOnceWith({
+      signal: controller.signal,
+    })
+    expect(fetched.matches).toEqual([
+      expect.objectContaining({
+        id: "dune",
+        accepted: true,
+        metadata: {
+          titles: [{ value: "Dune" }],
+          belongsTo: { series: [{ name: "Dune", position: 1 }] },
+        },
+      }),
+    ])
+    expect(fetched.matches[0]).not.toHaveProperty("fetchFullRecord")
+  })
+
+  it("fetches in full neither a rejected best match nor the matches behind the best", async () => {
+    const fetchRejectedInFull =
+      vi.fn<NonNullable<MetadataCandidate["fetchFullRecord"]>>()
+    const fetchSecondInFull =
+      vi.fn<NonNullable<MetadataCandidate["fetchFullRecord"]>>()
+    const fetchBestInFull = vi.fn<
+      NonNullable<MetadataCandidate["fetchFullRecord"]>
+    >(() => Promise.resolve({ metadata: { titles: [{ value: "Dune" }] } }))
+
+    await fetchMetadata(book, {
+      providers: [
+        providerReturning("rejected", [
+          {
+            metadata: { titles: [{ value: "Neuromancer" }] },
+            fetchFullRecord: fetchRejectedInFull,
+          },
+        ]),
+        providerReturning("accepted", [
+          {
+            metadata: { titles: [{ value: "Dune: A Novel" }] },
+            fetchFullRecord: fetchSecondInFull,
+          },
+          {
+            metadata: { titles: [{ value: "Dune" }] },
+            fetchFullRecord: fetchBestInFull,
+          },
+        ]),
+      ],
+    })
+
+    expect(fetchRejectedInFull).not.toHaveBeenCalled()
+    expect(fetchSecondInFull).not.toHaveBeenCalled()
+    expect(fetchBestInFull).toHaveBeenCalledOnce()
+  })
+
+  it("ranks the full record again among the provider's other matches", async () => {
+    const fetched = await fetchMetadata(book, {
+      providers: [
+        providerReturning("a", [
+          {
+            id: "summary-matches-better",
+            metadata: { titles: [{ value: "Dune" }] },
+            fetchFullRecord: () =>
+              Promise.resolve({
+                id: "summary-matches-better",
+                metadata: {
+                  titles: [{ value: "Dune" }],
+                  contributors: [{ name: "Brian Herbert", roles: ["author"] }],
+                },
+              }),
+          },
+          {
+            id: "runner-up",
+            metadata: {
+              titles: [{ value: "Dune" }],
+              contributors: [{ name: "Frank Herbert", roles: ["author"] }],
+            },
+          },
+        ]),
+      ],
+    })
+
+    expect(fetched.matches.map((match) => match.id)).toEqual([
+      "runner-up",
+      "summary-matches-better",
+    ])
+  })
+
+  it("lists a provider whose full record fetch fails, without its matches", async () => {
+    const fetched = await fetchMetadata(book, {
+      providers: [
+        providerReturning("a", [
+          {
+            metadata: { titles: [{ value: "Dune" }] },
+            fetchFullRecord: () =>
+              Promise.reject(new MetadataProviderResponseError(429)),
+          },
+        ]),
+      ],
+    })
+
+    expect(fetched.matches).toEqual([])
+    expect(fetched.sources).toEqual({})
+    expect(fetched.failedProviders).toEqual([{ id: "a", status: 429 }])
+  })
+
   it("reports the identity of every provider that answered", async () => {
     const fetched = await fetchMetadata(book, {
       providers: [providerReturning("a", [])],

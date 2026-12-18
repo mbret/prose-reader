@@ -235,7 +235,9 @@ describe("resolveMetadata", () => {
     expect(resolved).toMatchObject({
       titles: [{ value: "My Book" }],
       contributors: [{ name: "Jane Author", roles: ["author"] }],
-      belongsTo: { series: [{ name: "My Series", position: 2 }] },
+      belongsTo: {
+        series: [{ name: "My Series", position: 2, positionLabel: "2" }],
+      },
       renditionLayout: "pre-paginated",
       readingDirection: "rtl",
       numberOfPages: 32,

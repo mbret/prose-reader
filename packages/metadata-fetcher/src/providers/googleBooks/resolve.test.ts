@@ -162,6 +162,82 @@ describe("resolveGoogleBooksVolume", () => {
     })
   })
 
+  it("labels the position with Google's display number and keeps the book type", () => {
+    const volume = parseGoogleBooksVolume({
+      id: "zM-vZ-JiSFYC",
+      volumeInfo: {
+        title: "The Hunger Games Trilogy",
+        seriesInfo: {
+          kind: "books#volume_series_info",
+          shortSeriesBookTitle: "The Hunger Games Trilogy",
+          bookDisplayNumber: "1",
+          volumeSeries: [
+            {
+              seriesId: "-zTYFwAAABAiIM",
+              seriesBookType: "OMNIBUS",
+              orderNumber: 1,
+            },
+          ],
+        },
+      },
+    })
+
+    expect(
+      volume !== undefined && resolveGoogleBooksVolume(volume).belongsTo,
+    ).toEqual({
+      series: [
+        {
+          identifiers: [{ value: "-zTYFwAAABAiIM", scheme: "GoogleBooks" }],
+          position: 1,
+          positionLabel: "1",
+          bookType: "omnibus",
+        },
+      ],
+    })
+  })
+
+  it.each([
+    ["ISSUE", "issue"],
+    ["COLLECTED_EDITION", "collectedEdition"],
+    ["OMNIBUS", "omnibus"],
+    ["SPECIAL_EDITION", "SPECIAL_EDITION"],
+  ])("resolves the series book type %s as %s", (seriesBookType, bookType) => {
+    expect(
+      resolveGoogleBooksVolume({
+        volumeInfo: {
+          seriesInfo: {
+            volumeSeries: [{ seriesId: "X6qZGgAAABDHsM", seriesBookType }],
+          },
+        },
+      }).belongsTo?.series?.[0]?.bookType,
+    ).toBe(bookType)
+  })
+
+  it("leaves the positions unlabelled when the volume is in several series", () => {
+    expect(
+      resolveGoogleBooksVolume({
+        volumeInfo: {
+          seriesInfo: {
+            bookDisplayNumber: "3",
+            volumeSeries: [
+              { seriesId: "main", orderNumber: 3 },
+              { seriesId: "event", orderNumber: 7 },
+            ],
+          },
+        },
+      }).belongsTo?.series,
+    ).toEqual([
+      {
+        identifiers: [{ value: "main", scheme: "GoogleBooks" }],
+        position: 3,
+      },
+      {
+        identifiers: [{ value: "event", scheme: "GoogleBooks" }],
+        position: 7,
+      },
+    ])
+  })
+
   it("keeps the subtitle as its own title rather than joining it", () => {
     const resolved = resolveGoogleBooksVolume({
       volumeInfo: { title: "Dune", subtitle: "A Novel" },

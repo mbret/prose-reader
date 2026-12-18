@@ -26,6 +26,16 @@ export type MetadataCandidate = {
    * with no home in the vocabulary. Kept only when `includeRaw` is on.
    */
   readonly raw?: unknown
+  /**
+   * Fetches the catalog's full record of this candidate, for a provider whose
+   * search returns a summary that leaves fields out. `fetchMetadata` calls it
+   * on the provider's best match when that match is accepted, then scores the
+   * full record in its place. Leave it out when the candidate is already the
+   * full record.
+   */
+  readonly fetchFullRecord?: (
+    context: Pick<MetadataProviderContext, "signal">,
+  ) => Promise<MetadataCandidate>
 }
 
 /**
@@ -72,7 +82,8 @@ export type MetadataProvider = {
   /**
    * The candidates the catalog has, best-effort: an empty list when there is
    * nothing to search on, or nothing found. Throwing is allowed — a failing
-   * provider never fails the fetch, it lands in `failedProviders`.
+   * provider never fails the fetch, it lands in `failedProviders`. So does a
+   * provider whose `fetchFullRecord` throws.
    */
   readonly search: (
     input: FetchMetadataInput,

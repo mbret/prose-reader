@@ -9,7 +9,9 @@ import type {
   ResolvedMetadata,
   ResolvedMetadataIdentifier,
 } from "../../types/resolvedMetadata.ts"
+import { collectionPosition } from "../../utils/collectionPosition.ts"
 import { omitUndefined } from "../../utils/omitUndefined.ts"
+import { parseNonNegativeDecimal } from "../../utils/parseNonNegativeDecimal.ts"
 import type { ComicInfo, ComicInfoKnownField } from "./parse.ts"
 
 const readingDirection = (info: ComicInfo): "ltr" | "rtl" | undefined => {
@@ -49,15 +51,6 @@ const parseNonNegativeInt = (raw: string | undefined): number | undefined => {
   if (trimmed === undefined) return undefined
   if (!/^\d+$/.test(trimmed)) return undefined
   const n = Number.parseInt(trimmed, 10)
-  return Number.isFinite(n) ? n : undefined
-}
-
-/** Non-negative decimal ("1", "1.5"); anything else is undefined. */
-const parseDecimal = (raw: string | undefined): number | undefined => {
-  const trimmed = trimToUndefined(raw)
-  if (trimmed === undefined) return undefined
-  if (!/^\d+(\.\d+)?$/.test(trimmed)) return undefined
-  const n = Number.parseFloat(trimmed)
   return Number.isFinite(n) ? n : undefined
 }
 
@@ -142,7 +135,7 @@ const seriesFromComicInfo = (
 ): ResolvedCollection | undefined => {
   const series = omitUndefined({
     name: trimToUndefined(info.Series),
-    position: parseDecimal(info.Number),
+    ...collectionPosition(info.Number),
     total: parseNonNegativeInt(info.Count),
   })
 
@@ -157,7 +150,7 @@ const alternateSeriesFromComicInfo = (
 
   return omitUndefined({
     name,
-    position: parseDecimal(info.AlternateNumber),
+    ...collectionPosition(info.AlternateNumber),
     total: parseNonNegativeInt(info.AlternateCount),
   })
 }
@@ -170,7 +163,7 @@ const storyArcsFromComicInfo = (info: ComicInfo): ResolvedCollection[] => {
   const positions = splitCommaList(info.StoryArcNumber)
 
   return names.map((name, index) =>
-    omitUndefined({ name, position: parseDecimal(positions[index]) }),
+    omitUndefined({ name, ...collectionPosition(positions[index]) }),
   )
 }
 
@@ -237,7 +230,7 @@ const comicCornerFromComicInfo = (
 const aggregateRatingFromComicInfo = (
   info: ComicInfo,
 ): ResolvedAggregateRating | undefined => {
-  const value = parseDecimal(info.CommunityRating)
+  const value = parseNonNegativeDecimal(info.CommunityRating)
 
   return value !== undefined && value <= 5 ? { value } : undefined
 }

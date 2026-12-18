@@ -2,6 +2,7 @@ import {
   type MetadataIdentifier,
   parseW3cDtfDate,
   type ResolvedCollection,
+  type ResolvedCollectionBookType,
   type ResolvedContributor,
   type ResolvedCover,
   type ResolvedMetadata,
@@ -67,15 +68,39 @@ const resolvedTitles = (
       : []),
   ])
 
+const RESOLVED_BOOK_TYPE_BY_SERIES_BOOK_TYPE: Readonly<
+  Record<string, ResolvedCollectionBookType>
+> = {
+  ISSUE: "issue",
+  COLLECTED_EDITION: "collectedEdition",
+  OMNIBUS: "omnibus",
+}
+
+const resolvedBookType = (
+  seriesBookType: string | undefined,
+): ResolvedCollection["bookType"] =>
+  seriesBookType !== undefined
+    ? (RESOLVED_BOOK_TYPE_BY_SERIES_BOOK_TYPE[seriesBookType] ?? seriesBookType)
+    : undefined
+
 /**
  * The volume's place in its series, which Google identifies by id alone — it
  * never states the series name, and inventing one would be fabrication.
+ *
+ * Google states one `bookDisplayNumber` for the volume, not one per series,
+ * so it labels the position only when the volume is in one series.
  */
 const resolvedSeries = (
   seriesInfo: GoogleBooksSeriesInfo | undefined,
-): ReadonlyArray<ResolvedCollection> | undefined =>
-  emptyToUndefined(
-    (seriesInfo?.volumeSeries ?? []).flatMap<ResolvedCollection>((series) => {
+): ReadonlyArray<ResolvedCollection> | undefined => {
+  const volumeSeries = seriesInfo?.volumeSeries ?? []
+  const isInOneSeries = volumeSeries.length === 1
+  const positionLabel = isInOneSeries
+    ? seriesInfo?.bookDisplayNumber
+    : undefined
+
+  return emptyToUndefined(
+    volumeSeries.flatMap<ResolvedCollection>((series) => {
       const entry = omitUndefined({
         identifiers:
           series.seriesId !== undefined
@@ -87,11 +112,14 @@ const resolvedSeries = (
               ]
             : undefined,
         position: series.orderNumber,
+        positionLabel,
+        bookType: resolvedBookType(series.seriesBookType),
       })
 
       return Object.keys(entry).length > 0 ? [entry] : []
     }),
   )
+}
 
 const absoluteHttpUrl = (value: string | undefined): URL | undefined => {
   if (value === undefined) return undefined
