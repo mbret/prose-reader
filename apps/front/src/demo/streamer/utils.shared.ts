@@ -1,3 +1,6 @@
+import { createArchiveFromText } from "@prose-reader/archive-reader"
+import { createArchiveFromZipJs } from "@prose-reader/archive-reader/archives/createArchiveFromZipJs"
+import { BlobReader, ZipReader } from "@zip.js/zip.js"
 import localforage from "localforage"
 import { STREAMER_URL_PREFIX } from "../constants.shared"
 
@@ -5,10 +8,12 @@ export const getStreamerBaseUrl = (url: URL) => {
   return `${url.origin}/${STREAMER_URL_PREFIX}`
 }
 
-export const getBlobFromKey = async (
-  key: string,
-): Promise<{ blob: Blob | File; url: string; filename: string }> => {
-  const demoEpubUrl = decodeURIComponent(atob(key))
+type BookFile = { blob: Blob | File; url: string; filename: string }
+
+export const getBookUrlFromKey = (key: string) => decodeURIComponent(atob(key))
+
+export const getBookFileFromKey = async (key: string): Promise<BookFile> => {
+  const demoEpubUrl = getBookUrlFromKey(key)
   const epubFilenameFromUrl = demoEpubUrl.substring(
     demoEpubUrl.lastIndexOf("/") + 1,
   )
@@ -32,4 +37,21 @@ export const getBlobFromKey = async (
     url: demoEpubUrl,
     filename: epubFilenameFromUrl,
   }
+}
+
+export const createArchiveFromTextOrZipBookFile = async ({
+  blob,
+  url,
+  filename,
+}: BookFile) => {
+  if (url.endsWith(`.txt`)) {
+    return await createArchiveFromText(blob, {
+      mimeType: blob.type || "text/plain",
+    })
+  }
+
+  return await createArchiveFromZipJs(new ZipReader(new BlobReader(blob)), {
+    name: filename,
+    encodingFormat: blob.type || undefined,
+  })
 }

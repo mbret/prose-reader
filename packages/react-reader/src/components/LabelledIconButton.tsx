@@ -10,13 +10,20 @@ import {
  * tooltip shows that label when the pointer is over the button or the
  * keyboard focuses it.
  *
- * It takes no `id`: the tooltip finds its button by the id it gives it.
+ * It takes no `id`: the tooltip finds its button by the id it gives it. A
+ * menu that the button opens gives its own id to its trigger, so it shares
+ * that id through `buttonId`.
  */
 export const LabelledIconButton = ({
   label,
+  buttonId,
   ...iconButtonProps
-}: Omit<IconButtonProps, "aria-label" | "id"> & { label: string }) => (
+}: Omit<IconButtonProps, "aria-label" | "id"> & {
+  label: string
+  buttonId?: string
+}) => (
   <Tooltip.Root
+    ids={buttonId === undefined ? undefined : { trigger: buttonId }}
     lazyMount
     unmountOnExit
     // Above its button, a tooltip covers no other button of the row. Where

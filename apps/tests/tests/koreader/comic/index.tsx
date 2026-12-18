@@ -4,7 +4,6 @@ import { createReader } from "@prose-reader/core"
 import { koreaderEnhancer } from "@prose-reader/enhancer-koreader"
 import { Streamer } from "@prose-reader/streamer"
 import { loadAsync } from "jszip"
-import { from } from "rxjs"
 
 /**
  * A comic opened the way a library app opens one: the archive sorted by name,
@@ -20,10 +19,7 @@ async function createStreamer() {
       )
       const jszip = await loadAsync(await response.blob())
 
-      return createArchiveFromJszip(jszip, {
-        name: "koreader-pages.cbz",
-        orderByAlpha: true,
-      })
+      return createArchiveFromJszip(jszip, { name: "koreader-pages.cbz" })
     },
   })
 
@@ -42,7 +38,7 @@ async function run() {
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
     getResource: (item) => {
-      return from(streamer.fetchResource({ key: `_`, resourcePath: item.href }))
+      return streamer.fetchResource({ key: `_`, resourcePath: item.href })
     },
   })
 

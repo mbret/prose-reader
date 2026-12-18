@@ -13,7 +13,7 @@ import type { Archive } from "./types.ts"
 
 export const createArchiveFromLibArchive = async (
   libArchive: ArchiveReader,
-  options: { orderByAlpha?: boolean; name: string; encodingFormat?: string },
+  options: { name: string; encodingFormat?: string },
 ): Promise<Archive> => {
   const objArray = await libArchive.getFilesArray()
 

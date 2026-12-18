@@ -236,22 +236,22 @@ describe(`Given a comic archive with sidecars and OS litter`, () => {
 describe(`Given a non-epub archive without encoding formats`, () => {
   it(`should detect media types from filenames and mark discrete media pre-paginated`, async () => {
     const archive = archiveWith([
-      textRecord(`track-01.mp3`, ``, { size: 1 }),
       textRecord(`notes.txt`, ``, { size: 1 }),
+      textRecord(`track-01.mp3`, ``, { size: 1 }),
     ])
 
     expect(await resolveArchiveReadingOrder(archive)).toEqual([
+      {
+        uri: `notes.txt`,
+        mediaType: `text/plain`,
+        size: 1,
+        progressionWeight: 0.5,
+      },
       {
         uri: `track-01.mp3`,
         mediaType: `audio/mpeg`,
         size: 1,
         renditionLayout: `pre-paginated`,
-        progressionWeight: 0.5,
-      },
-      {
-        uri: `notes.txt`,
-        mediaType: `text/plain`,
-        size: 1,
         progressionWeight: 0.5,
       },
     ])
@@ -272,6 +272,40 @@ describe(`Given a comic archive whose page names hold a #`, () => {
         renditionLayout: `pre-paginated`,
         progressionWeight: 1,
       },
+    ])
+  })
+})
+
+describe(`Given a comic archive that stores its pages out of order`, () => {
+  it(`should read them in the natural order of their paths`, async () => {
+    const archive = archiveWith([
+      textRecord(`Chapter 2/page1.jpg`),
+      textRecord(`Chapter 1/page10.jpg`),
+      textRecord(`Chapter 1/page2.jpg`),
+      textRecord(`Chapter 1/page1.jpg`),
+    ])
+
+    const readingOrder = await resolveArchiveReadingOrder(archive)
+
+    expect(readingOrder.map((item) => item.uri)).toEqual([
+      `Chapter 1/page1.jpg`,
+      `Chapter 1/page2.jpg`,
+      `Chapter 1/page10.jpg`,
+      `Chapter 2/page1.jpg`,
+    ])
+  })
+
+  it(`should leave the records of the archive in the order it stores them`, async () => {
+    const archive = archiveWith([
+      textRecord(`page2.jpg`),
+      textRecord(`page1.jpg`),
+    ])
+
+    await resolveArchiveReadingOrder(archive)
+
+    expect(archive.records.map((record) => record.uri)).toEqual([
+      `page2.jpg`,
+      `page1.jpg`,
     ])
   })
 })

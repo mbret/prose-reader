@@ -184,7 +184,7 @@ In [scrollable mode](/learn/page-turn-mode#scrollable-mode), the reader goes to 
 
 ## React Integration
 
-[React Reader](/react-reader/getting-started#read-aloud) has a Read aloud button in the toolbar of its quick menu when the reader has this enhancer. The button shows play, pause and stop for the narration.
+[React Reader](/react-reader/getting-started#read-aloud) has a Read aloud button in the bottom bar of its quick menu when the reader has this enhancer. The button shows play, pause and stop for the narration.
 
 For controls of your own, a component under `ReactReaderProvider` gets the reader from `useReader()`. Once you [declare the type of your reader](/react-reader/getting-started#using-the-reader), `reader.narration` is typed:
 

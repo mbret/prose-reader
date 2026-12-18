@@ -15,12 +15,14 @@ import {
 } from "../../utils/windows"
 import {
   addSpacersAroundTextOfShownChapter,
+  cutShownChapterToParagraph,
   getScreenOfPage,
   goToLongChapterOfTextDirectionBook,
   goToPageOfChapter,
   moveSpaceBeforeText,
   openBook,
   readFirstShownNode,
+  readFrameSizeOfShownChapter,
   readPagesOfRangeInShownChapter,
   readPagesOfShownSpineItem,
   readStartOfFirstShownPage,
@@ -49,6 +51,8 @@ type BookCase = {
     pageIndex: number,
     sizes: { itemSize: Size; pageSize: Size },
   ) => { x: number; y: number }
+  /** The size of the frame of a chapter that fills one page. */
+  getFrameSizeOfOnePage: (sizes: { windowSize: Size; pageSize: Size }) => Size
   screenInSpread: ChapterScreen
 }
 
@@ -61,6 +65,7 @@ const BOOK_CASES: BookCase[] = [
       x: pageIndex * pageSize.width,
       y: 0,
     }),
+    getFrameSizeOfOnePage: ({ pageSize }) => pageSize,
     screenInSpread: { pagesPerScreen: 2, firstPageSide: "left" },
   },
   {
@@ -71,6 +76,7 @@ const BOOK_CASES: BookCase[] = [
       x: itemSize.width - (pageIndex + 1) * pageSize.width,
       y: 0,
     }),
+    getFrameSizeOfOnePage: ({ pageSize }) => pageSize,
     screenInSpread: { pagesPerScreen: 2, firstPageSide: "right" },
   },
   {
@@ -80,6 +86,10 @@ const BOOK_CASES: BookCase[] = [
     getPagePosition: (pageIndex, { pageSize }) => ({
       x: 0,
       y: pageIndex * pageSize.height,
+    }),
+    getFrameSizeOfOnePage: ({ windowSize, pageSize }) => ({
+      width: windowSize.width,
+      height: pageSize.height,
     }),
     // A page of vertical writing is as wide as the spread, so a spread shows one.
     screenInSpread: { pagesPerScreen: 1 },
@@ -167,6 +177,7 @@ for (const {
   turnToNextPage,
   turnToPreviousPage,
   getPagePosition,
+  getFrameSizeOfOnePage,
   screenInSpread,
 } of BOOK_CASES) {
   test.describe(`Given a long chapter of the ${book} book`, () => {
@@ -524,6 +535,27 @@ for (const {
             await isCfiPositionVisible(page, cfi),
             "whether the first node shown is on screen",
           ).toBe(true)
+        })
+
+        test("lays out a chapter that fills one page in a frame of one page", async ({
+          page,
+        }) => {
+          await openBook(page, book, window)
+          await goToLongChapterOfTextDirectionBook(page, book)
+
+          await cutShownChapterToParagraph(page, LATIN_SENTENCE)
+          await layOutAndSettle(page)
+
+          const { numberOfPages } = await readSettledPagination(page)
+          const { pageSize } = await readPagesOfShownSpineItem(page)
+
+          expect(
+            numberOfPages,
+            "the chapter's number of pages, which fill one screen",
+          ).toBe(pagesPerScreen)
+          expect(await readFrameSizeOfShownChapter(page)).toEqual(
+            getFrameSizeOfOnePage({ windowSize: window.size, pageSize }),
+          )
         })
 
         test("turns through the pages in reading order", async ({ page }) => {

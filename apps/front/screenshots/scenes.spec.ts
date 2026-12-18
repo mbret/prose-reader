@@ -156,7 +156,8 @@ const SCENES = {
   "manga-gallery": async function showMangaGallery(page) {
     await openDemoBook(page, "ハルコさんの彼氏")
     await showReaderMenu(page)
-    await page.getByRole("button", { name: "Gallery", exact: true }).click()
+    await page.getByRole("button", { name: "More tools", exact: true }).click()
+    await page.getByRole("menuitem", { name: "Gallery", exact: true }).click()
     await expect(page.getByRole("dialog")).toBeVisible()
     await waitForGalleryThumbnailsOnScreen(page)
   },

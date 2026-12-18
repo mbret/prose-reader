@@ -256,6 +256,30 @@ export const startShownChapterWithParagraph = async (
   )
 
 /**
+ * Replaces the content of the chapter shown with one short paragraph, which
+ * fills one page once the reader has laid out.
+ */
+export const cutShownChapterToParagraph = async (page: Page, text: string) =>
+  (await getDocumentOfShownChapter(page)).evaluate((chapterDocument, text) => {
+    const paragraph = chapterDocument.createElement("p")
+
+    paragraph.textContent = text
+    chapterDocument.body.replaceChildren(paragraph)
+  }, text)
+
+/** The size of the frame of the chapter shown, as the window lays it out. */
+export const readFrameSizeOfShownChapter = async (page: Page) =>
+  (await getDocumentOfShownChapter(page)).evaluate((chapterDocument) => {
+    const frame = chapterDocument.defaultView?.frameElement
+
+    if (!frame) throw new Error("the chapter shown has no frame")
+
+    const { width, height } = frame.getBoundingClientRect()
+
+    return { width, height }
+  })
+
+/**
  * Where the first page shown starts, as the reader lists it for that page:
  * its first node, the text of that node, and the offset in it. Read with the
  * settled result.

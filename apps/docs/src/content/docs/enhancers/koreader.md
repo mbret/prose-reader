@@ -151,12 +151,13 @@ the enhancer reads from the manifest's `containerUri`:
 :::caution
 For a comic, this takes prose's reading order for KOReader's. KOReader numbers
 a comic's pages with MuPDF, which sorts the images by name, numbers as numbers
-and case ignored, and skips entries that are not images. prose reads a comic in
-the archive's order, or sorted with `orderByAlpha`, and shows every entry, so a
-page number names another image when the two disagree
+and case ignored, and skips entries that are not images. prose also sorts a
+comic's entries by name, numbers as numbers, but orders case, punctuation and
+accents by collation, and shows every entry, so a page number names another
+image when the two disagree
 ([#535](https://github.com/mbret/prose-reader/issues/535)). They agree for a
 comic holding only images whose names sort the same way in both, such as
-`001.jpg`, `002.jpg`, read with `orderByAlpha` or stored in that order.
+`001.jpg`, `002.jpg`.
 :::
 
 ## The reading position, whatever the target
