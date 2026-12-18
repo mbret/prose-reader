@@ -7,7 +7,6 @@ import type { Archive } from "./types.ts"
 export const createArchiveFromUnzipper = async (
   directory: CentralDirectory,
   options: {
-    orderByAlpha?: boolean
     name?: string
     encodingFormat?: string
   } = {},

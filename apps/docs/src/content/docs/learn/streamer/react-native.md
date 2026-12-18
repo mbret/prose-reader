@@ -17,7 +17,6 @@ import { Directory, Paths } from "expo-file-system"
 const directory = new Directory(Paths.document, "book")
 const archive = await createArchiveFromExpoFileSystemNext(directory, {
   name: "book.epub",
-  orderByAlpha: true,
 })
 
 const manifest = await generateManifestFromArchive(archive)

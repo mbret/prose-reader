@@ -7,7 +7,6 @@ import type { Archive } from "./types.ts"
 export const createArchiveFromZipJs = async (
   zipReader: ZipReader<unknown>,
   options: {
-    orderByAlpha?: boolean
     name?: string
     encodingFormat?: string
   } = {},
