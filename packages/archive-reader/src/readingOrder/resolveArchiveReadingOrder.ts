@@ -2,6 +2,7 @@ import {
   detectMimeTypeFromName,
   isMediaContentMimeType,
   parseContentType,
+  sortByTitleComparator,
 } from "@prose-reader/shared"
 import type { Archive, FileRecord } from "../archives/types.ts"
 import { getArchiveFileRecordByUri, isFileRecord } from "../archives/types.ts"
@@ -126,9 +127,12 @@ const isSidecarOrLitterRecord = (record: FileRecord): boolean => {
 const readingOrderFromRecords = (
   archive: Archive,
 ): ArchiveReadingOrderItem[] => {
+  // a container holds its files in whatever order the tool that wrote it
+  // chose: pages read in the natural order of their paths, page2 before page10
   const files = archive.records
     .filter(isFileRecord)
     .filter((record) => !isSidecarOrLitterRecord(record))
+    .sort((a, b) => sortByTitleComparator(a.uri, b.uri))
 
   return files.map((record) => {
     const mediaType =
@@ -150,8 +154,9 @@ const readingOrderFromRecords = (
 
 /**
  * Resolves the publication's default reading sequence from the container:
- * the OPF spine when a package document exists, the archive's file listing
- * otherwise (sidecars and OS litter excluded). Costs one OPF read at most —
+ * the OPF spine when a package document exists, the archive's files
+ * otherwise, in the natural order of their paths (`page2` before `page10`),
+ * sidecars and OS litter excluded. Costs one OPF read at most —
  * pass `opf` (an already parsed `readArchiveOpf` result) to skip the
  * internal lookup, e.g. alongside `resolveArchiveToc`.
  */

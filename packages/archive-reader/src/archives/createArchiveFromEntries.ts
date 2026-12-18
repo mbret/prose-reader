@@ -1,8 +1,4 @@
-import {
-  detectMimeTypeFromName,
-  getUriBasename,
-  sortByTitleComparator,
-} from "@prose-reader/shared"
+import { detectMimeTypeFromName, getUriBasename } from "@prose-reader/shared"
 import { createArchive } from "./createArchive.ts"
 import type { Archive, ArchiveRecord, FileRecord } from "./types.ts"
 
@@ -21,7 +17,6 @@ export type ArchiveEntry =
     >)
 
 export type CreateArchiveFromEntriesOptions = {
-  orderByAlpha?: boolean
   name?: string
   encodingFormat?: string
   close: () => Promise<void>
@@ -29,19 +24,12 @@ export type CreateArchiveFromEntriesOptions = {
 
 /**
  * Builds an {@link Archive} from an arbitrary source list. `toEntry` is invoked
- * once per item, and the resulting records are sorted in place when
- * `orderByAlpha` is set — there is no intermediate array, so construction stays
- * a single map plus an optional sort regardless of the source.
+ * once per item, and the records keep the order of the source.
  */
 export const createArchiveFromEntries = <Item>(
   items: Item[],
   toEntry: (item: Item) => ArchiveEntry,
-  {
-    orderByAlpha,
-    name,
-    encodingFormat,
-    close,
-  }: CreateArchiveFromEntriesOptions,
+  { name, encodingFormat, close }: CreateArchiveFromEntriesOptions,
 ): Archive => {
   const records = items.map((item): ArchiveRecord => {
     const entry = toEntry(item)
@@ -61,10 +49,6 @@ export const createArchiveFromEntries = <Item>(
       arrayBuffer: entry.arrayBuffer,
     }
   })
-
-  if (orderByAlpha) {
-    records.sort((a, b) => sortByTitleComparator(a.uri, b.uri))
-  }
 
   return createArchive({ filename: name, encodingFormat, records, close })
 }

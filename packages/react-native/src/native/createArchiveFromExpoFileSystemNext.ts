@@ -14,7 +14,7 @@ const listDeep = (directory: Directory): (Directory | File)[] =>
 
 export const createArchiveFromExpoFileSystemNext = async (
   directory: Directory,
-  { orderByAlpha, name }: { orderByAlpha?: boolean; name?: string } = {},
+  { name }: { name?: string } = {},
 ): Promise<Archive> =>
   createArchiveFromEntries(
     listDeep(directory),
@@ -32,5 +32,5 @@ export const createArchiveFromExpoFileSystemNext = async (
         ...blobFileAccessors(async () => new Blob([await entry.arrayBuffer()])),
       }
     },
-    { orderByAlpha, name, close: () => Promise.resolve() },
+    { name, close: () => Promise.resolve() },
   )

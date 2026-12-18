@@ -11,7 +11,6 @@ export const createArchiveFromArrayBufferList = async (
     data: () => Promise<ArrayBuffer>
   }[],
   options: {
-    orderByAlpha?: boolean
     name?: string
     encodingFormat?: string
   } = {},

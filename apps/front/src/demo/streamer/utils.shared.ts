@@ -51,7 +51,6 @@ export const createArchiveFromTextOrZipBookFile = async ({
   }
 
   return await createArchiveFromZipJs(new ZipReader(new BlobReader(blob)), {
-    orderByAlpha: true,
     name: filename,
     encodingFormat: blob.type || undefined,
   })

@@ -5,7 +5,6 @@ import type { Archive } from "./types.ts"
 export const createArchiveFromJszip = async (
   jszip: JSZip,
   options: {
-    orderByAlpha?: boolean
     name?: string
     encodingFormat?: string
   } = {},

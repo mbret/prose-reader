@@ -20,10 +20,7 @@ async function createStreamer() {
       )
       const jszip = await loadAsync(await response.blob())
 
-      return createArchiveFromJszip(jszip, {
-        name: "koreader-pages.cbz",
-        orderByAlpha: true,
-      })
+      return createArchiveFromJszip(jszip, { name: "koreader-pages.cbz" })
     },
   })
 

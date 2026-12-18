@@ -130,7 +130,6 @@ describe("Given an unzipped EPUB directory served by ReactNativeStreamer", () =>
       cleanArchiveAfter: Infinity,
       getArchive: async () =>
         createArchiveFromExpoFileSystemNext(unzippedBook(), {
-          orderByAlpha: true,
           name: "archive.zip",
         }),
     })
@@ -188,12 +187,11 @@ describe("Given a directory of pages in chapter folders", () => {
       ]),
     )
 
-  it("reads every page in path order with orderByAlpha, nested folders included", async () => {
+  it("reads every page in path order, nested folders included", async () => {
     const streamer = new ReactNativeStreamer({
       cleanArchiveAfter: Infinity,
       getArchive: async () =>
         createArchiveFromExpoFileSystemNext(unzippedComic(), {
-          orderByAlpha: true,
           name: "comic.cbz",
         }),
     })

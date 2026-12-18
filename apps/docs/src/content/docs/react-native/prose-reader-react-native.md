@@ -262,7 +262,7 @@ export const streamer = new ReactNativeStreamer({
   getArchive: async (bookFolderName) =>
     createArchiveFromExpoFileSystemNext(
       new Directory(unzippedDestination, bookFolderName),
-      { orderByAlpha: true, name: "archive.zip" },
+      { name: "archive.zip" },
     ),
 })
 ```

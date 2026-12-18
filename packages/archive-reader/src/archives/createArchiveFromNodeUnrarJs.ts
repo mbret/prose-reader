@@ -29,7 +29,6 @@ const extractEntryBytes = (
 export const createArchiveFromNodeUnrarJs = async (
   extractor: Extractor<Uint8Array>,
   options: {
-    orderByAlpha?: boolean
     name?: string
     encodingFormat?: string
   } = {},
