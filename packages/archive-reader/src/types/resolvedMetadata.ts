@@ -167,9 +167,7 @@ export type ResolvedCollection = {
  * tokens pass through verbatim.
  */
 export type ResolvedCollectionBookType =
-  | "issue"
-  | "collectedEdition"
-  | "omnibus"
+  "issue" | "collectedEdition" | "omnibus"
 
 /**
  * Calendar components of a date. Each component is independently optional
