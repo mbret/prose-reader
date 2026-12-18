@@ -4,6 +4,7 @@ import {
   setStylePropertyIfChanged,
 } from "../../../../utils/dom.ts"
 import { upsertCSSToFrame } from "../../../../utils/frames.ts"
+import { getNumberOfPagesAlongAxis } from "../../../../utils/numberOfPages.ts"
 import { getViewPortInformation } from "../viewport.ts"
 import {
   buildStyleForReflowableImageOnly,
@@ -185,9 +186,9 @@ export const renderReflowable = ({
       upsertCSSToFrame(frameElement, `prose-reader-css`, frameStyle, true)
 
       if (isUsingVerticalWriting) {
-        const pages = Math.ceil(
-          frameElement.contentDocument.documentElement.scrollHeight /
-            pageHeight,
+        const pages = getNumberOfPagesAlongAxis(
+          frameElement.contentDocument.documentElement.scrollHeight,
+          pageHeight,
         )
         contentHeight = pages * pageHeight
 
@@ -209,8 +210,9 @@ export const renderReflowable = ({
           height: contentHeight,
         })
       } else {
-        const pages = Math.ceil(
-          frameElement.contentDocument.documentElement.scrollWidth / pageWidth,
+        const pages = getNumberOfPagesAlongAxis(
+          frameElement.contentDocument.documentElement.scrollWidth,
+          pageWidth,
         )
         /**
          * It is possible that a pre-paginated epub has reflowable item inside it. This is weird because
