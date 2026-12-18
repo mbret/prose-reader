@@ -330,15 +330,12 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.108.7
         version: 5.108.7(@types/react@19.3.4)(react@19.3.1)
-      buffer:
-        specifier: ^6.0.3
-        version: 6.0.3
+      '@zip.js/zip.js':
+        specifier: ^2.27.0
+        version: 2.27.0
       gesturx:
         specifier: ^14.0.0
         version: 14.0.0(rxjs@7.8.2)
-      jszip:
-        specifier: ^3.10.2
-        version: 3.10.2
       localforage:
         specifier: ^1.10.0
         version: 1.10.0
@@ -382,9 +379,6 @@ importers:
       '@rolldown/plugin-babel':
         specifier: ^0.3.2
         version: 0.3.2(@babel/core@8.1.8)(@babel/runtime@7.29.20)(rolldown@1.5.0)(vite@8.4.4(@types/node@26.6.12)(sass-embedded@1.109.0)(sass@1.109.0)(terser@5.51.4)(yaml@2.9.0))
-      '@rollup/plugin-replace':
-        specifier: ^6.1.0
-        version: 6.1.0(rollup@4.71.1)
       '@types/react':
         specifier: ^19.3.4
         version: 19.3.4

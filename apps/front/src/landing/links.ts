@@ -22,6 +22,7 @@ export const links = {
   pagination: docsUrl("/learn/pagination"),
   enhancers: docsUrl("/learn/enhancers"),
   annotations: docsUrl("/learn/annotations"),
+  narration: docsUrl("/enhancers/narration"),
   streamer: docsUrl("/learn/streamer"),
   reactNative: docsUrl("/react-native/introduction"),
   github: "https://github.com/mbret/prose-reader",

@@ -1,8 +1,8 @@
 import { createArchiveFromText } from "@prose-reader/archive-reader"
-import { createArchiveFromJszip } from "@prose-reader/archive-reader/archives/createArchiveFromJszip"
+import { createArchiveFromZipJs } from "@prose-reader/archive-reader/archives/createArchiveFromZipJs"
 import { streamerHooks } from "@prose-reader/cbz"
 import { ServiceWorkerStreamer } from "@prose-reader/streamer"
-import { loadAsync } from "jszip"
+import { BlobReader, ZipReader } from "@zip.js/zip.js"
 import { STREAMER_URL_PREFIX } from "../constants.shared"
 import { getBlobFromKey, getStreamerBaseUrl } from "./utils.shared"
 
@@ -23,21 +23,17 @@ export const swStreamer = new ServiceWorkerStreamer({
   },
   getArchive: async (key) => {
     const { blob, url, filename } = await getBlobFromKey(key)
-    const encodingFormat = blob.type.length > 0 ? blob.type : undefined
 
     if (url.endsWith(`.txt`)) {
       return await createArchiveFromText(blob, {
-        mimeType: encodingFormat ?? "text/plain",
+        mimeType: blob.type || "text/plain",
       })
     }
-    const name = blob instanceof File ? blob.name : filename
 
-    const jszip = await loadAsync(blob)
-
-    return await createArchiveFromJszip(jszip, {
+    return await createArchiveFromZipJs(new ZipReader(new BlobReader(blob)), {
       orderByAlpha: true,
-      name,
-      encodingFormat,
+      name: filename,
+      encodingFormat: blob.type || undefined,
     })
   },
 })

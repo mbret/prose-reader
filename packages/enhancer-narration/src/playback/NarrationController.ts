@@ -40,7 +40,7 @@ import type {
   NarrationState,
   SpineItemNarration,
 } from "../types.ts"
-import { getStartPointOfCfi } from "./startPointOfCfi.ts"
+import { type ReadOfCfi, readCfi } from "./readCfi.ts"
 import { getIndexOfStartUnit } from "./startUnit.ts"
 
 type NarrationCommand =
@@ -126,6 +126,18 @@ type CountedPlaybackState = {
 }
 
 /**
+ * A state as the subscribers receive it, with the read of the cfi of its
+ * active unit: the highlight and the follow share that read.
+ */
+type DeliveredPlaybackState = CountedPlaybackState & {
+  /**
+   * `undefined` for a state without an active unit, and for a unit whose cfi
+   * cannot be read.
+   */
+  readOfActiveUnitCfi: ReadOfCfi | undefined
+}
+
+/**
  * Where the playback under way is. A command that starts a playback on the
  * unit that was active gives the same unit with another `playbackNumber`.
  */
@@ -135,6 +147,8 @@ export type PlaceOfPlaybackUnderWay = {
    * has no unit yet: a source is asked for the units of a spine item.
    */
   unit: NarrationActiveUnit | undefined
+  /** `undefined` without a unit, and for a unit whose cfi cannot be read. */
+  readOfUnitCfi: ReadOfCfi | undefined
   /** The count of the playbacks started, this one included. */
   playbackNumber: number
 }
@@ -149,6 +163,63 @@ const getSpineItemIndexOfPlace = (
 
 const getActiveUnitOfPlace = (place: NarrationPlace) =>
   isPlaceOnUnit(place) ? place.activeUnit : undefined
+
+const getActiveUnitOfPlaybackState = (playbackState: PlaybackState) =>
+  playbackState.status === "idle"
+    ? undefined
+    : getActiveUnitOfPlace(playbackState.place)
+
+/**
+ * It reports a cfi that cannot be read. The narration plays that unit, which
+ * is not painted and not followed.
+ */
+const readCfiOfActiveUnit = (reader: Reader, { cfi }: NarrationActiveUnit) => {
+  try {
+    const readOfCfi = readCfi(reader, cfi)
+
+    if (!readOfCfi) {
+      reportRecoveredError(
+        new Error(
+          `The cfi of a unit of the narration cannot be read: "${cfi}"`,
+        ),
+      )
+    }
+
+    return readOfCfi
+  } catch (error) {
+    // A `cfi.beforeResolve` hook threw. The error would end the state.
+    reportRecoveredError(error)
+
+    return undefined
+  }
+}
+
+/**
+ * The cfi of a unit is read once, as the narration reaches the unit: a state
+ * on the active unit of `previousState` keeps the read of `previousState`.
+ */
+const getPlaybackStateToDeliver = (
+  reader: Reader,
+  previousState: DeliveredPlaybackState | undefined,
+  countedPlaybackState: CountedPlaybackState,
+): DeliveredPlaybackState => {
+  const activeUnit = getActiveUnitOfPlaybackState(
+    countedPlaybackState.playbackState,
+  )
+  const isOnActiveUnitOfPreviousState =
+    !!previousState &&
+    isShallowEqual(
+      getActiveUnitOfPlaybackState(previousState.playbackState),
+      activeUnit,
+    )
+
+  return {
+    ...countedPlaybackState,
+    readOfActiveUnitCfi: isOnActiveUnitOfPreviousState
+      ? previousState.readOfActiveUnitCfi
+      : activeUnit && readCfiOfActiveUnit(reader, activeUnit),
+  }
+}
 
 /**
  * The unit a spine item starts with, once a source gave its units.
@@ -273,13 +344,24 @@ export class NarrationController {
    * command while it receives a value. The command applies at once, and what
    * it leads to waits in the queue for the end of that delivery.
    *
-   * One subscription goes through the queue, and the state and the place
-   * below share it: a value reaches every subscriber of both before the
-   * next value reaches any of them.
+   * One subscription goes through the queue, and the state, the place and
+   * the parsed cfi below share it: a value reaches every subscriber of the
+   * three before the next value reaches any of them.
    */
-  private readonly countedPlaybackState$ =
+  private readonly deliveredPlaybackState$ =
     this.countedPlaybackStateSubject.pipe(
       observeOn(queueScheduler),
+      // After the queue: the read runs the `cfi.beforeResolve` hooks, which
+      // can send a command, as a subscriber can.
+      scan<CountedPlaybackState, DeliveredPlaybackState, undefined>(
+        (previousState, countedPlaybackState) =>
+          getPlaybackStateToDeliver(
+            this.reader,
+            previousState,
+            countedPlaybackState,
+          ),
+        undefined,
+      ),
       shareReplay({ bufferSize: 1, refCount: true }),
     )
 
@@ -292,16 +374,28 @@ export class NarrationController {
    */
   public readonly placeOfPlaybackUnderWay$: Observable<
     PlaceOfPlaybackUnderWay | undefined
-  > = this.countedPlaybackState$.pipe(
-    map(({ playbackState, numberOfPlaybacksStarted }) =>
+  > = this.deliveredPlaybackState$.pipe(
+    map(({ playbackState, numberOfPlaybacksStarted, readOfActiveUnitCfi }) =>
       isPlaybackUnderWay(playbackState)
         ? {
             unit: getActiveUnitOfPlace(playbackState.place),
+            readOfUnitCfi: readOfActiveUnitCfi,
             playbackNumber: numberOfPlaybacksStarted,
           }
         : undefined,
     ),
     distinctUntilChanged(hasSameMembersTwoLevelsDeep),
+  )
+
+  /**
+   * The parsed cfi of the active unit, the same one for as long as the
+   * narration is on that unit. `undefined` while the narration has no active
+   * unit, and for a unit whose cfi cannot be read.
+   */
+  public readonly parsedCfiOfActiveUnit$ = this.deliveredPlaybackState$.pipe(
+    map(({ readOfActiveUnitCfi }) => readOfActiveUnitCfi?.parsedCfi),
+    distinctUntilChanged(),
+    shareReplay({ bufferSize: 1, refCount: true }),
   )
 
   /**
@@ -352,8 +446,11 @@ export class NarrationController {
         this.countedPlaybackStateSubject,
       ),
     )
+    // Subscribed to before the state is: the active unit of a state is
+    // painted when the subscribers of the state receive that state.
+    this.subscriptions.add(this.parsedCfiOfActiveUnit$.subscribe())
     this.subscriptions.add(
-      this.countedPlaybackState$
+      this.deliveredPlaybackState$
         .pipe(
           map(({ playbackState }) =>
             playbackStateToNarrationState(playbackState),
@@ -373,19 +470,19 @@ export class NarrationController {
   }
 
   public playFromCfi(cfi: string) {
+    const readOfCfi = readCfi(this.reader, cfi)
     const spineItem = this.reader.spineItemsManager.get(
-      this.reader.cfi.parseCfi(cfi)?.itemIndex,
+      readOfCfi?.parsedCfi.itemIndex,
     )
-    const pointCfi = getStartPointOfCfi(cfi)
 
     // A cfi of no spine item of the book, or one that cannot be read: there
     // is nothing to play, and the command would only stop the playback under
     // way.
-    if (!spineItem || pointCfi === undefined) return
+    if (!spineItem || !readOfCfi) return
 
     this.commandSubject.next({
       type: "playFromPoint",
-      pointCfi,
+      pointCfi: readOfCfi.startPointCfi,
       spineItemIndex: spineItem.index,
     })
   }

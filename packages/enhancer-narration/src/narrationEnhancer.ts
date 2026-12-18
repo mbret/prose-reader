@@ -19,7 +19,7 @@ export const narrationEnhancer =
 
     const activeUnitPaintSubscription = paintActiveUnitOfNarration(
       reader,
-      controller.state$,
+      controller.parsedCfiOfActiveUnit$,
       options.narration.highlightColor,
     ).subscribe()
 
