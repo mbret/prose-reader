@@ -118,10 +118,10 @@ test.describe("Given a phone whose notch and system bars cover the edges of the 
     await openScenarioOnScreenWithNotch(page, { isQuickMenuOpen: true })
 
     const backButton = getButton(page, "Back")
-    const toolsButton = getButton(page, "Tools")
+    const moreToolsButton = getButton(page, "More tools")
 
     await expect(backButton).toBeVisible()
-    await expect(toolsButton).toBeVisible()
+    await expect(moreToolsButton).toBeVisible()
     await waitForAnimationsOfPageToEnd(page)
 
     const bookTitle = page.getByText("Accessible EPUB 3", { exact: true })
@@ -140,10 +140,13 @@ test.describe("Given a phone whose notch and system bars cover the edges of the 
       getButton(page, "Next chapter"),
       "the Next chapter button",
     )
-    await expectClearOfSafeAreaInsets(toolsButton, "the Tools button")
     await expectClearOfSafeAreaInsets(
-      getButton(page, "Help"),
+      getButton(page, "Table of contents"),
       "the first button of the tools",
+    )
+    await expectClearOfSafeAreaInsets(
+      moreToolsButton,
+      "the More tools button, the last of the tools",
     )
 
     expect(
@@ -154,7 +157,7 @@ test.describe("Given a phone whose notch and system bars cover the edges of the 
       "the top bar reaches the top edge",
     ).toBe(true)
     expect(
-      await isPointOfWindowBehind(toolsButton, {
+      await isPointOfWindowBehind(moreToolsButton, {
         x: windowSize.width / 2,
         y: windowSize.height - 1,
       }),

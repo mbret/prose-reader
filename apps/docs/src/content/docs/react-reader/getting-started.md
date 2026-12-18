@@ -177,11 +177,23 @@ The menus can keep a value per scope: global, the book, or the screen (`mobile`,
 
 react-reader resolves the screen scope to `mobile`, `tablet` or `desktop` from the width of the window, at the `md` and `lg` breakpoints of your Chakra theme. A setting takes the value of its scope when that scope has one, and otherwise the one the global tab stands for. react-reader keeps a value picked for a scope while you give no value for that scope nor a global one: while the provider is mounted, and the book's until the provider destroys the reader. `from` is the scope of the tab the value was chosen in, as its screen for the screen scope: merge `changes` into `settings` for `"global"`, and into `settingsByScope[from]` for the other scopes.
 
+## Quick menu
+
+A tap on the page opens or closes the quick menu, and `quickMenuOpen` with `onQuickMenuOpenChange` let your app control it. Its top bar has a Back and a More button, which call `onItemClick` with `back` and `more` for your app to handle, and a fullscreen button where the browser supports it.
+
+The bottom bar fits a phone 320 pixels wide:
+
+- Where the reader is: the chapter title, a scrubber through the chapter with buttons to the previous and next chapter, and the pages the view shows with the progress in the book, such as `Page 2 of 14 in chapter · 12% of book`. A book without chapters, such as a comic, counts its pages in the whole book.
+- The tools used while reading: Table of contents, Search, Font size, Theme and Read aloud.
+- A More tools menu with the others: Bookmarks, Annotations, Layout, Zoom in, Show thumbnails, Gallery, Viewport fit and Help.
+
+A tool that needs an enhancer shows only when the reader has it: see [Toggling features](#toggling-features). `onItemClick` also receives the item of the tool picked, such as `toc` or `bookmarks`. Font size, Read aloud, Zoom in, Show thumbnails and Viewport fit report none.
+
 ## Page header and footer
 
 In paginated mode, react-reader writes a line in the top and bottom margins of each page of reflowable text, as a printed book does. A page needs a vertical margin, the `pageVerticalMargin` setting, of 32 pixels or more to hold them:
 
-- A single page shows the chapter title above the text. Below the text, it shows the pages left in the chapter and the progress in the book, such as `3 pages left in chapter · 12%`.
+- A single page shows the chapter title above the text. Below the text, it shows the pages left in the chapter and the progress in the book, such as `3 pages left in chapter · 12% of book`.
 - A spread shows the book title above its first page in reading order, and the chapter title above the second. The pages left in the chapter go below the first page, and the progress below the second.
 - The first page of a chapter has no header, since the chapter opens with its own title.
 
@@ -256,7 +268,7 @@ See [Audio](/enhancers/audio) to install enhancer
 
 See [Narration](/enhancers/narration) to install enhancer
 
-* The toolbar of the quick menu has a Read aloud button. It shows and hides the controls of the narration: play and pause, stop, and a text that says what the narration is doing. The button is disabled for a book with [nothing to narrate](/enhancers/narration#hasnothingtonarrate), such as a comic.
+* The bottom bar of the quick menu has a Read aloud button. It shows and hides the controls of the narration: play and pause, stop, and a text that says what the narration is doing. The button is disabled for a book with [nothing to narrate](/enhancers/narration#hasnothingtonarrate), such as a comic.
 * A narration goes on when its controls are hidden. The Read aloud button then has a mark.
 * The reader turns the page with the narration, and leaves a user who goes to another page where they are: see [The reader follows the narration](/enhancers/narration#the-reader-follows-the-narration).
 

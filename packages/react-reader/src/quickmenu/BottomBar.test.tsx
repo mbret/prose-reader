@@ -6,14 +6,22 @@ import {
   createReader,
   type Manifest,
 } from "@prose-reader/core"
+import { annotationsEnhancer } from "@prose-reader/enhancer-annotations"
+import { galleryEnhancer } from "@prose-reader/enhancer-gallery"
 import { gesturesEnhancer } from "@prose-reader/enhancer-gestures"
 import { narrationEnhancer } from "@prose-reader/enhancer-narration"
+import { refitEnhancer } from "@prose-reader/enhancer-refit"
+import { searchEnhancer } from "@prose-reader/enhancer-search"
 import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { NEVER } from "rxjs"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ReactReader } from "../ReactReader.tsx"
 import { ReactReaderProvider } from "../ReactReaderProvider.tsx"
+import {
+  getLabelsOfBottomBarTools,
+  selectBottomBarTool,
+} from "../tests/bottomBarTools.ts"
 
 const ONE_PAGE_MANIFEST: Manifest = {
   filename: `book`,
@@ -56,6 +64,20 @@ const createReaderWithGestures = (options: Partial<CreateReaderOptions> = {}) =>
     ...options,
   })
 
+/** A reader with every enhancer that adds a tool to the bottom bar. */
+const createReaderWithEveryTool = () =>
+  narrationEnhancer(
+    refitEnhancer(
+      galleryEnhancer(
+        searchEnhancer(annotationsEnhancer(gesturesEnhancer(createReader))),
+      ),
+    ),
+  )({
+    manifest: ONE_PAGE_MANIFEST,
+    getResource: () => NEVER,
+    narration: { sources: [{ getNarrationOfSpineItem: () => NEVER }] },
+  })
+
 const createReaderWithNarration = (manifest = ONE_PAGE_MANIFEST) =>
   narrationEnhancer(gesturesEnhancer(createReader))({
     manifest,
@@ -78,12 +100,13 @@ describe(`BottomBar`, () => {
     createReaderOfBook: Parameters<
       typeof ReactReaderProvider
     >[0][`createReader`],
+    onItemClick?: Parameters<typeof ReactReader>[0][`onItemClick`],
   ) => {
     await act(async () => {
       root.render(
         <ChakraProvider value={defaultSystem}>
           <ReactReaderProvider createReader={createReaderOfBook}>
-            <ReactReader quickMenuOpen />
+            <ReactReader quickMenuOpen onItemClick={onItemClick} />
           </ReactReaderProvider>
         </ChakraProvider>,
       )
@@ -162,6 +185,56 @@ describe(`BottomBar`, () => {
     },
   )
 
+  describe(`the tools`, () => {
+    it(`shows the tools used while reading in the bar, and the others in the More tools menu`, async () => {
+      await renderQuickMenu(createReaderWithEveryTool)
+
+      expect(await getLabelsOfBottomBarTools()).toEqual({
+        inBar: [
+          `Table of contents`,
+          `Search`,
+          `Font size`,
+          `Theme`,
+          `Read aloud`,
+          `More tools`,
+        ],
+        inMenu: [
+          `Bookmarks`,
+          `Annotations`,
+          `Layout`,
+          `Zoom in`,
+          `Show thumbnails`,
+          `Gallery`,
+          `Viewport fit`,
+          `Help`,
+        ],
+      })
+    })
+
+    it(`leave out the tools of the enhancers the reader does not have`, async () => {
+      await renderQuickMenu(createReaderWithGestures)
+
+      expect(await getLabelsOfBottomBarTools()).toEqual({
+        inBar: [`Table of contents`, `Font size`, `Theme`, `More tools`],
+        inMenu: [`Layout`, `Zoom in`, `Show thumbnails`, `Help`],
+      })
+    })
+
+    it(`report a tool picked in the More tools menu to the app, and close the menu`, async () => {
+      const onItemClick = vi.fn()
+
+      await renderQuickMenu(createReaderWithGestures, onItemClick)
+      await selectBottomBarTool(`Help`)
+
+      expect({
+        itemsReported: onItemClick.mock.calls.map(([item]) => item),
+        isMenuOpen: !!document.querySelector(
+          `[role="menu"][data-state="open"]`,
+        ),
+      }).toEqual({ itemsReported: [`help`], isMenuOpen: false })
+    })
+  })
+
   describe(`the controls of the narration`, () => {
     it(`are not shown for a reader without the narration enhancer`, async () => {
       await renderQuickMenu(createReaderWithGestures)
@@ -169,7 +242,7 @@ describe(`BottomBar`, () => {
       expect(getLabelsOfNarrationButtons()).toEqual([])
     })
 
-    it(`are hidden until the Read aloud button of the toolbar is selected, then play and stop the narration of the reader`, async () => {
+    it(`are hidden until the Read aloud button of the bottom bar is selected, then play and stop the narration of the reader`, async () => {
       const createReaderOfBook = vi.fn(createReaderWithNarration)
 
       await renderQuickMenu(createReaderOfBook)

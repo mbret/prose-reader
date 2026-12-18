@@ -12,7 +12,7 @@ const hasNarrationToControl = (narrationState: NarrationState) =>
   narrationState.status !== "idle"
 
 /**
- * The button of the toolbar that shows and hides the controls of the
+ * The button of the bottom bar that shows and hides the controls of the
  * narration. While the controls are hidden, a mark on the button tells of a
  * narration that plays or is paused.
  */

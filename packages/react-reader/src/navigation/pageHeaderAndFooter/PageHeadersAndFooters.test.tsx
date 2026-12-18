@@ -74,13 +74,15 @@ const renderReaderOfNovel = async ({
 }
 
 /**
- * The progress the view shows, wherever it shows it: in the footer of a page,
- * or floating in a corner.
+ * The progress the view shows over the pages, wherever it shows it: in the
+ * footer of a page, or floating in a corner. The closed quick menu, which
+ * shows it too, stays in the document, hidden.
  */
 const getProgressTexts = () =>
   [...container.querySelectorAll(`p`)]
+    .filter((paragraph) => !paragraph.closest(`[hidden]`))
     .map((paragraph) => paragraph.textContent ?? ``)
-    .filter((text) => /\d ?%$/.test(text))
+    .filter((text) => /\d ?%( of book)?$/.test(text))
 
 describe(`PageHeadersAndFooters`, () => {
   it(`shows the progress in the footer of a page whose margin can hold it, and in a corner otherwise`, async () => {
@@ -96,7 +98,7 @@ describe(`PageHeadersAndFooters`, () => {
       withRoomInMargin,
       withoutRoomInMargin: getProgressTexts(),
     }).toEqual({
-      withRoomInMargin: [`Last page in chapter · 1%`],
+      withRoomInMargin: [`Last page in chapter · 1% of book`],
       withoutRoomInMargin: [`1 %`],
     })
   })
