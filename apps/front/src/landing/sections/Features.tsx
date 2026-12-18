@@ -10,6 +10,7 @@ import {
   LuPencilLine,
   LuPlus,
   LuServer,
+  LuSpeech,
 } from "react-icons/lu"
 import { ArrowLink } from "../components/ArrowLink"
 import { FeatureCard } from "../components/FeatureCard"
@@ -71,6 +72,14 @@ const features: {
       "Highlights, notes and bookmarks, anchored to the text with CFIs.",
     href: links.annotations,
     linkTopic: "annotations",
+  },
+  {
+    icon: LuSpeech,
+    title: "Read aloud",
+    description:
+      "Text-to-speech that highlights each sentence, with the browser's voices or your own.",
+    href: links.narration,
+    linkTopic: "read aloud",
   },
   {
     icon: LuServer,
@@ -139,9 +148,10 @@ export const Features = () => (
         ))}
         <Flex
           as="article"
-          direction="column"
-          gap="2.5"
-          gridColumn={{ md: "span 2", lg: "auto" }}
+          direction={{ base: "column", lg: "row" }}
+          alignItems={{ lg: "center" }}
+          gap={{ base: "2.5", lg: "5" }}
+          gridColumn={{ lg: "span 3" }}
           p={{ base: "5", md: "6" }}
           borderWidth="1px"
           borderColor="brand.border"
@@ -149,10 +159,21 @@ export const Features = () => (
           bg="brand.subtle"
         >
           <FeatureIcon icon={LuPlus} bg="bg" />
-          <Heading as="h3" mt="1.5" fontFamily="body" fontSize="lg">
+          <Heading
+            as="h3"
+            mt={{ base: "1.5", lg: "0" }}
+            fontFamily="body"
+            fontSize="lg"
+          >
             And much more
           </Heading>
-          <Flex as="ul" listStyle="none" wrap="wrap" gap="1.5">
+          <Flex
+            as="ul"
+            listStyle="none"
+            wrap="wrap"
+            gap="1.5"
+            flex={{ lg: "1" }}
+          >
             {moreFeatures.map((feature) => (
               <Box
                 as="li"
@@ -173,7 +194,11 @@ export const Features = () => (
               </Box>
             ))}
           </Flex>
-          <ArrowLink href={links.features} mt="auto" color="brand.700">
+          <ArrowLink
+            href={links.features}
+            mt={{ base: "auto", lg: "0" }}
+            color="brand.700"
+          >
             See all features
           </ArrowLink>
         </Flex>
