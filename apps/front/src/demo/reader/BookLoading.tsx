@@ -1,10 +1,11 @@
-import { Spinner, Stack, Text } from "@chakra-ui/react"
-import { SERVICE_WORKER_SUPPORTED } from "../serviceWorker/registerServiceWorker"
+import { Button, Spinner, Stack, Text } from "@chakra-ui/react"
 
 export const BookLoading = ({
-  waitingForServiceWorker,
+  waitsForServiceWorker,
+  onOpenWithoutServiceWorker,
 }: {
-  waitingForServiceWorker: boolean
+  waitsForServiceWorker: boolean
+  onOpenWithoutServiceWorker: () => void
 }) => {
   return (
     <Stack
@@ -20,15 +21,21 @@ export const BookLoading = ({
     >
       <Spinner size="lg" color="fg.muted" borderWidth="3px" />
       <Text fontWeight="medium">Opening the book</Text>
-      {waitingForServiceWorker && (
-        <Text fontSize="sm" color="fg.muted" maxW="md">
-          {SERVICE_WORKER_SUPPORTED
-            ? `The service worker is still loading. This can take a moment on some
-          browsers. If it takes an unexpectedly long time, try reloading the
-          page.`
-            : `This browser does not support service workers, which the demo needs
-          to stream books.`}
-        </Text>
+      {waitsForServiceWorker && (
+        <>
+          <Text fontSize="sm" color="fg.muted" maxW="md">
+            The service worker is still loading. This can take a moment on some
+            browsers. If it takes an unexpectedly long time, try reloading the
+            page, or open the book without the service worker.
+          </Text>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onOpenWithoutServiceWorker}
+          >
+            Open without the service worker
+          </Button>
+        </>
       )}
     </Stack>
   )
