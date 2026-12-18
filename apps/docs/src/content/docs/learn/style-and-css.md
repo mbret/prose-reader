@@ -42,21 +42,23 @@ The reader's container also holds that background in the `--prose-reader-theme-b
 
 ## Page margins
 
-The `pageHorizontalMargin` and `pageVerticalMargin` settings set the space between the edges of a page and its text, in pixels, `24` by default. They apply to reflowable documents. A pre-paginated document or an image fills its page. A change lays the book out again.
+The `pageMarginTop`, `pageMarginRight`, `pageMarginBottom` and `pageMarginLeft` settings set the space between each edge of a page and its text, in pixels, `24` by default. They apply to reflowable documents. A pre-paginated document or an image fills its page. A change lays the book out again.
 
 ```typescript
-reader.settings.update({ pageVerticalMargin: 48 })
+reader.settings.update({ pageMarginTop: 48, pageMarginBottom: 32 })
 ```
 
-`reader.getPageMargins(spineItem)` gives the margins of the pages of a spine item, as `{ vertical, horizontal }`, and `0` for both when the item fills its pages. Use it to fit an interface in the margins, such as a running head above the text:
+Each side is the side of the page on screen, whatever the direction of the text: `pageMarginLeft` is on the left of a right-to-left page too. Every page of a document gets the same margins, both pages of a spread included. There is no shorthand setting. To give every side the same margin, set all four.
+
+`reader.getPageMargins(spineItem)` gives the margins of the pages of a spine item, as `{ top, right, bottom, left }`, and `0` on every side when the item fills its pages. Use it to fit an interface in the margins, such as a running head above the text:
 
 ```typescript
 const spineItem = reader.spineItemsManager.get(0)
 
 if (spineItem) {
-  const { vertical } = reader.getPageMargins(spineItem)
+  const { top } = reader.getPageMargins(spineItem)
 
-  header.style.height = `${vertical}px`
+  header.style.height = `${top}px`
 }
 ```
 

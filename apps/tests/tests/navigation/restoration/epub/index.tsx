@@ -13,7 +13,8 @@ async function run() {
 
   const cfi = query.get("cfi")
   const preload = query.get("preload")
-  const pageHorizontalMargin = query.get("pageHorizontalMargin")
+  const pageMarginLeft = query.get("pageMarginLeft")
+  const pageMarginRight = query.get("pageMarginRight")
 
   const reader = createReader({
     ...book,
@@ -21,8 +22,9 @@ async function run() {
     ...(preload !== null && {
       numberOfAdjacentSpineItemToPreLoad: Number(preload),
     }),
-    ...(pageHorizontalMargin !== null && {
-      pageHorizontalMargin: Number(pageHorizontalMargin),
+    ...(pageMarginLeft !== null && { pageMarginLeft: Number(pageMarginLeft) }),
+    ...(pageMarginRight !== null && {
+      pageMarginRight: Number(pageMarginRight),
     }),
     pageTurnAnimation: "none",
     layoutLayerTransition: false,

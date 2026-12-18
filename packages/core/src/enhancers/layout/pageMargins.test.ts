@@ -16,8 +16,10 @@ installReaderTestEnvironment()
 const createReaderOfReflowableAndFilledPages = () =>
   createTestReader({
     getRenderer: renderTextDocuments,
-    pageHorizontalMargin: 30,
-    pageVerticalMargin: 40,
+    pageMarginTop: 40,
+    pageMarginRight: 30,
+    pageMarginBottom: 20,
+    pageMarginLeft: 10,
     manifest: createTestManifest({
       spineItems: createTestManifestSpineItems([
         { renditionLayout: `reflowable` },
@@ -39,8 +41,11 @@ const everyItemReady = (reader: TestReader) =>
     ),
   )
 
-/** The margins the layout gave the body of the document of an item. */
-const getLaidOutBodyMargins = (reader: TestReader, itemIndex: number) => {
+/**
+ * The style the layout gave the body of the document of an item: its margins,
+ * and the columns it flows in, one per page.
+ */
+const getLaidOutBodyStyle = (reader: TestReader, itemIndex: number) => {
   const frame = reader.spineItemsManager
     .get(itemIndex)
     ?.renderer.getDocumentFrame()
@@ -49,9 +54,26 @@ const getLaidOutBodyMargins = (reader: TestReader, itemIndex: number) => {
 
   if (!body || !frameWindow) throw new Error(`item ${itemIndex} has no body`)
 
-  const { marginTop, marginLeft } = frameWindow.getComputedStyle(body)
+  const {
+    marginTop,
+    marginRight,
+    marginBottom,
+    marginLeft,
+    width,
+    height,
+    columnWidth,
+    columnGap,
+  } = frameWindow.getComputedStyle(body)
 
-  return { vertical: marginTop, horizontal: marginLeft }
+  return {
+    margins: {
+      top: marginTop,
+      right: marginRight,
+      bottom: marginBottom,
+      left: marginLeft,
+    },
+    columns: { width, height, columnWidth, columnGap },
+  }
 }
 
 const getReportedPageMargins = (reader: TestReader, itemIndex: number) => {
@@ -71,18 +93,27 @@ describe("getPageMargins", () => {
 
     expect({
       reflowable: getReportedPageMargins(reader, 0),
-      reflowableLaidOut: getLaidOutBodyMargins(reader, 0),
+      reflowableLaidOut: getLaidOutBodyStyle(reader, 0),
       prePaginated: getReportedPageMargins(reader, 1),
       image: getReportedPageMargins(reader, 2),
     }).toEqual({
-      reflowable: { vertical: 40, horizontal: 30 },
-      reflowableLaidOut: { vertical: `40px`, horizontal: `30px` },
-      prePaginated: { vertical: 0, horizontal: 0 },
-      image: { vertical: 0, horizontal: 0 },
+      reflowable: { top: 40, right: 30, bottom: 20, left: 10 },
+      reflowableLaidOut: {
+        margins: { top: `40px`, right: `30px`, bottom: `20px`, left: `10px` },
+        // a page of 100 by 200: a column and the gap after it fill its width
+        columns: {
+          width: `60px`,
+          height: `140px`,
+          columnWidth: `60px`,
+          columnGap: `40px`,
+        },
+      },
+      prePaginated: { top: 0, right: 0, bottom: 0, left: 0 },
+      image: { top: 0, right: 0, bottom: 0, left: 0 },
     })
   })
 
-  it("follows the margin settings, as the layout does", async () => {
+  it("follows a change of one side, and only on that side, as the layout does", async () => {
     const reader = createReaderOfReflowableAndFilledPages()
 
     mountTestReader(reader)
@@ -90,15 +121,15 @@ describe("getPageMargins", () => {
 
     const nextLayout = firstValueFrom(reader.layout$.pipe(timeout(2000)))
 
-    reader.settings.update({ pageHorizontalMargin: 12, pageVerticalMargin: 56 })
+    reader.settings.update({ pageMarginBottom: 56 })
     await nextLayout
 
     expect({
       reported: getReportedPageMargins(reader, 0),
-      laidOut: getLaidOutBodyMargins(reader, 0),
+      laidOut: getLaidOutBodyStyle(reader, 0).margins,
     }).toEqual({
-      reported: { vertical: 56, horizontal: 12 },
-      laidOut: { vertical: `56px`, horizontal: `12px` },
+      reported: { top: 40, right: 30, bottom: 56, left: 10 },
+      laidOut: { top: `40px`, right: `30px`, bottom: `56px`, left: `10px` },
     })
   })
 })

@@ -1,8 +1,8 @@
 import { Box, Flex, Presence, Text } from "@chakra-ui/react"
-import { getThemeForegroundColor } from "@prose-reader/core"
+import { getThemeForegroundColor, type PageMargins } from "@prose-reader/core"
 import { memo, type ReactNode } from "react"
 import { useObserve } from "reactjrx"
-import { combineLatest, map, NEVER } from "rxjs"
+import { combineLatest, map, NEVER, startWith } from "rxjs"
 import { useReaderViewContext } from "../../context/ReaderViewContext.ts"
 import { useReader } from "../../context/useReader.ts"
 import { FloatingProgress } from "../FloatingProgress.tsx"
@@ -18,16 +18,15 @@ type ReactReaderReader = NonNullable<ReturnType<typeof useReader>>
 /**
  * The headers and footers of the pages the view shows, in the color of the
  * book's text. A book that scrolls has no page to frame, so it has none.
+ * `getPageMargins` gives the margin settings, which the text takes at the
+ * next layout. The lines read them again at each layout, so they end where
+ * the text is, even when the pagination stays the same.
  */
 const observePageHeadersAndFooters = (reader: ReactReaderReader) =>
   combineLatest([
     reader.pagination.state$,
-    reader.settings.watch([
-      `computedPageTurnMode`,
-      `theme`,
-      `pageHorizontalMargin`,
-      `pageVerticalMargin`,
-    ]),
+    reader.settings.watch([`computedPageTurnMode`, `theme`]),
+    reader.layout$.pipe(startWith(undefined)),
   ]).pipe(
     map(([pagination, { computedPageTurnMode, theme }]) => {
       if (computedPageTurnMode === `scrollable`) return undefined
@@ -55,13 +54,11 @@ const observePageHeadersAndFooters = (reader: ReactReaderReader) =>
 const MarginLine = ({
   children,
   side,
-  verticalMargin,
-  horizontalMargin,
+  margins,
 }: {
   children: ReactNode
   side: "top" | "bottom"
-  verticalMargin: number
-  horizontalMargin: number
+  margins: PageMargins
 }) => (
   <Flex
     position="absolute"
@@ -69,8 +66,9 @@ const MarginLine = ({
     right={0}
     top={side === "top" ? 0 : undefined}
     bottom={side === "bottom" ? 0 : undefined}
-    height={`${verticalMargin}px`}
-    px={`${horizontalMargin}px`}
+    height={`${margins[side]}px`}
+    pl={`${margins.left}px`}
+    pr={`${margins.right}px`}
     alignItems="center"
     justifyContent="center"
   >
@@ -97,12 +95,12 @@ const PageHeadersAndFootersLines = ({
         minWidth={0}
       >
         {page?.header && (
-          <MarginLine side="top" {...page}>
+          <MarginLine side="top" margins={page.margins}>
             {page.header}
           </MarginLine>
         )}
         {page?.footer && (
-          <MarginLine side="bottom" {...page}>
+          <MarginLine side="bottom" margins={page.margins}>
             {page.footer}
           </MarginLine>
         )}

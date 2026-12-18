@@ -32,9 +32,9 @@ const smallerSettings = [
   {
     setting: "page margin",
     steps: [
-      { pageHorizontalMargin: 23 },
-      { pageHorizontalMargin: 22 },
-      { pageHorizontalMargin: 21 },
+      { pageMarginLeft: 23, pageMarginRight: 23 },
+      { pageMarginLeft: 22, pageMarginRight: 22 },
+      { pageMarginLeft: 21, pageMarginRight: 21 },
     ],
   },
 ]

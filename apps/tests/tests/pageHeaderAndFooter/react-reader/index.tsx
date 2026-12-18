@@ -18,7 +18,8 @@ function App({
     const reader = createAppReader({
       ...book,
       // Large enough to hold react-reader's page header and footer.
-      pageVerticalMargin: 48,
+      pageMarginTop: 48,
+      pageMarginBottom: 48,
       pageTurnAnimation: "none",
       layoutLayerTransition: false,
     })

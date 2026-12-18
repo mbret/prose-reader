@@ -1,0 +1,161 @@
+import { expect, type Page } from "@playwright/test"
+import {
+  goToLongChapter,
+  navigateToPageOfSpineItem,
+  updateSettings,
+} from "../../utils"
+import { readSettledPagination, waitForSettled } from "../../utils/pagination"
+import { getReader } from "../../utils/reader"
+import {
+  TEXT_DIRECTION_BOOKS,
+  type TextDirectionBook,
+} from "../../utils/scenarioBooks"
+import { test } from "../../utils/test"
+import { readTextColumnOfPageShown } from "../../utils/visibility"
+
+/**
+ * The reader shows one page at a time, as large as the window. Each step that
+ * changes a margin polls for the new text position: the position on screen
+ * before the change cannot match it.
+ */
+
+const url = "http://localhost:3333/tests/layout/page-margins/index.html"
+const windowSize = { width: 400, height: 800 }
+
+/**
+ * The space between each edge of the window and the column the text of the
+ * page shown flows in, rounded to whole pixels: a frame can sit on a
+ * sub-pixel.
+ */
+const readSpaceAroundTextOfPageShown = async (page: Page) => {
+  const column = await readTextColumnOfPageShown(page)
+
+  return {
+    top: Math.round(column.top),
+    right: Math.round(windowSize.width - column.right),
+    bottom: Math.round(windowSize.height - column.bottom),
+    left: Math.round(column.left),
+  }
+}
+
+const readPageMarginSettings = async (page: Page) =>
+  (await getReader(page)).evaluate(({ settings: { values } }) => ({
+    top: values.pageMarginTop,
+    right: values.pageMarginRight,
+    bottom: values.pageMarginBottom,
+    left: values.pageMarginLeft,
+  }))
+
+/** The margins the reader reports for the page shown. */
+const readPageMarginsOfPageShown = async (page: Page) =>
+  (await getReader(page)).evaluate((reader) => {
+    const spineItem = reader.spineItemsManager.get(
+      reader.pagination.state.begin.spineItemIndex,
+    )
+
+    if (!spineItem) throw new Error("the view shows no spine item")
+
+    return reader.getPageMargins(spineItem)
+  })
+
+const openBook = async (page: Page, book: TextDirectionBook) => {
+  await page.setViewportSize(windowSize)
+  await page.goto(`${url}?book=${book}`)
+  await waitForSettled(page)
+}
+
+test.describe("Given a reflowable book", () => {
+  test("the text of a page sits at the margin settings on each side, as the reader reports them", async ({
+    page,
+  }) => {
+    await openBook(page, "ltr")
+    await goToLongChapter(page)
+
+    const settings = await readPageMarginSettings(page)
+
+    expect({
+      reported: await readPageMarginsOfPageShown(page),
+      onScreen: await readSpaceAroundTextOfPageShown(page),
+    }).toEqual({ reported: settings, onScreen: settings })
+  })
+
+  test("a change of the top margin moves only the top of the text, and a change of the bottom margin only its bottom", async ({
+    page,
+  }) => {
+    await openBook(page, "ltr")
+    await goToLongChapter(page)
+
+    const initialMargins = await readPageMarginSettings(page)
+
+    await updateSettings({ page, settings: { pageMarginTop: 60 } })
+
+    await expect
+      .poll(() => readSpaceAroundTextOfPageShown(page))
+      .toEqual({ ...initialMargins, top: 60 })
+
+    await updateSettings({ page, settings: { pageMarginBottom: 8 } })
+
+    await expect
+      .poll(() => readSpaceAroundTextOfPageShown(page))
+      .toEqual({ ...initialMargins, top: 60, bottom: 8 })
+    expect(await readPageMarginsOfPageShown(page)).toEqual({
+      ...initialMargins,
+      top: 60,
+      bottom: 8,
+    })
+  })
+})
+
+const marginsUnlikeOnEachSide = { top: 40, right: 56, bottom: 16, left: 8 }
+
+for (const book of Object.keys(TEXT_DIRECTION_BOOKS) as TextDirectionBook[]) {
+  test.describe(`Given a reflowable ${book} book with a different margin on each side`, () => {
+    test("a later page of a chapter has its text at each of them", async ({
+      page,
+    }) => {
+      await openBook(page, book)
+
+      const { chapterIndex } = await goToLongChapter(page)
+
+      expect(
+        await (await getReader(page)).evaluate(
+          (reader, chapterIndex) => ({
+            isRTL: reader.context.isRTL(),
+            isUsingVerticalWriting: Boolean(
+              reader.spineItemsManager
+                .get(chapterIndex)
+                ?.isUsingVerticalWriting(),
+            ),
+          }),
+          chapterIndex,
+        ),
+        `the reader reads the ${book} book as one`,
+      ).toEqual({
+        isRTL: book !== "ltr",
+        isUsingVerticalWriting: book === "vertical-rl",
+      })
+
+      await updateSettings({
+        page,
+        settings: {
+          pageMarginTop: marginsUnlikeOnEachSide.top,
+          pageMarginRight: marginsUnlikeOnEachSide.right,
+          pageMarginBottom: marginsUnlikeOnEachSide.bottom,
+          pageMarginLeft: marginsUnlikeOnEachSide.left,
+        },
+      })
+      await navigateToPageOfSpineItem({
+        page,
+        spineItemIndex: chapterIndex,
+        pageIndex: 2,
+      })
+
+      await expect
+        .poll(() => readSettledPagination(page))
+        .toMatchObject({ spineItemIndex: chapterIndex, beginPageIndex: 2 })
+      await expect
+        .poll(() => readSpaceAroundTextOfPageShown(page))
+        .toEqual(marginsUnlikeOnEachSide)
+    })
+  })
+}

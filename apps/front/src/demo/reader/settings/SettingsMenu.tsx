@@ -1,13 +1,7 @@
 import { Heading, HStack, Stack } from "@chakra-ui/react"
 import { useReader } from "@prose-reader/react-reader"
 import type React from "react"
-import { useEffect, useState } from "react"
-import {
-  IoMdArrowDown,
-  IoMdArrowRoundBack,
-  IoMdArrowRoundForward,
-  IoMdArrowUp,
-} from "react-icons/io"
+import { useState } from "react"
 import { NavigationSettings } from "../../common/NavigationSettings"
 import { OtherSettings } from "../../common/OtherSettings"
 import { Field } from "../../components/ui/field"
@@ -24,6 +18,54 @@ const SectionHeading = ({ children }: { children: React.ReactNode }) => {
   )
 }
 
+const PAGE_MARGIN_SLIDERS = [
+  { name: "pageMarginTop", label: "Top" },
+  { name: "pageMarginRight", label: "Right" },
+  { name: "pageMarginBottom", label: "Bottom" },
+  { name: "pageMarginLeft", label: "Left" },
+] as const
+
+/**
+ * The margin of one side of the page. The reader lays out again only once the
+ * slider is released, so the slider shows the dragged value until then.
+ */
+const PageMarginSlider = ({
+  name,
+  label,
+}: {
+  name: (typeof PAGE_MARGIN_SLIDERS)[number]["name"]
+  label: string
+}) => {
+  const reader = useReader()
+  const readerSettings = useReaderSettings()
+  const [draggedValue, setDraggedValue] = useState<number | undefined>()
+
+  return (
+    <Slider
+      width="100%"
+      maxWidth="300px"
+      label={label}
+      showValue
+      value={[draggedValue ?? readerSettings?.[name] ?? 0]}
+      max={60}
+      min={0}
+      step={4}
+      marks={[
+        { value: 0, label: `0px` },
+        { value: 30, label: `30px` },
+        { value: 60, label: `60px` },
+      ]}
+      onValueChange={(e) => {
+        setDraggedValue(e.value[0] ?? 0)
+      }}
+      onValueChangeEnd={(e) => {
+        reader?.settings.update({ [name]: e.value[0] ?? 0 })
+        setDraggedValue(undefined)
+      }}
+    />
+  )
+}
+
 export const SettingsMenu = ({
   open,
   localSettings,
@@ -35,29 +77,6 @@ export const SettingsMenu = ({
 }) => {
   const reader = useReader()
   const readerSettings = useReaderSettings()
-  const [verticalMarginSliderValue, setVerticalMarginSliderValue] = useState(0)
-  const [horizontalMarginSliderValue, setHorizontalMarginSliderValue] =
-    useState(0)
-
-  useEffect(() => {
-    if (readerSettings?.pageVerticalMargin !== undefined) {
-      setVerticalMarginSliderValue((old) =>
-        old !== readerSettings.pageVerticalMargin
-          ? readerSettings.pageVerticalMargin
-          : old,
-      )
-    }
-  }, [readerSettings?.pageVerticalMargin])
-
-  useEffect(() => {
-    if (readerSettings?.pageHorizontalMargin !== undefined) {
-      setHorizontalMarginSliderValue((old) =>
-        old !== readerSettings.pageHorizontalMargin
-          ? readerSettings.pageHorizontalMargin
-          : old,
-      )
-    }
-  }, [readerSettings?.pageHorizontalMargin])
 
   if (!open || !reader) return null
 
@@ -112,83 +131,11 @@ export const SettingsMenu = ({
           </HStack>
         </RadioGroup>
       </Field>
-      <Field label="Margins">
-        <Stack
-          direction="row"
-          gap={4}
-          alignItems="center"
-          width="100%"
-          maxWidth="300px"
-        >
-          <Stack gap={0}>
-            <IoMdArrowDown />
-            <IoMdArrowUp />
-          </Stack>
-          <Slider
-            flex={1}
-            value={[verticalMarginSliderValue]}
-            max={60}
-            min={0}
-            step={4}
-            marks={[
-              { value: 0, label: `0px` },
-              { value: 30, label: `30px` },
-              {
-                value: 60,
-                label: `60px`,
-              },
-            ]}
-            onValueChange={(e) => {
-              const value = e.value[0] ?? 0
-
-              setVerticalMarginSliderValue(value)
-            }}
-            onValueChangeEnd={() => {
-              reader.settings.update({
-                pageVerticalMargin: verticalMarginSliderValue,
-              })
-            }}
-          />
-        </Stack>
-        <Stack
-          direction="row"
-          gap={4}
-          alignItems="center"
-          width="100%"
-          maxWidth="300px"
-        >
-          <Stack gap={0}>
-            <IoMdArrowRoundForward />
-            <IoMdArrowRoundBack />
-          </Stack>
-          <Slider
-            style={{
-              width: `auto`,
-              flex: 1,
-            }}
-            value={[horizontalMarginSliderValue]}
-            max={60}
-            min={0}
-            step={4}
-            marks={[
-              { value: 0, label: `0px` },
-              { value: 30, label: `30px` },
-              {
-                value: 60,
-                label: `60px`,
-              },
-            ]}
-            onValueChange={(e) => {
-              const value = e.value[0] ?? 0
-
-              setHorizontalMarginSliderValue(value)
-            }}
-            onValueChangeEnd={() => {
-              reader.settings.update({
-                pageHorizontalMargin: horizontalMarginSliderValue,
-              })
-            }}
-          />
+      <Field label="Page margins" helperText="Reflowable pages only">
+        <Stack gap={4} width="100%">
+          {PAGE_MARGIN_SLIDERS.map(({ name, label }) => (
+            <PageMarginSlider key={name} name={name} label={label} />
+          ))}
         </Stack>
       </Field>
       <SectionHeading>Navigation</SectionHeading>

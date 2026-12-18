@@ -275,7 +275,7 @@ describe("Given a mounted reader whose container is hidden", () => {
     viewportSizesAtItemLayouts = []
     vi.useFakeTimers()
     setTestViewport(hidden)
-    reader.settings.update({ pageHorizontalMargin: 10 })
+    reader.settings.update({ pageMarginLeft: 10 })
     await vi.advanceTimersByTimeAsync(RESIZE_DEBOUNCE * 2)
 
     expect(layouts()).toBe(0)
@@ -299,7 +299,7 @@ describe("Given a mounted reader whose container is hidden", () => {
     viewportSizesAtItemLayouts = []
     vi.useFakeTimers()
     // measures the viewport at once, and lays the items out 50 ms later
-    reader.settings.update({ pageHorizontalMargin: 10 })
+    reader.settings.update({ pageMarginLeft: 10 })
     await vi.advanceTimersByTimeAsync(10)
     setTestViewport(hidden)
     notifyResize()
@@ -464,7 +464,7 @@ describe("Given a mounted reader whose container is hidden", () => {
     viewportSizesAtItemLayouts = []
     vi.useFakeTimers()
     // measures the viewport at once, and lays the items out 50 ms later
-    reader.settings.update({ pageHorizontalMargin: 10 })
+    reader.settings.update({ pageMarginLeft: 10 })
     // hidden, with no report yet: the browser has not rendered since
     setTestViewport(hidden)
     await vi.advanceTimersByTimeAsync(RESIZE_DEBOUNCE * 2)
@@ -649,7 +649,7 @@ describe("Given a setting that changes how the items are placed", () => {
     const reader = await mountedAndSettled()
     const layouts = countLayouts(reader)
 
-    reader.settings.update({ pageHorizontalMargin: 10 })
+    reader.settings.update({ pageMarginLeft: 10 })
 
     expect(layouts()).toBe(1)
   })
