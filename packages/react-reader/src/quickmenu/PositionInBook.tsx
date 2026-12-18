@@ -1,5 +1,5 @@
 import { Text } from "@chakra-ui/react"
-import { getDisplayableBookProgress } from "../navigation/getDisplayableBookProgress.ts"
+import { getBookProgressLabel } from "../navigation/getDisplayableBookProgress.ts"
 import { useNavigationContext } from "../navigation/useNavigationContext.ts"
 import { usePagination } from "../pagination/usePagination.ts"
 
@@ -51,7 +51,7 @@ export const PageCounterOfPosition = () => {
   const pagesInChapterOrBook = pagination.hasChapters
     ? `${pages} in chapter`
     : pages
-  const bookProgress = `${getDisplayableBookProgress(pagination.percentageEstimateOfBook)}%`
+  const bookProgress = getBookProgressLabel(pagination.percentageEstimateOfBook)
 
   return (
     <Text fontSize="xs" color="fg.muted" truncate maxWidth="100%">

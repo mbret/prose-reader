@@ -67,7 +67,7 @@ test.describe("Given a reflowable book whose page margins can hold a line, in re
     expect(chapterTitle, "the reader knows the page's chapter").toBeTruthy()
 
     const header = page.getByText(chapterTitle ?? "", { exact: true })
-    const footer = page.getByText(/^\d+ pages left in chapter · \d+%$/)
+    const footer = page.getByText(/^\d+ pages left in chapter · \d+% of book$/)
 
     await expect(header).toBeVisible()
     await expect(footer).toBeVisible()

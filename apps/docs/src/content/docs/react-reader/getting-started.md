@@ -183,7 +183,7 @@ A tap on the page opens or closes the quick menu, and `quickMenuOpen` with `onQu
 
 The bottom bar fits a phone 320 pixels wide:
 
-- Where the reader is: the chapter title, a scrubber through the chapter with buttons to the previous and next chapter, and the pages the view shows with the progress in the book, such as `Page 2 of 14 in chapter · 12%`. A book without chapters, such as a comic, counts its pages in the whole book.
+- Where the reader is: the chapter title, a scrubber through the chapter with buttons to the previous and next chapter, and the pages the view shows with the progress in the book, such as `Page 2 of 14 in chapter · 12% of book`. A book without chapters, such as a comic, counts its pages in the whole book.
 - The tools used while reading: Table of contents, Search, Font size, Theme and Read aloud.
 - A More tools menu with the others: Bookmarks, Annotations, Layout, Zoom in, Show thumbnails, Gallery, Viewport fit and Help.
 
@@ -193,7 +193,7 @@ A tool that needs an enhancer shows only when the reader has it: see [Toggling f
 
 In paginated mode, react-reader writes a line in the top and bottom margins of each page of reflowable text, as a printed book does. A page needs a vertical margin, the `pageVerticalMargin` setting, of 32 pixels or more to hold them:
 
-- A single page shows the chapter title above the text. Below the text, it shows the pages left in the chapter and the progress in the book, such as `3 pages left in chapter · 12%`.
+- A single page shows the chapter title above the text. Below the text, it shows the pages left in the chapter and the progress in the book, such as `3 pages left in chapter · 12% of book`.
 - A spread shows the book title above its first page in reading order, and the chapter title above the second. The pages left in the chapter go below the first page, and the progress below the second.
 - The first page of a chapter has no header, since the chapter opens with its own title.
 

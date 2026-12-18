@@ -1,6 +1,6 @@
 import type { Reader } from "@prose-reader/core"
 import { getDeepestChapterInfo } from "../../pagination/getDeepestChapterInfo.ts"
-import { getDisplayableBookProgress } from "../getDisplayableBookProgress.ts"
+import { getBookProgressLabel } from "../getDisplayableBookProgress.ts"
 
 type Pagination = Reader["pagination"]["state"]
 
@@ -82,7 +82,7 @@ export const getPageHeadersAndFooters = ({
   ) => { vertical: number; horizontal: number } | undefined
 }): PageHeadersAndFooters => {
   const { begin, end } = pagination
-  const bookProgress = `${getDisplayableBookProgress(pagination.percentageEstimateOfBook)}%`
+  const bookProgress = getBookProgressLabel(pagination.percentageEstimateOfBook)
 
   const withRoomForLines = (
     edge: PaginationEdge,
