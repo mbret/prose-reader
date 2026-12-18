@@ -1,4 +1,4 @@
-import type { Reader } from "@prose-reader/core"
+import type { PageMargins, Reader } from "@prose-reader/core"
 import { getDeepestChapterInfo } from "../../pagination/getDeepestChapterInfo.ts"
 import { getDisplayableBookProgress } from "../getDisplayableBookProgress.ts"
 
@@ -9,19 +9,28 @@ type PaginationEdge = Pagination["begin"]
 /**
  * The smallest page margin, in pixels, that holds a line of the header or the
  * footer with room above and below it. On a page with a smaller margin, the
- * line would touch the text.
+ * line would touch the text. The part of a margin that keeps the text clear
+ * of a notch or the system bars does not count: the line cannot go there.
  */
 export const MIN_PAGE_MARGIN_FOR_HEADER_AND_FOOTER = 32
 
 /** The header and the footer of one page the view shows. */
 export type PageHeaderAndFooter = {
-  /** The page's margin above and below the text, which the lines sit in. */
-  verticalMargin: number
-  /** The page's margin left and right of the text, which the lines align on. */
-  horizontalMargin: number
+  /**
+   * The page's margins. The header sits in the top one and the footer in the
+   * bottom one, past their safe area insets, and both align on the left and
+   * right ones.
+   */
+  margins: PageMargins
   header: string | undefined
   footer: string | undefined
 }
+
+/** The part of a page's top or bottom margin that a line can sit in. */
+export const getMarginOutsideSafeArea = (
+  margins: PageMargins,
+  side: "top" | "bottom",
+) => margins[side] - margins.safeAreaInsets[side]
 
 /**
  * The pages the view shows, from left to right, each with its header and
@@ -77,9 +86,7 @@ export const getPageHeadersAndFooters = ({
   pagination: Pagination
   bookTitle: string | undefined
   isRightToLeft: boolean
-  getPageMarginsOfEdge: (
-    edge: PaginationEdge,
-  ) => { vertical: number; horizontal: number } | undefined
+  getPageMarginsOfEdge: (edge: PaginationEdge) => PageMargins | undefined
 }): PageHeadersAndFooters => {
   const { begin, end } = pagination
   const bookProgress = `${getDisplayableBookProgress(pagination.percentageEstimateOfBook)}%`
@@ -90,15 +97,17 @@ export const getPageHeadersAndFooters = ({
   ): PageHeaderAndFooter | undefined => {
     const margins = getPageMarginsOfEdge(edge)
 
-    if (!margins || margins.vertical < MIN_PAGE_MARGIN_FOR_HEADER_AND_FOOTER) {
+    if (
+      !margins ||
+      getMarginOutsideSafeArea(margins, "top") <
+        MIN_PAGE_MARGIN_FOR_HEADER_AND_FOOTER ||
+      getMarginOutsideSafeArea(margins, "bottom") <
+        MIN_PAGE_MARGIN_FOR_HEADER_AND_FOOTER
+    ) {
       return undefined
     }
 
-    return {
-      verticalMargin: margins.vertical,
-      horizontalMargin: margins.horizontal,
-      ...lines,
-    }
+    return { margins, ...lines }
   }
 
   const isSpreadOfTwoPages =

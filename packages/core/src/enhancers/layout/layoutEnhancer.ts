@@ -19,6 +19,7 @@ import { setStylePropertyIfChanged } from "../../utils/dom.ts"
 import { upsertCSSToFrame } from "../../utils/frames.ts"
 import { isDefined } from "../../utils/isDefined.ts"
 import { observeResize } from "../../utils/rxjs.ts"
+import type { SafeAreaInsets } from "../../viewport/Viewport.ts"
 import type { EnhancerOutput, RootEnhancer } from "../types/enhancer.ts"
 import { createCoordinatesApi } from "./coordinates.ts"
 import { createMovingSafePan$ } from "./createMovingSafePan$.ts"
@@ -32,18 +33,34 @@ const defaultLayoutSettings: EnhancerLayoutInputSettings = {
   layoutAutoResize: `container`,
   pageHorizontalMargin: 24,
   pageVerticalMargin: 24,
+  pageMarginsIncludeSafeArea: true,
   layoutLayerTransition: true,
 }
 
 /**
- * The space the layout leaves between the edges of a page and its text, in
+ * The space the layout leaves between each edge of a page and its text, in
  * pixels.
  */
 export type PageMargins = {
-  /** Above and below the text. */
-  vertical: number
-  /** Left and right of the text. */
-  horizontal: number
+  top: number
+  right: number
+  bottom: number
+  left: number
+  /**
+   * The part of each margin that is there to keep the text clear of what
+   * covers the edges of the screen, such as a notch: from the edge of the
+   * page inwards. A user interface drawn in a margin, such as a running head,
+   * goes in the rest of it.
+   */
+  safeAreaInsets: SafeAreaInsets
+}
+
+const NO_PAGE_MARGINS: PageMargins = {
+  top: 0,
+  right: 0,
+  bottom: 0,
+  left: 0,
+  safeAreaInsets: { top: 0, right: 0, bottom: 0, left: 0 },
 }
 
 export type LayoutEnhancerOutput = {
@@ -51,10 +68,13 @@ export type LayoutEnhancerOutput = {
   layoutInfo$: Observable<ObservedValueOf<Pages>>
   coordinates: ReturnType<typeof createCoordinatesApi>
   /**
-   * The margins of the pages of `spineItem`: the `pageVerticalMargin` and
-   * `pageHorizontalMargin` settings for a reflowable document, and none for a
-   * pre-paginated document or an image, which fill their page. A user
-   * interface drawn over the book, such as a running head, fits in them.
+   * The margins of the pages of `spineItem` as the current layout gives them.
+   * A reflowable document gets the `pageVerticalMargin` and
+   * `pageHorizontalMargin` settings, grown by the safe area insets the
+   * viewport measured for the layout while `pageMarginsIncludeSafeArea` is
+   * on. A pre-paginated document or an image fills its page and gets none.
+   * A user interface drawn over the book, such as a running head, fits in
+   * them. They change only with a layout: read them again on `layout$`.
    */
   getPageMargins: (spineItem: SpineItem) => PageMargins
 }
@@ -89,13 +109,40 @@ export const layoutEnhancer =
       return spineItem.renditionLayout === `reflowable` && !isImage
     }
 
+    /**
+     * The margins of every page laid out in columns: one set for all, since
+     * the columns of a document share their width and their gap.
+     */
+    const getMarginsOfPageInColumns = (): PageMargins => {
+      const {
+        pageVerticalMargin,
+        pageHorizontalMargin,
+        pageMarginsIncludeSafeArea,
+      } = settings.values
+      const insets = pageMarginsIncludeSafeArea
+        ? reader.viewport.value.safeAreaInsets
+        : NO_PAGE_MARGINS.safeAreaInsets
+      const sideInset = Math.max(insets.left, insets.right)
+      const safeAreaInsets = {
+        top: insets.top,
+        right: sideInset,
+        bottom: insets.bottom,
+        left: sideInset,
+      }
+
+      return {
+        top: pageVerticalMargin + safeAreaInsets.top,
+        right: pageHorizontalMargin + safeAreaInsets.right,
+        bottom: pageVerticalMargin + safeAreaInsets.bottom,
+        left: pageHorizontalMargin + safeAreaInsets.left,
+        safeAreaInsets,
+      }
+    }
+
     const getPageMargins = (spineItem: SpineItem): PageMargins =>
       isLaidOutInColumns(spineItem)
-        ? {
-            vertical: settings.values.pageVerticalMargin,
-            horizontal: settings.values.pageHorizontalMargin,
-          }
-        : { vertical: 0, horizontal: 0 }
+        ? getMarginsOfPageInColumns()
+        : NO_PAGE_MARGINS
 
     reader.hookManager.register(`onViewportOffsetAdjust`, () => {
       /**
@@ -139,20 +186,17 @@ export const layoutEnhancer =
 
       if (!spineItem || !isLaidOutInColumns(spineItem)) return
 
-      const { horizontal: pageHorizontalMargin, vertical: pageVerticalMargin } =
-        getPageMargins(spineItem)
+      const margins = getPageMargins(spineItem)
       const pageSize = reader.viewport.pageSize
-
-      let columnWidth = pageSize.width - pageHorizontalMargin * 2
-      const columnHeight = pageSize.height - pageVerticalMargin * 2
-      let width = pageSize.width - pageHorizontalMargin * 2
-      let columnGap = pageHorizontalMargin * 2
-
-      if (spineItem.isUsingVerticalWriting()) {
-        width = pageSize.width - pageHorizontalMargin * 2
-        columnWidth = columnHeight
-        columnGap = pageVerticalMargin * 2
-      }
+      // Each column starts `left` into its page and ends `right` before the
+      // next one, so the columns line up with the pages.
+      const width = pageSize.width - margins.left - margins.right
+      const columnHeight = pageSize.height - margins.top - margins.bottom
+      const isUsingVerticalWriting = spineItem.isUsingVerticalWriting()
+      const columnWidth = isUsingVerticalWriting ? columnHeight : width
+      const columnGap = isUsingVerticalWriting
+        ? margins.top + margins.bottom
+        : margins.left + margins.right
 
       const frame = spineItem.renderer.getDocumentFrame()
 
@@ -163,7 +207,7 @@ export const layoutEnhancer =
           `
             body {
               width: ${width}px !important;
-              margin: ${pageVerticalMargin}px ${pageHorizontalMargin}px !important;
+              margin: ${margins.top}px ${margins.right}px ${margins.bottom}px ${margins.left}px !important;
               column-gap: ${columnGap}px !important;
               column-width: ${columnWidth}px !important;
               height: ${columnHeight}px !important;
@@ -252,7 +296,11 @@ export const layoutEnhancer =
     const movingSafePan$ = createMovingSafePan$(reader)
 
     settings
-      .watch([`pageHorizontalMargin`, `pageVerticalMargin`])
+      .watch([
+        `pageHorizontalMargin`,
+        `pageVerticalMargin`,
+        `pageMarginsIncludeSafeArea`,
+      ])
       .pipe(
         skip(1),
         tap(() => {

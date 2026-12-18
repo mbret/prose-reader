@@ -11,6 +11,10 @@ import {
 import {
   CSS_VAR_ABSOLUTE_VIEWPORT_HEIGHT,
   CSS_VAR_ABSOLUTE_VIEWPORT_WIDTH,
+  CSS_VAR_SAFE_AREA_INSET_BOTTOM,
+  CSS_VAR_SAFE_AREA_INSET_LEFT,
+  CSS_VAR_SAFE_AREA_INSET_RIGHT,
+  CSS_VAR_SAFE_AREA_INSET_TOP,
   HTML_PREFIX_VIEWPORT,
 } from "../constants.ts"
 import type { Context } from "../context/Context.ts"
@@ -30,6 +34,24 @@ import {
   RelativeViewport,
   ViewportSlicePosition,
 } from "./types.ts"
+
+/**
+ * How far what covers the edges of the screen reaches over a box, in pixels
+ * from each of its edges inwards.
+ */
+export type SafeAreaInsets = {
+  top: number
+  right: number
+  bottom: number
+  left: number
+}
+
+const NO_SAFE_AREA_INSETS: SafeAreaInsets = {
+  top: 0,
+  right: 0,
+  bottom: 0,
+  left: 0,
+}
 
 type State = {
   element: HTMLElement
@@ -57,6 +79,15 @@ type State = {
    */
   width: number
   height: number
+  /**
+   * How far what covers the edges of the screen, such as a notch, the system
+   * bars or rounded corners, reaches over the reader's element: the safe area
+   * insets of the screen on the sides where the element meets the screen's
+   * edge, less where it stops short of it. A browser reports these insets only
+   * to a page that draws under them, with `viewport-fit=cover` in its viewport
+   * meta tag; otherwise they are 0. Measured with the size, before a layout.
+   */
+  safeAreaInsets: SafeAreaInsets
 }
 
 /** Whether a measured size has a width and a height to lay the book out at. */
@@ -90,6 +121,7 @@ export class Viewport extends ReactiveEntity<State> {
       },
       width: 1,
       height: 1,
+      safeAreaInsets: NO_SAFE_AREA_INSETS,
     })
   }
 
@@ -97,6 +129,46 @@ export class Viewport extends ReactiveEntity<State> {
     return {
       width: this.value.element.clientWidth,
       height: this.value.element.clientHeight,
+    }
+  }
+
+  /**
+   * The safe area insets of the screen that reach over the reader's element.
+   * The stylesheet gives the viewport the insets as CSS variables, which
+   * resolve to pixels. The element is the one the reader is mounted into: the
+   * viewport inside it can scroll or be zoomed.
+   */
+  private measureSafeAreaInsets(): SafeAreaInsets {
+    const { rootElement } = this.context.value
+    const window = this.context.document.defaultView
+
+    if (!rootElement || !window) return NO_SAFE_AREA_INSETS
+
+    const style = window.getComputedStyle(this.value.element)
+    // A browser without `env()` leaves the variable as it is written, not a
+    // length: it covers nothing.
+    const readInset = (variable: string) =>
+      Number.parseFloat(style.getPropertyValue(variable)) || 0
+    const box = rootElement.getBoundingClientRect()
+    /**
+     * The part of an inset that reaches over an element whose edge is
+     * `distanceFromScreenEdge` away from that edge of the screen. An element
+     * that goes past the edge is covered by the whole inset.
+     */
+    const insetOverElement = (inset: number, distanceFromScreenEdge: number) =>
+      Math.min(inset, Math.max(0, inset - distanceFromScreenEdge))
+
+    return {
+      top: insetOverElement(readInset(CSS_VAR_SAFE_AREA_INSET_TOP), box.top),
+      right: insetOverElement(
+        readInset(CSS_VAR_SAFE_AREA_INSET_RIGHT),
+        window.innerWidth - box.right,
+      ),
+      bottom: insetOverElement(
+        readInset(CSS_VAR_SAFE_AREA_INSET_BOTTOM),
+        window.innerHeight - box.bottom,
+      ),
+      left: insetOverElement(readInset(CSS_VAR_SAFE_AREA_INSET_LEFT), box.left),
     }
   }
 
@@ -190,6 +262,11 @@ export class Viewport extends ReactiveEntity<State> {
       measuredPageSize,
       this.value.pageSize,
     )
+    const measuredSafeAreaInsets = this.measureSafeAreaInsets()
+    const areSafeAreaInsetsUnchanged = isShallowEqual(
+      measuredSafeAreaInsets,
+      this.value.safeAreaInsets,
+    )
 
     this.syncAbsoluteViewportCssVariables(size)
 
@@ -199,6 +276,9 @@ export class Viewport extends ReactiveEntity<State> {
       ...size,
       isSpread,
       pageSize: isPageSizeUnchanged ? this.value.pageSize : measuredPageSize,
+      safeAreaInsets: areSafeAreaInsetsUnchanged
+        ? this.value.safeAreaInsets
+        : measuredSafeAreaInsets,
     })
     this.layoutSubject.next()
   }
