@@ -7,6 +7,7 @@ sidebar:
 
 ## Getting Started
 
+<!-- npm-readme: @prose-reader/enhancer-annotations install -->
 ```bash
 npm install @prose-reader/enhancer-annotations @prose-reader/core @prose-reader/shared rxjs
 ```
@@ -70,6 +71,7 @@ Store it to list, export or search highlights without the book. To find out whet
 Give the enhancer your annotations as an observable. Each time they change,
 emit a new array, and put each changed annotation in it as a new object:
 
+<!-- npm-readme: @prose-reader/enhancer-annotations usage -->
 ```ts
 import { createReader } from "@prose-reader/core"
 import {

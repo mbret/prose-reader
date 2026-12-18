@@ -154,6 +154,11 @@ exports.
 - Add a new item to the list or table it belongs to (creators, enhancers,
   hooks, settings), with a short example next to its siblings.
 - Add a new page to the `sidebar` in `apps/docs/astro.config.ts`.
+- Do not edit a package's `README.md`. `pnpm run readmes` writes it from the
+  package's `description` and from the code blocks that its doc page marks
+  with `<!-- npm-readme: @prose-reader/<name> install -->` or `usage`, on the
+  line before the fence. Run it after you change one of them. A new package
+  marks its install block in its page.
 - Link pages by their path on the site, such as `/learn/navigation`, not by
   their file. The docs build fails on a broken link or anchor.
 - When you move or rename a page, redirect its old path in

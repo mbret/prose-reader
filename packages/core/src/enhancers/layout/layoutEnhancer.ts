@@ -15,10 +15,7 @@ import {
 import type { ExtendedSettings } from "../../settings/SettingsInterface.ts"
 import type { Pages } from "../../spine/Pages.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
-import {
-  setAttributeIfChanged,
-  setStylePropertyIfChanged,
-} from "../../utils/dom.ts"
+import { setStylePropertyIfChanged } from "../../utils/dom.ts"
 import { upsertCSSToFrame } from "../../utils/frames.ts"
 import { isDefined } from "../../utils/isDefined.ts"
 import { observeResize } from "../../utils/rxjs.ts"
@@ -205,20 +202,6 @@ export const layoutEnhancer =
         }
       },
     )
-
-    reader.hookManager.register(`item.onBeforeLayout`, ({ item }) => {
-      const spineItem = reader.spineItemsManager.get(item.id)
-
-      const element = spineItem?.renderer.documentContainer
-
-      // @todo dont remember why i did this but there should be a reason. If i get time to explain
-      if (settings.values.computedPageTurnMode !== `scrollable`) {
-        // @todo see what's the impact
-        if (element) {
-          setAttributeIfChanged(element, `tab-index`, `0`)
-        }
-      }
-    })
 
     const revealItemOnReady$ = reader.spineItemsObserver.itemStateChange$.pipe(
       filter(({ isReady }) => isReady),
