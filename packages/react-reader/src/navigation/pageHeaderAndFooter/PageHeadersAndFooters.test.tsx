@@ -48,17 +48,20 @@ afterEach(async () => {
 })
 
 const renderReaderOfNovel = async ({
-  pageVerticalMargin,
+  pageMarginTop,
+  pageMarginBottom,
   enablePageHeaderAndFooter,
 }: {
-  pageVerticalMargin: number
+  pageMarginTop: number
+  pageMarginBottom: number
   enablePageHeaderAndFooter?: boolean
 }) => {
   const createNovelReader = () =>
     createAppReader({
       manifest: REFLOWABLE_MANIFEST,
       getResource: () => NEVER,
-      pageVerticalMargin,
+      pageMarginTop,
+      pageMarginBottom,
     })
 
   await act(async () =>
@@ -83,14 +86,14 @@ const getProgressTexts = () =>
     .filter((text) => /\d ?%$/.test(text))
 
 describe(`PageHeadersAndFooters`, () => {
-  it(`shows the progress in the footer of a page whose margin can hold it, and in a corner otherwise`, async () => {
-    await renderReaderOfNovel({ pageVerticalMargin: 48 })
+  it(`shows the progress in the footer of a page whose top and bottom margins can hold it, and in a corner otherwise`, async () => {
+    await renderReaderOfNovel({ pageMarginTop: 48, pageMarginBottom: 48 })
     const withRoomInMargin = getProgressTexts()
 
     await act(async () => root.unmount())
     root = createRoot(container)
 
-    await renderReaderOfNovel({ pageVerticalMargin: 24 })
+    await renderReaderOfNovel({ pageMarginTop: 48, pageMarginBottom: 24 })
 
     expect({
       withRoomInMargin,
@@ -103,7 +106,8 @@ describe(`PageHeadersAndFooters`, () => {
 
   it(`shows the progress in a corner when the app turns the page footer off`, async () => {
     await renderReaderOfNovel({
-      pageVerticalMargin: 48,
+      pageMarginTop: 48,
+      pageMarginBottom: 48,
       enablePageHeaderAndFooter: false,
     })
 

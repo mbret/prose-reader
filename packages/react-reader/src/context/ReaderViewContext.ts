@@ -15,9 +15,9 @@ export type ReaderViewProps = {
   /**
    * Frames each page of reflowable text with a header and a footer in its
    * margins: the chapter title above the text, and the pages left in the
-   * chapter and the progress in the book below it. A page needs a vertical
-   * margin (`pageVerticalMargin`) of 32 pixels or more to hold them. `true`
-   * by default.
+   * chapter and the progress in the book below it. A page needs top and
+   * bottom margins (`pageMarginTop` and `pageMarginBottom`) of 32 pixels or
+   * more to hold them. `true` by default.
    */
   enablePageHeaderAndFooter?: boolean
   onItemClick?: (
