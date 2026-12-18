@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [51.0.0](https://github.com/mbret/prose-reader/compare/v50.1.0...v51.0.0) (2026-12-18)
+
+### Features
+
+* **react-reader:** fit the bottom bar of the quick menu on a phone ([927cba6](https://github.com/mbret/prose-reader/commit/927cba6c51eaa9e37f6db834c6737aa5818c9d57))
+* **react-reader:** label the progress in the book as such ([ef1f110](https://github.com/mbret/prose-reader/commit/ef1f110e74a4222fe846986a7d9fe53cfb10baaf))
+
+### Bug Fixes
+
+* **react-reader:** report the bottom bar's size in the next frame ([e1817c4](https://github.com/mbret/prose-reader/commit/e1817c478bde5f059d0c0d05618455e401fa5bdf))
+
+
 ## [50.1.0](https://github.com/mbret/prose-reader/compare/v50.0.0...v50.1.0) (2026-12-18)
 
 **Note:** Version bump only for package @prose-reader/react-reader

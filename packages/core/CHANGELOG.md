@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [51.0.0](https://github.com/mbret/prose-reader/compare/v50.1.0...v51.0.0) (2026-12-18)
+
+### Features
+
+* **core:** accept a Promise from getResource ([db1efe2](https://github.com/mbret/prose-reader/commit/db1efe2b590e7a0056388fc3a14d1bc0b72144e4))
+
+### Bug Fixes
+
+* **core:** keep a chapter off the blank page of an odd-width spread ([e4b4418](https://github.com/mbret/prose-reader/commit/e4b441808bd987ff7b3b935438301f1307e5d705))
+
+
 ## [50.0.0](https://github.com/mbret/prose-reader/compare/v49.4.0...v50.0.0) (2026-12-18)
 
 ### Performance Improvements

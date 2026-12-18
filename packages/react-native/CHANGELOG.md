@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [51.0.0](https://github.com/mbret/prose-reader/compare/v50.1.0...v51.0.0) (2026-12-18)
+
+### ⚠ BREAKING CHANGES
+
+* **archive-reader:** remove the orderByAlpha option of the creators
+
+### Code Refactoring
+
+* **archive-reader:** remove the orderByAlpha option of the creators ([f211b24](https://github.com/mbret/prose-reader/commit/f211b242b67958abd7640ba1ef0a2ea5c685163e))
+
+
 ## [50.1.0](https://github.com/mbret/prose-reader/compare/v50.0.0...v50.1.0) (2026-12-18)
 
 **Note:** Version bump only for package @prose-reader/react-native

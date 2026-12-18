@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [51.0.0](https://github.com/mbret/prose-reader/compare/v50.1.0...v51.0.0) (2026-12-18)
+
+### ⚠ BREAKING CHANGES
+
+* **archive-reader:** remove the orderByAlpha option of the creators
+
+### Features
+
+* **archive-reader:** read the pages of a book without an OPF in name order ([d8ab042](https://github.com/mbret/prose-reader/commit/d8ab0426295e509471267a3cad410a152af3a8ee))
+
+### Code Refactoring
+
+* **archive-reader:** remove the orderByAlpha option of the creators ([f211b24](https://github.com/mbret/prose-reader/commit/f211b242b67958abd7640ba1ef0a2ea5c685163e))
+
+
 ## [50.1.0](https://github.com/mbret/prose-reader/compare/v50.0.0...v50.1.0) (2026-12-18)
 
 ### Features

@@ -3,6 +3,30 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [51.0.0](https://github.com/mbret/prose-reader/compare/v50.1.0...v51.0.0) (2026-12-18)
+
+### ⚠ BREAKING CHANGES
+
+* **archive-reader:** remove the orderByAlpha option of the creators
+
+### Features
+
+* **archive-reader:** read the pages of a book without an OPF in name order ([d8ab042](https://github.com/mbret/prose-reader/commit/d8ab0426295e509471267a3cad410a152af3a8ee))
+* **core:** accept a Promise from getResource ([db1efe2](https://github.com/mbret/prose-reader/commit/db1efe2b590e7a0056388fc3a14d1bc0b72144e4))
+* **front:** open a demo book without the service worker ([3af1da1](https://github.com/mbret/prose-reader/commit/3af1da1537ffd95047592dd702d015de4208f2f7))
+* **react-reader:** fit the bottom bar of the quick menu on a phone ([927cba6](https://github.com/mbret/prose-reader/commit/927cba6c51eaa9e37f6db834c6737aa5818c9d57))
+* **react-reader:** label the progress in the book as such ([ef1f110](https://github.com/mbret/prose-reader/commit/ef1f110e74a4222fe846986a7d9fe53cfb10baaf))
+
+### Bug Fixes
+
+* **core:** keep a chapter off the blank page of an odd-width spread ([e4b4418](https://github.com/mbret/prose-reader/commit/e4b441808bd987ff7b3b935438301f1307e5d705))
+* **react-reader:** report the bottom bar's size in the next frame ([e1817c4](https://github.com/mbret/prose-reader/commit/e1817c478bde5f059d0c0d05618455e401fa5bdf))
+
+### Code Refactoring
+
+* **archive-reader:** remove the orderByAlpha option of the creators ([f211b24](https://github.com/mbret/prose-reader/commit/f211b242b67958abd7640ba1ef0a2ea5c685163e))
+
+
 ## [50.1.0](https://github.com/mbret/prose-reader/compare/v50.0.0...v50.1.0) (2026-12-18)
 
 ### Features
