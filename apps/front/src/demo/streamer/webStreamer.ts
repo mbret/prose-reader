@@ -5,7 +5,7 @@ import * as pdfjsLib from "pdfjs-dist"
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url"
 import {
   createArchiveFromTextOrZipBookFile,
-  getBlobFromKey,
+  getBookFileFromKey,
 } from "./utils.shared"
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
@@ -19,7 +19,7 @@ export const webStreamer = new Streamer({
     resource: streamerHooks.resource,
   },
   getArchive: async (key: string) => {
-    const bookFile = await getBlobFromKey(key)
+    const bookFile = await getBookFileFromKey(key)
 
     if (bookFile.url.endsWith(`.pdf`)) {
       return createArchiveFromPdf(bookFile.blob, bookFile.filename)

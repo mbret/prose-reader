@@ -144,7 +144,7 @@ The next request for a closed archive calls `getArchive` again. So does the firs
 ## PDF
 
 :::caution
-A service worker cannot serve PDF documents, see the [PDF enhancer](/enhancers/pdf). The demo opens its PDFs with a `Streamer` in the page and serves its other books from its worker. In a browser without service workers, or with `?client-streaming` in the reader's url, it streams every book in the page and gives the reader each resource through `getResource`.
+A service worker cannot serve PDF documents, see the [PDF enhancer](/enhancers/pdf). The demo opens its PDFs with a `Streamer` in the page and serves its other books from its worker. In a browser without service workers, it streams every book in the page, and gives the reader each resource of a book other than a PDF through `getResource`.
 :::
 
 ## A complete example

@@ -64,16 +64,16 @@ registered at the root scope so that its `/streamer` routes stay reachable from
 the reader's pages. It is only registered once the user opens a book.
 
 The page streams the book itself, without the service worker, for a PDF, in a
-browser without service workers, and when the reader's url has
-`?client-streaming`. While the reader waits for the service worker, its loading
-screen has a button that adds that parameter. For a book other than a PDF, the
+browser without service workers, and when the reader's url has a
+`client-streaming` parameter. While the reader waits for the service worker,
+its loading screen has a button that adds that parameter. For a book other than a PDF, the
 reader then gets each resource through its `getResource` option, and loads each
 html document from a blob url. A script, a `<source>`, a `srcset` or a
 stylesheet's background image in such a document does not load.
 
 Firefox does not support module service workers in development. To work on it
 with Firefox, build the app and copy the generated `service-worker.js` into
-`public/`, or open the book with `?client-streaming`.
+`public/`, or add `?client-streaming` to the reader's url.
 
 ## Viewport
 

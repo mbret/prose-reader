@@ -1,25 +1,12 @@
 import { Button, Spinner, Stack, Text } from "@chakra-ui/react"
-import { useSearchParams } from "react-router"
-import { CLIENT_STREAMING_SEARCH_PARAMETER } from "./streaming"
 
 export const BookLoading = ({
-  waitingForServiceWorker,
+  waitsForServiceWorker,
+  onOpenWithoutServiceWorker,
 }: {
-  waitingForServiceWorker: boolean
+  waitsForServiceWorker: boolean
+  onOpenWithoutServiceWorker: () => void
 }) => {
-  const [, setSearchParams] = useSearchParams()
-
-  const streamBookWithoutServiceWorker = () => {
-    setSearchParams(
-      (searchParams) => {
-        searchParams.set(CLIENT_STREAMING_SEARCH_PARAMETER, ``)
-
-        return searchParams
-      },
-      { replace: true },
-    )
-  }
-
   return (
     <Stack
       position="absolute"
@@ -34,7 +21,7 @@ export const BookLoading = ({
     >
       <Spinner size="lg" color="fg.muted" borderWidth="3px" />
       <Text fontWeight="medium">Opening the book</Text>
-      {waitingForServiceWorker && (
+      {waitsForServiceWorker && (
         <>
           <Text fontSize="sm" color="fg.muted" maxW="md">
             The service worker is still loading. This can take a moment on some
@@ -44,7 +31,7 @@ export const BookLoading = ({
           <Button
             variant="outline"
             size="sm"
-            onClick={streamBookWithoutServiceWorker}
+            onClick={onOpenWithoutServiceWorker}
           >
             Open without the service worker
           </Button>

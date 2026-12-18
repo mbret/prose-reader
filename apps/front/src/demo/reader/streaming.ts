@@ -1,38 +1,39 @@
-import type { Manifest } from "@prose-reader/shared"
+import type { CreateReaderOptions, Manifest } from "@prose-reader/core"
+import { useCallback } from "react"
+import { useSearchParams } from "react-router"
 import { from } from "rxjs"
 import { SERVICE_WORKER_SUPPORTED } from "../serviceWorker/registerServiceWorker"
-import { getStreamerBaseUrl } from "../streamer/utils.shared"
+import { getBookUrlFromKey, getStreamerBaseUrl } from "../streamer/utils.shared"
 import { webStreamer } from "../streamer/webStreamer"
 
-export const CLIENT_STREAMING_SEARCH_PARAMETER = `client-streaming`
+export type DemoBook = Pick<CreateReaderOptions, "manifest" | "getResource">
+
+const CLIENT_STREAMING_SEARCH_PARAMETER = `client-streaming`
+
+const isPdfBook = (bookKey: string) =>
+  getBookUrlFromKey(bookKey).endsWith(`.pdf`)
 
 /**
- * Whether the page streams the book itself instead of the service worker.
- * pdfjs cannot hand back serialized resources, so a PDF always is. Any other
- * book is when the browser has no service worker, or when the url asks for it
- * with `?client-streaming`.
+ * pdfjs cannot hand back serialized resources, so the service worker cannot
+ * serve a PDF.
  */
-export const isClientStreamedBook = (
+export const isBookStreamedInPage = (
   bookKey: string,
   searchParams: URLSearchParams,
 ) =>
-  atob(bookKey).endsWith(`.pdf`) ||
+  isPdfBook(bookKey) ||
   !SERVICE_WORKER_SUPPORTED ||
   searchParams.has(CLIENT_STREAMING_SEARCH_PARAMETER)
 
 /**
  * The url every resource of the book's manifest starts with. It follows the
- * layout `ServiceWorkerStreamer` serves: its base url, then the book's key.
+ * layout `ServiceWorkerStreamer` serves, so the page streams the same manifest
+ * as the service worker, and a book opens the same way in both.
  */
-export const getBookResourcesBaseUrl = (bookKey: string) =>
+const getBookResourcesBaseUrl = (bookKey: string) =>
   `${getStreamerBaseUrl(new URL(window.location.href))}/${bookKey}/`
 
-/**
- * Serves a resource of a client streamed book to the reader from the page's
- * streamer, which the reader then loads from a blob url. A resource outside of
- * the book is left to the reader to fetch.
- */
-export const getClientStreamedBookResource = (
+const getBookResourceFromPageStreamer = (
   bookKey: string,
   item: Manifest["items"][number],
 ) => {
@@ -46,4 +47,50 @@ export const getClientStreamedBookResource = (
       resourcePath: item.href.slice(bookResourcesBaseUrl.length),
     }),
   )
+}
+
+export const openBookInPage = async (bookKey: string): Promise<DemoBook> => {
+  const response = await webStreamer.fetchManifest({
+    key: bookKey,
+    baseUrl: getBookResourcesBaseUrl(bookKey),
+  })
+
+  if (response.status >= 400) {
+    throw response
+  }
+
+  const manifest: Manifest = await response.json()
+
+  if (isPdfBook(bookKey)) return { manifest }
+
+  return {
+    manifest,
+    getResource: (item) => getBookResourceFromPageStreamer(bookKey, item),
+  }
+}
+
+export const openBookThroughServiceWorker = async (
+  bookKey: string,
+): Promise<DemoBook> => {
+  const response = await fetch(`${getBookResourcesBaseUrl(bookKey)}manifest`, {
+    mode: `no-cors`,
+  })
+  const manifest: Manifest = await response.json()
+
+  return { manifest }
+}
+
+export const useStreamBookInPage = () => {
+  const [, setSearchParams] = useSearchParams()
+
+  return useCallback(() => {
+    setSearchParams(
+      (searchParams) => {
+        searchParams.set(CLIENT_STREAMING_SEARCH_PARAMETER, ``)
+
+        return searchParams
+      },
+      { replace: true },
+    )
+  }, [setSearchParams])
 }

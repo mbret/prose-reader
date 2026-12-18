@@ -10,8 +10,10 @@ export const getStreamerBaseUrl = (url: URL) => {
 
 type BookFile = { blob: Blob | File; url: string; filename: string }
 
-export const getBlobFromKey = async (key: string): Promise<BookFile> => {
-  const demoEpubUrl = decodeURIComponent(atob(key))
+export const getBookUrlFromKey = (key: string) => decodeURIComponent(atob(key))
+
+export const getBookFileFromKey = async (key: string): Promise<BookFile> => {
+  const demoEpubUrl = getBookUrlFromKey(key)
   const epubFilenameFromUrl = demoEpubUrl.substring(
     demoEpubUrl.lastIndexOf("/") + 1,
   )
@@ -37,10 +39,6 @@ export const getBlobFromKey = async (key: string): Promise<BookFile> => {
   }
 }
 
-/**
- * Opens every book the demo has except a PDF: a plain text file, or a zip
- * such as an EPUB or a CBZ. A PDF needs pdfjs, which only the page loads.
- */
 export const createArchiveFromTextOrZipBookFile = async ({
   blob,
   url,

@@ -5,11 +5,10 @@ import {
 } from "@prose-reader/react-reader"
 import "@prose-reader/react-reader/index.css"
 import { type ComponentProps, memo, useCallback, useEffect } from "react"
-import { useParams, useSearchParams } from "react-router"
+import { useParams } from "react-router"
 import { signal, useSignalState, useSignalValue } from "reactjrx"
 import { DEMO_BASE_PATH } from "../../constants"
 import { useDocumentTitle } from "../useDocumentTitle"
-import { useServiceWorkerReady } from "../useServiceWorkerReady"
 import { restoreAnnotations, usePersistAnnotations } from "./annotations"
 import { BookError } from "./BookError"
 import { BookLoading } from "./BookLoading"
@@ -20,9 +19,9 @@ import { useReactReaderSettingsProps } from "./settings/useReactReaderSettingsPr
 import { useSettings } from "./settings/useSettings"
 import { useUpdateReaderSettings } from "./settings/useUpdateReaderSettings"
 import { isQuickMenuOpenSignal, useResetStateOnUnMount } from "./states"
-import { isClientStreamedBook } from "./streaming"
+import { useStreamBookInPage } from "./streaming"
 import { useCreateReader } from "./useCreateReader"
-import { useManifest } from "./useManifest"
+import { useDemoBook } from "./useDemoBook"
 import { usePersistReadingPosition } from "./usePersistReadingPosition"
 
 /**
@@ -46,16 +45,15 @@ const goBackToDemoPage = () => {
 
 const ReaderScreenView = memo(function ReaderScreenView({
   bookKey,
-  hasManifestError,
-  isClientStreamed,
+  hasBookError,
+  waitsForServiceWorker,
 }: {
   bookKey: string
-  hasManifestError: boolean
-  isClientStreamed: boolean
+  hasBookError: boolean
+  waitsForServiceWorker: boolean
 }) {
   const reader = useReader()
-  const serviceWorkerReady = useServiceWorkerReady()
-  const waitingForServiceWorker = !isClientStreamed && !serviceWorkerReady
+  const streamBookInPage = useStreamBookInPage()
   const [localSettings, setLocalSettings] = useSettings()
   const isQuickMenuOpen = useSignalValue(isQuickMenuOpenSignal)
 
@@ -105,9 +103,12 @@ const ReaderScreenView = memo(function ReaderScreenView({
         },
       }}
     >
-      {hasManifestError && <BookError bookKey={bookKey} />}
-      {!reader && !hasManifestError && (
-        <BookLoading waitingForServiceWorker={waitingForServiceWorker} />
+      {hasBookError && <BookError bookKey={bookKey} />}
+      {!reader && !hasBookError && (
+        <BookLoading
+          waitsForServiceWorker={waitsForServiceWorker}
+          onOpenWithoutServiceWorker={streamBookInPage}
+        />
       )}
       <MenuDialog
         localSettings={localSettings}
@@ -119,23 +120,18 @@ const ReaderScreenView = memo(function ReaderScreenView({
 
 export const ReaderScreen = memo(() => {
   const { url: bookKey = `` } = useParams<`url`>()
-  const [searchParams] = useSearchParams()
-  const isClientStreamed = isClientStreamedBook(bookKey, searchParams)
-  const { data: manifest, error: manifestError } = useManifest(
-    bookKey,
-    isClientStreamed,
-  )
+  const { book, error: bookError, waitsForServiceWorker } = useDemoBook(bookKey)
   const [annotations, annotationsSignal] = useSignalState(() =>
     signal({
       default: restoreAnnotations(bookKey),
     }),
   )
   const [_, __, bookSettingsSignal] = useBookSettings(bookKey)
-  const createReader = useCreateReader(manifest, bookKey, isClientStreamed)
+  const createReader = useCreateReader(book, bookKey)
   const reactReaderSettingsProps =
     useReactReaderSettingsProps(bookSettingsSignal)
 
-  useDocumentTitle(manifest?.title ?? `Reader - prose reader demo`)
+  useDocumentTitle(book?.manifest.title ?? `Reader - prose reader demo`)
   useResetStateOnUnMount()
   usePersistAnnotations(annotationsSignal, bookKey)
 
@@ -163,8 +159,8 @@ export const ReaderScreen = memo(() => {
     >
       <ReaderScreenView
         bookKey={bookKey}
-        hasManifestError={!!manifestError}
-        isClientStreamed={isClientStreamed}
+        hasBookError={!!bookError}
+        waitsForServiceWorker={waitsForServiceWorker}
       />
     </ReactReaderProvider>
   )
