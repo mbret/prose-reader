@@ -50,9 +50,9 @@ const createBookReader = streamerEnhancer(gesturesEnhancer(createReader))
 
 ## Options
 
-- `book`: the url or the `File` of the book. A url is fetched. The last
-  segment of its path names the book, and a `File` keeps its own name. The
-  name gives the format when the type does not, such as `.cbz` for a comic.
+- `book`: the url or the `File` of the book. The last segment of a url's
+  path names the book, and a `File` keeps its own name. The name gives the
+  format when the type does not, such as `.cbz` for a comic.
 - `signal`: an `AbortSignal` that cancels the open. The creator then rejects
   and creates no reader.
 
@@ -68,7 +68,12 @@ A reader shows one book. The book stays open while the reader lives, and
 create a new one.
 
 zip.js reads each file of the book when the reader asks for it, so a `File`
-is never loaded whole into memory. A url is downloaded once.
+is never loaded whole into memory. A book at a url is read with range
+requests: only the zip's index and the files that the reader reads are
+downloaded. The server has to answer range requests with
+`Accept-Ranges: bytes`, and expose that header to a page on another origin
+(`Access-Control-Expose-Headers`). Otherwise the enhancer downloads the book
+once.
 
 ## How it works
 
