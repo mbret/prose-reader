@@ -141,6 +141,7 @@ export default defineConfig({
         {
           label: "Enhancers",
           items: [
+            "enhancers/streamer",
             "enhancers/pdf",
             "enhancers/gestures",
             "enhancers/gallery",
