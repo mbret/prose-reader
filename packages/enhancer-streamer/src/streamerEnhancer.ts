@@ -157,9 +157,13 @@ export const streamerEnhancer =
         // `getResource`, with both given back, are the options `next` takes.
       } as InheritOptions)
 
-      reader.$.destroy$.subscribe(() => archive.close())
-
-      return reader
+      return {
+        ...reader,
+        destroy: () => {
+          reader.destroy()
+          archive.close()
+        },
+      }
     } catch (error) {
       await archive.close()
 
