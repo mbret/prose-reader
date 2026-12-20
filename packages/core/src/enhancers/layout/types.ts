@@ -8,7 +8,7 @@ export type EnhancerLayoutInputSettings = {
    */
   layoutAutoResize: `container` | false
   /**
-   * Whether to use a CSS transition when spine item is ready.
+   * Whether a spine item fades in when it is ready, unless the system requests reduced motion.
    */
   layoutLayerTransition: boolean
 }

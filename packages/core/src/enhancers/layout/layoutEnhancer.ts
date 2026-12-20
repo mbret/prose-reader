@@ -12,6 +12,7 @@ import {
   takeUntil,
   tap,
 } from "rxjs"
+import { HTML_PREFIX } from "../../constants.ts"
 import type { ExtendedSettings } from "../../settings/SettingsInterface.ts"
 import type { Pages } from "../../spine/Pages.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
@@ -194,11 +195,7 @@ export const layoutEnhancer =
          */
         setStylePropertyIfChanged(documentContainer.style, `opacity`, `0`)
         if (settings.values.layoutLayerTransition) {
-          setStylePropertyIfChanged(
-            documentContainer.style,
-            `transition`,
-            `opacity 800ms`,
-          )
+          documentContainer.classList.add(`${HTML_PREFIX}-document-fade`)
         }
       },
     )
