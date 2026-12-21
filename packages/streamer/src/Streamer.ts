@@ -13,6 +13,7 @@ import {
   switchMap,
 } from "rxjs"
 import { createArchiveLoader } from "./archiveLoader.ts"
+import { ARCHIVE_ROOT_URL } from "./generators/manifest/createManifestResourceHref.ts"
 import { generateManifestFromArchive } from "./generators/manifest/index.ts"
 import { generateResourceFromArchive } from "./generators/resources/index.ts"
 import type { StreamerHooks } from "./hooks.ts"
@@ -33,7 +34,6 @@ type WithArchiveResponse = (
  */
 const defaultArchiveKey = `prose-reader-default-archive`
 
-const fileProtocol = `file://`
 const httpProtocolPattern = /^https?:\/\//
 
 const decodeResourcePath = (resourcePath: string) => {
@@ -44,19 +44,21 @@ const decodeResourcePath = (resourcePath: string) => {
   }
 }
 
-const stripFileProtocol = (resourcePath: string) =>
-  resourcePath.startsWith(fileProtocol)
-    ? resourcePath.slice(fileProtocol.length)
+const stripArchiveRootUrl = (resourcePath: string) =>
+  resourcePath.startsWith(ARCHIVE_ROOT_URL)
+    ? resourcePath.slice(ARCHIVE_ROOT_URL.length)
     : resourcePath
 
 const normalizeResourcePath = (resourcePath: string) => {
-  const resourcePathWithoutFileProtocol = stripFileProtocol(resourcePath)
+  const resourcePathWithoutArchiveRootUrl = stripArchiveRootUrl(resourcePath)
 
-  if (httpProtocolPattern.test(resourcePathWithoutFileProtocol)) {
-    return resourcePathWithoutFileProtocol
+  if (httpProtocolPattern.test(resourcePathWithoutArchiveRootUrl)) {
+    return resourcePathWithoutArchiveRootUrl
   }
 
-  return stripFileProtocol(decodeResourcePath(resourcePathWithoutFileProtocol))
+  return stripArchiveRootUrl(
+    decodeResourcePath(resourcePathWithoutArchiveRootUrl),
+  )
 }
 
 export class Streamer {
@@ -178,10 +180,8 @@ export class Streamer {
       key,
       getResponse: (archive) => {
         /**
-         * We commonly use file:// for manifest without baseUrl. This ensure we
-         * have valid URL for the reader while flagging them as local.
-         *
-         * However, we obviously don't have the file:// prefix on the archive.
+         * A manifest without a base url serves its resources under
+         * `https://book.invalid/`, which the archive paths do not carry.
          */
         const cleanedResourcePath = normalizeResourcePath(resourcePath)
 
