@@ -17,7 +17,7 @@ The [Streamer](/learn/streamer) exposes a few methods to help integrate it.
 
 ## ✅ Kindle MOBI { #mobi }
 
-Open a `.mobi` book with [`createArchiveFromMobi`](/archive-reader#from-a-kindle-mobi-book): prose reads it as the EPUB that [`@prose-reader/mobi-to-epub`](/mobi-to-epub) converts it to. KF8 (AZW3) and MOBI 7 books are supported. A file that holds both editions opens from its MOBI 7 edition. A book with DRM is refused.
+Open a `.mobi` book with [`createArchiveFromMobi`](/archive-reader#from-a-kindle-mobi-book): prose reads it as the EPUB that [`@prose-reader/mobi-to-epub`](/mobi-to-epub) converts it to. KF8 (AZW3) and MOBI 7 books are supported. A file that holds both editions opens from its KF8 edition, or from its MOBI 7 edition when the KF8 edition cannot be read. A book with DRM is refused.
 
 ## ✅ PDF { #pdf }
 
