@@ -141,21 +141,20 @@ export const withAnchor =
       if (line) {
         if (!spine.isLayoutCurrentFor(line.spineItem)) return undefined
 
-        const { spineItem, node, offset } = line
+        const { spineItem, ...nodePosition } = line
         const { top } = spine.getSpineItemSpineLayoutInfo(spineItem)
         const topOfScreenInSpineItem = position.y - top
 
         return {
           spineItem,
-          nodePosition: { node, offset },
+          nodePosition,
           shareOfSpineItemBefore: getShareOfSpineItemAbove(
             spineItem,
             topOfScreenInSpineItem,
           ),
           scrollDistancePastPlace:
             topOfScreenInSpineItem -
-            getScrollPositionInSpineItemFromNode(node, offset ?? 0, spineItem)
-              .y,
+            getScrollPositionInSpineItemFromNode(nodePosition, spineItem).y,
         }
       }
 
@@ -191,11 +190,8 @@ export const withAnchor =
     const getProgressionOfTargetPlace = (
       parsedTargetPlaceCfi: ProseParsedCfi,
     ): number | undefined => {
-      const {
-        node,
-        offset = 0,
-        spineItem,
-      } = cfi.resolveCfi(parsedTargetPlaceCfi)
+      const { node, offset, spatial, spineItem } =
+        cfi.resolveCfi(parsedTargetPlaceCfi)
 
       /**
        * A node is measured in the item's document, which a pending layout
@@ -209,24 +205,23 @@ export const withAnchor =
       )
         return undefined
 
-      const getShareOfSpineItemBefore = (node: Node) =>
+      const getShareOfSpineItemBefore = (nodePosition: NodePosition) =>
         isScrolledByLine(spineItem)
           ? getShareOfSpineItemAbove(
               spineItem,
-              getScrollPositionInSpineItemFromNode(node, offset, spineItem).y,
+              getScrollPositionInSpineItemFromNode(nodePosition, spineItem).y,
             )
           : getShareOfSpineItemBeforePage(
               spineItem,
               spine.locator.getSpineItemPageIndexFromNode(
-                node,
-                offset,
+                nodePosition,
                 spineItem,
               ),
             )
 
       return getProgression(
         spineItem,
-        node ? getShareOfSpineItemBefore(node) : 0,
+        node ? getShareOfSpineItemBefore({ node, offset, spatial }) : 0,
       )
     }
 

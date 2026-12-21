@@ -1084,8 +1084,7 @@ test.describe("Given pages without a horizontal margin", () => {
 
         const getPageIndex = (node: Node) =>
           reader.book.spine.locator.getSpineItemPageIndexFromNode(
-            node,
-            0,
+            { node },
             chapterIndex,
           ) ?? "none"
         const titlePageIndex = getPageIndex(title)
@@ -1166,8 +1165,7 @@ const hideMarkerBeforeParagraphPastFirstPage = async (
           text?.nodeType === Node.TEXT_NODE &&
           !!text.textContent?.trim() &&
           (reader.book.spine.locator.getSpineItemPageIndexFromNode(
-            text,
-            0,
+            { node: text },
             chapterIndex,
           ) ?? 0) > 0,
       )
@@ -1192,8 +1190,7 @@ const hideMarkerBeforeParagraphPastFirstPage = async (
       paragraphCfi: cfiOf(paragraphText),
       paragraphPageIndex:
         reader.book.spine.locator.getSpineItemPageIndexFromNode(
-          paragraphText,
-          0,
+          { node: paragraphText },
           chapterIndex,
         ),
     }
@@ -1353,8 +1350,7 @@ test.describe("Given an element without text holding content over several pages"
 
       const getPageIndex = (node: Node, offset: number) =>
         reader.book.spine.locator.getSpineItemPageIndexFromNode(
-          node,
-          offset,
+          { node, offset },
           chapterIndex,
         )
 

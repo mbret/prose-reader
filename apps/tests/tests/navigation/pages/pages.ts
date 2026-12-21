@@ -148,15 +148,15 @@ export const readFirstShownNode = async (page: Page) => {
       throw new Error(`the first page shown has no node cfi: ${cfi}`)
     }
 
-    const { node, offset, spineItem } = reader.book.cfi.resolveCfi(parsedCfi)
+    const { node, offset, spatial, spineItem } =
+      reader.book.cfi.resolveCfi(parsedCfi)
 
     if (!node || !spineItem) throw new Error(`${cfi} names no node`)
 
     return {
       cfi,
       pageIndex: reader.book.spine.locator.getSpineItemPageIndexFromNode(
-        node,
-        offset ?? 0,
+        { node, offset, spatial },
         spineItem,
       ),
     }

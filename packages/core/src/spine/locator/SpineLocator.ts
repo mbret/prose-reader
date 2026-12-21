@@ -90,28 +90,25 @@ export const createSpineLocator = ({
   }
 
   /**
-   * The index of the page holding a node, from `offset` on, in its spine
-   * item, or `undefined` when no item has that index.
+   * The index of the page holding a place, in its spine item, or `undefined`
+   * when no item has that index.
    */
   function getSpineItemPageIndexFromNode(
-    node: Node,
-    offset: number | undefined,
+    position: NodePosition,
     spineItem: SpineItem,
   ): number
   function getSpineItemPageIndexFromNode(
-    node: Node,
-    offset: number | undefined,
+    position: NodePosition,
     spineItemIndex: number,
   ): number | undefined
   function getSpineItemPageIndexFromNode(
-    node: Node,
-    offset: number | undefined,
+    position: NodePosition,
     spineItemOrIndex: SpineItem | number,
   ) {
     const spineItem = spineItemsManager.get(spineItemOrIndex)
 
     return spineItem
-      ? nodeLocation.getSpineItemPageIndexFromNode(node, offset || 0, spineItem)
+      ? nodeLocation.getSpineItemPageIndexFromNode(position, spineItem)
       : undefined
   }
 

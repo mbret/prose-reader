@@ -99,7 +99,7 @@ export const createTargetResolvers = ({
 
     cfi: (value, context) => {
       const parsedCfi = cfi.parseCfi(value)
-      const { node, offset, spineItem } = cfi.resolveCfi(parsedCfi)
+      const { node, offset, spatial, spineItem } = cfi.resolveCfi(parsedCfi)
 
       // Never reached: a navigation to a cfi naming nothing in the book is
       // ignored before it is resolved.
@@ -114,6 +114,7 @@ export const createTargetResolvers = ({
           spineItem,
           node,
           offset,
+          spatial,
         }),
         /**
          * The place the cfi names, once the item's document shows it there,

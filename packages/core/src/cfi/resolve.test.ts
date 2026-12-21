@@ -108,4 +108,35 @@ describe("resolveCfi", () => {
       { frameText: text, resolvedText: undefined },
     ])
   })
+
+  it("gives the place in an image that the cfi names, which a cfi made of it names again", async () => {
+    const reader = createTestReader({ getRenderer: renderTextDocuments })
+    const cfiInImage = "epubcfi(/6/2[0]!/4/2@12.5:36.125)"
+
+    mountTestReader(reader)
+    await settledOn(reader, 0)
+
+    const spineItem = reader.book.spineItemsManager.get(0)
+    const body = spineItem?.loadedDocument?.body
+
+    if (!spineItem || !body) throw new Error("the first item has no document")
+
+    body.innerHTML = `<img />`
+
+    const { node, spatial } = reader.book.cfi.resolveCfi(
+      reader.book.cfi.parseCfi(cfiInImage),
+    )
+
+    expect({ node, spatial }).toEqual({
+      node: body.querySelector("img"),
+      spatial: [12.5, 36.125],
+    })
+    expect(
+      node &&
+        reader.book.cfi.generateCfiForSpineItemPage({
+          spineItem: spineItem.item,
+          pageNode: { node, spatial },
+        }),
+    ).toBe(cfiInImage)
+  })
 })

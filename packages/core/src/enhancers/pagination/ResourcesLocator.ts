@@ -20,8 +20,10 @@ import {
 } from "rxjs"
 import type { ReaderBook } from "../../book/createBookSession.ts"
 import type { ProseParsedCfi } from "../../cfi/index.ts"
+import type { NodePosition } from "../../navigation/types.ts"
 import type { Reader } from "../../reader.ts"
 import type { PagesState } from "../../spine/Pages.ts"
+import { isFixedPageThatFitsOnScreen } from "../../spineItem/nodeLocation.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import { idle } from "../../utils/rxjs.ts"
 
@@ -99,34 +101,31 @@ type CfiToLocate = {
 }
 
 /**
- * A pre-paginated item has one page, and a cfi naming only its item is at the
- * item's start. Any other cfi is on the page of its node, measured in the
- * item's document. A pending layout that can change the item may lay that
- * document out again, so the node has a page only while the published pages
- * describe the item as its latest layout lays it out.
+ * A page of fixed layout that fits on screen is the only page of its item, and
+ * a cfi naming only its item is at the item's start. Any other cfi is on the
+ * page of its node, measured in the item's document. A pending layout that can
+ * change the item may lay that document out again, so the node has a page only
+ * while the published pages describe the item as its latest layout lays it out.
  */
 const getItemPageIndex = ({
   book,
   spineItem,
   isRootCfi,
   node,
-  startOffset,
+  offset,
+  spatial,
 }: {
   book: ReaderBook
   spineItem: SpineItem
   isRootCfi: boolean
   node: Node | null
-  startOffset: number | undefined
-}) => {
-  if (spineItem.renditionLayout === `pre-paginated` || isRootCfi) {
-    return 0
-  }
+} & Omit<NodePosition, "node">) => {
+  if (isRootCfi || isFixedPageThatFitsOnScreen(spineItem)) return 0
 
   if (!node || !book.spine.isLayoutCurrentFor(spineItem)) return undefined
 
   return book.spine.locator.getSpineItemPageIndexFromNode(
-    node,
-    startOffset ?? 0,
+    { node, offset, spatial },
     spineItem,
   )
 }
@@ -143,7 +142,8 @@ const readCfi = (
 
   const {
     node = null,
-    offset: startOffset,
+    offset,
+    spatial,
     range,
   } = spineItem.value.isReady ? book.cfi.resolveCfi(parsedCfi) : {}
   const itemPageIndex = getItemPageIndex({
@@ -151,7 +151,8 @@ const readCfi = (
     spineItem,
     isRootCfi: parsedCfi.isRootCfi,
     node,
-    startOffset,
+    offset,
+    spatial,
   })
 
   return {
@@ -159,7 +160,7 @@ const readCfi = (
     itemIndex,
     isCfiRange,
     node,
-    startOffset,
+    startOffset: offset,
     range,
     itemPageIndex,
     absolutePageIndex:

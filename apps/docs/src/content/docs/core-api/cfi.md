@@ -54,6 +54,10 @@ It gives the node of the spine item's document that the CFI points to, and a
 `Range` when the CFI is a range, such as the CFI of a highlight. The spine item
 must be loaded: until it is, `node` is `null`.
 
+A CFI can also point to a place inside an image or a video, as the CFI of a page
+of a webtoon does. `spatial` is then that place, in percent of the width and
+the height of the image: `[0, 40]` is at its left edge, 40% down.
+
 ## Make a CFI
 
 Each method takes the spine item's entry in the manifest, `spineItem.item`:
@@ -68,7 +72,7 @@ const cfi = reader.book.cfi.generateCfiFromRange(range, spineItem.item)
 | Method | The CFI of |
 | --- | --- |
 | `generateCfiFromRange(range, item)` | A range of the document. The CFI is a range |
-| `generateCfiForSpineItemPage({ spineItem: item, pageNode: { node, offset } })` | A node of the document, and a character in it when you give `offset` |
+| `generateCfiForSpineItemPage({ spineItem: item, pageNode: { node, offset, spatial } })` | A node of the document, with a character in it when you give `offset`, or a place in an image or a video when you give `spatial` |
 | `generateCfiForPage(item, page)` | A page of the spine: its first visible node, or the start of the spine item when the page has none |
 | `generateRootCfi(item)` | The start of the spine item |
 
@@ -108,12 +112,14 @@ it once and keep the result.
 resolveCfi(parsedCfi: ProseParsedCfi | undefined): {
   node: Node | null
   offset?: number
+  spatial?: [x: number, y: number]
   range?: Range | null
   spineItem?: SpineItem
 }
 ```
 
 - `range` is set when the CFI is a range.
+- `spatial` is set when the CFI points to a place inside an image or a video.
 - `node` is `null` while the spine item is not loaded, and when the CFI points
   to nothing in its document.
 - `spineItem` is `undefined` when the book has no such spine item, and for
@@ -128,7 +134,7 @@ generateCfiFromRange(range: Range, item: Item): string
 
 generateCfiForSpineItemPage(params: {
   spineItem: Item
-  pageNode: { node: Node; offset?: number }
+  pageNode: { node: Node; offset?: number; spatial?: [x: number, y: number] }
 }): string
 
 generateCfiForPage(item: Item, page: PageEntry): string
