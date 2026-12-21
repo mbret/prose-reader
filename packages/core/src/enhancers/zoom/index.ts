@@ -1,4 +1,3 @@
-import { skip } from "rxjs"
 import type { Reader } from "../../reader.ts"
 import { extendReader } from "../extendReader.ts"
 import type { ZoomEnhancerOutput } from "./types.ts"
@@ -11,13 +10,8 @@ export const zoomEnhancer =
   (options: InheritOptions): InheritOutput & ZoomEnhancerOutput => {
     const reader = next(options)
     const zoomController = new ZoomController(reader)
-    // The zoom is on the pages of a book: the next book opens unzoomed.
-    const exitZoomOnNextBook = reader.book$
-      .pipe(skip(1))
-      .subscribe(() => zoomController.exit())
 
     const destroy = () => {
-      exitZoomOnNextBook.unsubscribe()
       zoomController.destroy()
       reader.destroy()
     }

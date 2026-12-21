@@ -85,6 +85,7 @@ export const navigationEnhancer =
       .subscribe()
 
     const destroy = () => {
+      panNavigator.destroy()
       userScrollNavigation.destroy()
       reader.destroy()
     }

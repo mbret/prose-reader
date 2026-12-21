@@ -1,3 +1,4 @@
+import { NEVER } from "rxjs"
 import { describe, expect, it, vi } from "vitest"
 import type { Reader } from "../../reader.ts"
 import { ZoomController } from "./ZoomController.ts"
@@ -9,6 +10,8 @@ const createControlledReader = () => {
 
   const reader = {
     layout,
+    // The book this reader shows never changes.
+    book$: NEVER,
     book: {
       navigator: {
         scrollNavigationController: {

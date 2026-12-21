@@ -1,3 +1,4 @@
+import { skip, takeUntil } from "rxjs"
 import type { Reader } from "../../../reader.ts"
 import {
   SpinePosition,
@@ -19,6 +20,16 @@ export class PanNavigator extends ReactiveEntity<{
       lastPosition: new SpinePosition({ x: 0, y: 0 }),
       lastStartPosition: new SpinePosition({ x: 0, y: 0 }),
       isStarted: false,
+    })
+
+    /**
+     * A pan moves the book it started on. The next book opens where its own
+     * opening navigation puts it, so the pan ends without a move, and its
+     * positions, which are in the previous book, are not used again.
+     */
+    reader.book$.pipe(skip(1), takeUntil(this.destroy$)).subscribe(() => {
+      this.mergeCompare({ isStarted: false })
+      this.unlock?.()
     })
   }
 
