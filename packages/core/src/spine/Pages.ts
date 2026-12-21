@@ -5,6 +5,7 @@ import type { SpineItem } from "../spineItem/SpineItem.ts"
 import { SpineItemPageLayout } from "../spineItem/types.ts"
 import { getFirstNodeInBox } from "../utils/dom.ts"
 import { ReactiveEntity } from "../utils/ReactiveEntity.ts"
+import type { LayoutInputs } from "./LayoutInputs.ts"
 import type { SpineLocator } from "./locator/SpineLocator.ts"
 import { Report } from "./report.ts"
 import type { SpineItemsManager } from "./SpineItemsManager.ts"
@@ -40,6 +41,11 @@ export type PageEntry = {
 
 export type PagesState = {
   pages: PageEntry[]
+  /**
+   * The inputs of the layout that the pages describe. Before the first pages,
+   * the inputs that the spine has before its first layout.
+   */
+  layoutInputs: LayoutInputs
 }
 
 type UnresolvedPageEntry = Omit<PageEntry, "firstVisibleNode"> & {
@@ -160,17 +166,19 @@ export class Pages extends ReactiveEntity<PagesState> {
     public readonly spineItemsManager: SpineItemsManager,
     public readonly locator: SpineLocator,
   ) {
-    super({ pages: [] })
+    super({ pages: [], layoutInputs: spineLayout.layoutInputs })
 
     this.layout$ = spineLayout.lifecycle$.pipe(
-      switchMap(({ stage }) => {
+      switchMap((event) => {
         /**
          * Resolving first visible nodes runs across animation frames. A layout
          * requested meanwhile makes the pages being computed describe a layout
          * already being replaced, so the request switches away from them.
          * There are pages to compute once its pass has laid the items out.
          */
-        if (stage !== "laidOut") return EMPTY
+        if (event.stage !== "laidOut") return EMPTY
+
+        const { layoutInputs } = event
 
         const pages = spineItemsManager.items.reduce<UnresolvedPageEntry[]>(
           (acc, spineItem, itemIndex) => {
@@ -225,11 +233,13 @@ export class Pages extends ReactiveEntity<PagesState> {
           [],
         )
 
-        return resolvePagesFirstVisibleNodeInFrames$(pages)
-      }),
-      map((pages) => {
-        Report.info(`Pages layout`, pages)
-        return { pages }
+        return resolvePagesFirstVisibleNodeInFrames$(pages).pipe(
+          map((resolvedPages) => {
+            Report.info(`Pages layout`, resolvedPages)
+
+            return { pages: resolvedPages, layoutInputs }
+          }),
+        )
       }),
       takeUntil(this.destroy$),
       share(),

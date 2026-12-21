@@ -68,39 +68,38 @@ const createFakeReader = ({ withCbzEnhancer = true } = {}) => {
     createPaginationState(PANORAMA_LEFT_SPINE_ITEM_INDEX),
   )
   const viewportState$ = new BehaviorSubject<`free` | `busy`>(`free`)
-  const viewport$ = new BehaviorSubject({
-    width: 600,
-    height: 800,
+  const layoutInputs$ = new BehaviorSubject({
+    viewportSize: { width: 600, height: 800 },
     isSpread: wouldSpreadAt({ width: 600, height: 800 }),
   })
 
-  /** What the reader's viewport records at each layout. */
+  /** The inputs of the pages at each layout. */
   const layoutViewport = (size: ViewportSize) => {
     const isSpread = wouldSpreadAt(size)
-    const { value } = viewport$
+    const { value } = layoutInputs$
 
     if (
-      value.width === size.width &&
-      value.height === size.height &&
+      value.viewportSize.width === size.width &&
+      value.viewportSize.height === size.height &&
       value.isSpread === isSpread
     ) {
       return
     }
 
-    viewport$.next({ ...size, isSpread })
+    layoutInputs$.next({ viewportSize: size, isSpread })
   }
 
   const reader = {
     pagination: { state$: paginationState$ },
     viewportState$,
-    viewport: {
-      watch: () => viewport$,
-      wouldSpreadAt,
-    },
+    viewport: { wouldSpreadAt },
     settings: {
       watch: () => settings$,
     },
-    book$: of({ spineItemsManager: { items: spineItems } }),
+    book$: of({
+      spineItemsManager: { items: spineItems },
+      spine: { pages: { watch: () => layoutInputs$ } },
+    }),
     ...(withCbzEnhancer
       ? {
           __PROSE_READER_ENHANCER_CBZ: true,
@@ -124,7 +123,7 @@ const createFakeReader = ({ withCbzEnhancer = true } = {}) => {
     /** A new spread mode, and the layout it causes. */
     setSpreadMode: (spreadMode: SpreadMode) => {
       settings$.next({ spreadMode })
-      layoutViewport(viewport$.value)
+      layoutViewport(layoutInputs$.value.viewportSize)
     },
   }
 }

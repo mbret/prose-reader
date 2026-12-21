@@ -72,11 +72,9 @@ export class Snapshot extends Observable<HTMLElement> {
             )
             snapshotItem = snapshotElement
 
-            const pageSize = reader.viewport.value.pageSize
-
             const measure = options
             const { height, width } = item.layoutInfo
-            const { numberOfPages } = item.pageGeometry
+            const { numberOfPages, pageSize } = item.pageGeometry
             const widthScaleFullFrame = (measure.width / width) * numberOfPages
             const heightScale = measure.height / height
 

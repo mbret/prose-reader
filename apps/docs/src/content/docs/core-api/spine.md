@@ -117,11 +117,11 @@ Three streams follow a layout after its request:
 ### `.itemsLayoutStart$` { #itemslayoutstartusd }
 
 ```typescript
-Observable<unknown>
+Observable<LayoutInputs>
 ```
 
-Emits as a layout starts to lay the spine items out, before it moves the first
-one. A layout waits 50 ms after its request, unless it is asked for with
+Emits the [inputs](#layoutinputs) of a layout as it starts to lay the spine
+items out, before it moves the first one. A layout waits 50 ms after its request, unless it is asked for with
 `reader.layout({ immediate: true })`, so this comes after the request, and
 after any request that replaced it. A layout that only the loads of spine items
 ask for also waits for a free viewport, see [Layout](#layout).
@@ -139,20 +139,21 @@ both cases, some spine items are already where the first start moved them.
 ### `.itemsLayout$` { #itemslayoutusd }
 
 ```typescript
-Observable<unknown>
+Observable<LayoutInputs>
 ```
 
-Emits once a layout has laid the spine items out. Their sizes and places in
+Emits the inputs of a layout once it has laid the spine items out. Their sizes and places in
 the spine are the new ones, and so are `.boundingBox` and `.layoutInputs`. Their pages are not
 published yet, so `firstItemIndexAwaitingLayout` is still a number.
 
 ### `.layout$` { #layoutusd }
 
 ```typescript
-Observable<{ pages: PageEntry[] }>
+Observable<{ pages: PageEntry[]; layoutInputs: LayoutInputs }>
 ```
 
-Emits the pages of a layout once they are published. The spine's state is
+Emits the pages of a layout once they are published, with the inputs of that
+layout. `reader.book.spine.pages.value` holds the last ones. The spine's state is
 already up to date: `firstItemIndexAwaitingLayout` is `undefined`, unless a
 newer layout is requested.
 

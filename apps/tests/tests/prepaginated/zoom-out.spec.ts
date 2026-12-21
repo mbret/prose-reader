@@ -26,7 +26,7 @@ const openOnPageWithNoPagePreloaded = async (
   expect(
     await (await getReader(page)).evaluate((reader) => ({
       pageTurnMode: reader.settings.values.computedPageTurnMode,
-      isSpread: reader.viewport.value.isSpread,
+      isSpread: reader.book.spine.layoutInputs.isSpread,
     })),
   ).toEqual({ pageTurnMode: "controlled", isSpread: false })
 
