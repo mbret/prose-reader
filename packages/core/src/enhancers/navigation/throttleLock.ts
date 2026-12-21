@@ -12,8 +12,9 @@ export const throttleLock =
 
     return stream.pipe(
       tap(() => {
-        if (!unlockFn) {
-          unlockFn = reader?.navigation.lock()
+        // Without a book, there is no navigation to hold.
+        if (!unlockFn && reader.book) {
+          unlockFn = reader.navigation.lock()
         }
       }),
       throttleTime(duration, undefined, {
