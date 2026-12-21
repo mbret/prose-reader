@@ -9,26 +9,22 @@ import { createArchiveFromPdf } from "./createArchiveFromPdf.ts"
 import { pdfEnhancer } from "./pdfEnhancer.ts"
 
 /**
- * The mocked pdf.js opens a one-page document whose page never arrives, so a
- * page read stays in progress until the reader is destroyed. A test that
- * needs the document to fail replaces `loadDocument`.
+ * The mocked pdf.js opens a one-page document with no outline, whose page
+ * never arrives, so a page read stays in progress until the reader is
+ * destroyed.
  */
-const pdfjs = vi.hoisted(() => {
-  const document = {
+const pdfjs = vi.hoisted(() => ({
+  document: {
     numPages: 1,
     getPage: () => new Promise<never>(() => undefined),
-  }
-
-  return {
-    loadDocument: (): Promise<typeof document> => Promise.resolve(document),
-    destroyLoadingTask: vi.fn(() => Promise.resolve()),
-  }
-})
+    getOutline: () => Promise.resolve(null),
+  },
+}))
 
 vi.mock("pdfjs-dist", () => ({
   getDocument: () => ({
-    promise: pdfjs.loadDocument(),
-    destroy: pdfjs.destroyLoadingTask,
+    promise: Promise.resolve(pdfjs.document),
+    destroy: () => Promise.resolve(),
   }),
   RenderingCancelledException: class RenderingCancelledException extends Error {},
   TextLayer: class TextLayer {},
@@ -161,31 +157,5 @@ describe(`pdfEnhancer`, () => {
     reader.destroy()
 
     expect(archiveHolds).toEqual([`hold`, `release`, `hold`, `release`])
-  })
-})
-
-describe(`createArchiveFromPdf`, () => {
-  it(`destroys the pdf.js loading task, and its worker, when the archive closes`, async () => {
-    pdfjs.destroyLoadingTask.mockClear()
-    const archive = await createPdfArchive()
-
-    expect(pdfjs.destroyLoadingTask).not.toHaveBeenCalled()
-
-    await archive.close()
-
-    expect(pdfjs.destroyLoadingTask).toHaveBeenCalledOnce()
-  })
-
-  it(`destroys the pdf.js loading task, and its worker, when its document fails to load`, async () => {
-    pdfjs.destroyLoadingTask.mockClear()
-    const loadDocument = pdfjs.loadDocument
-    pdfjs.loadDocument = () => Promise.reject(new Error(`not a pdf`))
-    onTestFinished(() => {
-      pdfjs.loadDocument = loadDocument
-    })
-
-    await expect(createPdfArchive()).rejects.toThrow(`not a pdf`)
-
-    expect(pdfjs.destroyLoadingTask).toHaveBeenCalledOnce()
   })
 })

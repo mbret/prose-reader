@@ -25,13 +25,13 @@ const createManifest = ({
 }): Manifest => ({
   filename: "",
   mediaType: "application/vnd.comicbook+zip",
-  items: [{ href: `file://${containerUri}`, id, mediaType }],
+  items: [{ href: `https://book.invalid/${containerUri}`, id, mediaType }],
   readingDirection: "ltr",
   renditionLayout: "pre-paginated",
   renditionSpread: undefined,
   spineItems: [
     {
-      href: `file://${containerUri}`,
+      href: `https://book.invalid/${containerUri}`,
       containerUri,
       id,
       index: 0,
@@ -53,7 +53,7 @@ const createManifestFromResourceNames = ({
   filename: "",
   mediaType: "application/vnd.comicbook+zip",
   items: resourceNames.map((resourceName) => ({
-    href: `file://${resourceName}`,
+    href: `https://book.invalid/${resourceName}`,
     id: resourceName,
     mediaType: "image/jpeg",
   })),
@@ -61,7 +61,7 @@ const createManifestFromResourceNames = ({
   renditionLayout: "pre-paginated",
   renditionSpread: undefined,
   spineItems: resourceNames.map((resourceName, index) => ({
-    href: `file://${resourceName}`,
+    href: `https://book.invalid/${resourceName}`,
     containerUri: resourceName,
     id: resourceName,
     index,
@@ -165,7 +165,7 @@ describe("panoramaSplit", () => {
     ).resolves.toMatchObject({
       spineItems: [
         {
-          href: encodeURI(`file://${leftResourcePath}`),
+          href: encodeURI(`https://book.invalid/${leftResourcePath}`),
           containerUri: spreadBasename,
           id: leftId,
           mediaType: PANORAMA_SPLIT_DOCUMENT_MEDIA_TYPE,
@@ -175,7 +175,7 @@ describe("panoramaSplit", () => {
           renditionLayout: "pre-paginated",
         },
         {
-          href: encodeURI(`file://${rightResourcePath}`),
+          href: encodeURI(`https://book.invalid/${rightResourcePath}`),
           containerUri: spreadBasename,
           id: rightId,
           mediaType: PANORAMA_SPLIT_DOCUMENT_MEDIA_TYPE,
@@ -187,17 +187,17 @@ describe("panoramaSplit", () => {
       ],
       items: [
         {
-          href: `file://${spreadBasename}`,
+          href: `https://book.invalid/${spreadBasename}`,
           id: spreadBasename,
           mediaType: "image/jpeg",
         },
         {
-          href: encodeURI(`file://${leftResourcePath}`),
+          href: encodeURI(`https://book.invalid/${leftResourcePath}`),
           id: leftId,
           mediaType: PANORAMA_SPLIT_DOCUMENT_MEDIA_TYPE,
         },
         {
-          href: encodeURI(`file://${rightResourcePath}`),
+          href: encodeURI(`https://book.invalid/${rightResourcePath}`),
           id: rightId,
           mediaType: PANORAMA_SPLIT_DOCUMENT_MEDIA_TYPE,
         },
@@ -479,11 +479,11 @@ describe("panoramaSplit", () => {
     ).resolves.toMatchObject({
       spineItems: [
         {
-          href: encodeURI(`file://${leftResourcePath}`),
+          href: encodeURI(`https://book.invalid/${leftResourcePath}`),
           mediaType: PANORAMA_SPLIT_DOCUMENT_MEDIA_TYPE,
         },
         {
-          href: encodeURI(`file://${rightResourcePath}`),
+          href: encodeURI(`https://book.invalid/${rightResourcePath}`),
           mediaType: PANORAMA_SPLIT_DOCUMENT_MEDIA_TYPE,
         },
       ],

@@ -13,11 +13,13 @@ Each scenario is a folder under `tests/` with three files: an `index.html`, an
 `window.reader`, and a `*.spec.ts`. A spec drives the page through the URL
 (`?cfi=`), the keyboard, or the reader, which `getReader(page)` from
 `tests/utils/reader.ts` hands it typed, and reads state back the same way.
-Fixtures live in `public/epubs`: reflowable and pre-paginated epubs, comics and
-PDFs. A fixture a script builds is rebuilt with that script, not edited: the
-scripts are in `tools/`, and those of the KOReader page fixtures in
-`packages/koreader/tools/`. Shared helpers live in `tests/utils`; add to them
-rather than copying a wait or a locator into a second spec.
+Fixtures live in `public/epubs`: reflowable and pre-paginated epubs, comics,
+PDFs and MOBI books. A fixture a script builds is rebuilt with that script, not
+edited: the scripts are in `tools/`, and those of the KOReader page fixtures in
+`packages/koreader/tools/`. A MOBI book is a copy of a fixture of
+`packages/mobi-to-epub`, whose `src/fixtures/README.md` says how to rebuild
+it. Shared helpers live in `tests/utils`; add to them rather than copying a
+wait or a locator into a second spec.
 
 ## Uncaught errors
 
