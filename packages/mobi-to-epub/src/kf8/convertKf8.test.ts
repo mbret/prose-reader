@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { EXTH_RESOURCE_COUNT } from "../container/mobiHeader.ts"
+import {
+  EXTH_FIXED_LAYOUT,
+  EXTH_RESOURCE_COUNT,
+} from "../container/mobiHeader.ts"
 import type { MobiEpub } from "../epub/MobiEpub.ts"
 import { openMobi } from "../openMobi.ts"
 import {
@@ -51,6 +54,9 @@ const resolveHref = (path: string, href: string) => {
 
   return segments.join("/")
 }
+
+/** An EXTH record of the fixture whose value is 4 bytes, as long as `true`. */
+const EXTH_OVERRIDE_KINDLE_FONTS = 528
 
 describe("openMobi, KF8", () => {
   it("lists the files of a KF8 book in the order of an EPUB zip", async () => {
@@ -266,6 +272,37 @@ describe("openMobi, KF8", () => {
 
     // Record 21: the third resource record.
     expect(recordsRead()).toEqual([21])
+  })
+
+  it("declares a fixed-layout book", async () => {
+    const bytes = withExthRecord(readFixture("synthetic.azw3"), {
+      type: EXTH_OVERRIDE_KINDLE_FONTS,
+      newType: EXTH_FIXED_LAYOUT,
+      newValue: "true",
+    })
+    const opf = await readText(
+      await openMobi(bytesReader(bytes)),
+      "OEBPS/content.opf",
+    )
+
+    expect(opf).toContain(
+      '<meta property="rendition:layout">pre-paginated</meta>',
+    )
+    expect(
+      await readText(await openFixture("synthetic.azw3"), "OEBPS/content.opf"),
+    ).not.toContain("rendition:layout")
+  })
+
+  it("keeps a MOBI 7 edition reflowable, whatever its EXTH records say", async () => {
+    const bytes = withExthRecord(readFixture("synthetic.mobi"), {
+      type: EXTH_OVERRIDE_KINDLE_FONTS,
+      newType: EXTH_FIXED_LAYOUT,
+      newValue: "true",
+    })
+
+    expect(
+      await readText(await openMobi(bytesReader(bytes)), "OEBPS/content.opf"),
+    ).not.toContain("rendition:layout")
   })
 
   it("finds the resources of a book that does not count them", async () => {

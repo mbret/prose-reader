@@ -15,6 +15,7 @@ const metadata: EpubMetadata = {
   rights: undefined,
   modified: "2026-12-21T00:00:00Z",
   pageProgressionDirection: undefined,
+  renditionLayout: undefined,
 }
 
 const document: EpubFileSource = {
