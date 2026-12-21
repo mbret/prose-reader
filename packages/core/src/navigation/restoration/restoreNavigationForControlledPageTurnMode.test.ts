@@ -44,7 +44,7 @@ const createLaidOutTwoPageItems = async ({
   const bookContext$ = new BehaviorSubject(bookContext)
   const settings = new ReaderSettingsManager({}, bookContext$)
   const hooksManager = new HookManager()
-  const viewport = new Viewport(context, bookContext$, settings)
+  const viewport = new Viewport(context)
   const spineItemsManager = new SpineItemsManager(
     context,
     bookContext,
@@ -71,7 +71,6 @@ const createLaidOutTwoPageItems = async ({
 
   vi.spyOn(viewport.value.element, "clientWidth", "get").mockReturnValue(50)
   vi.spyOn(viewport.value.element, "clientHeight", "get").mockReturnValue(100)
-  viewport.layout()
 
   mockSpineItemsLayout(100, spine, spineItemsManager)
 

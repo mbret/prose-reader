@@ -21,7 +21,7 @@ const isSpreadEnabledInLandscape = (
 /**
  * Whether a viewport of this size shows two pages side by side, for the given
  * `spreadMode` setting. The setting only decides within what the book allows.
- * The viewport decides it in the same measurement as its size, so the two
+ * A layout of the reader decides it from the size it measures, so the two
  * never disagree.
  *
  * @see http://idpf.org/epub/fxl/#property-spread

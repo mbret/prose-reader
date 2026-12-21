@@ -137,14 +137,18 @@ export const layoutEnhancer =
     /**
      * The safe area insets of the screen as the last layout read them. With
      * the setting at "auto", each layout of the reader reads them as it
-     * measures the viewport, before it lays out any item.
+     * starts to lay out the items, before it lays out any of them. A layout
+     * that the load of an item asks for keeps the inputs of the last one, and
+     * the insets read for them.
      */
     const safeAreaInsetsOfScreenAtLayout = new BehaviorSubject(
       NO_SAFE_AREA_INSETS,
     )
 
-    reader.viewport.layout$
+    reader.book$
       .pipe(
+        switchMap((book) => book.spine.itemsLayoutStart$),
+        distinctUntilChanged(),
         filter(() => settings.values.safeAreaInsets === `auto`),
         map(measureSafeAreaInsetsOfScreen),
         takeUntil(reader.$.destroy$),
@@ -322,7 +326,7 @@ export const layoutEnhancer =
             )
           : EMPTY,
       ),
-      filter(() => reader.viewport.hasNewSizeSinceLayout()),
+      filter(() => reader.book.spine.hasNewViewportSizeSinceLayout()),
       tap(() => {
         reader.layout()
       }),

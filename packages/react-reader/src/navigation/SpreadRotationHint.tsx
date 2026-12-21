@@ -96,15 +96,19 @@ const observeSpreadRotationHintTargetKey = (
   const beginSpineItem$ = reader.book$.pipe(
     switchMap((book) => observeBeginSpineItem({ pagination$, book })),
   )
-  // what the pages shown were laid out for
-  const layoutInputs$ = reader.book$.pipe(
-    switchMap((book) => book.spine.pages.watch(`layoutInputs`)),
+  // what the pages shown were laid out for, with the spine that laid them out
+  const layout$ = reader.book$.pipe(
+    switchMap(({ spine }) =>
+      spine.pages
+        .watch(`layoutInputs`)
+        .pipe(map((layoutInputs) => ({ spine, layoutInputs }))),
+    ),
   )
 
   return combineLatest([
     pagination$,
     reader.viewportState$,
-    layoutInputs$,
+    layout$,
     // what a rotation would show changes with the setting too
     reader.settings.watch([`spreadMode`]),
     beginSpineItem$,
@@ -115,8 +119,11 @@ const observeSpreadRotationHintTargetKey = (
         pagination,
         viewportState,
         {
-          isSpread,
-          viewportSize: { width, height },
+          spine,
+          layoutInputs: {
+            isSpread,
+            viewportSize: { width, height },
+          },
         },
         _spreadMode,
         { spineItem, isReady },
@@ -125,7 +132,7 @@ const observeSpreadRotationHintTargetKey = (
         if (isSpread) return undefined
 
         // the viewport's own size turned a quarter
-        const wouldSpreadWhenRotated = reader.viewport.wouldSpreadAt({
+        const wouldSpreadWhenRotated = spine.wouldSpreadAt({
           width: height,
           height: width,
         })

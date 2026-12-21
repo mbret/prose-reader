@@ -34,8 +34,8 @@ afterEach(() => {
 /**
  * A mounted loader over two items, reading the visible range from
  * `getVisibleRange` for the slice the viewport shows, without preloading. The
- * viewport shows the absolute viewport at the navigation's position, unless a
- * test gives what it shows with `getVisibleSlice`, as a transform would.
+ * viewport shows its own size at the navigation's position, unless a test
+ * gives what it shows with `getVisibleSlice`, as a transform would.
  */
 const createHarness = ({
   getVisibleRange,
@@ -57,11 +57,10 @@ const createHarness = ({
     { numberOfAdjacentSpineItemToPreLoad: 0 },
     bookContext$,
   )
-  const viewport = new Viewport(context, bookContext$, settings)
+  const viewport = new Viewport(context)
 
   vi.spyOn(viewport.value.element, "clientWidth", "get").mockReturnValue(100)
   vi.spyOn(viewport.value.element, "clientHeight", "get").mockReturnValue(100)
-  viewport.layout()
 
   if (getVisibleSlice) {
     vi.spyOn(viewport, "getVisibleSlice").mockImplementation(getVisibleSlice)
@@ -146,7 +145,6 @@ const createHarness = ({
   return {
     loader,
     items,
-    viewport,
     navigateOverCurrentLayout,
     voidNavigation,
     requestLayoutFrom: (spineItemIndex: number) => {
@@ -166,7 +164,7 @@ describe("SpineItemsLoader", () => {
   describe("Given a viewport that shows the book away from the navigation's position", () => {
     /**
      * Transformed, as by a zoom, the viewport shows another part of the book
-     * than the absolute viewport at the navigation's position. Here it shows
+     * than its own size at the navigation's position. Here it shows
      * the second item, where the navigation is on the first.
      */
     it("loads the items the viewport shows", async () => {
@@ -194,12 +192,12 @@ describe("SpineItemsLoader", () => {
     })
   })
 
-  describe("Given the viewport geometry changes without a position change", () => {
-    it("reloads visible spine items from what the viewport shows now", async () => {
+  describe("Given a layout that changes what the viewport shows without a position change", () => {
+    it("reloads visible spine items from what the viewport shows once the navigation is restored onto it", async () => {
       let visibleRange = { beginIndex: 0, endIndex: 0 }
       const {
         items: [item0, item1],
-        viewport,
+        navigateOverCurrentLayout,
         getVisibleSpineItemsFromSlice,
         clearCalls,
       } = createHarness({ getVisibleRange: () => visibleRange })
@@ -212,7 +210,7 @@ describe("SpineItemsLoader", () => {
       clearCalls()
       visibleRange = { beginIndex: 1, endIndex: 1 }
 
-      viewport.layout()
+      navigateOverCurrentLayout(0, "restoration")
 
       await waitFor(LOADER_DEBOUNCE_MS)
 
@@ -234,7 +232,6 @@ describe("SpineItemsLoader", () => {
         items: [item0, item1],
         navigateOverCurrentLayout,
         voidNavigation,
-        viewport,
         clearCalls,
       } = createHarness({
         getVisibleRange: ({ x }) =>
@@ -246,10 +243,9 @@ describe("SpineItemsLoader", () => {
       await waitFor(LOADER_DEBOUNCE_MS)
       clearCalls()
 
-      // A layout is requested, and the loader asked to measure again
-      // meanwhile, long enough for its debounce to run.
+      // A layout is requested, which voids the navigation and asks the loader
+      // to measure again, then runs long enough for its debounce to run.
       voidNavigation()
-      viewport.layout()
       await waitFor(LOADER_DEBOUNCE_MS)
 
       for (const item of [item0, item1]) {
@@ -280,7 +276,7 @@ describe("SpineItemsLoader", () => {
         items: [item0, item1],
         requestLayoutFrom,
         publishPages,
-        viewport,
+        navigateOverCurrentLayout,
         clearCalls,
       } = createHarness({ getVisibleRange: () => visibleRange })
 
@@ -289,7 +285,7 @@ describe("SpineItemsLoader", () => {
 
       visibleRange = { beginIndex: 0, endIndex: 1 }
       requestLayoutFrom(1)
-      viewport.layout()
+      navigateOverCurrentLayout(0)
       await waitFor(LOADER_DEBOUNCE_MS)
 
       for (const item of [item0, item1]) {
@@ -308,7 +304,7 @@ describe("SpineItemsLoader", () => {
       const {
         items: [item0, item1],
         requestLayoutFrom,
-        viewport,
+        navigateOverCurrentLayout,
         clearCalls,
       } = createHarness({
         getVisibleRange: () => ({ beginIndex: 0, endIndex: 0 }),
@@ -318,7 +314,7 @@ describe("SpineItemsLoader", () => {
       clearCalls()
 
       requestLayoutFrom(1)
-      viewport.layout()
+      navigateOverCurrentLayout(0)
       await waitFor(LOADER_DEBOUNCE_MS)
 
       expect(item0?.load).toHaveBeenCalled()
@@ -358,7 +354,7 @@ describe("SpineItemsLoader", () => {
       const {
         loader,
         items: [, item1],
-        viewport,
+        navigateOverCurrentLayout,
         clearCalls,
       } = createHarness({
         getVisibleRange: () => ({ beginIndex: 0, endIndex: 0 }),
@@ -372,7 +368,7 @@ describe("SpineItemsLoader", () => {
       releaseFirstHold()
       releaseFirstHold()
       // The window is measured again, the second hold still standing.
-      viewport.layout()
+      navigateOverCurrentLayout(0)
       await waitFor(LOADER_DEBOUNCE_MS)
 
       expect(item1?.unload).not.toHaveBeenCalled()

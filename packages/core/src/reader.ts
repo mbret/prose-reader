@@ -90,7 +90,7 @@ export const createReader = ({
   const bookContext$ = new BehaviorSubject<BookContext | undefined>(bookContext)
   const settingsManager = new ReaderSettingsManager(inputSettings, bookContext$)
   const features = new Features(bookContext$, settingsManager)
-  const viewport = new Viewport(context, bookContext$, settingsManager)
+  const viewport = new Viewport(context)
   const session = createBookSession({
     context,
     bookContext,

@@ -108,7 +108,6 @@ export class SpineItemsLoader extends DestroyableClass {
      */
     const shouldReloadSpineItems$ = merge(
       navigationAgainstCurrentLayout$,
-      this.viewport.layout$,
       heldSpineItemIndexes$,
       settings.watch(["numberOfAdjacentSpineItemToPreLoad"]),
     )

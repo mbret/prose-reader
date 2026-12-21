@@ -28,10 +28,15 @@ import type { DocumentLoadStatus } from "../spineItem/renderer/DocumentRenderer.
 import type { SpineItem } from "../spineItem/SpineItem.ts"
 import type { SpineItemLayoutParams } from "../spineItem/SpineItemLayout.ts"
 import { DestroyableClass } from "../utils/DestroyableClass.ts"
+import { isShallowEqual } from "../utils/objects.ts"
 import type { Viewport } from "../viewport/Viewport.ts"
-import type { LayoutInputs } from "./LayoutInputs.ts"
+import {
+  createLayoutInputsBeforeFirstLayout,
+  type LayoutInputs,
+} from "./LayoutInputs.ts"
 import type { SpineItemsManager } from "./SpineItemsManager.ts"
 import type { SpineItemsObserver } from "./SpineItemsObserver.ts"
+import { shouldUseSpreadModeForViewport } from "./spreadMode.ts"
 import { SpineBoundingBox, SpineItemSpineLayout } from "./types.ts"
 
 /**
@@ -190,6 +195,12 @@ export class SpineLayout extends DestroyableClass {
    */
   private readonly layoutInputsBeforeFirstPass: LayoutInputs
 
+  /**
+   * The inputs that the latest layout of the reader created when it measured
+   * the viewport, whether its pass completed or not.
+   */
+  private layoutInputsOfLatestLayoutOfReader: LayoutInputs
+
   private boundingBoxOfLaidOutItems:
     | {
         laidOutItems: readonly LaidOutSpineItem[]
@@ -264,12 +275,10 @@ export class SpineLayout extends DestroyableClass {
   ) {
     super()
 
-    this.layoutInputsBeforeFirstPass = {
-      viewportSize: { width: 1, height: 1 },
-      isSpread: false,
-      pageSize: { width: 1, height: 1 },
-      settings: settings.values,
-    }
+    this.layoutInputsBeforeFirstPass = createLayoutInputsBeforeFirstLayout(
+      settings.values,
+    )
+    this.layoutInputsOfLatestLayoutOfReader = this.layoutInputsBeforeFirstPass
 
     /**
      * A layout is also what restores the navigation and settles pagination,
@@ -553,19 +562,56 @@ export class SpineLayout extends DestroyableClass {
 
   /**
    * Measures the viewport for a layout of the reader, and creates the inputs
-   * that its pass lays the items out for.
+   * that its pass lays the items out for. A spread splits the viewport into
+   * two pages.
    */
   private createLayoutInputs(): LayoutInputs {
-    this.viewport.layout()
+    const viewportSize = this.viewport.measure()
+    const isSpread = this.wouldSpreadAt(viewportSize)
 
-    const { width, height, isSpread, pageSize } = this.viewport.value
-
-    return {
-      viewportSize: { width, height },
+    this.layoutInputsOfLatestLayoutOfReader = {
+      viewportSize,
       isSpread,
-      pageSize,
+      pageSize: {
+        width: isSpread ? viewportSize.width / 2 : viewportSize.width,
+        height: viewportSize.height,
+      },
       settings: this.settings.values,
     }
+
+    return this.layoutInputsOfLatestLayoutOfReader
+  }
+
+  /**
+   * Whether the viewport has a size, and not the one that the latest layout
+   * of the reader measured, so that laying out again would change anything.
+   * That layout can still be running. A resize to no size changes nothing: no
+   * layout runs until the viewport has a size again. It measures the
+   * viewport, which costs a style and layout pass when the DOM is dirty.
+   */
+  public hasNewViewportSizeSinceLayout() {
+    const size = this.viewport.measure()
+
+    return (
+      this.viewport.hasSize() &&
+      !isShallowEqual(
+        size,
+        this.layoutInputsOfLatestLayoutOfReader.viewportSize,
+      )
+    )
+  }
+
+  /**
+   * Whether a viewport of this size would show two pages side by side, for
+   * this book and the current `spreadMode` setting. It is the rule each
+   * layout of the reader applies to the size it measures.
+   */
+  public wouldSpreadAt(size: { width: number; height: number }) {
+    return shouldUseSpreadModeForViewport({
+      spreadMode: this.settings.values.spreadMode,
+      manifest: this.bookContext.manifest,
+      viewport: size,
+    })
   }
 
   private watchForVerticalWritingUpdate() {

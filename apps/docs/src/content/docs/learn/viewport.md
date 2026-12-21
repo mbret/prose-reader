@@ -48,23 +48,24 @@ const reader = createReader({ manifest, spreadMode: "never" })
 reader.settings.update({ spreadMode: "always" }) // lays the book out again
 ```
 
-The viewport resolves the setting in every layout, in the same measurement as the size and the page size, so what it shows only changes during a layout. The setting reads back as you gave it. What the reader actually shows is in the viewport's state:
+Each layout of the reader resolves the setting for the size of the viewport it measures, so what the reader shows only changes during a layout. The setting reads back as you gave it. What the reader actually shows is in the inputs of the last layout:
 
 ```typescript
 reader.settings.values.spreadMode // "auto", "always" or "never", as you set it
-reader.viewport.value.isSpread // true while two pages share the viewport
+reader.book.spine.layoutInputs.isSpread // true while two pages share the viewport
 
-reader.viewport.watch("isSpread").subscribe((isSpread) => {
-  // emits the current value, then again whenever a layout changes it
+reader.book.spine.pages.watch("layoutInputs").subscribe(({ isSpread }) => {
+  // emits the current inputs, then those of the pages of each layout
 })
 ```
 
-To know what a viewport of another size would show, for example after the device rotates, ask the viewport. It applies the rule every layout applies, for the book and the current setting:
+To know what a viewport of another size would show, for example after the device rotates, ask the spine. It applies the rule every layout applies, for the book and the current setting:
 
 ```typescript
-const rotatedWouldSpread = reader.viewport.wouldSpreadAt({
-  width: reader.viewport.value.height,
-  height: reader.viewport.value.width,
+const { viewportSize } = reader.book.spine.layoutInputs
+const rotatedWouldSpread = reader.book.spine.wouldSpreadAt({
+  width: viewportSize.height,
+  height: viewportSize.width,
 })
 ```
 
@@ -76,7 +77,7 @@ reader.book.isSpreadAllowed // false for a `none` spread or a `scrolled-continuo
 
 ## Absolute vs Relative viewport
 
-The absolute viewport represents the dimensions given when creating the reader and is the dimension used internally for pagination, navigation and all the calculations. The relative viewport represents the viewing area after transformations are applied.
+The absolute viewport is the size of the viewport that the last layout measured, [`reader.book.spine.layoutInputs.viewportSize`](/core-api/spine#layoutinputs). Pagination and navigation compute with it. The relative viewport, [`reader.viewport.relativeViewport`](/core-api/viewport#relativeviewport), is the viewing area after transformations are applied.
 
 <div class="figures"><figure><img src="/images/viewport-relative.webp" alt="A manga page at half its size, with the next page beside it" width="188" height="334"><figcaption>Relative viewport (scale: 0.5)</figcaption></figure> <figure><img src="/images/viewport-absolute.webp" alt="The same manga page filling the screen" width="188" height="334"><figcaption>Absolute viewport</figcaption></figure></div>
 

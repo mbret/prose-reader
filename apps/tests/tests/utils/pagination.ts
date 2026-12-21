@@ -211,11 +211,18 @@ export const resizeAndSettle = async (
         )
       }
 
-      // The container observer is debounced, so the viewport layout is the
-      // first thing the reader does for the new size.
+      // The container observer is debounced, so the layout of the reader is
+      // the first thing the reader does for the new size. Its request sends
+      // the first item awaiting a layout back to the first one.
       window.addEventListener(
         "resize",
-        () => once(reader.viewport.layout$, () => true, awaitSettledResult),
+        () =>
+          once(
+            reader.book.spine.watch("firstItemIndexAwaitingLayout"),
+            (firstItemIndexAwaitingLayout) =>
+              firstItemIndexAwaitingLayout === 0,
+            awaitSettledResult,
+          ),
         { once: true },
       )
     })
@@ -234,9 +241,10 @@ export const resizeAndSettle = async (
  * the navigation, restored onto the new layout. Fails at once if the call
  * lays nothing out, as a settings update that requests no layout does.
  *
- * A layout requests a measure of the viewport before the call returns, and
- * ends the settled result at once, so the next settled result is the one
- * after it. Restoration can land where the navigation already was, so
+ * The spine announces a layout of the reader before the call returns, by
+ * sending the first item awaiting a layout back to the first one, and the
+ * layout ends the settled result at once, so the next settled result is the
+ * one after it. Restoration can land where the navigation already was, so
  * nothing on screen tells when it happened: a layout that changes nothing is
  * one such case.
  */
@@ -249,11 +257,13 @@ export const layOutAndSettle = async (
   } = {},
 ) => {
   const reader = await getReader(page)
-  const hasLaidOutViewport = await reader.evaluate((reader, settings) => {
-    let hasLaidOutViewport = false
-    const subscription = reader.viewport.layout$.subscribe(() => {
-      hasLaidOutViewport = true
-    })
+  const hasRequestedLayout = await reader.evaluate((reader, settings) => {
+    const firstItemIndexesAwaitingLayout: (number | undefined)[] = []
+    const subscription = reader.book.spine
+      .watch("firstItemIndexAwaitingLayout")
+      .subscribe((firstItemIndexAwaitingLayout) => {
+        firstItemIndexesAwaitingLayout.push(firstItemIndexAwaitingLayout)
+      })
 
     if (settings) {
       reader.settings.update(settings)
@@ -263,10 +273,11 @@ export const layOutAndSettle = async (
 
     subscription.unsubscribe()
 
-    return hasLaidOutViewport
+    // the value it had before the call comes first
+    return firstItemIndexesAwaitingLayout.slice(1).includes(0)
   }, settings)
 
-  if (!hasLaidOutViewport) {
+  if (!hasRequestedLayout) {
     throw new Error(
       settings
         ? `the update of ${JSON.stringify(settings)} requested no layout`

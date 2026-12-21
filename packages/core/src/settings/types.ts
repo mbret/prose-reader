@@ -12,10 +12,10 @@ export type CoreInputSettings = {
    * - `always`: in every orientation.
    * - `never`: one page at a time.
    *
-   * The viewport resolves it at each layout, within what the book allows: a
-   * book whose `rendition:spread` is `none`, or whose `rendition:flow` is
-   * `scrolled-continuous`, is never shown in a spread. What the reader shows is
-   * `reader.viewport.value.isSpread`.
+   * Each layout of the reader resolves it for the viewport size it measures,
+   * within what the book allows: a book whose `rendition:spread` is `none`, or
+   * whose `rendition:flow` is `scrolled-continuous`, is never shown in a
+   * spread. What the reader shows is `reader.book.spine.layoutInputs.isSpread`.
    */
   spreadMode: `auto` | `always` | `never`
   pageTurnAnimation: `none` | `fade` | `slide`

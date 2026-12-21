@@ -258,7 +258,7 @@ const createHarness = ({
   })
   const bookContext$ = new BehaviorSubject(bookContext)
   const settings = new ReaderSettingsManager({}, bookContext$)
-  const viewport = new Viewport(context, bookContext$, settings)
+  const viewport = new Viewport(context)
   // happy-dom lays nothing out: the size a shown container gives the viewport
   let viewportSize = { width: 100, height: 100 }
 

@@ -227,6 +227,35 @@ LayoutInputs // { viewportSize, isSpread, pageSize, settings }
 
 What the last layout laid the spine items out for: the size of the viewport,
 whether it shows a spread, the size of a page and the settings. Read it with
-the places of the spine items, not the viewport or the settings, which already
-hold the values of a layout in progress. A layout replaces it at
-`.itemsLayout$`.
+the places of the spine items. `reader.viewport` gives the size of the element
+now, and the settings already hold the values of a layout in progress. A
+layout replaces it at `.itemsLayout$`. Before the first layout, the sizes are 1
+by 1, with no spread.
+
+```typescript
+const { isSpread, pageSize } = reader.book.spine.layoutInputs
+```
+
+### `.wouldSpreadAt()` { #wouldspreadat }
+
+```typescript
+(size: { width: number; height: number }) => boolean
+```
+
+Whether a viewport of this size would show two pages side by side, for this
+book and the current `spreadMode` setting. It is the rule each layout of the
+reader applies to the size it measures, so it tells what a rotation or a
+resize would show before it happens. The guide's
+[Spread mode](/learn/viewport#spread-mode) uses it to anticipate a rotation.
+
+### `.hasNewViewportSizeSinceLayout()` { #hasnewviewportsizesincelayout }
+
+```typescript
+() => boolean
+```
+
+Whether the viewport has a size, and not the one that the latest layout of the
+reader measured, so that laying out again would change anything. That layout
+can still be running. With `layoutAutoResize: "container"`, the reader lays out
+for a resize of its container only when this is `true`: a container hidden,
+then shown again at the size it had, needs no layout.

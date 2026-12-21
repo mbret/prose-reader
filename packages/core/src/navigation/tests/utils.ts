@@ -7,25 +7,31 @@ import { SpineBoundingBox, SpineItemSpineLayout } from "../../spine/types.ts"
 import type { Viewport } from "../../viewport/Viewport.ts"
 
 /**
- * Measure the viewport and mock the inputs of the last completed layout with
- * that measure, as a layout of the reader gives them.
+ * Mock the inputs of the last completed layout, of the spine and of each of
+ * its items, with the size the viewport has, as a layout of the reader gives
+ * them.
  */
 export const mockLayoutInputsOfViewport = (
   spine: Spine,
   viewport: Viewport,
   settings: ReaderSettingsManager,
 ) => {
-  viewport.layout()
-
-  const { width, height, isSpread, pageSize } = viewport.value
+  const viewportSize = viewport.measure()
+  const isSpread = spine.wouldSpreadAt(viewportSize)
   const layoutInputs: LayoutInputs = {
-    viewportSize: { width, height },
+    viewportSize,
     isSpread,
-    pageSize,
+    pageSize: {
+      width: isSpread ? viewportSize.width / 2 : viewportSize.width,
+      height: viewportSize.height,
+    },
     settings: settings.values,
   }
 
   vi.spyOn(spine, "layoutInputs", "get").mockReturnValue(layoutInputs)
+  spine.spineItemsManager.items.forEach((spineItem) => {
+    vi.spyOn(spineItem, "layoutInputs", "get").mockReturnValue(layoutInputs)
+  })
 
   return layoutInputs
 }

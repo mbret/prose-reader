@@ -87,7 +87,7 @@ const createHarness = (Renderer: typeof TestRenderer = TestRenderer) => {
   const bookContext = new BookContext({ manifest: createTestManifest() })
   const bookContext$ = new BehaviorSubject(bookContext)
   const settings = new ReaderSettingsManager({}, bookContext$)
-  const viewport = new Viewport(context, bookContext$, settings)
+  const viewport = new Viewport(context)
   const hookManager = new HookManager()
   const containerElement = document.createElement("div")
   const item: Manifest[`spineItems`][number] = {

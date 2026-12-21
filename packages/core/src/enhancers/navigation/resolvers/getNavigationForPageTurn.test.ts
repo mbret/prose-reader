@@ -64,7 +64,7 @@ const createContext = ({
     bookContext$,
   )
   const hookManager = new HookManager()
-  const viewport = new Viewport(context, bookContext$, settings)
+  const viewport = new Viewport(context)
   const spineItemsManager = new SpineItemsManager(
     context,
     bookContext,

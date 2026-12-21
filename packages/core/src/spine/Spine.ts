@@ -214,6 +214,26 @@ export class Spine extends ReactiveEntity<SpineState> {
   }
 
   /**
+   * Whether the viewport has a size, and not the one that the latest layout
+   * of the reader measured, so that laying out again would change anything.
+   * That layout can still be running. It measures the viewport.
+   */
+  public hasNewViewportSizeSinceLayout() {
+    return this.spineLayout.hasNewViewportSizeSinceLayout()
+  }
+
+  /**
+   * Whether a viewport of this size would show two pages side by side, for
+   * this book and the current `spreadMode` setting: the rule each layout of
+   * the reader applies to the size it measures. It tells what a rotation or a
+   * resize would show before it happens. `layoutInputs.isSpread` is what the
+   * items are laid out for.
+   */
+  public wouldSpreadAt(size: { width: number; height: number }) {
+    return this.spineLayout.wouldSpreadAt(size)
+  }
+
+  /**
    * The smallest box that holds every spine item, in the coordinates of
    * `getSpineItemSpineLayoutInfo`. Like the places of the items, it holds the
    * last completed layout and changes at `itemsLayout$`. `undefined` until a

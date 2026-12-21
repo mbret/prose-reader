@@ -58,6 +58,25 @@ export const createPlaceholderPages = (reader: Reader) => {
   )
 
   /**
+   * The placeholder is at most as wide as the viewport that its item is laid
+   * out for, so it shows on the first page of an item several pages wide.
+   */
+  reader.hookManager.register(
+    `item.onBeforeLayout`,
+    ({ spineItem, layoutInputs }) => {
+      const loadingElement = loadingElements.get(spineItem.containerElement)
+
+      if (!loadingElement) return
+
+      setStylePropertyIfChanged(
+        loadingElement.style,
+        `max-width`,
+        `${layoutInputs.viewportSize.width}px`,
+      )
+    },
+  )
+
+  /**
    * The placeholder says why the item's load failed while it is in error,
    * and that it loads otherwise, such as once it loads again. It is written
    * from the item's state at each change of its load status.

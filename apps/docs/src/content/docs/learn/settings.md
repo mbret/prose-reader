@@ -43,7 +43,7 @@ export type OutputSettings = InputSettings & {
 Some settings have their `computed` counterpart. When you read the settings you should always read the `computed` one. This indicates whether the reader is actually using the settings you provided. In some cases you may want to use a setting that is not compatible with the current book. The reader will not crash but fall back on a valid value (`computed`...)
 :::
 
-`spreadMode` has no `computed` counterpart in the settings, because whether a spread is shown also depends on the viewport's size. The viewport resolves it in every layout, and `reader.viewport.value.isSpread` is what the reader shows. See [Spread mode](/learn/viewport#spread-mode).
+`spreadMode` has no `computed` counterpart in the settings, because whether a spread is shown also depends on the viewport's size. Each layout of the reader resolves it, and `reader.book.spine.layoutInputs.isSpread` is what the reader shows. See [Spread mode](/learn/viewport#spread-mode).
 
 ## `settings.values$` { #settings.valuesusd }
 

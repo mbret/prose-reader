@@ -1,6 +1,6 @@
 ---
 title: "reader.viewport"
-description: "The reader.viewport reference: its size and page size at each layout, whether it shows a spread, its scale while zoomed, and whether it is moving."
+description: "The reader.viewport reference: the element that frames the book, its size and scale now, the part of the book it shows, and whether it is moving."
 sidebar:
   label: ".viewport"
 ---
@@ -9,7 +9,11 @@ The reference for `reader.viewport`, the element that frames what the reader
 shows. The [viewport guide](/learn/viewport) explains how to use it: what it is
 for, how to resize it, spread mode, and the absolute and relative viewports.
 
-The viewport is measured at the start of each layout of the reader:
+`reader.viewport` describes the element as it is now. What the spine items
+were laid out for, the size of the viewport, the spread and the page size of
+the last layout, is
+[`reader.book.spine.layoutInputs`](/core-api/spine#layoutinputs). Each layout
+of the reader measures the element:
 
 - when the reader is mounted;
 - when you call `reader.layout()`;
@@ -19,9 +23,8 @@ The viewport is measured at the start of each layout of the reader:
 - when a setting that moves the pages changes, such as `spreadMode`, the page
   turn mode or direction, or the page margins.
 
-Its size, its page size and whether it shows a spread change only then. A
-spine item that finishes loading lays the items out again, but does not
-measure the viewport.
+A spine item that finishes loading lays the items out again for the inputs of
+the last layout, and does not measure the element.
 
 A layout runs only while the viewport has a size, see
 [`.isSized$`](#issizedusd). While the container is hidden, under
@@ -34,8 +37,6 @@ again, see
 When you change the size of the viewport, call `reader.layout()` so that the
 reader measures it again, see
 [Adjusting size, margin, etc](/learn/viewport#adjusting-size-margin-etc).
-`reader.viewport.layout()` is the measurement that layout starts with. Called
-on its own, it records a size the book was not laid out for.
 :::
 
 ## State
@@ -45,24 +46,12 @@ on its own, it records a size the book was not laid out for.
 ```typescript
 {
   element: HTMLElement
-  isSpread: boolean
-  pageSize: { width: number; height: number }
-  width: number
-  height: number
 }
 ```
 
-The state of the latest layout, read synchronously.
-
-| Field | Meaning |
-| --- | --- |
-| `element` | The viewport's element: a `div` with the `data-prose-reader-viewport` attribute, inside the container the reader is mounted into. It holds the pages, and a zoom transforms it |
-| `width`, `height` | The size of the element in CSS pixels at the last layout, from its `clientWidth` and `clientHeight`, which leave out a scrollbar and ignore a transform. This is the absolute viewport |
-| `isSpread` | Whether two pages share the viewport: the `spreadMode` setting, resolved against the viewport's size and the book. See [Spread mode](/learn/viewport#spread-mode) |
-| `pageSize` | The size of one page: the viewport's size, or half its width in a spread |
-
-Before the reader is first laid out, the state is a placeholder: `width`,
-`height` and both sides of `pageSize` are `1`, and `isSpread` is `false`.
+The viewport's element: a `div` with the `data-prose-reader-viewport`
+attribute, inside the container the reader is mounted into. It holds the
+pages, and a zoom transforms it.
 
 ### `.state$` { #stateusd }
 
@@ -70,8 +59,7 @@ Before the reader is first laid out, the state is a placeholder: `width`,
 Observable<typeof reader.viewport.value>
 ```
 
-The state as soon as you subscribe, then the state of every layout, changed or
-not. See [Reactive state](/core-api/introduction#reactive-state).
+See [Reactive state](/core-api/introduction#reactive-state).
 
 ### `.watch()` { #watch }
 
@@ -84,36 +72,7 @@ watch<K extends keyof ViewportState>(keys: K[]): Observable<Pick<ViewportState, 
 
 See [Reactive state](/core-api/introduction#reactive-state).
 
-### `.layout$` { #layoutusd }
-
-```typescript
-Observable<void>
-```
-
-Emits each time the viewport is measured for a layout, right after the state of
-that layout. The book is not laid out yet: `reader.layout$` emits once its pages
-are. Both complete when the reader is destroyed.
-
 ## Sizes
-
-### `.pageSize` { #pagesize }
-
-```typescript
-{ width: number; height: number }
-```
-
-The size of one page at the last layout, the same as `.value.pageSize`.
-Renderers size their pages from it, as the PDF and audio enhancers do.
-
-### `.absoluteViewport` { #absoluteviewport }
-
-```typescript
-{ width: number; height: number }
-```
-
-The size the book is laid out for: the `width` and `height` of the last layout.
-Navigation and pagination compute with it, see
-[Absolute vs Relative viewport](/learn/viewport#absolute-vs-relative-viewport).
 
 ### `.relativeViewport` { #relativeviewport }
 
@@ -121,9 +80,9 @@ Navigation and pagination compute with it, see
 { width: number; height: number }
 ```
 
-The area the viewport shows once transformed, such as by a zoom: the absolute
-viewport divided by `.scaleFactor`. Zoomed out to half the size, it is twice as
-large as the absolute viewport. Which part of the book it shows:
+The area the viewport shows once transformed, such as by a zoom: the size of
+the element now divided by `.scaleFactor`. Zoomed out to half the size, it is
+twice as large as the element. Which part of the book it shows:
 [`.getVisibleSlice()`](#getvisibleslice).
 
 ### `.scaleFactor` { #scalefactor }
@@ -145,9 +104,9 @@ layout. Read them when you need the value, not on every frame.
 
 ## Measuring the element
 
-These measure the viewport's element as it is now, not as it was at the last
-layout. Each reads its `clientWidth` and `clientHeight`, which can make the
-browser compute styles and layout. The element has a size when both are above
+These measure the viewport's element as it is now. Each reads its
+`clientWidth` and `clientHeight`, which leave out a scrollbar and ignore a
+transform, and which can make the browser compute styles and layout. The element has a size when both are above
 `0`. Hidden, as under `display: none`, or out of the document, it measures 0 by
 0, and has none. So has an element with a width but no height, such as in a
 container that is not given one.
@@ -183,6 +142,15 @@ reader.viewport.isSized$.subscribe((isSized) => {
 })
 ```
 
+### `.measure()` { #measure }
+
+```typescript
+() => { width: number; height: number }
+```
+
+The size of the element now, in CSS pixels. A layout of the reader lays the
+book out at the size it measures.
+
 ### `.hasSize()` { #hassize }
 
 ```typescript
@@ -190,17 +158,6 @@ reader.viewport.isSized$.subscribe((isSized) => {
 ```
 
 Whether the element has a size now.
-
-### `.hasNewSizeSinceLayout()` { #hasnewsizesincelayout }
-
-```typescript
-() => boolean
-```
-
-Whether the element has a size, and not the one of the last layout, so that
-laying out again would change anything. With `layoutAutoResize: "container"`,
-the reader lays out for a resize of its container only when this is `true`: a
-container hidden, then shown again at the size it had, needs no layout.
 
 ## What it shows
 
@@ -217,12 +174,12 @@ loads the spine items it shows, with the ones it preloads around them.
 `position` is the spine position at the viewport's top-left corner, where a
 navigation puts it, such as the one
 [`reader.navigation.position$`](/core-api/navigation#positionusd) gives.
-Untransformed, the slice is the absolute viewport at the position. Transformed,
+Untransformed, the slice is the size of the element at the position. Transformed,
 it is the [relative viewport](#relativeviewport), from wherever the transform
 takes the viewport's corner, measured on the page:
 
 - a paginated zoom scales the viewport around its center, so zoomed out the
-  slice reaches past the absolute viewport on every side, and the slice
+  slice reaches past the element on every side, and the slice
   follows the viewport where `reader.zoom.move()` moves it;
 - a scrolled zoom scales the viewport from its top and scrolls to keep its
   center, which moves the navigation: the slice starts at the position's
@@ -245,20 +202,6 @@ It measures the viewport, and the box it is laid out in, with
 `getBoundingClientRect()`, as `.scaleFactor` does. Read it when you need it,
 not on every frame.
 :::
-
-## Spreads
-
-### `.wouldSpreadAt()` { #wouldspreadat }
-
-```typescript
-(size: { width: number; height: number }) => boolean
-```
-
-Whether a viewport of this size would show two pages side by side, for the
-current book and `spreadMode` setting. It is the rule every layout applies to
-the viewport's own size, so it tells what a rotation or a resize would show
-before it happens. `.value.isSpread` is what is shown now. The guide's
-[Spread mode](/learn/viewport#spread-mode) uses it to anticipate a rotation.
 
 ## Whether the viewport moves
 
