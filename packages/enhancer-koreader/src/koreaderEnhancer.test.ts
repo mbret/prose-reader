@@ -7,6 +7,7 @@ import {
 import { cbzEnhancer, streamerHooks } from "@prose-reader/cbz"
 import {
   createReader,
+  extendReader,
   type Manifest,
   type NavigationTarget,
   type UserNavigationEntry,
@@ -34,15 +35,14 @@ const createRecordingReader = (options: Parameters<typeof createReader>[0]) => {
   const navigatedTo: NavigationTarget[] = []
 
   return {
-    reader: {
-      ...reader,
+    reader: extendReader(reader, {
       navigation: {
         ...reader.navigation,
         navigate: (to: UserNavigationEntry) => {
           navigatedTo.push(to.target)
         },
       },
-    },
+    }),
     navigatedTo,
   }
 }
