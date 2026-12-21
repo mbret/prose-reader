@@ -1,16 +1,7 @@
 import { EMPTY, type Observable, of, switchMap } from "rxjs"
-import type { ReaderBook } from "../book/createReaderBook.ts"
+import type { CurrentReaderBook } from "../book/createReaderBook.ts"
 import type { Navigator } from "./Navigator.ts"
 import type { UserNavigationEntry } from "./types.ts"
-
-/**
- * The book the reader shows, undefined while it shows none. It emits the
- * current one as soon as you subscribe, then each new one, and completes when
- * the reader is destroyed.
- */
-export type CurrentReaderBook = Observable<ReaderBook | undefined> & {
-  readonly value: ReaderBook | undefined
-}
 
 const getCurrentNavigator = (book$: CurrentReaderBook) => {
   const book = book$.value

@@ -5,8 +5,6 @@ import {
   filter,
   map,
   merge,
-  type Observable,
-  type ObservedValueOf,
   of,
   ReplaySubject,
   Subject,
@@ -28,6 +26,7 @@ import { HookManager } from "./hooks/HookManager.ts"
 import styles from "./index.scss?inline"
 import { createReaderNavigation } from "./navigation/createReaderNavigation.ts"
 import type { NavigationTarget } from "./navigation/types.ts"
+import { createReaderPagination } from "./pagination/createReaderPagination.ts"
 import { Report } from "./report.ts"
 import { ReaderSettingsManager } from "./settings/ReaderSettingsManager.ts"
 import type { SettingsInterface } from "./settings/SettingsInterface.ts"
@@ -138,7 +137,7 @@ export const createReader = ({
     target,
   })
   const book$ = new BehaviorSubject<ReaderBook | undefined>(book)
-  const { spineItemsManager, cfi, pagination, spine, navigator } = book
+  const { spineItemsManager, cfi, spine, navigator } = book
   const navigation = createReaderNavigation(book$)
   /** The viewport state of the navigator of the book shown, `free` without one. */
   const viewportState$ = bookContext$.pipe(
@@ -202,7 +201,7 @@ export const createReader = ({
       // rootElement is only set at mount; skip layout until then.
       if (!context.value.rootElement) return
 
-      spine.layout(options)
+      book$.value?.spine.layout(options)
     }),
     takeUntil(destroy$),
   )
@@ -247,26 +246,20 @@ export const createReader = ({
     layout,
     mount,
     destroy,
-    pagination: {
-      get state() {
-        return pagination.value
-      },
-      get state$(): Observable<ObservedValueOf<typeof pagination>> {
-        return pagination
-      },
-    },
+    pagination: createReaderPagination(book$),
     settings: settingsManager as SettingsInterface<
       NonNullable<(typeof settingsManager)["inputSettings"]>,
       NonNullable<(typeof settingsManager)["outputSettings"]>
     >,
     renderHeadless: (spineItem: SpineItemReference) => {
       return (
-        spineItemsManager.get(spineItem)?.renderer.renderHeadless() ??
-        of(undefined)
+        book$.value?.spineItemsManager
+          .get(spineItem)
+          ?.renderer.renderHeadless() ?? of(undefined)
       )
     },
     keepSpineItemLoaded: (spineItem: SpineItemReference) =>
-      book.spineItemsLoader.keepLoaded(spineItem),
+      book$.value?.spineItemsLoader.keepLoaded(spineItem) ?? (() => {}),
     /**
      * The book the reader shows: its manifest, what follows from it, its
      * spine and its items, and the cfis of its content.
