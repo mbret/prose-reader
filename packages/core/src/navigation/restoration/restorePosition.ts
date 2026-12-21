@@ -13,7 +13,12 @@ import type {
 } from "../types.ts"
 import { restoreNavigationForControlledPageTurnMode } from "./restoreNavigationForControlledPageTurnMode.ts"
 
-const restoreNavigationForScrollingPageTurnMode = ({
+const arePositionsLessThanOnePixelApart = (
+  a: SpinePosition | UnboundSpinePosition,
+  b: SpinePosition | UnboundSpinePosition,
+) => Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1
+
+const getRestoredPositionForScrollingPageTurnMode = ({
   navigation,
   spineLocator,
   spineItemsManager,
@@ -65,8 +70,8 @@ const restoreNavigationForScrollingPageTurnMode = ({
       ? navigationResolver.getNavigationForCfi(place.parsedCfi)
       : undefined
 
-  if (place && positionOfPlace) {
-    const restoredPosition = navigationResolver.clampPositionInSpine(
+  if (place && positionOfPlace)
+    return navigationResolver.clampPositionInSpine(
       new UnboundSpinePosition({
         x: isPositionOfAnotherPageTurnMode
           ? positionOfPlace.x
@@ -75,175 +80,38 @@ const restoreNavigationForScrollingPageTurnMode = ({
       }),
       getNavigationVisibleArea(),
     )
-    const hasMoved =
-      Math.abs(restoredPosition.x - navigation.position.x) >= 1 ||
-      Math.abs(restoredPosition.y - navigation.position.y) >= 1
-
-    return hasMoved ? restoredPosition : navigation.position
-  }
 
   if (isPositionOfAnotherPageTurnMode)
     return navigationResolver.getNavigationForSpineIndexOrId(foundSpineItem)
 
+  if (settings.values.computedPageTurnDirection !== "vertical")
+    return navigation.position
+
   const spineItemLayout = spine.getSpineItemSpineLayoutInfo(foundSpineItem)
-  const { height, top } = spineItemLayout
-
-  const isPositionWithinSpineItem = spineLocator.isPositionWithinSpineItem(
-    navigation.position,
-    foundSpineItem,
-  )
-
-  const positionInSpineItem =
-    navigation.positionInSpineItem ??
-    new SpineItemPosition({
-      y: 0,
-      x: 0,
-    })
+  const { height } = spineItemLayout
+  const { x, y } =
+    navigation.positionInSpineItem ?? new SpineItemPosition({ x: 0, y: 0 })
+  const heightGained = height - (navigation.spineItemHeight ?? height)
 
   /**
-   * - vertical scroll
+   * The spine item has another height, as once its document loads. A reader
+   * who came into it from the one after has read nothing above, and keeps the
+   * distance from its end. So does one whose place is past its new end. Any
+   * other keeps the distance from its start.
    */
-  if (settings.values.computedPageTurnDirection === "vertical") {
-    /**
-     * - item did not shift
-     * - item same height
-     * - we are still within the item
-     */
-    if (
-      top === navigation.spineItemTop &&
-      height === navigation.spineItemHeight &&
-      isPositionWithinSpineItem
-    ) {
-      /**
-       * -> nothing
-       */
-      return navigation.position
-    }
+  const keepsDistanceFromEnd =
+    navigation.directionFromLastNavigation === "backward" || y > height
 
-    /**
-     * vertical scroll
-     * - item did not shift
-     * - item same height
-     * - not within item
-     */
-    if (
-      top === navigation.spineItemTop &&
-      height === navigation.spineItemHeight &&
-      !isPositionWithinSpineItem
-    ) {
-      /**
-       * -> fallback to beginning of item
-       */
-      return navigationResolver.getNavigationForSpineIndexOrId(foundSpineItem)
-    }
-
-    /**
-     * - item shifted
-     */
-    if (top !== navigation.spineItemTop) {
-      /**
-       * -> fallback to position we were in spine item
-       */
-      const positionInSpineItem = clampPositionInSpineItem(
-        navigation.positionInSpineItem ??
-          new SpineItemPosition({
-            x: 0,
-            y: 0,
-          }),
-        spineItemLayout,
-      )
-
-      return spineLocator.getSpinePositionFromSpineItemPosition({
-        spineItemPosition: positionInSpineItem,
-        spineItem: foundSpineItem,
-      })
-    }
-
-    /**
-     * - item did not shift
-     * - height changed
-     */
-    if (
-      top === navigation.spineItemTop &&
-      height !== navigation.spineItemHeight
-    ) {
-      const positionYfromBottomPreviousNavigation =
-        (navigation.spineItemHeight ?? positionInSpineItem.y) -
-        positionInSpineItem.y
-
-      const positionInspineItem = new SpineItemPosition({
-        y:
-          navigation.directionFromLastNavigation === "backward"
-            ? height - positionYfromBottomPreviousNavigation
-            : positionInSpineItem.y,
-        x: navigation.position.x,
-      })
-
-      /**
-       * - position within item
-       *
-       * @problems
-       * - position may be wrong since the item changed its content
-       *
-       * @restoration
-       * We try to get as much as info as possible from previous navigation
-       * so we can find the best accurate spot the user was
-       */
-      if (isPositionWithinSpineItem) {
-        /**
-         * - we navigate to the closest valid position
-         */
-        const positionInSpineItem = clampPositionInSpineItem(
-          positionInspineItem,
-          spineItemLayout,
-        )
-
-        return spineLocator.getSpinePositionFromSpineItemPosition({
-          spineItemPosition: positionInSpineItem,
-          spineItem: foundSpineItem,
-        })
-      }
-
-      /**
-       * - position not within item anymore
-       */
-      if (!isPositionWithinSpineItem) {
-        const positionIsBeforeItem = navigation.position.y < top
-
-        /**
-         * In case the navigation is too far down, we try to anchor back to
-         * the spine item but we also try to keep the same previous offset
-         * we had, the point is not to just anchor back to the begining or the
-         * exact end of the spine item.
-         * example:
-         * - we are at 100px from bottom of a 300px height item
-         * - layout happens and item becomes 200px height
-         * - we are now at the end of item, we need to go back by 100px
-         */
-        if (!positionIsBeforeItem) {
-          const positionInItem = new SpineItemPosition({
-            y: height - positionYfromBottomPreviousNavigation,
-            x: navigation.position.x,
-          })
-
-          return spineLocator.getSpinePositionFromSpineItemPosition({
-            spineItemPosition: clampPositionInSpineItem(
-              positionInItem,
-              spineItemLayout,
-            ),
-            spineItem: foundSpineItem,
-          })
-        }
-
-        /**
-         * - we anchor back to begining of item
-         */
-        return navigationResolver.getNavigationForSpineIndexOrId(foundSpineItem)
-      }
-    }
-  }
-
-  return navigation.position
+  return spineLocator.getSpinePositionFromSpineItemPosition({
+    spineItemPosition: clampPositionInSpineItem(
+      new SpineItemPosition({
+        x,
+        y: keepsDistanceFromEnd ? y + heightGained : y,
+      }),
+      spineItemLayout,
+    ),
+    spineItem: foundSpineItem,
+  })
 }
 
 export const restorePosition = ({
@@ -264,16 +132,21 @@ export const restorePosition = ({
   getNavigationVisibleArea: () => NavigationVisibleArea
 }): Observable<SpinePosition | UnboundSpinePosition> => {
   if (settings.values.computedPageTurnMode === "scrollable") {
+    const restoredPosition = getRestoredPositionForScrollingPageTurnMode({
+      navigation,
+      spineLocator,
+      navigationResolver,
+      settings,
+      spineItemsManager,
+      spine,
+      getNavigationVisibleArea,
+    })
+
+    // A move of less than a pixel is one of rounding.
     return of(
-      restoreNavigationForScrollingPageTurnMode({
-        navigation,
-        spineLocator,
-        navigationResolver,
-        settings,
-        spineItemsManager,
-        spine,
-        getNavigationVisibleArea,
-      }),
+      arePositionsLessThanOnePixelApart(restoredPosition, navigation.position)
+        ? navigation.position
+        : restoredPosition,
     )
   }
 

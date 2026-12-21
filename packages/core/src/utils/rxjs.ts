@@ -55,13 +55,17 @@ export function observeResize(
   })
 }
 
+/**
+ * Lets each value through once the condition holds, at once if it does
+ * already. A newer value replaces one that waits.
+ */
 export const waitForSwitch =
-  <O>(waitForStream: Observable<O>) =>
+  (condition$: Observable<boolean>) =>
   <N>(stream: Observable<N>) =>
     stream.pipe(
       switchMap((value) =>
-        waitForStream.pipe(
-          first(),
+        condition$.pipe(
+          first((holds) => holds),
           map(() => value),
         ),
       ),

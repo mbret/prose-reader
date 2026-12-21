@@ -82,13 +82,13 @@ export const createBookSession = ({
     cfi,
   )
 
-  // The spine items, built before the navigator, wait on its viewport state.
-  const viewportStateRelay = navigator.navigationState$.subscribe(
-    bookContext.bridgeEvent.viewportStateSubject,
+  // The spine and its items, built before the navigator, wait on it.
+  const viewportActivityRelay = navigator.viewportActivity$.subscribe(
+    bookContext.bridgeEvent.viewportActivitySubject,
   )
 
   const destroy = () => {
-    viewportStateRelay.unsubscribe()
+    viewportActivityRelay.unsubscribe()
     spineItemsLoader.destroy()
     spineItemsManager.destroy()
     paginationController.destroy()

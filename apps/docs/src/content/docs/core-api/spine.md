@@ -79,20 +79,19 @@ A layout runs only while the viewport has a size, see
 while its container is hidden waits, and so does `firstItemIndexAwaitingLayout`,
 until the container is shown again.
 
-A layout that only the loads of spine items ask for also waits for a free
-viewport, see [`reader.viewportState$`](/core-api/viewport#viewportstateusd):
-it starts once the viewport has stayed free for 50 ms. It can move the spine
-items after the ones that loaded, so it does not start while a page turns,
-while the user scrolls or while a `lock()` is held.
+A layout that only the loads of spine items ask for can move the ones after
+them. So it does not start while a page turns or while a `lock()` is held, and
+waits until the [viewport](/core-api/viewport#viewportstateusd) has stayed free
+for 50 ms. While the user scrolls, it starts for the spine item at the top of
+the viewport and the ones after it, whose change of size moves nothing that the
+user reads. For the ones before it, it starts once the scroll is over. If the
+user scrolled up into the spine item at the top of the viewport, that one waits
+too.
 
-Once it has started, it does not stop when the viewport becomes busy. Some
-spine items may already have moved, so the layout that completes it does not
-wait for a free viewport either: one that replaces it, one that follows its
-failure, or the same layout when it starts again.
+Once it has started, it does not stop when the viewport becomes busy.
 
-A layout of the reader does not wait for a free viewport. `reader.layout()`, a
-resize or a setting requests it, and it also lays out for the spine items that
-loaded.
+A layout of the reader does not wait. `reader.layout()`, a resize or a setting
+requests it, and it also lays out for the spine items that loaded.
 
 Read it before you use where a page is, with `.isLayoutCurrent()` or
 `.isLayoutCurrentFor()`: while it is a number, the pages of that item and of the
@@ -123,7 +122,7 @@ Emits the [inputs](#layoutinputs) of a layout as it starts to lay the spine
 items out, before it moves the first one. A layout waits 50 ms after its request, unless it is asked for with
 `reader.layout({ immediate: true })`, so this comes after the request, and
 after any request that replaced it. A layout that only the loads of spine items
-ask for also waits for a free viewport, see [Layout](#layout).
+ask for can wait longer, see [Layout](#layout).
 
 From here until `.itemsLayout$`, the layout lays out again, one after the
 other, the spine items it changes or moves, and the place the spine gives for

@@ -556,16 +556,18 @@ describe("Given a spine item of a book that scrolls, which changes height once a
   /**
    * A book of four pages, one item each, that scrolls. The user scrolls from
    * one page into the third one, then moves a pixel the other way, and the
-   * scroll ends. The third page then grows by 300 where it is.
+   * scroll ends. The third page then takes another height where it is.
    */
-  const scrollIntoThirdPageThenMakeItTaller = async ({
+  const scrollIntoThirdPageThenResizeIt = async ({
     fromPage,
     toDistanceIntoThirdPage,
     thenByOnePixel,
+    height,
   }: {
     fromPage: number
     toDistanceIntoThirdPage: number
     thenByOnePixel: "down" | "up"
+    height: { before: number; after: number }
   }) => {
     stubElementScrolling()
 
@@ -578,6 +580,7 @@ describe("Given a spine item of a book that scrolls, which changes height once a
       pageTurnMode: "scrollable",
     })
 
+    setItemSize(2, { height: height.before })
     mountTestReader(reader)
     await settledOn(reader, 0)
     reader.navigation.goToSpineItem({ indexOrId: fromPage, animation: false })
@@ -599,7 +602,7 @@ describe("Given a spine item of a book that scrolls, which changes height once a
     deliverScrollEvent(scrollElement)
     await settledOn(reader, 2)
 
-    setItemSize(2, { height: pageHeight + 300 })
+    setItemSize(2, { height: height.after })
     reader.layout()
     await firstValueFrom(reader.book.spine.itemsLayout$)
 
@@ -609,10 +612,11 @@ describe("Given a spine item of a book that scrolls, which changes height once a
   describe("When the user came into it from the spine item after it, and the last move went a pixel down", () => {
     it("keeps the book as far from the bottom of the spine item", async () => {
       const { scrollElement, scrollTopAtEndOfScroll } =
-        await scrollIntoThirdPageThenMakeItTaller({
+        await scrollIntoThirdPageThenResizeIt({
           fromPage: 3,
           toDistanceIntoThirdPage: 70,
           thenByOnePixel: "down",
+          height: { before: pageHeight, after: pageHeight + 300 },
         })
 
       expect(scrollElement.scrollTop).toBe(scrollTopAtEndOfScroll + 300)
@@ -622,13 +626,28 @@ describe("Given a spine item of a book that scrolls, which changes height once a
   describe("When the user came into it from the spine item before it, and the last move went a pixel up", () => {
     it("keeps the book as far from the top of the spine item", async () => {
       const { scrollElement, scrollTopAtEndOfScroll } =
-        await scrollIntoThirdPageThenMakeItTaller({
+        await scrollIntoThirdPageThenResizeIt({
           fromPage: 1,
           toDistanceIntoThirdPage: 50,
           thenByOnePixel: "up",
+          height: { before: pageHeight, after: pageHeight + 300 },
         })
 
       expect(scrollElement.scrollTop).toBe(scrollTopAtEndOfScroll)
+    })
+
+    it("keeps the book as far from the bottom of the spine item when that place is past its new bottom", async () => {
+      const { scrollElement, scrollTopAtEndOfScroll } =
+        await scrollIntoThirdPageThenResizeIt({
+          fromPage: 1,
+          toDistanceIntoThirdPage: 2 * pageHeight + 20,
+          thenByOnePixel: "down",
+          height: { before: 4 * pageHeight, after: 2 * pageHeight },
+        })
+
+      expect(scrollElement.scrollTop).toBe(
+        scrollTopAtEndOfScroll - 2 * pageHeight,
+      )
     })
   })
 })

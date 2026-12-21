@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import { BookContext } from "../../book/BookContext.ts"
 import { Context } from "../../context/Context.ts"
 import { HookManager } from "../../hooks/HookManager.ts"
+import type { ViewportActivity } from "../../navigation/types.ts"
 import { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
 import { createTestManifest, waitFor } from "../../tests/utils.ts"
 import { Viewport } from "../../viewport/Viewport.ts"
@@ -125,8 +126,8 @@ const createHarness = (Renderer: typeof TestRenderer = TestRenderer) => {
     renderer,
     item,
     containerElement,
-    setViewportState: (state: `free` | `busy`) => {
-      bookContext.bridgeEvent.viewportStateSubject.next(state)
+    setViewportActivity: (activity: ViewportActivity) => {
+      bookContext.bridgeEvent.viewportActivitySubject.next(activity)
     },
     /**
      * Every document the renderer created was released exactly once, by the
@@ -501,7 +502,7 @@ describe(`DocumentRenderer`, () => {
     it(`releases the document once, and not again when the viewport is free`, async () => {
       const {
         renderer,
-        setViewportState,
+        setViewportActivity,
         cleanup,
         expectEveryDocumentReleasedOnce,
       } = createHarness()
@@ -509,13 +510,13 @@ describe(`DocumentRenderer`, () => {
       renderer.load()
       await completeDocumentLoad(renderer)
 
-      setViewportState(`busy`)
+      setViewportActivity({ type: `other` })
       renderer.unload()
       renderer.destroy()
 
       expect(renderer.releasedDocuments).toEqual([`document-1`])
 
-      setViewportState(`free`)
+      setViewportActivity({ type: `none` })
 
       expect(renderer.releasedDocuments).toEqual([`document-1`])
 
@@ -567,7 +568,7 @@ describe(`DocumentRenderer`, () => {
     it(`releases the loaded document once the viewport is free, then loads a new one`, async () => {
       const {
         renderer,
-        setViewportState,
+        setViewportActivity,
         containerElement,
         cleanup,
         expectEveryDocumentReleasedOnce,
@@ -576,7 +577,7 @@ describe(`DocumentRenderer`, () => {
       renderer.load()
       await completeDocumentLoad(renderer)
 
-      setViewportState(`busy`)
+      setViewportActivity({ type: `other` })
       renderer.unload()
       renderer.load()
 
@@ -585,7 +586,7 @@ describe(`DocumentRenderer`, () => {
       expect(renderer.releasedDocuments).toEqual([])
       expect(renderer.value.loadStatus).toBe(`unloading`)
 
-      setViewportState(`free`)
+      setViewportActivity({ type: `none` })
 
       expect(renderer.releasedDocuments).toEqual([`document-1`])
       expect(renderer.createdDocuments).toEqual([`document-1`, `document-2`])
@@ -606,7 +607,7 @@ describe(`DocumentRenderer`, () => {
     it(`releases a document whose load the unload cancelled, then loads a new one`, async () => {
       const {
         renderer,
-        setViewportState,
+        setViewportActivity,
         cleanup,
         expectEveryDocumentReleasedOnce,
       } = createHarness()
@@ -615,14 +616,14 @@ describe(`DocumentRenderer`, () => {
 
       expect(renderer.value.loadStatus).toBe(`loading`)
 
-      setViewportState(`busy`)
+      setViewportActivity({ type: `other` })
       renderer.unload()
       renderer.load()
 
       expect(renderer.createdDocuments).toEqual([`document-1`])
       expect(renderer.value.loadStatus).toBe(`unloading`)
 
-      setViewportState(`free`)
+      setViewportActivity({ type: `none` })
 
       expect(renderer.releasedDocuments).toEqual([`document-1`])
       expect(renderer.createdDocuments).toEqual([`document-1`, `document-2`])
@@ -639,7 +640,7 @@ describe(`DocumentRenderer`, () => {
     it(`does not load when an unload is asked for again before the viewport is free`, async () => {
       const {
         renderer,
-        setViewportState,
+        setViewportActivity,
         containerElement,
         cleanup,
         expectEveryDocumentReleasedOnce,
@@ -648,11 +649,11 @@ describe(`DocumentRenderer`, () => {
       renderer.load()
       await completeDocumentLoad(renderer)
 
-      setViewportState(`busy`)
+      setViewportActivity({ type: `other` })
       renderer.unload()
       renderer.load()
       renderer.unload()
-      setViewportState(`free`)
+      setViewportActivity({ type: `none` })
 
       expect(renderer.value.loadStatus).toBe(`idle`)
       expect(renderer.createdDocuments).toEqual([`document-1`])

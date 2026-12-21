@@ -26,6 +26,7 @@ import type {
   NavigationModeController,
   NavigationTarget,
   UserNavigationEntry,
+  ViewportActivity,
 } from "./types.ts"
 
 export const createNavigator = ({
@@ -137,6 +138,38 @@ export const createNavigator = ({
   )
 
   /**
+   * The user's scrolling holds the lock, as a pan or the app does. The latest
+   * navigation tells it apart: the scroll makes one at each move.
+   */
+  const viewportActivity$ = combineLatest([
+    navigationState$,
+    internalNavigator.navigationSubject,
+  ]).pipe(
+    map(([navigationState, navigation]): ViewportActivity => {
+      if (navigationState === `free`) return { type: `none` }
+
+      const isScrolledByUser =
+        navigation.type === `scroll` && navigation.awaitsLockRelease
+      const spineItemAtTopOfScreen = isScrolledByUser
+        ? spineItemsManager.get(navigation.spineItem)
+        : undefined
+
+      if (!spineItemAtTopOfScreen) return { type: `other` }
+
+      const isReadFromItsEnd =
+        navigation.directionFromLastNavigation === `backward`
+
+      return {
+        type: `userScroll`,
+        firstSpineItemFreeToResize: isReadFromItsEnd
+          ? spineItemAtTopOfScreen.index + 1
+          : spineItemAtTopOfScreen.index,
+      }
+    }),
+    distinctUntilChanged(isShallowEqual),
+  )
+
+  /**
    * Resolved viewport position, deduped on shallow equality. Re-emits only
    * when the position effectively changes — collapses the
    * per-`navigate(...)` re-emissions that `navigation$` produces.
@@ -168,6 +201,7 @@ export const createNavigator = ({
     scrollNavigationController,
     controlledNavigationController,
     navigationState$,
+    viewportActivity$,
     navigate,
     /** Holds the navigation for a pan, and returns its release. */
     lock: () => navigationLock.lock(),
