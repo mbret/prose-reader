@@ -1,6 +1,7 @@
 import { useEffect } from "react"
 import { useLiveRef } from "reactjrx"
-import type { ReactReaderReader } from "./context/context.ts"
+import { skip } from "rxjs"
+import type { ReactReaderReader, ReaderContextType } from "./context/context.ts"
 import {
   useReaderContext,
   useReaderContextValue,
@@ -40,16 +41,26 @@ export function ReaderLifecycle({
       reader.mount(readerElementStillLent)
       context.update((old) => ({ ...old, reader }))
 
+      // The next book takes none of the values of the previous one, from its
+      // first layout: the book$ subscribers run before load() lays it out.
+      const dropValuesOfPreviousBook = reader.book$
+        .pipe(skip(1))
+        .subscribe(function dropValuesOfPreviousBook() {
+          context.update(withoutValuesOfBook)
+          reader.settings.update(
+            getManagedSettingValuesInEffect(
+              { ...context.value, reader },
+              screenRef.current,
+            ),
+          )
+        })
+
       return function destroyReader() {
+        dropValuesOfPreviousBook.unsubscribe()
         reader.destroy()
         context.update((old) => ({
-          ...old,
+          ...withoutValuesOfBook(old),
           reader: undefined,
-          selectedHighlight: undefined,
-          uncontrolledSettingsByScope: {
-            ...old.uncontrolledSettingsByScope,
-            book: undefined,
-          },
         }))
       }
     },
@@ -58,3 +69,13 @@ export function ReaderLifecycle({
 
   return null
 }
+
+/** The context without the values react-reader keeps for the book shown. */
+const withoutValuesOfBook = (value: ReaderContextType): ReaderContextType => ({
+  ...value,
+  selectedHighlight: undefined,
+  uncontrolledSettingsByScope: {
+    ...value.uncontrolledSettingsByScope,
+    book: undefined,
+  },
+})

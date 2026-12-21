@@ -5,7 +5,7 @@ import { createReader, type Manifest } from "@prose-reader/core"
 import { gesturesEnhancer } from "@prose-reader/enhancer-gestures"
 import { Activity, act, type ReactNode, StrictMode } from "react"
 import { createRoot } from "react-dom/client"
-import { filter, map, NEVER } from "rxjs"
+import { filter, map, NEVER, skip } from "rxjs"
 import {
   afterEach,
   beforeEach,
@@ -422,6 +422,52 @@ describe(`ReactReaderProvider and ReactReader`, () => {
       secondReaderWhenMounted: [
         [{ fontScale: 1, spreadMode: `auto`, theme: `sepia` }],
       ],
+    })
+  })
+
+  it(`drops react-reader's own book value when the reader loads the next book, before its first layout, and keeps its global one`, async () => {
+    const book = createReaderFactory()
+    const menus: {
+      spreadMode?: ReturnType<typeof useManagedSetting<"spreadMode">>
+      theme?: ReturnType<typeof useManagedSetting<"theme">>
+    } = {}
+    const SettingMenus = () => {
+      menus.spreadMode = useManagedSetting(`spreadMode`)
+      menus.theme = useManagedSetting(`theme`)
+
+      return null
+    }
+
+    await render(
+      <ReactReaderProvider
+        createReader={book.createOnePageReader}
+        settingsScopes={{ spreadMode: `book` }}
+      >
+        <ReactReader />
+        <SettingMenus />
+      </ReactReaderProvider>,
+    )
+    await act(async () => {
+      menus.spreadMode?.changeValueForScope(`book`, `never`)
+      menus.theme?.changeValueForScope(`global`, `sepia`)
+    })
+
+    const [reader] = book.getCreatedReaders()
+    const valuesOfNextBookBeforeItsLayout: unknown[] = []
+
+    // load() lays the next book out once every book$ subscriber has run.
+    reader?.book$.pipe(skip(1)).subscribe(function recordValues() {
+      const { spreadMode, theme } = reader.settings.values
+
+      valuesOfNextBookBeforeItsLayout.push({ spreadMode, theme })
+    })
+    await act(async () => {
+      reader?.load({ manifest: ONE_PAGE_MANIFEST, getResource: () => NEVER })
+    })
+
+    expect(valuesOfNextBookBeforeItsLayout[0]).toEqual({
+      spreadMode: `auto`,
+      theme: `sepia`,
     })
   })
 
