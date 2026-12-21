@@ -100,7 +100,12 @@ We want our enhancer to deal with the links being clicked in the book. prose fol
 Let's say we want to show a confirm dialog to the user and if they confirm we open the link:
 
 ```typescript
-import { createReader, isHtmlTagElement, type Reader } from "@prose-reader/core"
+import {
+  createReader,
+  extendReader,
+  isHtmlTagElement,
+  type Reader,
+} from "@prose-reader/core"
 import { takeUntil } from "rxjs"
 
 const withoutFragment = (url: URL) => {
@@ -263,14 +268,13 @@ export const myEnhancer =
         }
       })
 
-    return {
-      ...reader,
+    return extendReader(reader, {
       myEnhancer: {
         setConfirmMessage: (newMessage) => {
           confirmMessage = newMessage
         },
       },
-    } as InheritOutput
+    }) as InheritOutput
   }
 
 const createAppReader = myEnhancer(createReader)
@@ -286,6 +290,8 @@ reader.myEnhancer.setConfirmMessage(`My new message`)
 ```
 
 Here we added new typing on the output of our enhancer and implemented a new function to update our message.
+
+`extendReader(reader, extension)` builds the reader an enhancer returns: the reader it received, with the properties of `extension` added or replaced. Use it rather than `{ ...reader, ...extension }`. A spread copies the value of each getter once, so a property that follows the reader, such as [`reader.book`](/learn/book), would keep its value of when the enhancer ran.
 
 This may not seem like much but we already know how to:
 
@@ -328,16 +334,15 @@ export const dialogEnhancer =
 
     const dialogConfirm = (message: string) => confirm(message)
 
-    return {
-      ...reader,
+    // We unfortunately have a subset casting problem
+    // NextReader (reader) cannot be assigned to InheritOutput
+    // Even tho NextReader follow InheritOutput constraint
+    // InheritOutput could have a different set of constraint on its own
+    return extendReader(reader, {
       dialog: {
         confirm: dialogConfirm,
       },
-      // We unfortunately have a subset casting problem
-      // NextReader (reader) cannot be assigned to InheritOutput
-      // Even tho NextReader follow InheritOutput constraint
-      // InheritOutput could have a different set of constraint on its own
-    } as InheritOutput
+    }) as InheritOutput
   }
 
 type DialogEnhancerOptions = Parameters<ReturnType<typeof dialogEnhancer>>[0]
@@ -397,10 +402,11 @@ Core's own url support is built this way: its navigation enhancer turns
 `#notes` in `ch02.xhtml`.
 
 ```typescript
-import type {
-  NavigationTarget,
-  Reader,
-  UserNavigationEntry,
+import {
+  extendReader,
+  type NavigationTarget,
+  type Reader,
+  type UserNavigationEntry,
 } from "@prose-reader/core"
 
 type NoteTarget = { type: "note"; value: string }
@@ -464,7 +470,9 @@ export const notesEnhancer =
       reader.navigation.navigate({ ...to, target: noteToSelector(target) })
     }
 
-    return { ...reader, navigation: { ...reader.navigation, navigate } }
+    return extendReader(reader, {
+      navigation: { ...reader.navigation, navigate },
+    })
   }
 ```
 
@@ -497,7 +505,7 @@ An option the user changes while reading, like the confirm message, can be a rea
 [`reader.settings.extend`](/learn/settings#settingsextend) takes the defaults of your settings and the options your enhancer was created with. It adds the keys of the defaults, each with its value from the options when that value is defined, and returns the reader's settings typed with them. Return them on the reader, and declare the reader's type with `ExtendedSettings`, so that it keeps the settings of the enhancers below yours:
 
 ```typescript
-import type { ExtendedSettings } from "@prose-reader/core"
+import { type ExtendedSettings, extendReader } from "@prose-reader/core"
 
 type CreateReader = typeof createReader
 type ReaderOutput = ReturnType<CreateReader>
@@ -529,7 +537,7 @@ export const confirmLinksEnhancer =
       }
     })
 
-    return { ...reader, settings }
+    return extendReader(reader, { settings })
   }
 
 const createAppReader = confirmLinksEnhancer(createReader)
