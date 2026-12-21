@@ -79,7 +79,8 @@ reader.search.search("whale").subscribe((results) => {
 })
 ```
 
-Unsubscribing cancels the search. To search as the user types, let each query
+Unsubscribing cancels the search. A search ends without a result when the reader
+shows another book before it is done. To search as the user types, let each query
 replace the previous one with `switchMap`:
 
 ```typescript
