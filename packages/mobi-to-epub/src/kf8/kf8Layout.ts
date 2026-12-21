@@ -218,6 +218,37 @@ export const assembleKf8Part = (
   return assembled
 }
 
+/**
+ * Puts each document together, in the order of `parts`, from one read of
+ * the text that holds them all: a text record that several documents share
+ * is read once.
+ */
+export const readKf8PartMarkups = async (
+  parts: readonly Kf8Part[],
+  /** Reads a range of the decompressed text as a binary string. */
+  readBinaryText: (start: number, end: number) => Promise<string>,
+) => {
+  const textStart = parts.reduce(
+    (start, part) => Math.min(start, part.start),
+    Number.POSITIVE_INFINITY,
+  )
+  const textEnd = parts.reduce(
+    (end, part) => Math.max(end, part.start + part.length),
+    0,
+  )
+
+  if (textStart >= textEnd) return parts.map(() => "")
+
+  const text = await readBinaryText(textStart, textEnd)
+
+  return parts.map((part) =>
+    assembleKf8Part(
+      part,
+      text.slice(part.start - textStart, part.start - textStart + part.length),
+    ),
+  )
+}
+
 /** The part that holds a position, or `undefined` when no part does. */
 export const findKf8PartAtPosition = (layout: Kf8Layout, position: number) => {
   const partIndex = layout.parts.findIndex(

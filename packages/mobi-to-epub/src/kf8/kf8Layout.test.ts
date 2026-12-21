@@ -8,6 +8,7 @@ import {
   type Kf8Fragment,
   type Kf8Part,
   readKf8Layout,
+  readKf8PartMarkups,
 } from "./kf8Layout.ts"
 
 const PART_START = 100
@@ -66,6 +67,33 @@ describe("assembleKf8Part", () => {
     expect(assembleKf8Part(part, skeletonAndFragmentsText)).toBe(
       '<html><body><p aid="1">one<b aid="2">two</b></p></body></html>',
     )
+  })
+})
+
+describe("readKf8PartMarkups", () => {
+  it("puts each document together from one read of the text that holds them", async () => {
+    const first = createPart(SKELETON, [
+      { insertPosition: BODY_CONTENT_POSITION, source: PARAGRAPH },
+    ])
+    const second: Kf8Part = {
+      start: PART_START + first.part.length,
+      skeletonLength: SKELETON.length,
+      fragments: [],
+      length: SKELETON.length,
+    }
+    // The text before the first part is not read.
+    const text =
+      "-".repeat(PART_START) + first.skeletonAndFragmentsText + SKELETON
+    const reads: [number, number][] = []
+
+    expect(
+      await readKf8PartMarkups([first.part, second], async (start, end) => {
+        reads.push([start, end])
+
+        return text.slice(start, end)
+      }),
+    ).toEqual([`<html><body>${PARAGRAPH}</body></html>`, SKELETON])
+    expect(reads).toEqual([[PART_START, text.length]])
   })
 })
 

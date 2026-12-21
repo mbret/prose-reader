@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   EXTH_FIXED_LAYOUT,
   EXTH_RESOURCE_COUNT,
+  EXTH_UPDATED_TITLE,
 } from "../container/mobiHeader.ts"
 import type { MobiEpub } from "../epub/MobiEpub.ts"
 import { openMobi } from "../openMobi.ts"
@@ -249,17 +250,18 @@ describe("openMobi, KF8", () => {
       )
     const epub = await openMobi(reader)
 
-    // Records 1 to 6 hold the text, the documents in records 1 to 5. The
-    // last text record tells whether every record holds 4096 bytes. The
-    // stylesheets start in records 5 and 6: reading their first bytes tells
-    // a stylesheet from an SVG image.
+    // Records 1 to 6 hold the text, the documents in records 1 to 5. Record
+    // 1 holds the head of the first document, which tells whether the book
+    // has a fixed layout. The last text record tells whether every record
+    // holds 4096 bytes. The stylesheets start in records 5 and 6: reading
+    // their first bytes tells a stylesheet from an SVG image.
     expect(
       new Set(
         recordsRead().filter(
           (record) => record !== undefined && record >= 1 && record <= 6,
         ),
       ),
-    ).toEqual(new Set([5, 6]))
+    ).toEqual(new Set([1, 5, 6]))
 
     reads.length = 0
     // Chapter 3 is in the last 4096 bytes of the documents: in record 5.
@@ -293,16 +295,46 @@ describe("openMobi, KF8", () => {
     ).not.toContain("rendition:layout")
   })
 
-  it("keeps a MOBI 7 edition reflowable, whatever its EXTH records say", async () => {
-    const bytes = withExthRecord(readFixture("synthetic.mobi"), {
-      type: EXTH_OVERRIDE_KINDLE_FONTS,
-      newType: EXTH_FIXED_LAYOUT,
-      newValue: "true",
+  describe("a book whose documents have a viewport", () => {
+    // styles.azw3 is not compressed. Its one document gets a viewport in
+    // place of its Content-Type meta tag, padded to the same length.
+    const readFixtureWithViewport = () => {
+      const bytes = readFixture("styles.azw3")
+      const contentType =
+        '<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>'
+      const viewport = '<meta name="viewport" content="width=600, height=800"'
+        .padEnd(contentType.length - 2)
+        .concat("/>")
+
+      bytes.set(new TextEncoder().encode(viewport), indexOf(bytes, contentType))
+
+      return bytes
+    }
+
+    it("is pre-paginated when its header does not declare the layout", async () => {
+      expect(
+        await readText(
+          await openMobi(bytesReader(readFixtureWithViewport())),
+          "OEBPS/content.opf",
+        ),
+      ).toContain('<meta property="rendition:layout">pre-paginated</meta>')
+      expect(
+        await readText(await openFixture("styles.azw3"), "OEBPS/content.opf"),
+      ).not.toContain("rendition:layout")
     })
 
-    expect(
-      await readText(await openMobi(bytesReader(bytes)), "OEBPS/content.opf"),
-    ).not.toContain("rendition:layout")
+    it("stays reflowable when its header declares it reflowable", async () => {
+      // The title record becomes the layout record, padded to its 6 bytes.
+      const bytes = withExthRecord(readFixtureWithViewport(), {
+        type: EXTH_UPDATED_TITLE,
+        newType: EXTH_FIXED_LAYOUT,
+        newValue: "false\u0000",
+      })
+
+      expect(
+        await readText(await openMobi(bytesReader(bytes)), "OEBPS/content.opf"),
+      ).not.toContain("rendition:layout")
+    })
   })
 
   it("finds the resources of a book that does not count them", async () => {
