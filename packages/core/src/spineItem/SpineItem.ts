@@ -104,11 +104,9 @@ export class SpineItem extends ReactiveEntity<SpineItemState> {
       : new DefaultRenderer(rendererParams)
 
     this._layout = new SpineItemLayout(
-      item,
-      this.containerElement,
+      this,
       bookContext,
       hookManager,
-      this.renderer,
       this.settings,
       this.viewport,
     )

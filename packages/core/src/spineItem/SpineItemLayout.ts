@@ -1,7 +1,6 @@
 import {
   getItemSpreadPosition,
   isShallowEqual,
-  type Manifest,
   type SpreadPosition,
 } from "@prose-reader/shared"
 import { catchError, defer, map, type Observable, of, Subject, tap } from "rxjs"
@@ -15,7 +14,7 @@ import {
   setStylePropertyIfChanged,
 } from "../utils/dom.ts"
 import type { Viewport } from "../viewport/Viewport.ts"
-import type { DocumentRenderer } from "./renderer/DocumentRenderer.ts"
+import type { SpineItem } from "./SpineItem.ts"
 
 /** Where the spine lays an item out, which `SpineItem.layout` takes. */
 export type SpineItemLayoutParams = {
@@ -56,11 +55,10 @@ export class SpineItemLayout extends DestroyableClass {
   public readonly didLayout$ = this.didLayoutSubject.asObservable()
 
   constructor(
-    public item: Manifest[`spineItems`][number],
-    public containerElement: HTMLElement,
+    /** The spine item this lays out, which owns it. */
+    private readonly spineItem: SpineItem,
     public bookContext: BookContext,
     public hookManager: HookManager,
-    public renderer: DocumentRenderer,
     public settings: ReaderSettingsManager,
     public viewport: Viewport,
   ) {
@@ -120,7 +118,7 @@ export class SpineItemLayout extends DestroyableClass {
        */
       if (
         !isGloballyPrePaginated &&
-        this.renderer.renditionLayout === `reflowable` &&
+        this.spineItem.renderer.renditionLayout === `reflowable` &&
         !isLastItem
       ) {
         minimumWidth = this.viewport.value.pageSize.width * 2
@@ -129,7 +127,7 @@ export class SpineItemLayout extends DestroyableClass {
       // mainly to make loading screen looks good
       if (
         !isGloballyPrePaginated &&
-        this.renderer.renditionLayout === `reflowable` &&
+        this.spineItem.renderer.renditionLayout === `reflowable` &&
         isLastItem &&
         isScreenStartItem
       ) {
@@ -138,7 +136,7 @@ export class SpineItemLayout extends DestroyableClass {
 
       const lastItemStartOnNewScreenInAPrepaginatedBook =
         isScreenStartItem && isLastItem && isGloballyPrePaginated
-      const requestedSpreadPosition = getItemSpreadPosition(this.item)
+      const requestedSpreadPosition = getItemSpreadPosition(this.spineItem.item)
 
       if (
         requestedSpreadPosition !== undefined &&
@@ -174,26 +172,36 @@ export class SpineItemLayout extends DestroyableClass {
   }) => {
     if (right !== undefined) {
       setStylePropertyIfChanged(
-        this.containerElement.style,
+        this.spineItem.containerElement.style,
         `right`,
         `${right}px`,
       )
     } else {
-      removeStylePropertyIfPresent(this.containerElement.style, `right`)
+      removeStylePropertyIfPresent(
+        this.spineItem.containerElement.style,
+        `right`,
+      )
     }
     if (left !== undefined) {
       setStylePropertyIfChanged(
-        this.containerElement.style,
+        this.spineItem.containerElement.style,
         `left`,
         `${left}px`,
       )
     } else {
-      removeStylePropertyIfPresent(this.containerElement.style, `left`)
+      removeStylePropertyIfPresent(
+        this.spineItem.containerElement.style,
+        `left`,
+      )
     }
     if (top !== undefined) {
-      setStylePropertyIfChanged(this.containerElement.style, `top`, `${top}px`)
+      setStylePropertyIfChanged(
+        this.spineItem.containerElement.style,
+        `top`,
+        `${top}px`,
+      )
     } else {
-      removeStylePropertyIfPresent(this.containerElement.style, `top`)
+      removeStylePropertyIfPresent(this.spineItem.containerElement.style, `top`)
     }
   }
 
@@ -245,12 +253,12 @@ export class SpineItemLayout extends DestroyableClass {
           const { edgeX, edgeY } = params
 
           setStylePropertyIfChanged(
-            this.containerElement.style,
+            this.spineItem.containerElement.style,
             `width`,
             `${safeWidth}px`,
           )
           setStylePropertyIfChanged(
-            this.containerElement.style,
+            this.spineItem.containerElement.style,
             `height`,
             `${safeHeight}px`,
           )
@@ -293,11 +301,15 @@ export class SpineItemLayout extends DestroyableClass {
           spreadPosition,
         },
       )
-      const hookParams = { blankPagePosition, item: this.item, minimumWidth }
+      const hookParams = {
+        blankPagePosition,
+        minimumWidth,
+        spineItem: this.spineItem,
+      }
 
       this.hookManager.executeIsolated(`item.onBeforeLayout`, hookParams)
 
-      return this.renderer
+      return this.spineItem.renderer
         .layout({
           blankPagePosition,
           minPageSpread: minimumWidth / this.viewport.pageSize.width,

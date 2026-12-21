@@ -27,29 +27,23 @@ export const fixReflowable = (reader: Reader) => {
    */
   reader.hookManager.register(
     `item.onAfterLayout`,
-    ({ item, blankPagePosition, minimumWidth }) => {
-      const spineItem = reader.book.spineItemsManager.get(item.id)
-      const element = spineItem?.renderer.getDocumentFrame()
+    ({ spineItem, blankPagePosition, minimumWidth }) => {
+      const frameElement = spineItem.renderer.getDocumentFrame()
 
       if (
-        !(spineItem?.renditionLayout === `reflowable`) ||
-        !isHtmlTagElement(element, "iframe")
+        spineItem.renditionLayout !== `reflowable` ||
+        !isHtmlTagElement(frameElement, "iframe")
       )
         return
 
-      const { hasViewport } = getFrameViewportInfo(element)
+      const { hasViewport } = getFrameViewportInfo(frameElement)
       const { width: pageWidth } = reader.viewport.pageSize
-      const frameElement = spineItem?.renderer.getDocumentFrame()
 
       if (hasViewport) {
         const spineManagerWantAFullWidthItem = pageWidth < minimumWidth
         const noBlankPageAsked = blankPagePosition === `none`
 
-        if (
-          noBlankPageAsked &&
-          spineManagerWantAFullWidthItem &&
-          isHtmlTagElement(frameElement, "iframe")
-        ) {
+        if (noBlankPageAsked && spineManagerWantAFullWidthItem) {
           setStylePropertyIfChanged(
             frameElement.style,
             `left`,

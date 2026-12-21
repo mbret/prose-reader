@@ -21,8 +21,9 @@ describe("Given a reader of pre-paginated items, from mount to settled", () => {
     const layoutsOfItemIndex = Array.from({ length: numberOfItems }, () => 0)
     const itemIndexesWhoseLoadStarted = new Set<number>()
 
-    reader.hookManager.register("item.onBeforeLayout", ({ item }) => {
-      layoutsOfItemIndex[item.index] = (layoutsOfItemIndex[item.index] ?? 0) + 1
+    reader.hookManager.register("item.onBeforeLayout", ({ spineItem }) => {
+      layoutsOfItemIndex[spineItem.index] =
+        (layoutsOfItemIndex[spineItem.index] ?? 0) + 1
     })
     reader.book.spineItemsManager.items.forEach((item) => {
       item.watch("loadStatus").subscribe((loadStatus) => {
