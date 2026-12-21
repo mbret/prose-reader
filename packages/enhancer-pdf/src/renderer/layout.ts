@@ -1,19 +1,18 @@
 import {
+  type LayoutInputs,
   setPropertyIfChanged,
   setStylePropertyIfChanged,
-  type Viewport,
 } from "@prose-reader/core"
 import type { PDFPageProxy } from "pdfjs-dist"
 
 export const layoutContainer = (
   container: HTMLElement | undefined,
   spreadPosition: `none` | `left` | `right`,
-  viewport: Viewport,
+  pageSize: LayoutInputs["pageSize"],
 ) => {
   if (!container) return
 
-  // first we try to get the desired viewport for a comfortable reading based on theh current page size
-  const { height: pageHeight, width: pageWidth } = viewport.pageSize
+  const { height: pageHeight, width: pageWidth } = pageSize
 
   setStylePropertyIfChanged(container.style, `width`, `${pageWidth}px`)
   setStylePropertyIfChanged(container.style, `height`, `${pageHeight}px`)
@@ -30,11 +29,11 @@ export const layoutContainer = (
 export const layoutCanvas = (
   pageProxy: PDFPageProxy,
   canvas: HTMLCanvasElement,
-  readerViewport: Viewport,
+  pageSize: LayoutInputs["pageSize"],
 ) => {
   // Support HiDPI-screens.
   const pixelRatioScale = window.devicePixelRatio || 1
-  const { height: pageHeight, width: pageWidth } = readerViewport.pageSize
+  const { height: pageHeight, width: pageWidth } = pageSize
   const { width: viewportWidth, height: viewportHeight } =
     pageProxy.getViewport({ scale: 1 })
   const pageScale = Math.max(

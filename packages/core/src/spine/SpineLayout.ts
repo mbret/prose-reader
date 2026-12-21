@@ -29,6 +29,7 @@ import type { SpineItem } from "../spineItem/SpineItem.ts"
 import type { SpineItemLayoutParams } from "../spineItem/SpineItemLayout.ts"
 import { DestroyableClass } from "../utils/DestroyableClass.ts"
 import type { Viewport } from "../viewport/Viewport.ts"
+import type { LayoutInputs } from "./LayoutInputs.ts"
 import type { SpineItemsManager } from "./SpineItemsManager.ts"
 import type { SpineItemsObserver } from "./SpineItemsObserver.ts"
 import { SpineBoundingBox, SpineItemSpineLayout } from "./types.ts"
@@ -95,35 +96,54 @@ const spineStartOffset: SpineItemEndOffset = {
 }
 
 /**
+ * What the last completed pass gave: the items as it laid them out, and the
+ * inputs it laid them out for. No inputs before the first pass completes.
+ */
+type CompletedLayout = {
+  laidOutItems: readonly LaidOutSpineItem[]
+  layoutInputs: LayoutInputs | undefined
+}
+
+/**
+ * What a request leaves to the pass that lays it out, or to the pass of the
+ * request that cancels it.
+ */
+type PendingLayout = {
+  /**
+   * The first item the pass can lay out: the items before it keep their
+   * layouts. It is the first one any request since the last completed pass
+   * affects, since a request cancels a pass still running for an older one,
+   * which may not have laid its items out.
+   */
+  firstItemIndexAwaitingLayout: number
+  /**
+   * Whether a layout of the reader was requested since the last completed
+   * pass. The pass then measures the viewport and creates new layout inputs,
+   * even when the load of an item requested it: the layout of the reader that
+   * it cancels may not have created them.
+   */
+  isLayoutOfReaderRequested: boolean
+}
+
+/**
  * The layout as each request, each pass that starts and each completed pass
  * leave it. The items keep the layouts the last completed pass gave them until
  * the next one completes, which replaces them all at once, so readers always
  * see one coherent layout.
- *
- * Until its pass completes, a request also records the first item that pass
- * can lay out: the items before it keep their layouts. It is the first one
- * any request since the last completed pass affects, since a request cancels
- * a pass still running for an older one, which may not have laid its items
- * out.
  */
 type SpineLayoutState =
-  | {
+  | ({
       stage: "requested"
-      laidOutItems: readonly LaidOutSpineItem[]
-      firstItemIndexAwaitingLayout: number
       /**
        * Whether the next pass to start waits for a free viewport first. It
        * does when only the loads of items ask for a layout, and no pass has
        * started since the last completed one.
        */
       nextPassWaitsForFreeViewport: boolean
-    }
-  | {
-      stage: "layingOut"
-      laidOutItems: readonly LaidOutSpineItem[]
-      firstItemIndexAwaitingLayout: number
-    }
-  | { stage: "laidOut"; laidOutItems: readonly LaidOutSpineItem[] }
+    } & CompletedLayout &
+      PendingLayout)
+  | ({ stage: "layingOut" } & CompletedLayout & PendingLayout)
+  | ({ stage: "laidOut" } & CompletedLayout)
 
 /**
  * Whether a pass that starts from a state waits for a free viewport first.
@@ -154,6 +174,7 @@ export class SpineLayout extends DestroyableClass {
   protected stateSubject = new BehaviorSubject<SpineLayoutState>({
     stage: "laidOut",
     laidOutItems: [],
+    layoutInputs: undefined,
   })
 
   private boundingBoxOfLaidOutItems:
@@ -315,6 +336,18 @@ export class SpineLayout extends DestroyableClass {
       firstItemIndexAffectedSinceLastPass,
     )
     const firstItemIndexAwaitingLayout = itemsKeptFromLastCompletedPass.length
+    const isLayoutOfReaderRequested =
+      isLayoutOfReader ||
+      (previousState.stage !== "laidOut" &&
+        previousState.isLayoutOfReaderRequested)
+    const completedLayout: CompletedLayout = {
+      laidOutItems: previousState.laidOutItems,
+      layoutInputs: previousState.layoutInputs,
+    }
+    const pendingLayout: PendingLayout = {
+      firstItemIndexAwaitingLayout,
+      isLayoutOfReaderRequested,
+    }
 
     /**
      * The delay sits inside the switch rather than before it, so a request
@@ -373,29 +406,44 @@ export class SpineLayout extends DestroyableClass {
      * is before anything is done for it: whatever needs the items as they are
      * before the pass, such as what the scroll shows, reads it then.
      */
-    const layOutItems$ = this.layOutItems(itemsKeptFromLastCompletedPass).pipe(
-      map(
-        (laidOutItems): SpineLayoutState => ({
-          stage: "laidOut",
-          laidOutItems,
+    const layOutItemsFor = (
+      layoutInputs: LayoutInputs,
+    ): Observable<SpineLayoutState> =>
+      this.layOutItems(itemsKeptFromLastCompletedPass, layoutInputs).pipe(
+        map(
+          (laidOutItems): SpineLayoutState => ({
+            stage: "laidOut",
+            laidOutItems,
+            layoutInputs,
+          }),
+        ),
+        startWith<SpineLayoutState>({
+          stage: "layingOut",
+          ...completedLayout,
+          ...pendingLayout,
         }),
-      ),
-      startWith<SpineLayoutState>({
-        stage: "layingOut",
-        laidOutItems: previousState.laidOutItems,
-        firstItemIndexAwaitingLayout,
-      }),
-    )
+      )
 
+    /**
+     * The inputs are created before the wait. A resize or a change of the
+     * settings during the wait requests a layout of its own, which cancels
+     * this pass.
+     */
     const passStartingFrom = (
       stateBeforePass: SpineLayoutState,
     ): Observable<SpineLayoutState> =>
       defer(() => {
-        if (isLayoutOfReader) this.viewport.layout()
-
-        return doesPassStartingFromStateWaitForFreeViewport(stateBeforePass)
+        const layoutInputs =
+          isLayoutOfReaderRequested || !completedLayout.layoutInputs
+            ? this.createLayoutInputs()
+            : completedLayout.layoutInputs
+        const wait$ = doesPassStartingFromStateWaitForFreeViewport(
+          stateBeforePass,
+        )
           ? viewportStaysFreeForDelayOfRequest$
           : delayOfRequest$
+
+        return wait$.pipe(map(() => layoutInputs))
       }).pipe(
         /**
          * The browser reports a hide at its next rendering update, which can
@@ -403,9 +451,9 @@ export class SpineLayout extends DestroyableClass {
          * a new subscription, which measures the viewport, and observes it
          * afresh.
          */
-        switchMap(() =>
+        switchMap((layoutInputs) =>
           this.viewport.hasSize()
-            ? layOutItems$
+            ? layOutItemsFor(layoutInputs)
             : layOutWhileSized(stateBeforePass),
         ),
       )
@@ -424,8 +472,8 @@ export class SpineLayout extends DestroyableClass {
      */
     const requestedState: SpineLayoutState = {
       stage: "requested",
-      laidOutItems: previousState.laidOutItems,
-      firstItemIndexAwaitingLayout,
+      ...completedLayout,
+      ...pendingLayout,
       nextPassWaitsForFreeViewport:
         !isLayoutOfReader &&
         doesPassStartingFromStateWaitForFreeViewport(previousState),
@@ -468,6 +516,23 @@ export class SpineLayout extends DestroyableClass {
     )
   }
 
+  /**
+   * Measures the viewport for a layout of the reader, and creates the inputs
+   * that its pass lays the items out for.
+   */
+  private createLayoutInputs(): LayoutInputs {
+    this.viewport.layout()
+
+    const { width, height, isSpread, pageSize } = this.viewport.value
+
+    return {
+      viewportSize: { width, height },
+      isSpread,
+      pageSize,
+      settings: this.settings.values,
+    }
+  }
+
   private watchForVerticalWritingUpdate() {
     this.spineItemsObserver.itemLoadStatusChange$
       .pipe(
@@ -491,6 +556,7 @@ export class SpineLayout extends DestroyableClass {
    */
   private layOutItems(
     itemsKeptFromLastCompletedPass: readonly LaidOutSpineItem[],
+    layoutInputs: LayoutInputs,
   ): Observable<readonly LaidOutSpineItem[]> {
     return new Observable<readonly LaidOutSpineItem[]>((subscriber) => {
       const items = this.spineItemsManager.items
@@ -545,6 +611,7 @@ export class SpineLayout extends DestroyableClass {
           this.layOutItem(
             item,
             laidOutItems.at(-1)?.endOffset ?? spineStartOffset,
+            layoutInputs,
           )
             .pipe(takeUntil(passEnd))
             .subscribe({
@@ -582,21 +649,26 @@ export class SpineLayout extends DestroyableClass {
   private layOutItem(
     item: SpineItem,
     { horizontalOffset, verticalOffset }: SpineItemEndOffset,
+    layoutInputs: LayoutInputs,
   ): Observable<LaidOutSpineItem> {
-    const isScreenStartItem =
-      horizontalOffset % this.viewport.absoluteViewport.width === 0
+    const { viewportSize } = layoutInputs
+    const isScreenStartItem = horizontalOffset % viewportSize.width === 0
     const isLastItem = item.index === this.spineItemsManager.items.length - 1
     const isVertical =
-      this.settings.values.computedPageTurnDirection === `vertical`
+      layoutInputs.settings.computedPageTurnDirection === `vertical`
     const isRTL = this.bookContext.isRTL
 
-    const spreadPosition = this.getSpreadPosition(isScreenStartItem, isRTL)
+    const spreadPosition = this.getSpreadPosition(
+      isScreenStartItem,
+      isRTL,
+      layoutInputs.isSpread,
+    )
     const { edgeX, edgeY } = this.getStartEdges(
       isVertical,
       isScreenStartItem,
       horizontalOffset,
       verticalOffset,
-      this.viewport.absoluteViewport.height,
+      viewportSize.height,
     )
 
     const params: SpineItemLayoutParams = {
@@ -620,7 +692,7 @@ export class SpineLayout extends DestroyableClass {
         edgeY,
         width,
         height,
-        this.viewport.absoluteViewport.width,
+        viewportSize.width,
       ),
       endOffset: {
         horizontalOffset: edgeX + width,
@@ -630,22 +702,22 @@ export class SpineLayout extends DestroyableClass {
 
     /**
      * An item that is not dirty, whose last layout had these parameters at
-     * this page size, keeps that layout: a load marks its item dirty, and a
-     * layout of the reader, which a change of the settings requests, marks
-     * every item dirty. A pre-paginated item keeps its size when its document
-     * loads, so the items after it keep their layouts too.
+     * the page size of these inputs, keeps that layout: a load marks its item
+     * dirty, and a layout of the reader, which a change of the settings
+     * requests, marks every item dirty. A pre-paginated item keeps its size
+     * when its document loads, so the items after it keep their layouts too.
      *
      * Its last layout is compared rather than the last completed pass's: a
      * pass that is cancelled, or stopped because the viewport lost its size,
      * may have moved it since.
      */
-    if (item.isLaidOutWith(params)) {
+    if (item.isLaidOutWith(params, layoutInputs)) {
       return of(toLaidOutSpineItem(item.layoutInfo))
     }
 
     // we trigger an item layout which will update the visual and return
     // us with the item new eventual layout information.
-    return item.layout(params).pipe(map(toLaidOutSpineItem))
+    return item.layout(params, layoutInputs).pipe(map(toLaidOutSpineItem))
   }
 
   /** Requests a layout of the reader: the viewport is measured, then the spine laid out. */
@@ -713,8 +785,9 @@ export class SpineLayout extends DestroyableClass {
   private getSpreadPosition(
     isScreenStartItem: boolean,
     isRTL: boolean,
+    isSpread: boolean,
   ): "left" | "right" | "none" {
-    if (!this.viewport.value.isSpread) return "none"
+    if (!isSpread) return "none"
 
     if (isScreenStartItem) {
       return isRTL ? "right" : "left"

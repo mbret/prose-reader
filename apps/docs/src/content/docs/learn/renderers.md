@@ -38,10 +38,12 @@ A renderer extends `DocumentRenderer`, which runs the lifecycle of its document:
 | --- | --- |
 | `onCreateDocument()` | Creates the element that holds the document, and emits it. Do not attach it to the dom yet. |
 | `onLoadDocument()` | Loads the document, and attaches it with `attach()` once it is ready to be in the dom. The document is loaded once the observable emits or completes, and the `item.onDocumentLoad` hooks have run. An error fails the load. |
-| `onLayout(params)` | Lays the document out for the viewport's page size, and emits its size. Only the first size counts, and the item's width is rounded up to whole pages. `undefined`, or a completion with no size, keeps the size of the last layout at the same page size, or else gives the item its minimum width: one page, or a whole spread. An error, thrown or emitted, counts as `undefined`, and the reader [reports it](/learn/error-handling#errors-the-reader-recovers-from). A newer layout of the spine can cancel it. The reader then unsubscribes from the observable that it returned. |
+| `onLayout(params)` | Lays the document out for `params.layoutInputs`, and emits its size. Only the first size counts, and the item's width is rounded up to whole pages. `undefined`, or a completion with no size, keeps the size of the last layout at the same page size, or else gives the item its minimum width: one page, or a whole spread. An error, thrown or emitted, counts as `undefined`, and the reader [reports it](/learn/error-handling#errors-the-reader-recovers-from). A newer layout of the spine can cancel it. The reader then unsubscribes from the observable that it returned. |
 | `onUnload()` | Releases what the document holds, such as object urls or render tasks. Synchronous. |
 | `onRenderHeadless()` | Emits the item's document, built without displaying it, for [renderHeadless()](/core-api/reader/renderheadless), or `undefined` when the item has none. |
 | `getDocumentFrame()` | The frame the document is in, when there is one. The `item.onDocumentLoad` hooks set the document up through it. Once the spine item is loaded, the document is its `loadedDocument`, which is where to read the book's content. |
+
+`params.layoutInputs` holds what the layout lays the book out for: the `viewportSize`, `isSpread`, the `pageSize` and the `settings` when the layout started. Lay the document out for these, not for `this.viewport` or `this.settings`: the viewport can be resized and the settings can change while the layout runs, before the reader lays out the next one.
 
 It can also override the `renditionLayout`, `writingMode` and `readingDirection` getters when it knows them from its document. The spine item is `this.item`, its resource is fetched with `this.resourcesHandler`, and the reader's `this.context`, `this.settings` and `this.viewport` are at hand. `this.bookContext` holds what the reader knows about the book, such as its `manifest`.
 
@@ -65,6 +67,7 @@ Shows an image as a page of its own, without a frame. `onUnload()` finds the ima
 ```typescript
 import {
   DocumentRenderer,
+  type DocumentRendererLayoutParams,
   isHtmlTagElement,
   setStylePropertyIfChanged,
 } from "@prose-reader/core"
@@ -95,8 +98,8 @@ class ImageRenderer extends DocumentRenderer {
     )
   }
 
-  onLayout() {
-    const { width, height } = this.viewport.pageSize
+  onLayout({ layoutInputs }: DocumentRendererLayoutParams) {
+    const { width, height } = layoutInputs.pageSize
     const image = this.documentContainer
 
     if (image) {

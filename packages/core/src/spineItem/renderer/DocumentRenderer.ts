@@ -22,6 +22,7 @@ import type { Context } from "../../context/Context.ts"
 import type { HookManager } from "../../hooks/HookManager.ts"
 import { Report, reportRecoveredError } from "../../report.ts"
 import type { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
+import type { LayoutInputs } from "../../spine/LayoutInputs.ts"
 import { getFrameViewportInfo } from "../../utils/frames.ts"
 import { ReactiveEntity } from "../../utils/ReactiveEntity.ts"
 import { waitForSwitch } from "../../utils/rxjs.ts"
@@ -39,10 +40,21 @@ export type DocumentRendererParams = {
   viewport: Viewport
 }
 
-type LayoutParams = {
+/** What `onLayout` gets. */
+export type DocumentRendererLayoutParams = {
+  /**
+   * What the layout lays the book out for, such as the page size and the
+   * settings. Lay the document out for these, not for the values the
+   * viewport or the settings have when `onLayout` runs.
+   */
+  layoutInputs: LayoutInputs
+  /** The number of pages the item takes at least. */
   minPageSpread: number
+  /** Where the layout puts a blank page next to the item, in a spread. */
   blankPagePosition: `before` | `after` | `none`
+  /** The side of the spread the item starts on, or `none` without spreads. */
   spreadPosition: `none` | `left` | `right`
+  /** The width the layout gives the item at least, in pixels. */
   minimumWidth: number
 }
 
@@ -331,7 +343,7 @@ export abstract class DocumentRenderer extends ReactiveEntity<DocumentRendererSt
    * that fails gives `undefined` too, and its error is reported: an item that
    * its renderer cannot lay out must not stop the layout of the spine.
    */
-  public layout(params: LayoutParams) {
+  public layout(params: DocumentRendererLayoutParams) {
     return defer(() => this.onLayout(params)).pipe(
       endWith(undefined),
       first(),
@@ -406,7 +418,7 @@ export abstract class DocumentRenderer extends ReactiveEntity<DocumentRendererSt
   abstract onLoadDocument(): Observable<unknown>
 
   abstract onLayout(
-    params: LayoutParams,
+    params: DocumentRendererLayoutParams,
   ): Observable<{ width: number; height: number } | undefined>
 
   /**

@@ -1,6 +1,9 @@
 import { detectMimeTypeFromUrl, parseContentType } from "@prose-reader/shared"
 import { filter, from, of, switchMap, tap } from "rxjs"
-import { DocumentRenderer } from "../../../spineItem/renderer/DocumentRenderer.ts"
+import {
+  DocumentRenderer,
+  type DocumentRendererLayoutParams,
+} from "../../../spineItem/renderer/DocumentRenderer.ts"
 import { isHtmlTagElement, setAttributeIfChanged } from "../../../utils/dom.ts"
 import {
   upsertCSSToFrame,
@@ -100,15 +103,12 @@ export class HtmlRenderer extends DocumentRenderer {
   }
 
   onLayout({
+    layoutInputs,
     minPageSpread,
     blankPagePosition,
     spreadPosition,
-  }: {
-    minPageSpread: number
-    blankPagePosition: `before` | `after` | `none`
-    spreadPosition: `none` | `left` | `right`
-  }) {
-    const { width: pageWidth, height: pageHeight } = this.viewport.pageSize
+  }: DocumentRendererLayoutParams) {
+    const { width: pageWidth, height: pageHeight } = layoutInputs.pageSize
     const frameElement = this.getFrameElement()
 
     if (!frameElement) return of(undefined)
@@ -119,7 +119,7 @@ export class HtmlRenderer extends DocumentRenderer {
      * @todo move this into scroll navigator
      */
     const isTouchEnabled =
-      this.settings.values.computedPageTurnMode === `scrollable`
+      layoutInputs.settings.computedPageTurnMode === `scrollable`
 
     if (frameElement.contentDocument?.documentElement) {
       setAttributeIfChanged(

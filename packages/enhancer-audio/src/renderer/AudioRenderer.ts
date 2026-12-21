@@ -1,4 +1,8 @@
-import { DocumentRenderer, setStylePropertyIfChanged } from "@prose-reader/core"
+import {
+  DocumentRenderer,
+  type DocumentRendererLayoutParams,
+  setStylePropertyIfChanged,
+} from "@prose-reader/core"
 import { EMPTY, of } from "rxjs"
 
 export class AudioRenderer extends DocumentRenderer {
@@ -25,8 +29,8 @@ export class AudioRenderer extends DocumentRenderer {
 
   onUnload() {}
 
-  onLayout() {
-    const { width, height } = this.viewport.pageSize
+  onLayout({ layoutInputs }: DocumentRendererLayoutParams) {
+    const { width, height } = layoutInputs.pageSize
     const rootElement = this.documentContainer
 
     if (rootElement) {
