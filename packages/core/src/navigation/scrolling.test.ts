@@ -55,7 +55,7 @@ const openOnPage = async (
   }
 
   const { element: scrollElement } =
-    reader.navigation.scrollNavigationController.value
+    reader.book.navigator.scrollNavigationController.value
 
   if (!scrollElement) throw new Error("the reader has no scroll element")
 
@@ -91,7 +91,7 @@ const recordNavigationsAndLock = (reader: TestReader) => {
 const recordScrollsNotMadeByReader = (reader: TestReader) => {
   const scrollsNotMadeByReader: { x: number; y: number }[] = []
 
-  reader.navigation.scrollNavigationController.scrollNotMadeByReader$.subscribe(
+  reader.book.navigator.scrollNavigationController.scrollNotMadeByReader$.subscribe(
     ({ x, y }) => {
       scrollsNotMadeByReader.push({ x, y })
     },
@@ -232,7 +232,7 @@ describe("Given a book that scrolls", () => {
       await vi.waitFor(() => expect(getNumberOfLayoutsStartedOfItem(1)).toBe(1))
 
       const { element: scrollElement } =
-        reader.navigation.scrollNavigationController.value
+        reader.book.navigator.scrollNavigationController.value
 
       if (!scrollElement) throw new Error("the reader has no scroll element")
 
@@ -767,7 +767,7 @@ describe("Given a book whose pages turn", () => {
     it("gives its box to the rendering layer of the mode in use, and takes the other's away", async () => {
       const { reader, scrollElement } = await openOnPage(0)
       const controlledElement =
-        reader.navigation.controlledNavigationController.element$.getValue()
+        reader.book.navigator.controlledNavigationController.element$.getValue()
       const displays = () => ({
         scroll: scrollElement.style.display,
         controlled: controlledElement.style.display,

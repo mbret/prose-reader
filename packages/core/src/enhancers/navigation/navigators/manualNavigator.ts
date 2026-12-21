@@ -42,7 +42,7 @@ export class ManualNavigator {
     const position = getNavigationForPageTurn({
       side,
       isRTL: this.reader.book.isRTL,
-      navigationResolver: this.reader.navigation.navigationResolver,
+      navigationResolver: this.reader.book.navigator.navigationResolver,
       position: navigation.position,
       spineItem,
       spineItemsManager: this.reader.book.spineItemsManager,
@@ -199,10 +199,12 @@ export class ManualNavigator {
     spineItemId: string | number
   } & Pick<UserNavigationEntry, "animation">) {
     const position =
-      this.reader.navigation.navigationResolver.getNavigationForSpineItemPage({
-        pageIndex,
-        spineItemId,
-      })
+      this.reader.book.navigator.navigationResolver.getNavigationForSpineItemPage(
+        {
+          pageIndex,
+          spineItemId,
+        },
+      )
 
     navigationReport.debug(`.goToPageOfSpineItem()`, {
       pageIndex,
@@ -232,7 +234,7 @@ export class ManualNavigator {
 
     if (foundInfo) {
       const position =
-        this.reader.navigation.navigationResolver.getNavigationForSpineItemPage(
+        this.reader.book.navigator.navigationResolver.getNavigationForSpineItemPage(
           {
             pageIndex: foundInfo.pageIndex,
             spineItemId: foundInfo.itemIndex,

@@ -2,6 +2,7 @@ import type { Manifest } from "@prose-reader/shared"
 import {
   BehaviorSubject,
   distinctUntilChanged,
+  filter,
   map,
   merge,
   type Observable,
@@ -10,11 +11,12 @@ import {
   ReplaySubject,
   Subject,
   skip,
+  switchMap,
   takeUntil,
   tap,
 } from "rxjs"
 import { BookContext, type GetResource } from "./book/BookContext.ts"
-import { createReaderBook } from "./book/createReaderBook.ts"
+import { createReaderBook, type ReaderBook } from "./book/createReaderBook.ts"
 import {
   HTML_ATTRIBUTE_DATA_READER_ID,
   HTML_PREFIX,
@@ -24,6 +26,7 @@ import { Context } from "./context/Context.ts"
 import { Features } from "./features/Features.ts"
 import { HookManager } from "./hooks/HookManager.ts"
 import styles from "./index.scss?inline"
+import { createReaderNavigation } from "./navigation/createReaderNavigation.ts"
 import type { NavigationTarget } from "./navigation/types.ts"
 import { Report } from "./report.ts"
 import { ReaderSettingsManager } from "./settings/ReaderSettingsManager.ts"
@@ -134,7 +137,16 @@ export const createReader = ({
     viewport,
     target,
   })
+  const book$ = new BehaviorSubject<ReaderBook | undefined>(book)
   const { spineItemsManager, cfi, pagination, spine, navigator } = book
+  const navigation = createReaderNavigation(book$)
+  /** The viewport state of the navigator of the book shown, `free` without one. */
+  const viewportState$ = bookContext$.pipe(
+    switchMap(
+      (currentBookContext) =>
+        currentBookContext?.bridgeEvent.viewportState$ ?? of(`free` as const),
+    ),
+  )
 
   const layout = (options: ReaderLayoutOptions = {}) => {
     layoutSubject.next(options)
@@ -216,6 +228,7 @@ export const createReader = ({
 
     subs.unsubscribe()
     book.destroy()
+    book$.complete()
     settingsManager.destroy()
     bookContext$.complete()
     bookContext.destroy()
@@ -230,7 +243,7 @@ export const createReader = ({
     id,
     context,
     hookManager,
-    navigation: navigator,
+    navigation,
     layout,
     mount,
     destroy,
@@ -265,6 +278,11 @@ export const createReader = ({
       /** The spine of the book: the layout of its items, one after the other. */
       spine,
       /**
+       * The navigator of the book: its navigation modes and its resolver.
+       * Navigate with `reader.navigation`, which follows the book shown.
+       */
+      navigator,
+      /**
        * Parses, generates and resolves the cfis of the book. The `cfi.*`
        * hooks transform them.
        */
@@ -290,8 +308,8 @@ export const createReader = ({
       hasVerticalWriting$: bookContext.watch("hasVerticalWriting"),
     },
     viewport,
-    viewportState$: bookContext.bridgeEvent.viewportState$,
-    viewportFree$: bookContext.bridgeEvent.viewportFree$,
+    viewportState$,
+    viewportFree$: viewportState$.pipe(filter((state) => state === `free`)),
     /**
      * Emits false until the reader is mounted, then true.
      *

@@ -32,6 +32,8 @@ const firstSpineItem = reader.book.spineItemsManager.get(0)
 
 `reader.book.spine` lays those items out one after the other. See [reader.book.spine](/core-api/spine).
 
+`reader.book.navigator` holds the internals of the navigation through the book, such as its navigation modes, for an enhancer that needs them. To navigate, use [`reader.navigation`](/core-api/navigation).
+
 `reader.book.cfi` parses, generates and resolves the CFIs of the book. See [reader.book.cfi](/core-api/cfi).
 
 ## Reader context

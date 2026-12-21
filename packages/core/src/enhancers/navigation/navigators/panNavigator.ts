@@ -29,9 +29,11 @@ export class PanNavigator extends ReactiveEntity<{
       isStarted: true,
       lastDelta: delta,
       lastStartPosition:
-        this.reader.navigation.controlledNavigationController.viewportPosition,
+        this.reader.book.navigator.controlledNavigationController
+          .viewportPosition,
       lastPosition:
-        this.reader.navigation.controlledNavigationController.viewportPosition,
+        this.reader.book.navigator.controlledNavigationController
+          .viewportPosition,
     })
 
     const unlock = this.reader.navigation.lock()

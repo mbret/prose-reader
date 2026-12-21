@@ -233,11 +233,11 @@ export const getScrollNavigationMetadata = async ({ page }: { page: Page }) => {
 
   return await reader.evaluate((reader) => {
     const navigatorElement =
-      reader.navigation.scrollNavigationController.value.element
+      reader.book.navigator.scrollNavigationController.value.element
     const scrollLeft =
-      reader.navigation.scrollNavigationController.value.element?.scrollLeft
+      reader.book.navigator.scrollNavigationController.value.element?.scrollLeft
     const scrollTop =
-      reader.navigation.scrollNavigationController.value.element?.scrollTop
+      reader.book.navigator.scrollNavigationController.value.element?.scrollTop
 
     if (!navigatorElement) {
       throw new Error("Navigator element not found")

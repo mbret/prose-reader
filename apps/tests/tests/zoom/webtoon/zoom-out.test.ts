@@ -31,7 +31,7 @@ test.describe("Given a scroll mid page", () => {
           const reader = await getReader(page)
 
           await reader.evaluate((reader, top) => {
-            reader.navigation.scrollNavigationController.value.element?.scrollTo(
+            reader.book.navigator.scrollNavigationController.value.element?.scrollTo(
               { top, left: 0 },
             )
           }, scrollTop)

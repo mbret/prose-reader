@@ -46,7 +46,7 @@ export const applyScaleToViewportForScroll = (
 ) => {
   const viewport = reader.viewport
   const scrollNavigationController =
-    reader.navigation.scrollNavigationController
+    reader.book.navigator.scrollNavigationController
   const viewportElement = viewport.value.element
   const scrollContainer = scrollNavigationController.value.element
   const scrollNavigationElement = scrollNavigationController.value.element

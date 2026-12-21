@@ -22,7 +22,7 @@ export const outOfSpineBoundary = (
       const visibleArea = navigation.requestedVisibleArea
 
       return requested && visibleArea
-        ? reader.navigation.navigationResolver.getBoundaryForPosition(
+        ? reader.book.navigator.navigationResolver.getBoundaryForPosition(
             requested,
             visibleArea,
           )

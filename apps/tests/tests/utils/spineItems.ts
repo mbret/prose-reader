@@ -353,7 +353,7 @@ export const goToSpineItemWithOnesBeforeItStillLoading = async (
           wasNavigationLockedAsSpineItemsWereLaidOut?: boolean
         } = {}
         const scrollElement =
-          reader.navigation.scrollNavigationController.value.element
+          reader.book.navigator.scrollNavigationController.value.element
 
         let isNavigationLocked = false
 

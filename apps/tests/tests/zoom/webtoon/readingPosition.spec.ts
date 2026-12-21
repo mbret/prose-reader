@@ -149,7 +149,7 @@ for (const { description, pageTurnModeSetting } of waysTheBookIsOpened) {
 
       await reader.evaluate((reader, top) => {
         const scrollElement =
-          reader.navigation.scrollNavigationController.value.element
+          reader.book.navigator.scrollNavigationController.value.element
 
         if (!scrollElement) throw new Error("the reader has no scroll element")
 
