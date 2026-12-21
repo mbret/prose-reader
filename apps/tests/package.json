@@ -8,6 +8,7 @@
     "dev": "vite",
     "tsc": "tsc",
     "test": "playwright test",
+    "test:epub-conformance": "playwright test --config playwright.epubConformance.config.ts",
     "test:ui": "playwright test --ui"
   },
   "devDependencies": {

@@ -90,6 +90,32 @@ once the page has taken the input before: a browser hands a touch move to the
 page at its next frame, after the command that sent it returns.
 `playTouchGesture` plays every touch gesture that way.
 
+## The W3C EPUB tests
+
+`epubConformance/` runs the [EPUB tests of the W3C](https://github.com/w3c/epub-tests)
+in react-reader, apart from the rest of the suite. Each test is a book that says
+on its pages what a reader has to show.
+
+- `results.ts` is the table of the results. Each test passes, fails or does not
+  apply, with the reason.
+- `checks/` holds one check per test that applies. It judges the opened book as
+  a person who follows the W3C's instructions does.
+- `w3cBooks.ts` holds the commit of the W3C's repository that the table is
+  about. The first run downloads its books to `node_modules/.cache`.
+
+```sh
+pnpm --filter prose-reader-tests test:epub-conformance --project=chromium
+```
+
+`-g pkg-title-order` after it runs one test. A test book also opens by hand on
+the dev server, once a run has downloaded it, at
+`/epubConformance/index.html?book=w3c-pkg-title-order.epub`.
+
+CI fails when a result differs from the table, in either direction. A change
+that makes a test pass sets it to `"pass"` in the same pull request. Before you
+set a new result, look at the book: the check may be what is wrong. A new check
+is tried on a book that does not pass, to see it fail.
+
 ## Flaky tests
 
 CI retries a failed test, so a test that fails once in a while leaves its job

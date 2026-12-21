@@ -6,6 +6,7 @@ import { ServiceWorkerStreamer } from "@prose-reader/streamer"
 // CommonJS in Node, where a named import of it fails
 import JSZip from "jszip"
 import type { Plugin } from "vite"
+import { isW3cBookName, readW3cBookFile } from "../epubConformance/w3cBooks.ts"
 import { LONG_COMIC_NUMBER_OF_PAGES } from "./longComic.ts"
 import {
   getNumberedSentence,
@@ -284,26 +285,36 @@ const REWRITTEN_BOOKS = new Map<string, RewrittenBook>([
   ],
 ])
 
-/** A file of `public/epubs`, or one of `REWRITTEN_BOOKS`. */
-const loadBook = async (book: string) => {
+/** The file of a book that the server makes, or `undefined` for another one. */
+const makeBookFile = async (book: string) => {
+  if (isW3cBookName(book)) return readW3cBookFile(book)
+
   const rewrittenBook = REWRITTEN_BOOKS.get(book)
+
+  if (!rewrittenBook) return undefined
+
   const bookZip = await JSZip.loadAsync(
-    await readFile(resolve(BOOKS_DIRECTORY, rewrittenBook?.fixture ?? book)),
+    await readFile(resolve(BOOKS_DIRECTORY, rewrittenBook.fixture)),
   )
 
-  await rewrittenBook?.rewrite(bookZip)
+  await rewrittenBook.rewrite(bookZip)
 
-  return bookZip
+  return bookZip.generateAsync({ type: "nodebuffer" })
 }
 
-/** The archive of a file of `public/epubs`, or of one of `REWRITTEN_BOOKS`. */
-const loadBookArchive = async (book: string) =>
-  extname(book) === ".mobi"
-    ? createArchiveFromMobi(
-        new Blob([await readFile(resolve(BOOKS_DIRECTORY, book))]),
-        { name: book },
+const loadBookArchive = async (book: string) => {
+  const bookFile = resolve(BOOKS_DIRECTORY, book)
+
+  return extname(book) === ".mobi"
+    ? createArchiveFromMobi(new Blob([await readFile(bookFile)]), {
+        name: book,
+      })
+    : createArchiveFromJszip(
+        await JSZip.loadAsync(
+          (await makeBookFile(book)) ?? (await readFile(bookFile)),
+        ),
       )
-    : createArchiveFromJszip(await loadBook(book))
+}
 
 /**
  * The book named by the first segment after `path` in `pathname`, if it is a
@@ -358,18 +369,18 @@ export const serveBooks = (): Plugin => ({
       const url = new URL(req.url ?? "", `http://${req.headers.host}`)
       const requestedBook = getRequestedBook(url.pathname, BOOKS_PATH)
 
-      // Vite serves the files
-      if (!requestedBook || !REWRITTEN_BOOKS.has(requestedBook)) return next()
+      if (!requestedBook) return next()
 
-      loadBook(requestedBook)
-        .then((bookZip) => bookZip.generateAsync({ type: "nodebuffer" }))
-        .then((bookFile) => {
-          // The type Vite gives a file of `public/epubs`: none for a comic
-          if (extname(requestedBook) === ".epub") {
-            res.setHeader("Content-Type", "application/epub+zip")
-          }
-          res.end(bookFile)
-        }, next)
+      makeBookFile(requestedBook).then((bookFile) => {
+        // Vite serves the files
+        if (!bookFile) return next()
+
+        // The type Vite gives a file of `public/epubs`: none for a comic
+        if (extname(requestedBook) === ".epub") {
+          res.setHeader("Content-Type", "application/epub+zip")
+        }
+        res.end(bookFile)
+      }, next)
     })
 
     server.middlewares.use((req, res, next) => {
