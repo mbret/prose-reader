@@ -27,7 +27,7 @@ export type CreateArchiveFromEntriesOptions = {
  * once per item, and the records keep the order of the source.
  */
 export const createArchiveFromEntries = <Item>(
-  items: Item[],
+  items: readonly Item[],
   toEntry: (item: Item) => ArchiveEntry,
   { name, encodingFormat, close }: CreateArchiveFromEntriesOptions,
 ): Archive => {
