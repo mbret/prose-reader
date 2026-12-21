@@ -16,11 +16,12 @@ export const OPENABLE_BOOK_TYPES: Record<string, string[]> = {
   "application/vnd.rar": [".rar", ".cbr"],
   "application/x-rar-compressed": [".rar", ".cbr"],
   "application/x-rar": [".rar", ".cbr"],
-  "application/octet-stream": [".rar", ".cbr"],
+  "application/octet-stream": [".rar", ".cbr", ".mobi"],
   "application/epub+zip": [".epub"],
   "application/zip": [".cbz", ".epub"],
   "application/x-cbz": [".cbz"],
   "application/pdf": [".pdf"],
+  "application/x-mobipocket-ebook": [".mobi"],
 }
 
 /**

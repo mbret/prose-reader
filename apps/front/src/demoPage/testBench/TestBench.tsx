@@ -50,7 +50,7 @@ export const TestBench = ({
         Open your own book
       </Button>
       <Text color="fg.subtle" fontSize="sm">
-        EPUB, CBZ, CBR, PDF or TXT.
+        EPUB, CBZ, CBR, MOBI, PDF or TXT.
         <Text as="span" hideBelow="md">
           {" "}
           You can also drop it on this page.
@@ -59,7 +59,8 @@ export const TestBench = ({
     </Flex>
     {hasRejectedFile && (
       <Text role="alert" mt="3" color="fg.error" fontSize="sm">
-        This file cannot be opened. Open one EPUB, CBZ, CBR, PDF or TXT file.
+        This file cannot be opened. Open one EPUB, CBZ, CBR, MOBI, PDF or TXT
+        file.
       </Text>
     )}
     <Stack gap={{ base: "10", md: "12" }} mt={{ base: "10", md: "12" }}>

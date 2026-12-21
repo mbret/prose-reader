@@ -1,4 +1,5 @@
 import { createArchiveFromText } from "@prose-reader/archive-reader"
+import { createArchiveFromMobi } from "@prose-reader/archive-reader/archives/createArchiveFromMobi"
 import { createArchiveFromZipJs } from "@prose-reader/archive-reader/archives/createArchiveFromZipJs"
 import { BlobReader, ZipReader } from "@zip.js/zip.js"
 import localforage from "localforage"
@@ -39,7 +40,8 @@ export const getBookFileFromKey = async (key: string): Promise<BookFile> => {
   }
 }
 
-export const createArchiveFromTextOrZipBookFile = async ({
+/** The archive of a book that is not a PDF: a text file, a `.mobi` book or a zip (EPUB, CBZ). */
+export const createArchiveFromBookFile = async ({
   blob,
   url,
   filename,
@@ -48,6 +50,10 @@ export const createArchiveFromTextOrZipBookFile = async ({
     return await createArchiveFromText(blob, {
       mimeType: blob.type || "text/plain",
     })
+  }
+
+  if (url.endsWith(`.mobi`)) {
+    return await createArchiveFromMobi(blob, { name: filename })
   }
 
   return await createArchiveFromZipJs(new ZipReader(new BlobReader(blob)), {
