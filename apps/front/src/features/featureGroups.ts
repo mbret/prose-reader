@@ -39,9 +39,9 @@ export const featureGroups = [
         guideUrl: docsUrl("/enhancers/cbz-and-comics-archives"),
       },
       {
-        title: "Kindle MOBI",
+        title: "Kindle books",
         description:
-          "MOBI books of older Kindles, converted to EPUB in the browser one chapter at a time, with no server and no Calibre.",
+          "MOBI and AZW3 books without DRM, converted to EPUB in the browser one chapter at a time, with no server and no Calibre.",
         guideUrl: docsUrl("/learn/contents-supports#mobi"),
       },
       {

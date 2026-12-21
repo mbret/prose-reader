@@ -118,7 +118,7 @@ export const Hero = () => (
           engine for building EPUB, comic and PDF readers in the browser
         </PageTitle>
         <PageLead mt="6">
-          Render any format: EPUB 3, comics, Kindle MOBI and PDF are ready, and
+          Render any format: EPUB 3, comics, Kindle books and PDF are ready, and
           you can extend it to more. Serve books from anywhere, entirely in the
           browser or from your server. One framework-agnostic SDK to ship your
           own reader, your way.

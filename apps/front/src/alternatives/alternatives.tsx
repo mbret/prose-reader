@@ -59,7 +59,7 @@ export const alternatives: Alternative[] = [
       </>
     ),
     pros: [
-      "More ebook formats: KF8 (AZW3) and FB2, in addition to EPUB, MOBI and CBZ.",
+      "More ebook formats: FB2, in addition to EPUB, MOBI, AZW3 and CBZ.",
       "Easy setup: native ES modules, with no build step and no hard dependencies.",
     ],
     cons: [
