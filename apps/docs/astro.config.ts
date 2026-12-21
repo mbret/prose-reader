@@ -166,6 +166,10 @@ export default defineConfig({
           ],
         },
         {
+          label: "MOBI to EPUB",
+          items: ["mobi-to-epub"],
+        },
+        {
           label: "Metadata Fetcher",
           items: [{ label: "About", slug: "metadata-fetcher" }],
         },

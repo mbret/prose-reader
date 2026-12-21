@@ -36,7 +36,7 @@ import { generateManifestFromArchive } from "./index.ts"
  * - A plain comic archive gets per-item `pre-paginated` but keeps the
  *   manifest-level `renditionLayout` undefined.
  * - Sidecar files stay listed in `items` (they remain addressable resources).
- * - With no baseUrl, spine hrefs get a `file://` prefix but `items` hrefs stay
+ * - With no baseUrl, spine hrefs get a `https://book.invalid/` prefix but `items` hrefs stay
  *   bare container paths (non-epub), and guide hrefs are never rebased at all.
  *
  * If a change makes one of these assertions fail, that change must be a
@@ -243,7 +243,7 @@ describe(`Given an explicitly pre-paginated (FXL) EPUB with page spreads and a p
   </spine>
 </package>`
 
-  it(`should generate the full manifest with file:// hrefs and itemref layout hints`, async () => {
+  it(`should generate the full manifest with hrefs under the archive root and itemref layout hints`, async () => {
     const archive = createArchive({
       filename: `fxl.epub`,
       records: [
@@ -268,7 +268,7 @@ describe(`Given an explicitly pre-paginated (FXL) EPUB with page spreads and a p
         {
           id: `p1`,
           index: 0,
-          href: `file://page1.xhtml`,
+          href: `https://book.invalid/page1.xhtml`,
           containerUri: `page1.xhtml`,
           renditionLayout: `pre-paginated`,
           progressionWeight: 0.5,
@@ -279,7 +279,7 @@ describe(`Given an explicitly pre-paginated (FXL) EPUB with page spreads and a p
         {
           id: `p2`,
           index: 1,
-          href: `file://page2.xhtml`,
+          href: `https://book.invalid/page2.xhtml`,
           containerUri: `page2.xhtml`,
           // itemref `rendition:layout-reflowable` overrides the package layout
           renditionLayout: `reflowable`,
@@ -292,12 +292,12 @@ describe(`Given an explicitly pre-paginated (FXL) EPUB with page spreads and a p
       items: [
         {
           id: `p1`,
-          href: `file://page1.xhtml`,
+          href: `https://book.invalid/page1.xhtml`,
           mediaType: `application/xhtml+xml`,
         },
         {
           id: `p2`,
-          href: `file://page2.xhtml`,
+          href: `https://book.invalid/page2.xhtml`,
           mediaType: `application/xhtml+xml`,
         },
       ],
@@ -358,7 +358,7 @@ describe(`Given a reflowable EPUB whose spine documents all declare a viewport`,
         {
           id: `p1`,
           index: 0,
-          href: `file://page1.xhtml`,
+          href: `https://book.invalid/page1.xhtml`,
           containerUri: `page1.xhtml`,
           renditionLayout: `pre-paginated`,
           progressionWeight: 0.5,
@@ -369,7 +369,7 @@ describe(`Given a reflowable EPUB whose spine documents all declare a viewport`,
         {
           id: `p2`,
           index: 1,
-          href: `file://page2.xhtml`,
+          href: `https://book.invalid/page2.xhtml`,
           containerUri: `page2.xhtml`,
           renditionLayout: `pre-paginated`,
           progressionWeight: 0.5,
@@ -381,12 +381,12 @@ describe(`Given a reflowable EPUB whose spine documents all declare a viewport`,
       items: [
         {
           id: `p1`,
-          href: `file://page1.xhtml`,
+          href: `https://book.invalid/page1.xhtml`,
           mediaType: `application/xhtml+xml`,
         },
         {
           id: `p2`,
-          href: `file://page2.xhtml`,
+          href: `https://book.invalid/page2.xhtml`,
           mediaType: `application/xhtml+xml`,
         },
       ],
@@ -472,7 +472,7 @@ describe(`Given an EPUB that also contains a ComicInfo.xml`, () => {
         {
           id: `p1`,
           index: 0,
-          href: `file://page1.xhtml`,
+          href: `https://book.invalid/page1.xhtml`,
           containerUri: `page1.xhtml`,
           renditionLayout: `pre-paginated`,
           // deliberate change with the resolveArchive migration: the sidecar
@@ -485,7 +485,7 @@ describe(`Given an EPUB that also contains a ComicInfo.xml`, () => {
         {
           id: `p2`,
           index: 1,
-          href: `file://page2.xhtml`,
+          href: `https://book.invalid/page2.xhtml`,
           containerUri: `page2.xhtml`,
           renditionLayout: `pre-paginated`,
           progressionWeight: 0.75,
@@ -497,12 +497,12 @@ describe(`Given an EPUB that also contains a ComicInfo.xml`, () => {
       items: [
         {
           id: `p1`,
-          href: `file://page1.xhtml`,
+          href: `https://book.invalid/page1.xhtml`,
           mediaType: `application/xhtml+xml`,
         },
         {
           id: `p2`,
-          href: `file://page2.xhtml`,
+          href: `https://book.invalid/page2.xhtml`,
           mediaType: `application/xhtml+xml`,
         },
       ],
@@ -550,7 +550,7 @@ describe(`Given a flat CBZ with a ComicInfo.xml`, () => {
           // deliberate change: the spine is re-indexed after the sidecar
           // exclusion, no more index gap
           index: 0,
-          href: `file://page_001.jpg`,
+          href: `https://book.invalid/page_001.jpg`,
           containerUri: `page_001.jpg`,
           renditionLayout: `pre-paginated`,
           progressionWeight: 0.5,
@@ -561,7 +561,7 @@ describe(`Given a flat CBZ with a ComicInfo.xml`, () => {
         {
           id: `page_002.jpg`,
           index: 1,
-          href: `file://page_002.jpg`,
+          href: `https://book.invalid/page_002.jpg`,
           containerUri: `page_002.jpg`,
           renditionLayout: `pre-paginated`,
           progressionWeight: 0.5,
@@ -570,12 +570,12 @@ describe(`Given a flat CBZ with a ComicInfo.xml`, () => {
           mediaType: `image/jpeg`,
         },
       ],
-      // ComicInfo.xml is stripped from the spine but stays in items, and
-      // items hrefs are bare container paths (no file:// prefix)
+      // ComicInfo.xml is stripped from the spine but stays in items, and an
+      // item has the href of the spine item of the same record
       items: [
-        { id: `ComicInfo.xml`, href: `ComicInfo.xml` },
-        { id: `page_001.jpg`, href: `page_001.jpg` },
-        { id: `page_002.jpg`, href: `page_002.jpg` },
+        { id: `ComicInfo.xml`, href: `https://book.invalid/ComicInfo.xml` },
+        { id: `page_001.jpg`, href: `https://book.invalid/page_001.jpg` },
+        { id: `page_002.jpg`, href: `https://book.invalid/page_002.jpg` },
       ],
     } satisfies Manifest)
   })
@@ -626,7 +626,7 @@ describe(`Given an EPUB with a Kobo display-options sidecar`, () => {
         {
           id: `ch1`,
           index: 0,
-          href: `file://ch1.xhtml`,
+          href: `https://book.invalid/ch1.xhtml`,
           containerUri: `ch1.xhtml`,
           // kobo only fills the manifest-level layout, items stay undefined
           renditionLayout: undefined,
@@ -639,7 +639,7 @@ describe(`Given an EPUB with a Kobo display-options sidecar`, () => {
       items: [
         {
           id: `ch1`,
-          href: `file://ch1.xhtml`,
+          href: `https://book.invalid/ch1.xhtml`,
           mediaType: `application/xhtml+xml`,
         },
       ],
@@ -717,7 +717,7 @@ describe(`Given an EPUB with an Apple display-options sidecar`, () => {
         {
           id: `ch1`,
           index: 0,
-          href: `file://ch1.xhtml`,
+          href: `https://book.invalid/ch1.xhtml`,
           containerUri: `ch1.xhtml`,
           // apple only fills the manifest-level layout, items stay undefined
           renditionLayout: undefined,
@@ -730,7 +730,7 @@ describe(`Given an EPUB with an Apple display-options sidecar`, () => {
       items: [
         {
           id: `ch1`,
-          href: `file://ch1.xhtml`,
+          href: `https://book.invalid/ch1.xhtml`,
           mediaType: `application/xhtml+xml`,
         },
       ],
@@ -790,7 +790,7 @@ describe(`Given a flat audiobook archive`, () => {
         {
           id: `chapter-01.mp3`,
           index: 0,
-          href: `file://chapter-01.mp3`,
+          href: `https://book.invalid/chapter-01.mp3`,
           containerUri: `chapter-01.mp3`,
           renditionLayout: `pre-paginated`,
           // weights are an equal split for non-epub, regardless of sizes
@@ -802,7 +802,7 @@ describe(`Given a flat audiobook archive`, () => {
         {
           id: `chapter-02-final.mp3`,
           index: 1,
-          href: `file://chapter-02-final.mp3`,
+          href: `https://book.invalid/chapter-02-final.mp3`,
           containerUri: `chapter-02-final.mp3`,
           renditionLayout: `pre-paginated`,
           progressionWeight: 0.5,
@@ -812,21 +812,24 @@ describe(`Given a flat audiobook archive`, () => {
         },
       ],
       items: [
-        { id: `chapter-01.mp3`, href: `chapter-01.mp3` },
-        { id: `chapter-02-final.mp3`, href: `chapter-02-final.mp3` },
+        { id: `chapter-01.mp3`, href: `https://book.invalid/chapter-01.mp3` },
+        {
+          id: `chapter-02-final.mp3`,
+          href: `https://book.invalid/chapter-02-final.mp3`,
+        },
       ],
       nav: {
         toc: [
           {
             title: `chapter 01`,
             path: `chapter-01.mp3`,
-            href: `file://chapter-01.mp3`,
+            href: `https://book.invalid/chapter-01.mp3`,
             contents: [],
           },
           {
             title: `chapter 02 final`,
             path: `chapter-02-final.mp3`,
-            href: `file://chapter-02-final.mp3`,
+            href: `https://book.invalid/chapter-02-final.mp3`,
             contents: [],
           },
         ],
@@ -853,7 +856,7 @@ describe(`Given text content`, () => {
         {
           id: `p01`,
           index: 0,
-          href: `file://p01.txt`,
+          href: `https://book.invalid/p01.txt`,
           containerUri: `p01.txt`,
           renditionLayout: `reflowable`,
           progressionWeight: 1,
@@ -862,7 +865,13 @@ describe(`Given text content`, () => {
           mediaType: `text/plain`,
         },
       ],
-      items: [{ id: `p01`, href: `file://p01.txt`, mediaType: `text/plain` }],
+      items: [
+        {
+          id: `p01`,
+          href: `https://book.invalid/p01.txt`,
+          mediaType: `text/plain`,
+        },
+      ],
       guide: undefined,
       nav: { toc: [] },
     } satisfies Manifest)
