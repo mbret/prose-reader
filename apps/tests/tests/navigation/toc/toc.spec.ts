@@ -49,8 +49,9 @@ test("a link to another chapter goes to that chapter", async ({ page }) => {
 
   await reader.evaluate((reader) => {
     const link = Array.from(
-      reader.spineItemsManager.get(0)?.loadedDocument?.querySelectorAll("a") ??
-        [],
+      reader.book.spineItemsManager
+        .get(0)
+        ?.loadedDocument?.querySelectorAll("a") ?? [],
     ).find((link) => link.getAttribute("href") === "chapter-3.xhtml")
 
     if (!link) throw new Error(`Chapter 1 has no link to Chapter 3`)
