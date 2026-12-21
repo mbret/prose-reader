@@ -1,9 +1,11 @@
 import { detectMimeTypeFromUrl, isShallowEqual } from "@prose-reader/shared"
 import {
+  BehaviorSubject,
   debounceTime,
   distinctUntilChanged,
   EMPTY,
   filter,
+  map,
   merge,
   type Observable,
   type ObservedValueOf,
@@ -27,6 +29,10 @@ import { createPlaceholderPages } from "./createPlaceholderPages.ts"
 import { fixIframeScrollbar } from "./fixIframeScrollbar.ts"
 import { fixReflowable } from "./fixReflowable.ts"
 import { flagSpineItems } from "./flagSpineItems.ts"
+import {
+  measureSafeAreaInsetsOverReader,
+  NO_SAFE_AREA_INSETS,
+} from "./safeAreaInsets.ts"
 import type { EnhancerLayoutInputSettings, SafeAreaInsets } from "./types.ts"
 
 const defaultLayoutSettings: EnhancerLayoutInputSettings = {
@@ -35,7 +41,7 @@ const defaultLayoutSettings: EnhancerLayoutInputSettings = {
   pageMarginRight: 24,
   pageMarginBottom: 24,
   pageMarginLeft: 24,
-  safeAreaInsets: false,
+  safeAreaInsets: `auto`,
   layoutLayerTransition: true,
 }
 
@@ -58,13 +64,6 @@ export type PageMargins = {
   safeAreaInsets: SafeAreaInsets
 }
 
-const NO_SAFE_AREA_INSETS: SafeAreaInsets = {
-  top: 0,
-  right: 0,
-  bottom: 0,
-  left: 0,
-}
-
 const NO_PAGE_MARGINS: PageMargins = {
   top: 0,
   right: 0,
@@ -80,9 +79,10 @@ export type LayoutEnhancerOutput = {
   /**
    * The margins of the pages of `spineItem`: for a reflowable document, the
    * `pageMarginTop`, `pageMarginRight`, `pageMarginBottom` and
-   * `pageMarginLeft` settings, each grown by the inset on its side of the
-   * `safeAreaInsets` setting. None for a pre-paginated document or an image,
-   * which fill their page. Every page of a document has the same margins. A
+   * `pageMarginLeft` settings, each grown by the inset on its side that the
+   * `safeAreaInsets` setting gives. None for a pre-paginated document or an
+   * image, which fill their page. The insets that the reader reads from the
+   * screen change only with a layout: read the margins again on `layout$`. Every page of a document has the same margins. A
    * user interface drawn over the book, such as a running head, fits in them.
    */
   getPageMargins: (spineItem: SpineItem) => PageMargins
@@ -118,6 +118,38 @@ export const layoutEnhancer =
       return spineItem.renditionLayout === `reflowable` && !isImage
     }
 
+    /**
+     * The safe area insets of the screen over the reader, or none while it is
+     * not mounted.
+     */
+    const measureSafeAreaInsetsOfScreen = (): SafeAreaInsets => {
+      const { rootElement } = reader.context.value
+
+      return rootElement
+        ? measureSafeAreaInsetsOverReader({
+            viewportElement: reader.viewport.value.element,
+            readerRootElement: rootElement,
+          })
+        : NO_SAFE_AREA_INSETS
+    }
+
+    /**
+     * The safe area insets of the screen as the last layout read them. With
+     * the setting at "auto", each layout of the reader reads them as it
+     * measures the viewport, before it lays out any item.
+     */
+    const safeAreaInsetsOfScreenAtLayout = new BehaviorSubject(
+      NO_SAFE_AREA_INSETS,
+    )
+
+    reader.viewport.layout$
+      .pipe(
+        filter(() => settings.values.safeAreaInsets === `auto`),
+        map(measureSafeAreaInsetsOfScreen),
+        takeUntil(reader.$.destroy$),
+      )
+      .subscribe(safeAreaInsetsOfScreenAtLayout)
+
     const getPageMargins = (spineItem: SpineItem): PageMargins => {
       if (!isLaidOutInColumns(spineItem)) return NO_PAGE_MARGINS
 
@@ -126,9 +158,12 @@ export const layoutEnhancer =
         pageMarginRight,
         pageMarginBottom,
         pageMarginLeft,
+        safeAreaInsets: safeAreaInsetsSetting,
       } = settings.values
       const safeAreaInsets =
-        settings.values.safeAreaInsets || NO_SAFE_AREA_INSETS
+        safeAreaInsetsSetting === `auto`
+          ? safeAreaInsetsOfScreenAtLayout.value
+          : safeAreaInsetsSetting || NO_SAFE_AREA_INSETS
 
       return {
         top: pageMarginTop + safeAreaInsets.top,

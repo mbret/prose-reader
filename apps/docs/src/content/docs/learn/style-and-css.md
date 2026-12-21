@@ -50,23 +50,33 @@ reader.settings.update({ pageMarginTop: 48, pageMarginBottom: 32 })
 
 Each side is the side of the page on screen, whatever the direction of the text: `pageMarginLeft` is on the left of a right-to-left page too. Every page of a document gets the same margins, both pages of a spread included. There is no shorthand setting. To give every side the same margin, set all four.
 
-On a phone, the notch, the system bars and the rounded corners can cover the edges of the reader. Give the `safeAreaInsets` setting how far they reach over each edge, in pixels, and each margin grows by the inset on its side. `false`, the default, gives none. A browser reports these [safe area insets](https://developer.mozilla.org/docs/Web/CSS/env#safe-area-inset-top) in CSS only, and only to a page with `viewport-fit=cover` in its viewport meta tag.
+On a phone, the margins also keep the text clear of the notch, the system bars and the rounded corners: each margin grows by the safe area inset on its side. The `safeAreaInsets` setting says where the insets come from:
+
+| Value | Insets |
+| --- | --- |
+| `"auto"`, the default | The [safe area insets](https://developer.mozilla.org/docs/Web/CSS/env#safe-area-inset-top) of the screen, where they cover the reader. A browser reports them only to a page with `viewport-fit=cover` in its viewport meta tag. |
+| `{ top, right, bottom, left }` | The insets your app gives, in pixels. The reader reads nothing from the screen. |
+| `false` | None. The margins stay at their settings. |
 
 ```typescript
 reader.settings.update({ safeAreaInsets: { top: 32, right: 0, bottom: 16, left: 0 } })
 ```
 
-`reader.getPageMargins(spineItem)` gives the margins of the pages of a spine item, each grown by its inset, as `{ top, right, bottom, left }`, and `0` on every side when the item fills its pages. Its `safeAreaInsets` gives the part of each margin under the insets. Use them to fit an interface in the margins, such as a running head above the text:
+With `"auto"`, the reader reads the insets each time it lays the book out, as it does when its element resizes. If your app moves the reader's element closer to an edge of the screen without a resize, call `reader.layout()`.
+
+`reader.getPageMargins(spineItem)` gives the margins of the pages of a spine item in the current layout, each grown by its inset, as `{ top, right, bottom, left }`, and `0` on every side when the item fills its pages. Its `safeAreaInsets` gives the part of each margin under the insets. Use them to fit an interface in the margins, such as a running head above the text, and read them again on `reader.layout$`:
 
 ```typescript
 const spineItem = reader.spineItemsManager.get(0)
 
-if (spineItem) {
+reader.layout$.subscribe(() => {
+  if (!spineItem) return
+
   const { top, safeAreaInsets } = reader.getPageMargins(spineItem)
 
   header.style.top = `${safeAreaInsets.top}px`
   header.style.height = `${top - safeAreaInsets.top}px`
-}
+})
 ```
 
 ## Stable constants
