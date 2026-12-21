@@ -313,3 +313,77 @@ export const isElementStartOnScreen = async (
     },
     { spineItemIndex, id },
   )
+
+/**
+ * Where the column the text of the page shown flows in lies in the window.
+ *
+ * Along the lines, the column is measured from the paragraphs on the window
+ * as they render: the margin box of each fills its column, wherever the
+ * browser put that column, whatever the direction of the text. A column gap
+ * that does not match the page margins moves the text of every page after the
+ * first, and shows here. Across the lines, every column has the size and
+ * place of the body's box.
+ */
+export const readTextColumnOfPageShown = async (page: Page) =>
+  (await getReader(page)).evaluate((reader) => {
+    const spineItem = reader.spineItemsManager.get(
+      reader.pagination.state.begin.spineItemIndex,
+    )
+    const frame = spineItem?.renderer.getDocumentFrame()
+    const frameDocument = frame?.contentDocument
+    const frameWindow = frame?.contentWindow
+
+    if (!spineItem || !frame || !frameDocument?.body || !frameWindow) {
+      throw new Error("the page shown has no document")
+    }
+
+    const frameBox = frame.getBoundingClientRect()
+    const bodyBox = frameDocument.body.getBoundingClientRect()
+    const paragraphBoxesOnWindow = [...frameDocument.querySelectorAll("p")]
+      .flatMap((paragraph) => {
+        const margin = frameWindow.getComputedStyle(paragraph)
+
+        // one box for each column the paragraph runs through
+        return [...paragraph.getClientRects()].map((box) => ({
+          top: frameBox.top + box.top - Number.parseFloat(margin.marginTop),
+          right:
+            frameBox.left + box.right + Number.parseFloat(margin.marginRight),
+          bottom:
+            frameBox.top + box.bottom + Number.parseFloat(margin.marginBottom),
+          left: frameBox.left + box.left - Number.parseFloat(margin.marginLeft),
+        }))
+      })
+      .filter(({ top, right, bottom, left }) => {
+        const center = { x: (left + right) / 2, y: (top + bottom) / 2 }
+
+        return (
+          center.x >= 0 &&
+          center.x < window.innerWidth &&
+          center.y >= 0 &&
+          center.y < window.innerHeight
+        )
+      })
+
+    if (paragraphBoxesOnWindow.length === 0) {
+      throw new Error("the page shown has no paragraph")
+    }
+
+    const tops = paragraphBoxesOnWindow.map(({ top }) => top)
+    const rights = paragraphBoxesOnWindow.map(({ right }) => right)
+    const bottoms = paragraphBoxesOnWindow.map(({ bottom }) => bottom)
+    const lefts = paragraphBoxesOnWindow.map(({ left }) => left)
+
+    return spineItem.isUsingVerticalWriting()
+      ? {
+          top: Math.min(...tops),
+          right: frameBox.left + bodyBox.right,
+          bottom: Math.max(...bottoms),
+          left: frameBox.left + bodyBox.left,
+        }
+      : {
+          top: frameBox.top + bodyBox.top,
+          right: Math.max(...rights),
+          bottom: frameBox.top + bodyBox.bottom,
+          left: Math.min(...lefts),
+        }
+  })
