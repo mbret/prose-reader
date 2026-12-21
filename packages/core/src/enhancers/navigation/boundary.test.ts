@@ -1,4 +1,4 @@
-import { BehaviorSubject, firstValueFrom } from "rxjs"
+import { BehaviorSubject, firstValueFrom, of } from "rxjs"
 import { describe, expect, it, vi } from "vitest"
 import { BookContext } from "../../book/BookContext.ts"
 import { CfiManager } from "../../cfi/index.ts"
@@ -83,10 +83,12 @@ const createTestReader = ({
 
   const items = mockSpineItemsLayout(itemSize, spine, spineItemsManager)
 
+  const book = { spineItemsManager, spine, navigator }
   // Cast: only the fields read by `outOfSpineBoundary` are wired up.
   const reader = {
     navigation: navigator,
-    book: { spineItemsManager, spine, navigator },
+    book,
+    book$: of(book),
     context,
     settings,
     viewport,

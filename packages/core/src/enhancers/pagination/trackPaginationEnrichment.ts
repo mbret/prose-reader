@@ -1,4 +1,4 @@
-import { isShallowEqual, type Manifest } from "@prose-reader/shared"
+import { isShallowEqual } from "@prose-reader/shared"
 import {
   auditTime,
   combineLatest,
@@ -8,6 +8,7 @@ import {
   shareReplay,
   switchMap,
 } from "rxjs"
+import type { ReaderBook } from "../../book/createBookSession.ts"
 import { observeSettledNavigation } from "../../navigation/operators.ts"
 import { isSamePaginationResult } from "../../pagination/edges.ts"
 import type { PaginationEdge, PaginationInfo } from "../../pagination/types.ts"
@@ -133,27 +134,25 @@ const areTotalsEqual = (previous: TotalsInfo, next: TotalsInfo) => {
 
 const getProgressionForPagination = ({
   reader,
+  book,
   paginationInfo,
   navigationPosition,
-  manifest,
 }: {
   reader: Reader & LayoutEnhancerOutput
+  book: ReaderBook
   paginationInfo: PaginationInfo
   navigationPosition: { x: number; y: number }
-  manifest: Manifest
 }) => {
-  const endItem = reader.book.spineItemsManager.get(
-    paginationInfo.end.spineItemIndex,
-  )
+  const endItem = book.spineItemsManager.get(paginationInfo.end.spineItemIndex)
 
   return endItem
     ? getPercentageEstimate(
         reader,
+        book,
         paginationInfo.end.spineItemIndex ?? 0,
         paginationInfo.end.pageIndexInSpineItem || 0,
         navigationPosition,
         endItem,
-        manifest,
       )
     : of(0)
 }
@@ -184,12 +183,21 @@ export type PaginationEnrichment = ExtraPaginationInfo & {
   end: EdgeEnrichment
 }
 
+/** The enrichment of the pagination of each book shown. */
 export const trackPaginationEnrichment = (
   reader: Reader & LayoutEnhancerOutput,
+) =>
+  reader.book$.pipe(
+    switchMap((book) => trackPaginationEnrichmentOfBook(reader, book)),
+  )
+
+const trackPaginationEnrichmentOfBook = (
+  reader: Reader & LayoutEnhancerOutput,
+  book: ReaderBook,
 ) => {
   const pagination$ = reader.pagination.state$
-  const pagesState$ = reader.book.spine.pages.layout$
-  const chapterLookups = createChapterLookups(reader.book.manifest)
+  const pagesState$ = book.spine.pages.layout$
+  const chapterLookups = createChapterLookups(book.manifest)
   const chapterPaginationInfo$ = pagination$.pipe(
     map(mapChapterPaginationInfo),
     distinctUntilChanged(isSamePaginationResult),
@@ -202,7 +210,7 @@ export const trackPaginationEnrichment = (
     map(([paginationInfo, pagesState]) => {
       const mapEdge = (edge: ChapterPaginationEdge) =>
         mapEdgeChapterInfo({
-          spineItem: reader.book.spineItemsManager.get(edge.spineItemIndex),
+          spineItem: book.spineItemsManager.get(edge.spineItemIndex),
           pageIndexInSpineItem: edge.pageIndexInSpineItem,
           chapterLookups,
           pagesState,
@@ -223,7 +231,7 @@ export const trackPaginationEnrichment = (
   const totals$ = pagesState$.pipe(
     map((pagesState) =>
       mapTotalsFromPagesState({
-        items: reader.book.spineItemsManager.items,
+        items: book.spineItemsManager.items,
         pagesState,
       }),
     ),
@@ -254,9 +262,9 @@ export const trackPaginationEnrichment = (
       ([source, isUsingSpread, chaptersInfo, totals, , navigationPosition]) =>
         getProgressionForPagination({
           reader,
+          book,
           paginationInfo: source,
           navigationPosition,
-          manifest: reader.book.manifest,
         }).pipe(
           map(
             (percentageEstimateOfBook): PaginationEnrichment => ({

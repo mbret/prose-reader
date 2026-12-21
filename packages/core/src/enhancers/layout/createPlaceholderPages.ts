@@ -1,5 +1,5 @@
 import type { Manifest } from "@prose-reader/shared"
-import { tap } from "rxjs"
+import { switchMap, tap } from "rxjs"
 import { HTML_PREFIX as HTML_PREFIX_CORE } from "../../constants.ts"
 import type { Reader } from "../../reader.ts"
 import {
@@ -62,7 +62,8 @@ export const createPlaceholderPages = (reader: Reader) => {
    * and that it loads otherwise, such as once it loads again. It is written
    * from the item's state at each change of its load status.
    */
-  return reader.book.spine.spineItemsObserver.itemLoadStatusChange$.pipe(
+  return reader.book$.pipe(
+    switchMap((book) => book.spine.spineItemsObserver.itemLoadStatusChange$),
     tap(({ item }) => {
       const detailsElement = loadingElements
         .get(item.containerElement)

@@ -62,23 +62,30 @@ export const selectionEnhancer =
     const reader = next(options)
     let lasSelection: SelectionValue
 
-    const trackedSelection$ = merge(
-      ...reader.book.spineItemsManager.items.map((spineItem) => {
-        const itemIndex =
-          reader.book.spineItemsManager.getSpineItemIndex(spineItem) ?? 0
+    /**
+     * The selection in the items of each book shown. A new book starts with
+     * none.
+     */
+    const trackedSelection$ = reader.book$.pipe(
+      switchMap((book) =>
+        merge(
+          ...book.spineItemsManager.items.map((spineItem) => {
+            const itemIndex =
+              book.spineItemsManager.getSpineItemIndex(spineItem) ?? 0
 
-        return trackSpineItemSelection(spineItem).pipe(
-          map((entry) => {
-            if (!entry) return undefined
+            return trackSpineItemSelection(spineItem).pipe(
+              map((entry) => {
+                if (!entry) return undefined
 
-            return {
-              ...entry,
-              itemIndex,
-            }
+                return {
+                  ...entry,
+                  itemIndex,
+                }
+              }),
+            )
           }),
-        )
-      }),
-    ).pipe(
+        ).pipe(startWith(undefined)),
+      ),
       startWith(undefined),
       distinctUntilChanged(),
       tap((value) => {

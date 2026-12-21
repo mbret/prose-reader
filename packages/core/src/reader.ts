@@ -1,10 +1,10 @@
-import type { Manifest } from "@prose-reader/shared"
 import {
   BehaviorSubject,
   distinctUntilChanged,
   filter,
   map,
   merge,
+  type Observable,
   of,
   ReplaySubject,
   Subject,
@@ -13,8 +13,12 @@ import {
   takeUntil,
   tap,
 } from "rxjs"
-import { BookContext, type GetResource } from "./book/BookContext.ts"
-import { createReaderBook, type ReaderBook } from "./book/createReaderBook.ts"
+import { type Book, BookContext } from "./book/BookContext.ts"
+import {
+  type BookSession,
+  createBookSession,
+  type ReaderBook,
+} from "./book/createBookSession.ts"
 import {
   HTML_ATTRIBUTE_DATA_READER_ID,
   HTML_PREFIX,
@@ -36,65 +40,24 @@ import { injectCSS, removeCSS, setAttributeIfChanged } from "./utils/dom.ts"
 import { isDefined } from "./utils/isDefined.ts"
 import { Viewport } from "./viewport/Viewport.ts"
 
-export type CreateReaderOptions = Partial<CoreInputSettings> & {
-  /**
-   * The manifest of the book to read. A reader is tied to a single book,
-   * create a new reader if you need to open another book.
-   */
-  manifest: Manifest
-  /**
-   * Specify how you want to fetch resources for each spine item.
-   * By default the reader will use an HTTP request with the uri provided in the manifest. We encourage
-   * you to keep this behavior as it let the browser to optimize requests. Ideally you would serve your
-   * content using a service worker or a backend service and the item uri will hit theses endpoints.
-   *
-   * @example
-   * - Web app with back end to serve content
-   * - Web app with service worker to serve content via http interceptor
-   *
-   * If for whatever reason you need a specific behavior for your items you can specify a function.
-   * It returns a Promise or an Observable, of which the reader takes the last value.
-   * @example
-   * - Web app without backend and no service worker
-   * - Providing custom font, img, etc with direct import
-   *
-   * @important
-   * A spine item's document reaches its frame by its url only when the item's href is on the page's
-   * origin, `getResource` gives a `URL` or nothing for it, and the item is not one the reader wraps
-   * in an html page (a JPEG, PNG, WebP or AVIF image, or a plain text file). The frame's `src` is
-   * then that url, so the document and the requests it makes go through the network and any service
-   * worker. The page counts as loaded once its frame fires `load` and its images, lazy ones included,
-   * have loaded or failed, or have reported neither for 5 seconds.
-   *
-   * Anything else is fetched and built into a page by the reader, which the frame loads from a blob
-   * url. A relative reference in such a page reaches neither the network nor a service worker. The
-   * reader swaps in the `src` of the page's images, videos and audio, the `href` of its SVG images
-   * and `<link>` elements (stylesheets, icons, preloads), and the fonts those stylesheets declare,
-   * from the manifest items they name, and only for an item `getResource` gives a `Response` for.
-   * The page counts as loaded once its stylesheets and images, lazy ones included, have loaded or
-   * failed, or have reported neither for 5 seconds. Any other relative reference, such as a script's
-   * `src`, a `<source>` element, a `srcset` candidate or a stylesheet's background image, does not
-   * load. So if you return a `Response` for a document, return one for the assets it references
-   * too, or leave `getResource` out and serve the whole book by url from the page's origin, through
-   * a backend or a service worker.
-   */
-  getResource?: GetResource
-  /**
-   * Where the reader opens, the start of the book when omitted. The reader
-   * goes there once its items are first laid out, so its reading position
-   * never passes through the start of the book on the way. A target naming
-   * nothing in the book, such as a saved position gone stale or corrupted,
-   * opens it at its start too.
-   */
-  target?: NavigationTarget
-  /**
-   * The document the reader creates all of its DOM in. Defaults to the ambient
-   * `globalThis.document`. Provide a foreign document (eg: an iframe's
-   * `contentDocument`) to render the reader inside it; the container passed to
-   * `mount` must belong to this document.
-   */
-  ownerDocument?: Document
-}
+export type CreateReaderOptions = Partial<CoreInputSettings> &
+  Book & {
+    /**
+     * Where the reader opens, the start of the book when omitted. The reader
+     * goes there once its items are first laid out, so its reading position
+     * never passes through the start of the book on the way. A target naming
+     * nothing in the book, such as a saved position gone stale or corrupted,
+     * opens it at its start too.
+     */
+    target?: NavigationTarget
+    /**
+     * The document the reader creates all of its DOM in. Defaults to the ambient
+     * `globalThis.document`. Provide a foreign document (eg: an iframe's
+     * `contentDocument`) to render the reader inside it; the container passed to
+     * `mount` must belong to this document.
+     */
+    ownerDocument?: Document
+  }
 
 export type CreateReaderParameters = CreateReaderOptions
 
@@ -128,7 +91,7 @@ export const createReader = ({
   const settingsManager = new ReaderSettingsManager(inputSettings, bookContext$)
   const features = new Features(bookContext$, settingsManager)
   const viewport = new Viewport(context, bookContext$, settingsManager)
-  const book = createReaderBook({
+  const session = createBookSession({
     context,
     bookContext,
     settings: settingsManager,
@@ -136,9 +99,13 @@ export const createReader = ({
     viewport,
     target,
   })
-  const book$ = new BehaviorSubject<ReaderBook | undefined>(book)
-  const { spineItemsManager, cfi, spine, navigator } = book
-  const navigation = createReaderNavigation(book$)
+  const session$ = new BehaviorSubject<BookSession | undefined>(session)
+  /** The book of each session, as soon as you subscribe, then each new one. */
+  const book$: Observable<ReaderBook> = session$.pipe(
+    filter(isDefined),
+    map(({ book }) => book),
+  )
+  const navigation = createReaderNavigation(session$)
   /** The viewport state of the navigator of the book shown, `free` without one. */
   const viewportState$ = bookContext$.pipe(
     switchMap(
@@ -201,7 +168,7 @@ export const createReader = ({
       // rootElement is only set at mount; skip layout until then.
       if (!context.value.rootElement) return
 
-      book$.value?.spine.layout(options)
+      session$.value?.book.spine.layout(options)
     }),
     takeUntil(destroy$),
   )
@@ -226,8 +193,8 @@ export const createReader = ({
     }
 
     subs.unsubscribe()
-    book.destroy()
-    book$.complete()
+    session.destroy()
+    session$.complete()
     settingsManager.destroy()
     bookContext$.complete()
     bookContext.destroy()
@@ -246,60 +213,30 @@ export const createReader = ({
     layout,
     mount,
     destroy,
-    pagination: createReaderPagination(book$),
+    pagination: createReaderPagination(session$),
     settings: settingsManager as SettingsInterface<
       NonNullable<(typeof settingsManager)["inputSettings"]>,
       NonNullable<(typeof settingsManager)["outputSettings"]>
     >,
     renderHeadless: (spineItem: SpineItemReference) => {
       return (
-        book$.value?.spineItemsManager
+        session$.value?.book.spineItemsManager
           .get(spineItem)
           ?.renderer.renderHeadless() ?? of(undefined)
       )
     },
     keepSpineItemLoaded: (spineItem: SpineItemReference) =>
-      book$.value?.spineItemsLoader.keepLoaded(spineItem) ?? (() => {}),
+      session$.value?.spineItemsLoader.keepLoaded(spineItem) ?? (() => {}),
     /**
      * The book the reader shows: its manifest, what follows from it, its
-     * spine and its items, and the cfis of its content.
+     * spine and its items, its navigator and the cfis of its content.
      */
-    book: {
-      manifest: bookContext.manifest,
-      /** The spine items of the book, one for each item of the manifest's spine. */
-      spineItemsManager,
-      /** The spine of the book: the layout of its items, one after the other. */
-      spine,
-      /**
-       * The navigator of the book: its navigation modes and its resolver.
-       * Navigate with `reader.navigation`, which follows the book shown.
-       */
-      navigator,
-      /**
-       * Parses, generates and resolves the cfis of the book. The `cfi.*`
-       * hooks transform them.
-       */
-      cfi,
-      /**
-       * Whether the manifest's `readingDirection` is right to left. It only
-       * matters when the pages go horizontally.
-       */
-      isRTL: bookContext.isRTL,
-      /** Whether every spine item of the book is pre-paginated. */
-      isFullyPrePaginated: bookContext.isFullyPrePaginated,
-      /**
-       * Whether the book can be shown in a spread at all. It cannot when its
-       * `rendition:spread` is `none` or its `rendition:flow` is
-       * `scrolled-continuous`, and the `spreadMode` setting then changes
-       * nothing. Whether a spread is shown is the viewport's `isSpread`.
-       */
-      isSpreadAllowed: bookContext.isSpreadAllowed,
-      /**
-       * Whether the document the reader loaded last is written vertically.
-       * Emits undefined until a document loads, then on each change.
-       */
-      hasVerticalWriting$: bookContext.watch("hasVerticalWriting"),
-    },
+    book: session.book,
+    /**
+     * The book the reader shows as soon as you subscribe, then each new one.
+     * Completes when the reader is destroyed.
+     */
+    book$,
     viewport,
     viewportState$,
     viewportFree$: viewportState$.pipe(filter((state) => state === `free`)),

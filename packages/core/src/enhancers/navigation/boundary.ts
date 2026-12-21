@@ -1,4 +1,5 @@
-import { filter, map, type Observable, share } from "rxjs"
+import { filter, map, type Observable, share, switchMap } from "rxjs"
+import type { ReaderBook } from "../../book/createBookSession.ts"
 import { waitForNavigationSettled } from "../../navigation/operators.ts"
 import type { Reader } from "../../reader.ts"
 
@@ -14,15 +15,21 @@ export type BoundaryReachedEvent = { boundary: "start" | "end" }
 export const outOfSpineBoundary = (
   reader: Reader,
 ): Observable<BoundaryReachedEvent> =>
-  reader.navigation.navigation$.pipe(
+  reader.book$.pipe(switchMap(outOfSpineBoundaryOfBook), share())
+
+/** `outOfSpineBoundary`, for the navigations in one book. */
+export const outOfSpineBoundaryOfBook = ({
+  navigator,
+}: ReaderBook): Observable<BoundaryReachedEvent> =>
+  navigator.navigation$.pipe(
     filter((navigation) => navigation.triggeredBy === "user"),
-    waitForNavigationSettled(reader.navigation.navigationState$),
+    waitForNavigationSettled(navigator.navigationState$),
     map((navigation) => {
       const requested = navigation.requestedPosition
       const visibleArea = navigation.requestedVisibleArea
 
       return requested && visibleArea
-        ? reader.book.navigator.navigationResolver.getBoundaryForPosition(
+        ? navigator.navigationResolver.getBoundaryForPosition(
             requested,
             visibleArea,
           )
@@ -30,5 +37,4 @@ export const outOfSpineBoundary = (
     }),
     filter((boundary): boundary is "start" | "end" => boundary !== undefined),
     map((boundary) => ({ boundary })),
-    share(),
   )

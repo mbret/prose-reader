@@ -225,12 +225,15 @@ export class ResourcesLocator {
   private readonly relocation$: Observable<unknown>
 
   constructor(private reader: Reader) {
-    this.relocation$ = merge(
-      reader.book.spine.layout$,
-      reader.book.spine.spineItemsObserver.itemLoadStatusChange$.pipe(
-        filter(({ previousLoadStatus }) => previousLoadStatus === "loaded"),
+    this.relocation$ = reader.book$.pipe(
+      switchMap(({ spine }) =>
+        merge(
+          spine.layout$,
+          spine.spineItemsObserver.itemLoadStatusChange$.pipe(
+            filter(({ previousLoadStatus }) => previousLoadStatus === "loaded"),
+          ),
+        ),
       ),
-    ).pipe(
       debounceTime(10),
       switchMap(() => idle()),
       share(),

@@ -1,4 +1,4 @@
-import { BehaviorSubject } from "rxjs"
+import { BehaviorSubject, of } from "rxjs"
 import { describe, expect, it, vi } from "vitest"
 import { BookContext } from "../../book/BookContext.ts"
 import { CfiManager } from "../../cfi/index.ts"
@@ -104,7 +104,7 @@ const createTestReader = ({
 
   const reader = {
     navigation: navigator,
-    book: { spineItemsManager, spine, navigator },
+    book$: of({ spineItemsManager, spine, navigator }),
     context,
     settings,
     viewport,
