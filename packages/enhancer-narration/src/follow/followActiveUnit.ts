@@ -103,7 +103,8 @@ const getPagesOfUnitInSpineItem = (
   reader: Reader,
   parsedCfi: ProseParsedCfi,
 ) => {
-  const { node, offset, range, spineItem } = reader.cfi.resolveCfi(parsedCfi)
+  const { node, offset, range, spineItem } =
+    reader.book.cfi.resolveCfi(parsedCfi)
 
   if (!node || !spineItem) return undefined
 

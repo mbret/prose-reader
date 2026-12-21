@@ -56,7 +56,7 @@ const mountReaderWithSpeech = async () => {
 
 /** The text a cfi points to, in the document the reader has loaded. */
 const getTextAtCfi = (reader: NarrationReader, cfi: string) =>
-  reader.cfi.resolveCfi(reader.cfi.parseCfi(cfi)).range?.toString()
+  reader.book.cfi.resolveCfi(reader.book.cfi.parseCfi(cfi)).range?.toString()
 
 describe("speech source", () => {
   it("tells its engine of a requested playback, in the same call", () => {
@@ -157,7 +157,7 @@ describe("speech source", () => {
     })
 
     reader.narration.playFromCfi(
-      reader.cfi.generateRootCfi(frenchSpineItem.item),
+      reader.book.cfi.generateRootCfi(frenchSpineItem.item),
     )
 
     expect(getLatest(utterances)).toMatchObject({
@@ -250,7 +250,7 @@ describe("speech source", () => {
       const loadStatusBeforePlay = farSpineItem.value.loadStatus
 
       reader.narration.playFromCfi(
-        reader.cfi.generateRootCfi(farSpineItem.item),
+        reader.book.cfi.generateRootCfi(farSpineItem.item),
       )
       const stateWhileItLoads = reader.narration.state
       const numberOfUtterancesWhileItLoads = utterances.length
@@ -276,7 +276,7 @@ describe("speech source", () => {
         await mountReaderOfLongBookWithSpeech()
 
       reader.narration.playFromCfi(
-        reader.cfi.generateRootCfi(farSpineItem.item),
+        reader.book.cfi.generateRootCfi(farSpineItem.item),
       )
       reader.narration.stop()
       await vi.runAllTimersAsync()
@@ -294,7 +294,7 @@ describe("speech source", () => {
         })
 
       reader.narration.playFromCfi(
-        reader.cfi.generateRootCfi(farSpineItem.item),
+        reader.book.cfi.generateRootCfi(farSpineItem.item),
       )
       await vi.runAllTimersAsync()
 
@@ -358,7 +358,10 @@ describe("speech source", () => {
           `<p>${"One more sentence. ".repeat(3000)}</p>`,
       },
     })
-    const generateCfiFromRange = vi.spyOn(reader.cfi, "generateCfiFromRange")
+    const generateCfiFromRange = vi.spyOn(
+      reader.book.cfi,
+      "generateCfiFromRange",
+    )
 
     // A first start looks for the first sentence of the visible page.
     reader.narration.play()

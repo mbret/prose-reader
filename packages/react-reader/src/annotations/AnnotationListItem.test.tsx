@@ -40,9 +40,12 @@ const createHighlightWithNoText = (
   collapsedRange.setStart(paragraphText, 2)
   collapsedRange.collapse(true)
 
-  const cfi = reader.cfi.generateCfiFromRange(collapsedRange, spineItem.item)
+  const cfi = reader.book.cfi.generateCfiFromRange(
+    collapsedRange,
+    spineItem.item,
+  )
 
-  return { id, cfi, parsedCfi: reader.cfi.parseCfi(cfi) }
+  return { id, cfi, parsedCfi: reader.book.cfi.parseCfi(cfi) }
 }
 
 describe("a row of the Annotations dialog", () => {

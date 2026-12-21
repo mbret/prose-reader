@@ -111,7 +111,7 @@ export const speech = ({ engine }: SpeechSourceOptions): NarrationSource => ({
               text,
               language,
               getCfi: () =>
-                reader.cfi.generateCfiFromRange(range, spineItem.item),
+                reader.book.cfi.generateCfiFromRange(range, spineItem.item),
             }),
         )
 

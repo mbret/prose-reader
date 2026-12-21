@@ -87,7 +87,10 @@ const createAnnotationOverText = async (
         Math.min(end.offset, endText.textContent?.length ?? 0),
       )
 
-      return { id, cfi: reader.cfi.generateCfiFromRange(range, spineItem.item) }
+      return {
+        id,
+        cfi: reader.book.cfi.generateCfiFromRange(range, spineItem.item),
+      }
     },
     { spineItemIndex, start, end, id },
   )
@@ -316,14 +319,15 @@ test("draws the highlight of an annotation with nothing observing taps, draws it
 
       if (!spineItem) throw new Error(`no spine item ${spineItemIndex}`)
 
-      return { id, cfi: reader.cfi.generateRootCfi(spineItem.item) }
+      return { id, cfi: reader.book.cfi.generateRootCfi(spineItem.item) }
     },
     { spineItemIndex: chapterIndex, id: annotation.id },
   )
 
   expect(
     await reader.evaluate(
-      (reader, cfis) => cfis.map((cfi) => reader.cfi.parseCfi(cfi)?.isCfiRange),
+      (reader, cfis) =>
+        cfis.map((cfi) => reader.book.cfi.parseCfi(cfi)?.isCfiRange),
       [annotation.cfi, annotationAtRootOfChapter.cfi],
     ),
     "whether the cfi of the annotation, then the root cfi of the chapter, is a range",
@@ -636,8 +640,8 @@ test("paints an image that a highlight covers whole with the boxes of the image"
         const frameBox = frame.getBoundingClientRect()
 
         return {
-          isInHighlight: !!reader.cfi
-            .resolveCfi(reader.cfi.parseCfi(cfi))
+          isInHighlight: !!reader.book.cfi
+            .resolveCfi(reader.book.cfi.parseCfi(cfi))
             .range?.intersectsNode(image),
           boxes: Array.from(
             image.getClientRects(),
@@ -721,8 +725,8 @@ test("gives a new annotation of a selection the text of the range its cfi resolv
         firstParagraphEnd: firstText.textContent?.slice(10) ?? "",
         secondParagraphStart: secondText.textContent?.slice(0, 20) ?? "",
         highlightedText: annotation?.highlightedText,
-        textOfRangeAtCfi: reader.cfi
-          .resolveCfi(reader.cfi.parseCfi(annotation?.cfi ?? ""))
+        textOfRangeAtCfi: reader.book.cfi
+          .resolveCfi(reader.book.cfi.parseCfi(annotation?.cfi ?? ""))
           .range?.toString(),
         textOfSelection: selection.toString(),
       }
@@ -814,9 +818,9 @@ const resolveGeneratedCfiOfRange = async (
       range.setStart(getContainer(start), start.offset)
       range.setEnd(getContainer(end), end.offset)
 
-      const cfi = reader.cfi.generateCfiFromRange(range, spineItem.item)
-      const resolvedRange = reader.cfi.resolveCfi(
-        reader.cfi.parseCfi(cfi),
+      const cfi = reader.book.cfi.generateCfiFromRange(range, spineItem.item)
+      const resolvedRange = reader.book.cfi.resolveCfi(
+        reader.book.cfi.parseCfi(cfi),
       ).range
 
       return {

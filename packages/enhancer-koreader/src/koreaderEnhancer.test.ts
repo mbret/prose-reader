@@ -111,12 +111,14 @@ const generateComicManifest = () =>
 
 /** Every spine item's cfi, paired with the entry it shows. */
 const getSpineItemCfis = (reader: {
-  book: { manifest: Manifest }
-  cfi: { generateRootCfi: (item: Manifest["spineItems"][number]) => string }
+  book: {
+    manifest: Manifest
+    cfi: { generateRootCfi: (item: Manifest["spineItems"][number]) => string }
+  }
 }) =>
   reader.book.manifest.spineItems.map((item) => ({
     containerUri: item.containerUri,
-    cfi: reader.cfi.generateRootCfi(item),
+    cfi: reader.book.cfi.generateRootCfi(item),
   }))
 
 describe("Given a comic archive", () => {

@@ -306,7 +306,7 @@ describe("the active unit in the book", () => {
         range.setStart(text, start)
         range.setEnd(text, end)
 
-        return reader.cfi.generateCfiFromRange(range, spineItem.item)
+        return reader.book.cfi.generateCfiFromRange(range, spineItem.item)
       }
 
       return {

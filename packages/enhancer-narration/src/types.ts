@@ -7,7 +7,7 @@ import type { Observable } from "rxjs"
  */
 export type NarrationUnit = {
   /**
-   * Where the unit is in the book: a cfi of the book, as `reader.cfi` makes
+   * Where the unit is in the book: a cfi of the book, as `reader.book.cfi` makes
    * them.
    *
    * Give the range of the text of the unit, from its first character to its

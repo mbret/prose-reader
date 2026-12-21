@@ -87,7 +87,7 @@ const getLocatableResourceCfi = (
     throw new Error(`Spine item not found`)
   }
 
-  return reader.cfi.generateRootCfi(item.item)
+  return reader.book.cfi.generateRootCfi(item.item)
 }
 
 type CfiToLocate = {
@@ -143,7 +143,7 @@ const readCfi = (
     node = null,
     offset: startOffset,
     range,
-  } = spineItem.value.isReady ? reader.cfi.resolveCfi(parsedCfi) : {}
+  } = spineItem.value.isReady ? reader.book.cfi.resolveCfi(parsedCfi) : {}
   const itemPageIndex = getItemPageIndex({
     reader,
     spineItem,
@@ -283,7 +283,7 @@ export class ResourcesLocator {
     options: Options,
   ): Observable<{ resource: T; meta: ConsolidatedResource }> => {
     const cfi = getLocatableResourceCfi(this.reader, resource)
-    const parsedCfi = this.reader.cfi.parseCfi(cfi)
+    const parsedCfi = this.reader.book.cfi.parseCfi(cfi)
     const item = this.reader.spineItemsManager.get(parsedCfi?.itemIndex)
     const cfiToLocate: CfiToLocate = { cfi, parsedCfi, spineItem: item }
 

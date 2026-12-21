@@ -1,11 +1,11 @@
 ---
 title: "Book"
-description: "What reader.book says about the book the reader shows, such as its manifest, its reading direction and whether a spread is allowed, and the state in reader.context."
+description: "What reader.book says about the book the reader shows, such as its manifest, its reading direction and whether a spread is allowed, its CFIs, and the state in reader.context."
 sidebar:
   label: "Book"
 ---
 
-`reader.book` holds what the reader knows about the book it shows. Each value except `hasVerticalWriting$` comes from the manifest and stays the same for the lifetime of the reader.
+`reader.book` holds what the reader knows about the book it shows. Each value below except `hasVerticalWriting$` comes from the manifest and stays the same for the lifetime of the reader.
 
 ```typescript
 reader.book.manifest // the manifest given to createReader()
@@ -23,6 +23,8 @@ reader.book.hasVerticalWriting$.subscribe((hasVerticalWriting) => {
   console.log(hasVerticalWriting)
 })
 ```
+
+`reader.book.cfi` parses, generates and resolves the CFIs of the book. See [reader.book.cfi](/core-api/cfi).
 
 ## Reader context
 

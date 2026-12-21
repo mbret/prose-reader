@@ -341,7 +341,7 @@ type NarrationProgress = {
 ```
 
 * **`getNarrationOfSpineItem()`** emits once. `undefined`, or a narration with no unit, means that the source has nothing for the spine item: the enhancer asks the next source.
-* **`units`** are the units of the spine item, in reading order. The `cfi` of a unit is the range of its text: `reader.cfi.generateCfiFromRange(range, spineItem.item)` gives it from a DOM range. Both ends of the range have to be in a text node.
+* **`units`** are the units of the spine item, in reading order. The `cfi` of a unit is the range of its text: `reader.book.cfi.generateCfiFromRange(range, spineItem.item)` gives it from a DOM range. Both ends of the range have to be in a text node.
 * **`play()`** makes the units heard in order, from the one at `startUnitIndex` to the last one. It emits the index of a unit when that unit starts to be **heard**, and completes once the last unit was heard. Unsubscribing stops the sound. The enhancer calls it again to resume after a pause.
 * **`onPlaybackRequest()`** is optional. The enhancer calls it in the same call as a `play()` or a `playFromCfi()` that starts a playback: do there what a browser allows only in the click itself.
 

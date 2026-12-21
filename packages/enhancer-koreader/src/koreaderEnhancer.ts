@@ -215,7 +215,7 @@ export const koreaderEnhancer =
       // Through the reader, so the cfi hooks apply: the cbz enhancer's cfis
       // name a panorama's record rather than the half shown.
       const spineItem = reader.spineItemsManager.get(
-        reader.cfi.parseCfi(cfi)?.itemIndex,
+        reader.book.cfi.parseCfi(cfi)?.itemIndex,
       )
 
       if (!spineItem) return undefined

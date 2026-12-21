@@ -75,7 +75,7 @@ test.describe("Given a book that scrolls, and a scroll of the user's that is not
         range.setStart(textOfThirdParagraph, 0)
         range.setEnd(textOfThirdParagraph, 1)
 
-        return reader.cfi.generateCfiFromRange(range, spineItem.item)
+        return reader.book.cfi.generateCfiFromRange(range, spineItem.item)
       }, chapterIndex)
 
       const getReadingPositionOnceFoundInChapter = async () => {

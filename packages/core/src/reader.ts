@@ -190,7 +190,6 @@ export const createReader = ({
     context,
     spine,
     hookManager,
-    cfi,
     navigation: navigator,
     spineItemsObserver: spine.spineItemsObserver,
     spineItemsManager,
@@ -218,10 +217,16 @@ export const createReader = ({
     keepSpineItemLoaded: (spineItem: SpineItemReference) =>
       book.spineItemsLoader.keepLoaded(spineItem),
     /**
-     * The book the reader shows: its manifest, and what follows from it.
+     * The book the reader shows: its manifest, what follows from it, and the
+     * cfis of its content.
      */
     book: {
       manifest: bookContext.manifest,
+      /**
+       * Parses, generates and resolves the cfis of the book. The `cfi.*`
+       * hooks transform them.
+       */
+      cfi,
       /**
        * Whether the manifest's `readingDirection` is right to left. It only
        * matters when the pages go horizontally.
