@@ -157,6 +157,8 @@ export const EXTH_RIGHTS = 109
 export const EXTH_ASIN = 113
 /** In a file that holds both formats: the first record of the KF8 book. */
 export const EXTH_KF8_BOUNDARY = 121
+/** `true` for a fixed-layout book. */
+export const EXTH_FIXED_LAYOUT = 122
 /** The number of resource records: images, fonts and the like. */
 export const EXTH_RESOURCE_COUNT = 125
 /** The cover, as an index among the resource records. */
@@ -192,6 +194,13 @@ export const getCoverResourceIndex = (header: MobiHeader) => {
     ? undefined
     : coverOffset + 1
 }
+
+/**
+ * Whether the edition declares a fixed layout. Only a KF8 edition can: a
+ * MOBI 7 edition is reflowable, also in a file whose KF8 edition is not.
+ */
+export const isFixedLayout = (header: MobiHeader) =>
+  header.version >= 8 && getExthStrings(header, EXTH_FIXED_LAYOUT)[0] === "true"
 
 /** The page progression direction that the book declares, if any. */
 export const getPageProgressionDirection = (header: MobiHeader) => {

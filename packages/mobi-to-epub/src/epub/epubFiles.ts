@@ -26,6 +26,8 @@ export type EpubMetadata = {
   /** `YYYY-MM-DDThh:mm:ssZ`. */
   modified: string
   pageProgressionDirection: "ltr" | "rtl" | undefined
+  /** `pre-paginated` for a fixed-layout book. */
+  renditionLayout: "pre-paginated" | undefined
 }
 
 export type EpubManifestItem = {
@@ -53,7 +55,7 @@ export const packageDocument = ({
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
     <dc:identifier id="book-id">${escapeXml(metadata.identifier)}</dc:identifier>
 ${metadataElement("dc:title", metadata.title)}${metadataElement("dc:language", metadata.language)}${metadata.creators.map((creator) => metadataElement("dc:creator", creator)).join("")}${metadata.contributors.map((contributor) => metadataElement("dc:contributor", contributor)).join("")}${metadataElement("dc:publisher", metadata.publisher)}${metadataElement("dc:description", metadata.description)}${metadata.subjects.map((subject) => metadataElement("dc:subject", subject)).join("")}${metadataElement("dc:date", metadata.date)}${metadataElement("dc:rights", metadata.rights)}    <meta property="dcterms:modified">${metadata.modified}</meta>
-  </metadata>
+${metadata.renditionLayout ? `    <meta property="rendition:layout">${metadata.renditionLayout}</meta>\n` : ""}  </metadata>
   <manifest>
 ${manifest
   .map(
