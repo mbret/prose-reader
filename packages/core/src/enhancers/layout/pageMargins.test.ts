@@ -1,5 +1,5 @@
 import { combineLatest, filter, firstValueFrom, timeout } from "rxjs"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import {
   CSS_VAR_SAFE_AREA_INSET_BOTTOM,
   CSS_VAR_SAFE_AREA_INSET_LEFT,
@@ -373,5 +373,65 @@ describe("getPageMargins with the safe area insets that the reader reads from th
       hasReadScreen,
       auto: getReportedPageMargins(reader, 0).safeAreaInsets,
     }).toEqual({ hasReadScreen: false, auto: insetsOfScreen })
+  })
+
+  describe("when the screen turns without resizing, as from one landscape to the other", () => {
+    /**
+     * The screen orientation of the window, which happy-dom does not have, so
+     * that a test can turn the screen. The reader listens to it from its
+     * creation.
+     */
+    const installScreenOrientation = () => {
+      const orientation = new EventTarget()
+
+      Object.defineProperty(window.screen, "orientation", {
+        configurable: true,
+        value: orientation,
+      })
+
+      return orientation
+    }
+
+    afterEach(() => {
+      Reflect.deleteProperty(window.screen, "orientation")
+    })
+
+    it("lays out again with the insets of the screen if they moved, and not if they stayed", async () => {
+      const orientation = installScreenOrientation()
+      const reader = await mountReader()
+
+      emulateScreenWithSafeAreaInsets(reader, { insets: insetsOfScreen })
+      await layOutAfter(reader, () => reader.layout())
+
+      orientation.dispatchEvent(new Event("change"))
+
+      const isLayoutCurrentAfterTurnWithSameInsets =
+        reader.spine.isLayoutCurrent()
+      const insetsOfTurnedScreen = { ...insetsOfScreen, right: 6, left: 20 }
+
+      emulateScreenWithSafeAreaInsets(reader, { insets: insetsOfTurnedScreen })
+      await layOutAfter(reader, () =>
+        orientation.dispatchEvent(new Event("change")),
+      )
+
+      expect({
+        isLayoutCurrentAfterTurnWithSameInsets,
+        safeAreaInsets: getReportedPageMargins(reader, 0).safeAreaInsets,
+      }).toEqual({
+        isLayoutCurrentAfterTurnWithSameInsets: true,
+        safeAreaInsets: insetsOfTurnedScreen,
+      })
+    })
+
+    it("does not listen to the turn with insets that the app gives", async () => {
+      const orientation = installScreenOrientation()
+      const reader = await mountReader({ safeAreaInsets: NO_SAFE_AREA_INSETS })
+
+      emulateScreenWithSafeAreaInsets(reader, { insets: insetsOfScreen })
+      await layOutAfter(reader, () => reader.layout())
+      orientation.dispatchEvent(new Event("change"))
+
+      expect(reader.spine.isLayoutCurrent()).toBe(true)
+    })
   })
 })

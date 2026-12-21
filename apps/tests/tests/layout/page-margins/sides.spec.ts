@@ -33,11 +33,12 @@ const windowSize = { width: 400, height: 800 }
  */
 const readSpaceAroundTextOfPageShown = async (page: Page) => {
   const column = await readTextColumnOfPageShown(page)
+  const { width, height } = page.viewportSize() ?? windowSize
 
   return {
     top: Math.round(column.top),
-    right: Math.round(windowSize.width - column.right),
-    bottom: Math.round(windowSize.height - column.bottom),
+    right: Math.round(width - column.right),
+    bottom: Math.round(height - column.bottom),
     left: Math.round(column.left),
   }
 }
@@ -177,6 +178,51 @@ test.describe("Given a reflowable book on a phone whose notch and system bars co
       ...marginsGrownByInsets,
       safeAreaInsets,
     })
+  })
+
+  test("once the phone turns from one landscape to the other, which resizes nothing, the text follows the notch to the other side", async ({
+    page,
+    isMobile,
+    deviceScaleFactor,
+  }) => {
+    const landscapeSize = { width: windowSize.height, height: windowSize.width }
+    const session = await page.context().newCDPSession(page)
+    /**
+     * Turns the screen of the page to `orientation`, at the same size, which
+     * fires a change of `screen.orientation` and no resize.
+     */
+    const turnScreen = (orientation: {
+      type: "landscapePrimary" | "landscapeSecondary"
+      angle: number
+    }) =>
+      session.send("Emulation.setDeviceMetricsOverride", {
+        ...landscapeSize,
+        deviceScaleFactor: deviceScaleFactor ?? 1,
+        mobile: isMobile ?? false,
+        screenOrientation: orientation,
+      })
+    const insetsWithNotchOnLeft = { top: 0, right: 0, bottom: 21, left: 48 }
+    const insetsWithNotchOnRight = { top: 0, right: 48, bottom: 21, left: 0 }
+
+    await emulateSafeAreaInsets(page, insetsWithNotchOnLeft)
+    await page.setViewportSize(landscapeSize)
+    await page.goto(`${url}?book=ltr`)
+    await waitForSettled(page)
+    await goToLongChapter(page)
+    await turnScreen({ type: "landscapePrimary", angle: 90 })
+
+    const margins = await readPageMarginSettings(page)
+
+    await expect
+      .poll(() => readSpaceAroundTextOfPageShown(page))
+      .toEqual(growMarginsBy(margins, insetsWithNotchOnLeft))
+
+    await emulateSafeAreaInsets(page, insetsWithNotchOnRight)
+    await turnScreen({ type: "landscapeSecondary", angle: 270 })
+
+    await expect
+      .poll(() => readSpaceAroundTextOfPageShown(page))
+      .toEqual(growMarginsBy(margins, insetsWithNotchOnRight))
   })
 })
 
