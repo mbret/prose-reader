@@ -297,7 +297,7 @@ reader.myEnhancer.setConfirmMessage(`My new message`)
 
 Here we added new typing on the output of our enhancer and implemented a new function to update our message.
 
-`extendReader(reader, extension)` builds the reader an enhancer returns: the reader it received, with the properties of `extension` added or replaced. Use it rather than `{ ...reader, ...extension }`. A spread copies the value of each getter once, so a property that follows the reader, such as [`reader.book`](/learn/book), would keep its value of when the enhancer ran.
+`extendReader(reader, extension)` builds the reader an enhancer returns: the reader it received, with the properties of `extension` added or replaced. Use it rather than `{ ...reader, ...extension }`. A spread copies the value of each getter of the reader once, so a property that follows the reader, such as [`reader.book`](/learn/book), would keep its value of when the enhancer ran. The reader's `mount()` throws when an enhancer built the reader with a spread.
 
 This may not seem like much but we already know how to:
 

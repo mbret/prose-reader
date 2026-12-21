@@ -7,6 +7,9 @@
  * its value, so a property that follows the reader, such as `reader.book`,
  * would keep the value it had when the enhancer ran. `extendReader` copies the
  * getters themselves.
+ *
+ * The reader's `mount()` throws when an enhancer built the reader with a
+ * spread: a spread drops a mark of the reader that `extendReader` keeps.
  */
 export const extendReader = <Reader extends object, Extension extends object>(
   reader: Reader,

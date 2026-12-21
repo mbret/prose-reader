@@ -24,5 +24,5 @@ export const narrationEnhancer =
       __PROSE_READER_ENHANCER_NARRATION: true,
       destroy,
       narration: readerNarration.api,
-    })
+    } satisfies NarrationEnhancerAPI & Pick<InheritOutput, "destroy">)
   }

@@ -1,7 +1,6 @@
 import {
   createXmlSafeIdFactory,
   detectMimeTypeFromUrl,
-  escapeXmlAttributeValue,
   getUriBasename,
 } from "@prose-reader/shared"
 import { createArchive } from "./createArchive.ts"
@@ -27,26 +26,6 @@ export const createArchiveFromUrls = async (
     url,
     mediaType: detectMimeTypeFromUrl(url),
   }))
-  const opfFileData = `
-    <?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="bookid">
-      <metadata>
-        <meta property="rendition:layout">${options.useRenditionFlow ? `reflowable` : `pre-paginated`}</meta>
-        ${options.useRenditionFlow ? `<meta property="rendition:flow">scrolled-continuous</meta>` : ``}
-      </metadata>
-      <manifest>
-        ${resources
-          .map(
-            ({ id, url, mediaType }) =>
-              `<item id="${id}" href="${escapeXmlAttributeValue(url)}" media-type="${escapeXmlAttributeValue(mediaType ?? ``)}"/>`,
-          )
-          .join(`\n`)}
-      </manifest>
-      <spine>
-        ${resources.map(({ id }) => `<itemref idref="${id}" />`).join(`\n`)}
-      </spine>
-    </package>
-  `
-
   const filesFromUrl: Archive[`records`] = resources.map(
     ({ url, mediaType }) => ({
       dir: false,
@@ -62,17 +41,20 @@ export const createArchiveFromUrls = async (
     }),
   )
 
-  const opfFile: Archive[`records`][number] = {
-    dir: false,
-    basename: `content.opf`,
-    uri: `content.opf`,
-    size: 0,
-    ...blobFileAccessors(async () => new Blob([opfFileData])),
-  }
-
   return createArchive({
     encodingFormat: options.encodingFormat,
-    records: [opfFile, ...filesFromUrl],
+    records: filesFromUrl,
+    structure: {
+      readingOrder: resources.map(({ id, url }) => ({ uri: url, id })),
+      renditionLayout: options.useRenditionFlow
+        ? `reflowable`
+        : `pre-paginated`,
+      renditionFlow: options.useRenditionFlow
+        ? `scrolled-continuous`
+        : undefined,
+      // a url reads as folders, which are no chapters of the book
+      toc: [],
+    },
     close: () => Promise.resolve(),
   })
 }
