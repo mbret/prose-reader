@@ -6,7 +6,10 @@ import type { SpineLocator } from "../../spine/locator/SpineLocator.ts"
 import type { Spine } from "../../spine/Spine.ts"
 import type { SpineItemsManager } from "../../spine/SpineItemsManager.ts"
 import { SpinePosition, type UnboundSpinePosition } from "../../spine/types.ts"
-import { getSpineItemPositionFromNode } from "../../spineItem/nodeLocation.ts"
+import {
+  getPagePositionInSpineItemFromNode,
+  getScrollPositionInSpineItemFromNode,
+} from "../../spineItem/nodeLocation.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import { SpineItemPosition } from "../../spineItem/types.ts"
 import type { NavigationVisibleArea } from "../types.ts"
@@ -44,8 +47,9 @@ export const createNavigationResolver = ({
   ) => a.x !== b.x || a.y !== b.y
 
   /**
-   * The position of the page holding a node of a spine item, and offset in it
-   * when it is text. Without a node, the start of the item.
+   * Where the reader goes to show a node of a spine item, from `offset` on
+   * when it is text: the page holding it, or its line in a book that scrolls.
+   * Without a node, the start of the item.
    */
   const getNavigationForNode = ({
     spineItem,
@@ -56,8 +60,12 @@ export const createNavigationResolver = ({
     node: Node | null
     offset?: number
   }): SpinePosition => {
+    const getPositionInSpineItemFromNode =
+      spine.layoutInputs.settings.computedPageTurnMode === `scrollable`
+        ? getScrollPositionInSpineItemFromNode
+        : getPagePositionInSpineItemFromNode
     const spineItemNavigation = node
-      ? getSpineItemPositionFromNode(node, offset, spineItem)
+      ? getPositionInSpineItemFromNode(node, offset, spineItem)
       : new SpineItemPosition({ x: 0, y: 0 })
     const readingPosition = locator.getSpinePositionFromSpineItemPosition({
       spineItemPosition: spineItemNavigation,
@@ -71,9 +79,9 @@ export const createNavigationResolver = ({
   }
 
   /**
-   * The position of the page holding the node a cfi that `parseCfi` read
-   * names, or of its item's start when the node cannot be found. It is
-   * `undefined` when the book does not have the spine item the cfi names.
+   * Where the reader goes to show the node a cfi that `parseCfi` read names,
+   * or its item's start when the node cannot be found. It is `undefined` when
+   * the book does not have the spine item the cfi names.
    */
   const getNavigationForCfi = (
     parsedCfi: ProseParsedCfi,

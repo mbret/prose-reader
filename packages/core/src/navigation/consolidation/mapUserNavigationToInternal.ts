@@ -10,12 +10,6 @@ export const mapUserNavigationToInternal = (
 ): Observable<{
   navigation: InternalNavigationInput
   previousNavigation: InternalNavigationEntry
-  /**
-   * Whether `lock()` is held, as by a pan, the user's scrolling or the app.
-   * The navigation is then unfinished: it is not snapped to a page, and lands
-   * once the lock is released.
-   */
-  awaitsLockRelease: boolean
 }> => {
   return stream.pipe(
     map(([userNavigation, previousNavigation, awaitsLockRelease]) => {
@@ -30,13 +24,13 @@ export const mapUserNavigationToInternal = (
         // existing id to stay deduplicated.
         id: Symbol("user"),
         animation: "turn",
+        awaitsLockRelease,
         ...userNavigation,
       }
 
       return {
         previousNavigation,
         navigation,
-        awaitsLockRelease,
       }
     }),
   )

@@ -92,7 +92,6 @@ export const withSnappedPosition =
     N extends {
       navigation: InternalNavigationEntry
       snapToPage: boolean
-      awaitsLockRelease: boolean
     },
   >(
     stream: Observable<N>,
@@ -102,7 +101,7 @@ export const withSnappedPosition =
         if (
           !params.snapToPage ||
           settings.values.computedPageTurnMode === "scrollable" ||
-          params.awaitsLockRelease
+          params.navigation.awaitsLockRelease
         )
           return params
 

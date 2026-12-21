@@ -7,10 +7,10 @@ import {
 
 /**
  * A text book, read the way the url asks: `book` is the direction of its text,
- * `flow=scrolled-continuous` makes the book declare that flow, and
- * `pageTurnMode` is the setting of that name. Only the chapters the reader
- * shows load, so a chapter loading above the one a spec looks at does not move
- * it.
+ * `flow=scrolled-continuous` makes the book declare that flow, `pageTurnMode`
+ * is the setting of that name, and the book opens at `cfi`. Only the chapters
+ * the reader shows load, so a chapter loading above the one a spec looks at
+ * does not move it.
  */
 async function run() {
   const query = new URLSearchParams(window.location.search)
@@ -34,7 +34,9 @@ async function run() {
     }),
   })
 
-  reader.load(book)
+  const cfi = query.get("cfi")
+
+  reader.load(book, cfi ? { target: { type: "cfi", value: cfi } } : undefined)
 
   // biome-ignore lint/style/noNonNullAssertion: the page always has #app
   reader.mount(document.getElementById(`app`)!)

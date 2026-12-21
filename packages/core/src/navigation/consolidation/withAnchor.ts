@@ -19,19 +19,12 @@ import type {
 type Navigation = {
   navigation: InternalNavigationInput | InternalNavigationEntry
   awaitsDocument: boolean
-} & (
-  | {
-      awaitsLockRelease: boolean
-      previousNavigation: InternalNavigationEntry
-    }
   /**
-   * A restoration waits for the lock to be released, except the one that
-   * follows the items layout of a book that scrolls. That one comes before
-   * the pages of what it shows, so it finds no page to anchor on: its anchor
-   * stays as it is, or stands in.
+   * The navigation that a navigation of the user replaces. A restoration
+   * replaces none: it restores its own.
    */
-  | { awaitsLockRelease?: never }
-)
+  previousNavigation?: InternalNavigationEntry
+}
 
 /**
  * The navigation's anchor: where it takes the reader in the text, as a cfi,
@@ -59,8 +52,8 @@ type Navigation = {
  *   position is the lock holder's, and the page that shows the most there
  *   need not be the one it lands on once released, which can snap to the
  *   next page before that one shows the most. It keeps the anchor of the
- *   navigation it replaces, where the reader still is as far as it knows;
- *   the release finds its own.
+ *   navigation it replaces, where the reader still is as far as it knows,
+ *   through its restorations too; the release finds its own.
  * - Once the item the navigation goes to has failed to load, no page of it
  *   can be found: the anchor ends in error, where it stood in or at the
  *   target's place. A failed load lays the spine out, which restores the
@@ -262,8 +255,8 @@ export const withAnchor =
             ...params,
             navigation: {
               ...params.navigation,
-              anchor: params.awaitsLockRelease
-                ? params.previousNavigation.anchor
+              anchor: params.navigation.awaitsLockRelease
+                ? (params.previousNavigation ?? params.navigation).anchor
                 : getAnchor(params.navigation, params.awaitsDocument),
             },
           }) as N,

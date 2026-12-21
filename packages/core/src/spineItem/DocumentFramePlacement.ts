@@ -91,6 +91,16 @@ export class DocumentFramePlacement {
     })
   }
 
+  /** A box of the frame, in the item. */
+  toSpineItemBox({ left, right, top, bottom }: Box): Box {
+    return {
+      left: this.x + left * this.scaleX,
+      right: this.x + right * this.scaleX,
+      top: this.y + top * this.scaleY,
+      bottom: this.y + bottom * this.scaleY,
+    }
+  }
+
   /** A box of the item, in the frame. */
   toFrameBox({ left, right, top, bottom }: Box): Box {
     return {

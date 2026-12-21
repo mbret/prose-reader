@@ -128,6 +128,7 @@ describe(`Given a backward navigation to a new item`, () => {
           },
           type: `api`,
           id: Symbol(),
+          awaitsLockRelease: false,
         })
 
         expect(position).toMatchObject(new SpinePosition({ x: 50, y: 0 }))
@@ -173,6 +174,7 @@ describe(`Given a navigation on the second page of an item whose size did not ch
     meta: { triggeredBy: `user` },
     type: `api`,
     id: Symbol(),
+    awaitsLockRelease: false,
   })
 
   const restoreWithAnchorNowOnFirstPage = async (
@@ -287,6 +289,7 @@ describe(`Given a navigation made on a layout with another page size`, () => {
       meta: { triggeredBy: `user` },
       type: `api`,
       id: Symbol(),
+      awaitsLockRelease: false,
     })
 
     // The second of the two pages 50 wide that the item has now.

@@ -6,6 +6,7 @@ import type { NavigationResolver } from "../resolvers/NavigationResolver.ts"
 import type {
   InternalNavigationEntry,
   InternalNavigationInput,
+  NavigationVisibleArea,
 } from "../types.ts"
 
 export const withFallbackPosition =
@@ -13,10 +14,12 @@ export const withFallbackPosition =
     navigationResolver,
     settings,
     spine,
+    getNavigationVisibleArea,
   }: {
     navigationResolver: NavigationResolver
     settings: ReaderSettingsManager
     spine: Spine
+    getNavigationVisibleArea: () => NavigationVisibleArea
   }) =>
   <
     Navigation extends {
@@ -36,13 +39,18 @@ export const withFallbackPosition =
 
         if (navigation.position) {
           /**
-           * Scrollable mode does allow unbound position by design.
+           * A book that scrolls ends its scroll with its last line at the
+           * bottom of what a zoom leaves in view: the position is where the
+           * scroll can take it.
            */
           if (settings.values.computedPageTurnMode === "scrollable") {
             return {
               navigation: {
                 ...navigation,
-                position: navigation.position,
+                position: navigationResolver.clampPositionInSpine(
+                  navigation.position,
+                  getNavigationVisibleArea(),
+                ),
               },
               ...rest,
             }

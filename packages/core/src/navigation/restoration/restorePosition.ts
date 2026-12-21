@@ -7,7 +7,10 @@ import { SpinePosition, type UnboundSpinePosition } from "../../spine/types.ts"
 import { clampPositionInSpineItem } from "../../spineItem/SpineItemPageGeometry.ts"
 import { SpineItemPosition } from "../../spineItem/types.ts"
 import type { NavigationResolver } from "../resolvers/NavigationResolver.ts"
-import type { InternalNavigationEntry } from "../types.ts"
+import type {
+  InternalNavigationEntry,
+  NavigationVisibleArea,
+} from "../types.ts"
 import { restoreNavigationForControlledPageTurnMode } from "./restoreNavigationForControlledPageTurnMode.ts"
 
 const restoreNavigationForScrollingPageTurnMode = ({
@@ -17,6 +20,7 @@ const restoreNavigationForScrollingPageTurnMode = ({
   settings,
   navigationResolver,
   spine,
+  getNavigationVisibleArea,
 }: {
   spineItemsManager: SpineItemsManager
   spineLocator: SpineLocator
@@ -24,6 +28,7 @@ const restoreNavigationForScrollingPageTurnMode = ({
   navigationResolver: NavigationResolver
   navigation: InternalNavigationEntry
   spine: Spine
+  getNavigationVisibleArea: () => NavigationVisibleArea
 }): InternalNavigationEntry["position"] => {
   const { spineItem } = navigation
   const foundSpineItem = spineItemsManager.get(spineItem)
@@ -44,15 +49,29 @@ const restoreNavigationForScrollingPageTurnMode = ({
     navigation.layoutInputs.settings.computedPageTurnMode !==
       spine.layoutInputs.settings.computedPageTurnMode
 
-  if (isPositionOfAnotherPageTurnMode) {
-    const parsedAnchorCfi = navigation.anchor?.place?.parsedCfi
+  /**
+   * The document that the target names a place in has loaded, and no layout
+   * since has taken the navigation there: it is at the start of its item.
+   */
+  const isOnItsWayToPlaceOfTarget =
+    navigation.anchor?.state === "targetPlace" && !navigation.awaitsLockRelease
+  const parsedCfiToRestoreTo =
+    isPositionOfAnotherPageTurnMode || isOnItsWayToPlaceOfTarget
+      ? navigation.anchor?.place?.parsedCfi
+      : undefined
+  const positionOfCfi =
+    parsedCfiToRestoreTo &&
+    navigationResolver.getNavigationForCfi(parsedCfiToRestoreTo)
 
-    return (
-      (parsedAnchorCfi &&
-        navigationResolver.getNavigationForCfi(parsedAnchorCfi)) ??
-      navigationResolver.getNavigationForSpineIndexOrId(foundSpineItem)
+  if (positionOfCfi) {
+    return navigationResolver.clampPositionInSpine(
+      positionOfCfi,
+      getNavigationVisibleArea(),
     )
   }
+
+  if (isPositionOfAnotherPageTurnMode)
+    return navigationResolver.getNavigationForSpineIndexOrId(foundSpineItem)
 
   const spineItemLayout = spine.getSpineItemSpineLayoutInfo(foundSpineItem)
   const { height, top } = spineItemLayout
@@ -222,6 +241,7 @@ export const restorePosition = ({
   spineLocator,
   navigationResolver,
   spine,
+  getNavigationVisibleArea,
 }: {
   spineLocator: SpineLocator
   settings: ReaderSettingsManager
@@ -229,6 +249,7 @@ export const restorePosition = ({
   navigation: InternalNavigationEntry
   spineItemsManager: SpineItemsManager
   spine: Spine
+  getNavigationVisibleArea: () => NavigationVisibleArea
 }): Observable<SpinePosition | UnboundSpinePosition> => {
   if (settings.values.computedPageTurnMode === "scrollable") {
     return of(
@@ -239,6 +260,7 @@ export const restorePosition = ({
         settings,
         spineItemsManager,
         spine,
+        getNavigationVisibleArea,
       }),
     )
   }

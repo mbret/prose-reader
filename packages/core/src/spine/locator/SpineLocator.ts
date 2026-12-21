@@ -13,6 +13,7 @@ import {
   getVisibleSpineItemsFromPosition,
   getVisibleSpineItemsFromSlice,
 } from "./getVisibleSpineItemsFromPosition.ts"
+import { isBoxShownBySlice } from "./isBoxShownBySlice.ts"
 
 export type SpineLocator = ReturnType<typeof createSpineLocator>
 
@@ -278,6 +279,32 @@ export const createSpineLocator = ({
     }
   }
 
+  /**
+   * Whether a position shows some of the content of a range of a spine item,
+   * as the document of the item is laid out now: a line of it, or any other
+   * box, that is half in view or fills half of the viewport. A range whose
+   * content is not rendered is shown nowhere.
+   */
+  const isRangeShownAtPosition = ({
+    range,
+    spineItem,
+    position,
+  }: {
+    range: Range
+    spineItem: SpineItem
+    position: SpinePosition | UnboundSpinePosition
+  }) => {
+    const { left, top } = spineLayout.getSpineItemSpineLayoutInfo(spineItem)
+    const viewportSliceInItem = getLaidOutViewportSliceAt(
+      new UnboundSpinePosition({ x: position.x - left, y: position.y - top }),
+      spineLayout,
+    )
+
+    return nodeLocation
+      .getBoxesInSpineItemFromRange(range, spineItem)
+      .some((box) => isBoxShownBySlice(box, viewportSliceInItem))
+  }
+
   const isPositionWithinSpineItem = (
     position: ViewportSlicePosition | SpinePosition | UnboundSpinePosition,
     spineItem: SpineItem,
@@ -355,8 +382,7 @@ export const createSpineLocator = ({
       }),
     getSpineItemFromIframe,
     getSpineItemPageIndexFromNode,
-    getSpineItemPageIndexesFromRange:
-      nodeLocation.getSpineItemPageIndexesFromRange,
+    isRangeShownAtPosition,
     getVisibleSpineItemsFromPosition: (
       params: Omit<
         Parameters<typeof getVisibleSpineItemsFromPosition>[0],

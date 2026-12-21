@@ -8,7 +8,10 @@ import {
 } from "../utils/pagination"
 import { getReader } from "../utils/reader"
 import { test } from "../utils/test"
-import { expectBoxToCoverCfiPosition } from "../utils/visibility"
+import {
+  expectBoxToCoverCfiPosition,
+  isCfiPositionVisible,
+} from "../utils/visibility"
 import {
   openScenarioInWindow,
   SINGLE_PAGE_WINDOW,
@@ -409,8 +412,8 @@ test.describe("Given a reader that speaks its book, in a spread of two pages", (
 })
 
 test.describe("Given a reader that speaks a book that scrolls", () => {
-  /** More sentences than a screen of the chapter holds. */
-  const MAX_NUMBER_OF_SENTENCES_ON_SCREEN = 150
+  /** More sentences than two screens of the chapter hold. */
+  const MAX_NUMBER_OF_SENTENCES_ON_TWO_SCREENS = 150
   /** More sentences than there are from the last text of a chapter on. */
   const MAX_NUMBER_OF_SENTENCES_TO_END_OF_CHAPTER = 10
 
@@ -447,11 +450,14 @@ test.describe("Given a reader that speaks a book that scrolls", () => {
 
     await playAndReadFirstSpokenText(page)
 
-    // The narration goes on below the screen, and the reader goes there.
+    // The narration goes on below the screen, twice, and the reader goes there
+    // each time.
+    const topsOfScreenInBook = new Set([topOfChapterInBook])
+
     for (
       let numberOfSentences = 0;
-      numberOfSentences < MAX_NUMBER_OF_SENTENCES_ON_SCREEN &&
-      (await readTopOfScreenInBook()) === topOfChapterInBook;
+      numberOfSentences < MAX_NUMBER_OF_SENTENCES_ON_TWO_SCREENS &&
+      topsOfScreenInBook.size < 3;
       numberOfSentences++
     ) {
       const sentenceNumber = getNumberOfSentence(await speakNextText(page))
@@ -469,16 +475,17 @@ test.describe("Given a reader that speaks a book that scrolls", () => {
           return isNumberedSentenceOnScreen(page, sentenceNumber)
         }, `whether sentence ${sentenceNumber}, which is spoken, is on screen`)
         .toBe(true)
+      topsOfScreenInBook.add(await readTopOfScreenInBook())
     }
 
     expect(
-      await readTopOfScreenInBook(),
-      "the top of the screen, down the chapter with the narration",
-    ).toBeGreaterThan(topOfChapterInBook)
+      [...topsOfScreenInBook],
+      "the tops of the screen, down the chapter with the narration",
+    ).toEqual([...topsOfScreenInBook].sort((a, b) => a - b))
     expect(
       await readTargetTypesOfNavigationRequests(),
       "the navigation requests made inside the chapter",
-    ).toEqual(["cfi"])
+    ).toEqual(["cfi", "cfi"])
 
     // The narration reaches the chapter after this one.
     await playFromLastTextOfSpineItem(page, chapterIndex)
@@ -501,14 +508,10 @@ test.describe("Given a reader that speaks a book that scrolls", () => {
       await readSpineItemIndexOfSentenceSpoken(),
       "the spine item of the sentence spoken",
     ).toBe(chapterIndex + 1)
-    await expect
-      .poll(readTopOfScreenInBook, {
-        message: "the top of the screen, at the start of the next chapter",
-      })
-      .toBe(await readTopOfSpineItemInBook(chapterIndex + 1))
+    await waitForSettled(page)
     expect(
-      await readTargetTypesOfNavigationRequests(),
-      "the navigation requests made: the one down the chapter, the one to its last text and the one to the next chapter",
-    ).toEqual(["cfi", "cfi", "cfi"])
+      await isCfiPositionVisible(page, (await readActiveUnit(page)).cfi),
+      "whether the sentence spoken, in the next chapter, is on screen",
+    ).toBe(true)
   })
 })

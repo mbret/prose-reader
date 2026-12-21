@@ -90,6 +90,7 @@ export class InternalNavigator extends DestroyableClass {
     requestedPosition: new SpinePosition({ x: 0, y: 0 }),
     spineItemIsReady: false,
     type: "api",
+    awaitsLockRelease: false,
     id: Symbol("init"),
   })
 
@@ -434,6 +435,7 @@ export class InternalNavigator extends DestroyableClass {
           navigationResolver,
           settings,
           spine,
+          getNavigationVisibleArea,
         }),
         withSnappedPosition({
           navigationResolver,
@@ -447,16 +449,13 @@ export class InternalNavigator extends DestroyableClass {
           navigationResolver,
         }),
         withAnchor({ spine, cfi: cfiManager, bookContext }),
-        map(({ navigation, awaitsLockRelease }) => ({
-          navigation,
-          awaitsLockRelease,
-        })),
+        map(({ navigation }) => navigation),
         share(),
       )
 
     const navigationUpdateOnLockRelease$ = navigationFromUser$.pipe(
       filter(({ awaitsLockRelease }) => awaitsLockRelease),
-      switchMap(({ navigation }) => {
+      switchMap((navigation) => {
         // @todo emit true/false to keep stream pure
         const unlock = this.locker.lock()
 
@@ -467,6 +466,7 @@ export class InternalNavigator extends DestroyableClass {
             navigation: {
               ...navigation,
               animation: "snap" as const,
+              awaitsLockRelease: false,
               /**
                * Locked, the navigation kept the anchor of the one it
                * replaced. Released, it lands, and finds its own where it
@@ -566,6 +566,7 @@ export class InternalNavigator extends DestroyableClass {
         navigationResolver,
         settings,
         spine,
+        getNavigationVisibleArea,
       }),
       /**
        * Before the pages are published, there is nothing to tell unless the
@@ -621,10 +622,7 @@ export class InternalNavigator extends DestroyableClass {
       share(),
     )
 
-    const navigationUpdate$ = merge(
-      navigationRestored$,
-      navigationFromUser$.pipe(map(({ navigation }) => navigation)),
-    )
+    const navigationUpdate$ = merge(navigationRestored$, navigationFromUser$)
 
     const notifyNavigationUpdate = (
       stream: Observable<[InternalNavigationEntry, InternalNavigationEntry]>,

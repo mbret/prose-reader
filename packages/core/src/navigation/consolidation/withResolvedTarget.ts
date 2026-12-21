@@ -50,17 +50,20 @@ export const withResolvedTarget =
  * A navigation whose anchor only stands in resolves its target again for a
  * place: a target naming a place in an item that had not loaded finds it once
  * the item has, or finds it is nowhere, and the navigation is anchored at the
- * page it lands on instead.
+ * page it lands on instead. While `lock()` is held, the anchor is not of this
+ * target.
  */
 export const withAnchorFromTarget =
   ({ resolvers }: { resolvers: NavigationTargetResolvers }) =>
   <N extends { navigation: InternalNavigationEntry }>(stream: Observable<N>) =>
     stream.pipe(
       map((params) => {
-        const { anchor: currentAnchor } = params.navigation
+        const { anchor: currentAnchor, awaitsLockRelease } = params.navigation
+        const isAnchorOfTargetToFind =
+          !awaitsLockRelease &&
+          (currentAnchor === undefined || currentAnchor.state === "standIn")
 
-        if (currentAnchor !== undefined && currentAnchor.state !== "standIn")
-          return { ...params, awaitsDocument: false }
+        if (!isAnchorOfTargetToFind) return { ...params, awaitsDocument: false }
 
         const { anchor: targetPlace, awaitsDocument } = resolveTarget(
           resolvers,

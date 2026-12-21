@@ -342,15 +342,16 @@ export const splitTextNodeOfShownChapter = (
 type PointInText = { textNode: JSHandle<Node>; offset: number }
 
 /**
- * The pages of the chapter shown that the reader finds for a range of the
- * text of that chapter.
+ * The indexes of the pages of the chapter shown that the reader says show a
+ * range of the text of that chapter.
  */
-export const readPagesOfRangeInShownChapter = async (
+export const readPagesShowingRangeInShownChapter = async (
   page: Page,
   range: { start: PointInText; end: PointInText },
 ) =>
   (await getReader(page)).evaluate((reader, { start, end }) => {
-    const spineItem = reader.book.spineItemsManager.get(
+    const { spineItemsManager, spine } = reader.book
+    const spineItem = spineItemsManager.get(
       reader.pagination.state.begin.spineItemIndex,
     )
     const range = start.textNode.ownerDocument?.createRange()
@@ -360,9 +361,20 @@ export const readPagesOfRangeInShownChapter = async (
     range.setStart(start.textNode, start.offset)
     range.setEnd(end.textNode, end.offset)
 
-    return reader.book.spine.locator.getSpineItemPageIndexesFromRange(
-      range,
-      spineItem,
+    const { pageGeometry } = spineItem
+
+    return Array.from(
+      { length: pageGeometry.numberOfPages },
+      (_, pageIndex) => pageIndex,
+    ).filter((pageIndex) =>
+      spine.locator.isRangeShownAtPosition({
+        range,
+        spineItem,
+        position: spine.locator.getSpinePositionFromSpineItemPosition({
+          spineItem,
+          spineItemPosition: pageGeometry.getPositionFromPageIndex(pageIndex),
+        }),
+      }),
     )
   }, range)
 
