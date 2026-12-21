@@ -15,6 +15,7 @@ async function run() {
   const preload = query.get("preload")
   const pageMarginLeft = query.get("pageMarginLeft")
   const pageMarginRight = query.get("pageMarginRight")
+  const pageMaxTextWidth = query.get("pageMaxTextWidth")
 
   const reader = createReader({
     ...book,
@@ -25,6 +26,10 @@ async function run() {
     ...(pageMarginLeft !== null && { pageMarginLeft: Number(pageMarginLeft) }),
     ...(pageMarginRight !== null && {
       pageMarginRight: Number(pageMarginRight),
+    }),
+    ...(pageMaxTextWidth !== null && {
+      pageMaxTextWidth:
+        pageMaxTextWidth === "false" ? false : Number(pageMaxTextWidth),
     }),
     pageTurnAnimation: "none",
     layoutLayerTransition: false,

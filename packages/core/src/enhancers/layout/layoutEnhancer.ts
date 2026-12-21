@@ -38,10 +38,13 @@ import type { EnhancerLayoutInputSettings, SafeAreaInsets } from "./types.ts"
 
 const defaultLayoutSettings: EnhancerLayoutInputSettings = {
   layoutAutoResize: `container`,
-  pageMarginTop: 24,
+  // Room above and below the text for a line of interface, such as a running
+  // head.
+  pageMarginTop: 48,
   pageMarginRight: 24,
-  pageMarginBottom: 24,
+  pageMarginBottom: 48,
   pageMarginLeft: 24,
+  pageMaxTextWidth: 520,
   safeAreaInsets: `auto`,
   layoutLayerTransition: true,
 }
@@ -78,12 +81,15 @@ export type LayoutEnhancerOutput = {
   layoutInfo$: Observable<ObservedValueOf<Pages>>
   coordinates: ReturnType<typeof createCoordinatesApi>
   /**
-   * The margins of the pages of `spineItem`: for a reflowable document, the
-   * `pageMarginTop`, `pageMarginRight`, `pageMarginBottom` and
-   * `pageMarginLeft` settings, each grown by the inset on its side that the
-   * `safeAreaInsets` setting gives. None for a pre-paginated document or an
-   * image, which fill their page. The insets that the reader reads from the
-   * screen change only with a layout: read the margins again on `layout$`. Every page of a document has the same margins. A
+   * The margins of the pages of `spineItem`. For a reflowable document, each
+   * is the `pageMarginTop`, `pageMarginRight`, `pageMarginBottom` or
+   * `pageMarginLeft` setting, grown by the inset on its side that the
+   * `safeAreaInsets` setting gives. The left and right margins are each at
+   * least what centers text of `pageMaxTextWidth` on the page. None for a
+   * pre-paginated document or an image, which fill their page.
+   *
+   * The margins follow the page size and the insets of the last layout: read
+   * them again on `layout$`. Every page of a document has the same margins. A
    * user interface drawn over the book, such as a running head, fits in them.
    */
   getPageMargins: (spineItem: SpineItem) => PageMargins
@@ -159,18 +165,34 @@ export const layoutEnhancer =
         pageMarginRight,
         pageMarginBottom,
         pageMarginLeft,
+        pageMaxTextWidth,
         safeAreaInsets: safeAreaInsetsSetting,
       } = settings.values
       const safeAreaInsets =
         safeAreaInsetsSetting === `auto`
           ? safeAreaInsetsOfScreenAtLayout.value
           : safeAreaInsetsSetting || NO_SAFE_AREA_INSETS
+      /**
+       * The left and right margin that centers text of `pageMaxTextWidth` on
+       * the page, rounded down to a whole pixel. A side whose own margin is
+       * larger, as over a notch, keeps it.
+       */
+      const sideMarginThatCentersMaxTextWidth =
+        pageMaxTextWidth === false || spineItem.isUsingVerticalWriting()
+          ? 0
+          : Math.floor((reader.viewport.pageSize.width - pageMaxTextWidth) / 2)
 
       return {
         top: pageMarginTop + safeAreaInsets.top,
-        right: pageMarginRight + safeAreaInsets.right,
+        right: Math.max(
+          sideMarginThatCentersMaxTextWidth,
+          pageMarginRight + safeAreaInsets.right,
+        ),
         bottom: pageMarginBottom + safeAreaInsets.bottom,
-        left: pageMarginLeft + safeAreaInsets.left,
+        left: Math.max(
+          sideMarginThatCentersMaxTextWidth,
+          pageMarginLeft + safeAreaInsets.left,
+        ),
         safeAreaInsets,
       }
     }
@@ -362,6 +384,7 @@ export const layoutEnhancer =
         `pageMarginRight`,
         `pageMarginBottom`,
         `pageMarginLeft`,
+        `pageMaxTextWidth`,
         `safeAreaInsets`,
       ])
       .pipe(

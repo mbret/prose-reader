@@ -6,11 +6,14 @@ import {
   CSS_VAR_SAFE_AREA_INSET_RIGHT,
   CSS_VAR_SAFE_AREA_INSET_TOP,
 } from "../../constants.ts"
+import type { DocumentRendererParams } from "../../spineItem/renderer/DocumentRenderer.ts"
 import {
   createTestReader,
   installReaderTestEnvironment,
   mountTestReader,
   renderTextDocuments,
+  setTestViewport,
+  TextDocumentRenderer,
 } from "../../tests/readerHarness.ts"
 import {
   createTestManifest,
@@ -234,6 +237,156 @@ describe("getPageMargins with the safe area insets that the app gives", () => {
         left: 10,
         safeAreaInsets: NO_SAFE_AREA_INSETS,
       },
+    })
+  })
+})
+
+describe("getPageMargins with a maximum text width", () => {
+  /** Renders every item as a text document written top to bottom. */
+  class VerticalTextDocumentRenderer extends TextDocumentRenderer {
+    get writingMode() {
+      return `vertical-rl` as const
+    }
+  }
+
+  /**
+   * A reader of one reflowable document, which shows one page at a time, as
+   * wide as the test's viewport.
+   */
+  const mountReaderOfOneReflowableDocument = async (
+    options: Parameters<typeof createTestReader>[0] = {},
+  ) => {
+    const reader = createReaderOfReflowableAndFilledPages({
+      spreadMode: `never`,
+      manifest: createTestManifest({
+        spineItems: createTestManifestSpineItems([
+          { renditionLayout: `reflowable` },
+        ]),
+      }),
+      ...options,
+    })
+
+    mountTestReader(reader)
+    await everyItemReady(reader)
+
+    return reader
+  }
+
+  /** The left and right margins, as the reader reports them and lays out. */
+  const readSideMargins = (reader: TestReader) => {
+    const { left, right } = getReportedPageMargins(reader, 0)
+    const laidOut = getLaidOutBodyStyle(reader, 0).margins
+
+    return {
+      reported: { left, right },
+      laidOut: { left: laidOut.left, right: laidOut.right },
+    }
+  }
+
+  // The margins are 10 on the left and 30 on the right.
+  it.each<{
+    page: string
+    pageWidth: number
+    pageMaxTextWidth: number | false
+    sideMargins: { left: number; right: number }
+  }>([
+    {
+      page: `a page much wider than the maximum text width, where the text is that wide and centered`,
+      pageWidth: 1000,
+      pageMaxTextWidth: 300,
+      sideMargins: { left: 350, right: 350 },
+    },
+    {
+      page: `a page of an odd width, where the margins are rounded down to whole pixels`,
+      pageWidth: 1001,
+      pageMaxTextWidth: 300,
+      sideMargins: { left: 350, right: 350 },
+    },
+    {
+      page: `a page where only the left margin is smaller than the one that centers the text`,
+      pageWidth: 340,
+      pageMaxTextWidth: 300,
+      sideMargins: { left: 20, right: 30 },
+    },
+    {
+      page: `a page no wider than the maximum text width`,
+      pageWidth: 300,
+      pageMaxTextWidth: 300,
+      sideMargins: { left: 10, right: 30 },
+    },
+    {
+      page: `a wide page without a maximum text width`,
+      pageWidth: 1000,
+      pageMaxTextWidth: false,
+      sideMargins: { left: 10, right: 30 },
+    },
+  ])(
+    "makes each side margin at least the one that centers text of the maximum width, for $page",
+    async ({ pageWidth, pageMaxTextWidth, sideMargins }) => {
+      setTestViewport({ width: pageWidth, height: 600 })
+
+      const reader = await mountReaderOfOneReflowableDocument({
+        pageMaxTextWidth,
+      })
+
+      expect(readSideMargins(reader)).toEqual({
+        reported: sideMargins,
+        laidOut: {
+          left: `${sideMargins.left}px`,
+          right: `${sideMargins.right}px`,
+        },
+      })
+    },
+  )
+
+  it("keeps a side margin grown by the safe area inset where it is larger than the one that centers the text", async () => {
+    setTestViewport({ width: 400, height: 600 })
+
+    const safeAreaInsets = { top: 44, right: 0, bottom: 30, left: 48 }
+    const reader = await mountReaderOfOneReflowableDocument({
+      pageMaxTextWidth: 300,
+      safeAreaInsets,
+    })
+
+    // 50 on each side centers the text.
+    expect(getReportedPageMargins(reader, 0)).toEqual({
+      top: 84,
+      right: 50,
+      bottom: 50,
+      left: 58,
+      safeAreaInsets,
+    })
+  })
+
+  it("does not cap a document written vertically, whose lines run down the page", async () => {
+    setTestViewport({ width: 1000, height: 600 })
+
+    const reader = await mountReaderOfOneReflowableDocument({
+      pageMaxTextWidth: 300,
+      getRenderer: () => (props: DocumentRendererParams) =>
+        new VerticalTextDocumentRenderer(props),
+    })
+
+    expect(readSideMargins(reader)).toEqual({
+      reported: { left: 10, right: 30 },
+      laidOut: { left: `10px`, right: `30px` },
+    })
+  })
+
+  it("lays out again with a new maximum text width", async () => {
+    setTestViewport({ width: 1000, height: 600 })
+
+    const reader = await mountReaderOfOneReflowableDocument({
+      pageMaxTextWidth: 300,
+    })
+
+    await layOutAfter(reader, () =>
+      reader.settings.update({ pageMaxTextWidth: 600 }),
+    )
+
+    expect(readSideMargins(reader)).toEqual({
+      reported: { left: 200, right: 200 },
+      laidOut: { left: `200px`, right: `200px` },
     })
   })
 })
