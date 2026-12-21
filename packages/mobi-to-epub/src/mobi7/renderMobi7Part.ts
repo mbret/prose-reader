@@ -1,10 +1,8 @@
+import { findTags, type MarkupTag, readAttributes } from "../markup.ts"
 import {
-  findTags,
   isPageBreakTag,
-  type MarkupTag,
   mayHoldMobi7References,
   RESOURCE_ATTRIBUTES_BY_PRIORITY,
-  readAttributes,
   readMobi7References,
 } from "./markup.ts"
 
