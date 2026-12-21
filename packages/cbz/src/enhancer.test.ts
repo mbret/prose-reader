@@ -40,7 +40,7 @@ const createVirtualSpineItem = ({
 }) =>
   createSpineItem({
     href: encodeURI(
-      `file://${buildVirtualPanoramaResourcePath({
+      `https://book.invalid/${buildVirtualPanoramaResourcePath({
         cropSide,
         originalUri,
       })}`,
@@ -130,7 +130,7 @@ describe("cbzEnhancer", () => {
   it("detects virtual panorama halves through the cbz reader api", () => {
     const originalUri = "p002-003.jpg"
     const cover = createSpineItem({
-      href: "file://cover.jpg",
+      href: "https://book.invalid/cover.jpg",
       containerUri: "cover.jpg",
       id: "cover.jpg",
       index: 0,
@@ -268,7 +268,7 @@ describe("cbzEnhancer", () => {
     })
     const { generateHook, resolveHook } = createReader([
       createSpineItem({
-        href: "file://cover.jpg",
+        href: "https://book.invalid/cover.jpg",
         containerUri: "cover.jpg",
         id: "cover.jpg",
         index: 0,

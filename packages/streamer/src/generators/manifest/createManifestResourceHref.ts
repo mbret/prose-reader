@@ -1,3 +1,39 @@
+/**
+ * The root a manifest without a base url serves its resources under: an origin
+ * under `.invalid`, a top-level domain reserved never to resolve (RFC 6761),
+ * since nothing fetches these urls. The archive path is the path of the url,
+ * so every browser parses an href the same way and resolves a relative
+ * reference against it. `file://OEBPS/chapter.xhtml` would read `OEBPS` as a
+ * host, which Firefox drops.
+ */
+export const ARCHIVE_ROOT_URL = `https://book.invalid/`
+
+const isHttpUrl = (value: string) => /^https?:\/\//.test(value)
+
+const toServingRootUrl = (baseUrl: string) => {
+  if (!baseUrl) return ARCHIVE_ROOT_URL
+
+  return baseUrl.endsWith(`/`) ? baseUrl : `${baseUrl}/`
+}
+
+/**
+ * The manifest href of a container href: a reference to a resource of the
+ * archive, relative to its root and already escaped as a url, as a book
+ * references it. A remote resource keeps its url. Every href of the spine, the
+ * items and the table of contents of a generated manifest comes from here, so
+ * a toc entry and the spine item it points to have the same href.
+ */
+export const toManifestHref = ({
+  baseUrl,
+  containerHref,
+}: {
+  baseUrl: string
+  containerHref: string
+}) =>
+  isHttpUrl(containerHref)
+    ? containerHref
+    : `${toServingRootUrl(baseUrl)}${containerHref}`
+
 // encodeURI leaves `#` and `?` untouched (reserved URI delimiters), but in
 // a raw archive filename they are data and would otherwise be parsed as
 // fragment/query by whatever fetches the href (a fragment never even reaches
@@ -11,14 +47,10 @@ export const createManifestResourceHref = ({
 }: {
   baseUrl?: string
   resourcePath: string
-}) => {
-  if (!baseUrl && /^https?:\/\//.test(resourcePath)) {
-    return encodeURI(resourcePath)
-  }
-
-  const hrefBaseUrl = baseUrl
-    ? `${baseUrl}${baseUrl.endsWith(`/`) ? `` : `/`}`
-    : `file://`
-
-  return `${encodeURI(hrefBaseUrl)}${encodeResourcePath(resourcePath)}`
-}
+}) =>
+  toManifestHref({
+    baseUrl,
+    containerHref: isHttpUrl(resourcePath)
+      ? encodeURI(resourcePath)
+      : encodeResourcePath(resourcePath),
+  })
