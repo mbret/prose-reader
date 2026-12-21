@@ -1002,6 +1002,39 @@ describe("SpineLayout", () => {
       }
     })
 
+    it("emits the inputs of its pass as the pass starts and as it completes", () => {
+      const { destroy, hookManager, spineLayout } = createTestSpineLayout({
+        items: 2,
+      })
+      const layoutInputsOfItemLayouts: LayoutInputs[] = []
+      const layoutInputsAtStart: LayoutInputs[] = []
+      const layoutInputsAtCompletion: LayoutInputs[] = []
+
+      hookManager.register("item.onBeforeLayout", ({ layoutInputs }) => {
+        layoutInputsOfItemLayouts.push(layoutInputs)
+      })
+      spineLayout.layoutStart$.subscribe((layoutInputs) => {
+        layoutInputsAtStart.push(layoutInputs)
+      })
+      spineLayout.layout$.subscribe((layoutInputs) => {
+        layoutInputsAtCompletion.push(layoutInputs)
+      })
+
+      try {
+        spineLayout.layout({ immediate: true })
+
+        const [layoutInputsOfPass] = layoutInputsOfItemLayouts
+
+        expect(layoutInputsAtStart).toHaveLength(1)
+        expect(layoutInputsAtStart[0]).toBe(layoutInputsOfPass)
+        expect(layoutInputsAtCompletion).toHaveLength(1)
+        expect(layoutInputsAtCompletion[0]).toBe(layoutInputsOfPass)
+        expect(spineLayout.layoutInputs).toBe(layoutInputsOfPass)
+      } finally {
+        destroy()
+      }
+    })
+
     it("places every item of its pass for the settings that the pass started with", async () => {
       const {
         completeItemLayout,

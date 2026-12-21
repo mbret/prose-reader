@@ -3,8 +3,11 @@ import type { Manifest } from "@prose-reader/shared"
 import { describe, expect, it } from "vitest"
 import {
   createEnhancedTestReader,
+  createPrePaginatedManifest,
   installReaderTestEnvironment,
   mountTestReader,
+  renderItemsOfSetSizes,
+  setTestViewport,
   settledOn,
 } from "../../tests/readerHarness.ts"
 import { createTestManifest } from "../../tests/utils.ts"
@@ -297,5 +300,45 @@ describe("Given a book with two chapters", () => {
         expect(begin.chapterInfo).toEqual(expectedChapter)
       }
     })
+  })
+})
+
+/**
+ * Two items 200 wide: two pages each in a portrait viewport 100 wide, one page
+ * each in a landscape viewport 400 wide, which shows a spread of pages 200
+ * wide.
+ */
+describe("Given a viewport that turns landscape and shows a spread", () => {
+  it("shows a spread only with the totals of the layout that shows it", async () => {
+    const { getRenderer, setItemSize } = renderItemsOfSetSizes()
+
+    setItemSize(0, { width: 200 })
+    setItemSize(1, { width: 200 })
+
+    const reader = createEnhancedTestReader({
+      manifest: createPrePaginatedManifest(),
+      getRenderer,
+    })
+
+    mountTestReader(reader)
+    await settledOn(reader, 0)
+
+    const results: [isUsingSpread: boolean, numberOfTotalPages: number][] = []
+
+    reader.pagination.state$.subscribe(
+      ({ isUsingSpread, numberOfTotalPages }) => {
+        results.push([isUsingSpread, numberOfTotalPages])
+      },
+    )
+
+    setTestViewport({ width: 400, height: 200 })
+    reader.layout()
+
+    await settledOn(reader, 0)
+
+    expect(results.at(0)).toEqual([false, 4])
+    expect(results.at(-1)).toEqual([true, 2])
+    expect(results).not.toContainEqual([true, 4])
+    expect(results).not.toContainEqual([false, 2])
   })
 })

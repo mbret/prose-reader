@@ -120,7 +120,7 @@ export const readPagesOfShownSpineItem = async (page: Page) => {
           y: layout.top,
         })),
       itemSize: { width: itemLayout.width, height: itemLayout.height },
-      pageSize: reader.viewport.value.pageSize,
+      pageSize: reader.book.spine.pages.value.layoutInputs.pageSize,
     }
   }, reader)
   const pagesOfSpineItem = await handle.jsonValue()

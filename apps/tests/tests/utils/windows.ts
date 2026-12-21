@@ -37,8 +37,8 @@ export const openScenarioInWindow = async (
   await readSettledPagination(page)
 
   const viewport = await (await getReader(page)).evaluate((reader) => ({
-    isSpread: reader.viewport.value.isSpread,
-    pageWidth: reader.viewport.value.pageSize.width,
+    isSpread: reader.book.spine.layoutInputs.isSpread,
+    pageWidth: reader.book.spine.layoutInputs.pageSize.width,
   }))
 
   expect(viewport, `the window shows ${pagesPerScreen} page(s)`).toEqual({

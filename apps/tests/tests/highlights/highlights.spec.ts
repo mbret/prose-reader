@@ -224,7 +224,7 @@ const readTextOfParagraphInWindow = async (
         textBoxes: Array.from(range.getClientRects(), toWindow),
         paragraph: toWindow(paragraph.getBoundingClientRect()),
         window: { width: window.innerWidth, height: window.innerHeight },
-        pageSize: reader.viewport.value.pageSize,
+        pageSize: reader.book.spine.layoutInputs.pageSize,
       }
     },
     { spineItemIndex, paragraphIndex },
@@ -593,7 +593,7 @@ test("paints no box across the gap between two pages of a highlight over several
 
   const { pageWidth, leftOfSpineItem } = await reader.evaluate(
     (reader, spineItemIndex) => ({
-      pageWidth: reader.viewport.value.pageSize.width,
+      pageWidth: reader.book.spine.layoutInputs.pageSize.width,
       leftOfSpineItem:
         reader.book.spineItemsManager
           .get(spineItemIndex)

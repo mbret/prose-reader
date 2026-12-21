@@ -20,7 +20,6 @@ const createSnapshot = () => {
   // Cast: a snapshot reads only a few members of the reader.
   const reader = {
     keepSpineItemLoaded: vi.fn(() => releaseSpineItem),
-    viewport: { value: { pageSize: { width: 100, height: 100 } } },
     settings: { values: { theme: "bright" } },
   } as unknown as Reader
   const isReady$ = new BehaviorSubject(false)
@@ -31,7 +30,7 @@ const createSnapshot = () => {
     isReady$,
     element,
     layoutInfo: { width: 100, height: 100 },
-    pageGeometry: { numberOfPages: 1 },
+    pageGeometry: { numberOfPages: 1, pageSize: { width: 100, height: 100 } },
   } as unknown as SpineItem
   const parent = document.createElement("div")
   document.body.appendChild(parent)

@@ -226,7 +226,14 @@ const trackPaginationEnrichmentOfBook = (
     shareReplay({ bufferSize: 1, refCount: true }),
   )
 
-  const isUsingSpread$ = reader.viewport.watch("isSpread")
+  /**
+   * Whether the pages show a spread, from the layout they describe, so that it
+   * changes with the totals.
+   */
+  const isUsingSpread$ = pagesState$.pipe(
+    map(({ layoutInputs }) => layoutInputs.isSpread),
+    distinctUntilChanged(),
+  )
 
   const totals$ = pagesState$.pipe(
     map((pagesState) =>

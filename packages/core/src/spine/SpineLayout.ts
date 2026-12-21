@@ -142,7 +142,12 @@ type SpineLayoutState =
       nextPassWaitsForFreeViewport: boolean
     } & CompletedLayout &
       PendingLayout)
-  | ({ stage: "layingOut" } & CompletedLayout & PendingLayout)
+  | ({
+      stage: "layingOut"
+      /** The inputs that the running pass lays the items out for. */
+      layoutInputsOfPass: LayoutInputs
+    } & CompletedLayout &
+      PendingLayout)
   | ({ stage: "laidOut" } & CompletedLayout)
 
 /**
@@ -159,13 +164,14 @@ const doesPassStartingFromStateWaitForFreeViewport = (
 
 /**
  * A layout requested, with the first item its pass can lay out, then its
- * pass starting to lay the items out, then the same layout done. The items
- * before that first one keep their layouts, and so can the ones after it.
+ * pass starting to lay the items out, then the same layout done, each with
+ * the inputs of the pass. The items before that first one keep their layouts,
+ * and so can the ones after it.
  */
 export type SpineLayoutLifecycleEvent =
   | { stage: "requested"; firstItemIndexAwaitingLayout: number }
-  | { stage: "layingOut" }
-  | { stage: "laidOut" }
+  | { stage: "layingOut"; layoutInputs: LayoutInputs }
+  | { stage: "laidOut"; layoutInputs: LayoutInputs }
 
 export class SpineLayout extends DestroyableClass {
   protected externalLayoutTrigger = new Subject<SpineLayoutOptions>()
@@ -204,16 +210,26 @@ export class SpineLayout extends DestroyableClass {
     this.stateSubject.pipe(
       // the state as it is, before the next request, start or completion
       skip(1),
-      map(
-        (state): SpineLayoutLifecycleEvent =>
-          state.stage === "requested"
-            ? {
-                stage: "requested",
-                firstItemIndexAwaitingLayout:
-                  state.firstItemIndexAwaitingLayout,
-              }
-            : { stage: state.stage },
-      ),
+      map((state): SpineLayoutLifecycleEvent => {
+        switch (state.stage) {
+          case "requested":
+            return {
+              stage: "requested",
+              firstItemIndexAwaitingLayout: state.firstItemIndexAwaitingLayout,
+            }
+          case "layingOut":
+            return {
+              stage: "layingOut",
+              layoutInputs: state.layoutInputsOfPass,
+            }
+          case "laidOut":
+            return {
+              stage: "laidOut",
+              layoutInputs:
+                state.layoutInputs ?? this.layoutInputsBeforeFirstPass,
+            }
+        }
+      }),
     )
 
   /**
@@ -225,14 +241,18 @@ export class SpineLayout extends DestroyableClass {
    *
    * A pass that stops and starts again, as when the viewport loses its size,
    * emits again: some items are then already where it moved them.
+   *
+   * It emits the inputs that the pass lays the items out for.
    */
-  public readonly layoutStart$: Observable<unknown> = this.lifecycle$.pipe(
-    filter(({ stage }) => stage === "layingOut"),
+  public readonly layoutStart$: Observable<LayoutInputs> = this.lifecycle$.pipe(
+    filter((event) => event.stage === "layingOut"),
+    map(({ layoutInputs }) => layoutInputs),
   )
 
-  /** Emits once a pass completes. */
-  public readonly layout$: Observable<unknown> = this.lifecycle$.pipe(
-    filter(({ stage }) => stage === "laidOut"),
+  /** Emits the inputs of each pass that completes. */
+  public readonly layout$: Observable<LayoutInputs> = this.lifecycle$.pipe(
+    filter((event) => event.stage === "laidOut"),
+    map(({ layoutInputs }) => layoutInputs),
   )
 
   constructor(
@@ -433,6 +453,7 @@ export class SpineLayout extends DestroyableClass {
         ),
         startWith<SpineLayoutState>({
           stage: "layingOut",
+          layoutInputsOfPass: layoutInputs,
           ...completedLayout,
           ...pendingLayout,
         }),

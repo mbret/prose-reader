@@ -21,10 +21,11 @@ export const SpreadSection = memo(() => {
     () =>
       reader
         ? reader.book$.pipe(
-            switchMap(({ isSpreadAllowed }) =>
-              reader.viewport
-                .watch("isSpread")
-                .pipe(map((isSpread) => ({ isSpread, isSpreadAllowed }))),
+            switchMap(({ isSpreadAllowed, spine }) =>
+              // whether the pages shown were laid out as a spread
+              spine.pages
+                .watch("layoutInputs")
+                .pipe(map(({ isSpread }) => ({ isSpread, isSpreadAllowed }))),
             ),
           )
         : NEVER,

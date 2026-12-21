@@ -223,8 +223,11 @@ export class Spine extends ReactiveEntity<SpineState> {
     return this.spineLayout.boundingBox
   }
 
+  /**
+   * The pages of every layout once they are published, with the inputs of
+   * that layout.
+   */
   public get layout$() {
-    // first spineLayout then pages
     return this.pages.layout$
   }
 
@@ -237,14 +240,16 @@ export class Spine extends ReactiveEntity<SpineState> {
    *
    * A pass that stops and starts again, as when the viewport loses its size,
    * emits again: some items are then already where it moved them.
+   *
+   * It emits the inputs that the pass lays the items out for.
    */
   public get itemsLayoutStart$() {
     return this.spineLayout.layoutStart$
   }
 
   /**
-   * Every pass that laid the items out: their sizes and places in the spine
-   * are known, their pages are not yet.
+   * The inputs of every pass that laid the items out: their sizes and places
+   * in the spine are known, their pages are not yet.
    */
   public get itemsLayout$() {
     return this.spineLayout.layout$
