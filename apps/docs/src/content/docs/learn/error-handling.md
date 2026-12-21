@@ -14,7 +14,7 @@ For convenience you can handle errors on a global level and just make your entir
 SpineItem instances have an error state that you can access when a problem occurs. An error can potentially occur when the resource is fetched for example, or during rendering if you have a complex document handling. That being said, the most typical issue is usually network request error when fetching resources.
 
 ```typescript
-reader.spineItemsObserver.itemLoadStatusChange$.subscribe(({ item, loadStatus }) => {
+reader.book.spine.spineItemsObserver.itemLoadStatusChange$.subscribe(({ item, loadStatus }) => {
   if (loadStatus === "error") console.warn(`${item.item.href} failed to load`, item.value.loadError)
 })
 ```

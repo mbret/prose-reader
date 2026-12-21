@@ -20,7 +20,7 @@ test.describe("Given headless rendering", () => {
     await waitForSpineItemReady(page, [0])
 
     const cfi = await (await getReader(page)).evaluate(async (reader) => {
-      const spineItem = reader.spine.spineItemsManager.get(0)
+      const spineItem = reader.book.spine.spineItemsManager.get(0)
 
       if (!spineItem) throw new Error("Spine item not found")
 

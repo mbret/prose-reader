@@ -81,7 +81,7 @@ describe("candidates$", () => {
       Renderer: layoutHold.Renderer,
     })
 
-    expect(reader.spine.pages.value.pages).toEqual([])
+    expect(reader.book.spine.pages.value.pages).toEqual([])
 
     const emissions = observeCandidates(reader)
 

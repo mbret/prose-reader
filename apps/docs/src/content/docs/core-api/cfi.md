@@ -136,7 +136,7 @@ generateCfiForPage(item: Item, page: PageEntry): string
 generateRootCfi(item: Item): string
 ```
 
-A `PageEntry` is an entry of `reader.spine.pages.value.pages`. A node outside
+A `PageEntry` is an entry of `reader.book.spine.pages.value.pages`. A node outside
 the root element of its document, such as the document itself, gets the CFI of
 the start of the spine item.
 

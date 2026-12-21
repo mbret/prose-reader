@@ -26,7 +26,7 @@ If it answers all the questions by YES, it should be in the core:
 
 ## Reactive state { #reactive-state }
 
-`reader.context`, `reader.viewport`, `reader.spine`, a spine item and its renderer each hold a state, and expose it the same way:
+`reader.context`, `reader.viewport`, `reader.book.spine`, a spine item and its renderer each hold a state, and expose it the same way:
 
 - `.value`: the state now.
 - `.state$`: the state as soon as you subscribe, then each new one. The object itself is an observable of the same states.

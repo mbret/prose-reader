@@ -1,11 +1,11 @@
 ---
-title: "reader.spine"
-description: "The reader.spine reference: its element, the bounding box of its spine items, and which spine items the pages describe as the latest layout requested lays them out."
+title: "reader.book.spine"
+description: "The reader.book.spine reference: its element, the bounding box of its spine items, and which spine items the pages describe as the latest layout requested lays them out."
 sidebar:
-  label: ".spine"
+  label: ".book.spine"
 ---
 
-The reference for `reader.spine`, the spine items laid out one after the other.
+The reference for `reader.book.spine`, the spine items laid out one after the other.
 
 ## State
 
@@ -28,7 +28,7 @@ The spine's state, read synchronously.
 ### `.state$` { #stateusd }
 
 ```typescript
-Observable<typeof reader.spine.value>
+Observable<typeof reader.book.spine.value>
 ```
 
 The state as soon as you subscribe, then each time it changes. See
@@ -37,7 +37,7 @@ The state as soon as you subscribe, then each time it changes. See
 ### `.watch()` { #watch }
 
 ```typescript
-type SpineState = typeof reader.spine.value
+type SpineState = typeof reader.book.spine.value
 
 watch<K extends keyof SpineState>(key: K): Observable<SpineState[K]>
 watch<K extends keyof SpineState>(keys: K[]): Observable<Pick<SpineState, K>>
@@ -194,7 +194,7 @@ the one a subscriber receives: its answer then matches that state, even if the
 state moves on while it is being reported.
 
 ```typescript
-reader.spine
+reader.book.spine
   .pipe(map(Spine.isLayoutCurrent), distinctUntilChanged())
   .subscribe((isLayoutCurrent) => {
     // true once the pages describe every item again

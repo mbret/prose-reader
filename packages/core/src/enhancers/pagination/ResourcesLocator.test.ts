@@ -239,7 +239,7 @@ describe("a cfi located in a reflowable item that unloads while no layout can co
     expect({
       pageWhileLoaded,
       loadStatus: locatedItem.value.loadStatus,
-      isLayoutCurrent: reader.spine.isLayoutCurrent(),
+      isLayoutCurrent: reader.book.spine.isLayoutCurrent(),
       pageOnceUnloaded: onLocated.mock.lastCall?.[0].meta.itemPageIndex,
       nodeOnceUnloaded: onLocated.mock.lastCall?.[0].meta.node,
     }).toEqual({
@@ -322,7 +322,7 @@ describe("a cfi located on the published pages, while a layout that can change i
 
     const whileAwaitingLayout = {
       isFirstItemReady: firstItem.value.isReady,
-      isFirstItemLayoutCurrent: reader.spine.isLayoutCurrentFor(firstItem),
+      isFirstItemLayoutCurrent: reader.book.spine.isLayoutCurrentFor(firstItem),
       isSecondItemReady: secondItem.value.isReady,
       hasCfiLocatedBeforeEmitted:
         onLocatedBefore.mock.calls.length > numberOfReadingsBeforeTheUnload,
@@ -381,7 +381,7 @@ describe("a cfi located on pages published since, while a layout that can change
     // soon as the pages of the next one are published, before the cfi is
     // located again.
     paragraph.setPageIndexOfParagraph(2)
-    reader.spine.layout$.pipe(first()).subscribe(() => {
+    reader.book.spine.layout$.pipe(first()).subscribe(() => {
       asapScheduler.schedule(() => {
         firstItemLayout.hold()
         reader.layout()
@@ -391,7 +391,7 @@ describe("a cfi located on pages published since, while a layout that can change
     await vi.runAllTimersAsync()
 
     const whileAwaitingLayout = {
-      isFirstItemLayoutCurrent: reader.spine.isLayoutCurrentFor(firstItem),
+      isFirstItemLayoutCurrent: reader.book.spine.isLayoutCurrentFor(firstItem),
       page: onLocated.mock.lastCall?.[0].meta.itemPageIndex,
     }
 

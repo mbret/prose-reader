@@ -88,7 +88,7 @@ test.describe("Given a prepaginated book with a page drawn as an SVG image", () 
           const loadStatusBeforeNavigation =
             reader.book.spineItemsManager.get(index)?.value.loadStatus
 
-          reader.spineItemsObserver.itemLoadStatusChange$.subscribe(
+          reader.book.spine.spineItemsObserver.itemLoadStatusChange$.subscribe(
             ({ item, loadStatus }) => {
               if (item.index !== index || loadStatus !== "loaded") return
 

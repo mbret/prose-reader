@@ -449,7 +449,7 @@ export const renderTextDocumentsWithParagraphOnSetPage = () => {
  * the items around the position loaded.
  */
 export const requestLayoutByUnloadingItem = async (
-  reader: { spine: Spine; book: { spineItemsManager: SpineItemsManager } },
+  reader: { book: { spine: Spine; spineItemsManager: SpineItemsManager } },
   spineItemIndex: number,
 ) => {
   const spineItem = reader.book.spineItemsManager.get(spineItemIndex)
@@ -458,13 +458,13 @@ export const requestLayoutByUnloadingItem = async (
 
   await vi.waitFor(() => {
     expect(spineItem.value.loadStatus).toBe("loaded")
-    expect(reader.spine.isLayoutCurrent()).toBe(true)
+    expect(reader.book.spine.isLayoutCurrent()).toBe(true)
   })
 
   spineItem.unload()
 
   await firstValueFrom(
-    reader.spine.watch("firstItemIndexAwaitingLayout").pipe(
+    reader.book.spine.watch("firstItemIndexAwaitingLayout").pipe(
       filter(
         (firstItemIndexAwaitingLayout) =>
           firstItemIndexAwaitingLayout === spineItemIndex,

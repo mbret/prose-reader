@@ -24,8 +24,8 @@ describe("the first item awaiting layout", () => {
   it("is the first item until the reader is first laid out", () => {
     const reader = createThreeItemsTestReader()
 
-    expect(reader.spine.value.firstItemIndexAwaitingLayout).toBe(0)
-    expect(reader.spine.isLayoutCurrentFor(0)).toBe(false)
+    expect(reader.book.spine.value.firstItemIndexAwaitingLayout).toBe(0)
+    expect(reader.book.spine.isLayoutCurrentFor(0)).toBe(false)
   })
 
   it("is the item whose load ends, and the first one for a layout of the reader", async () => {
@@ -37,13 +37,13 @@ describe("the first item awaiting layout", () => {
     await requestLayoutByUnloadingItem(reader, 2)
 
     // An item's place depends only on the items before it.
-    expect(reader.spine.isLayoutCurrentFor(1)).toBe(true)
-    expect(reader.spine.isLayoutCurrentFor(2)).toBe(false)
+    expect(reader.book.spine.isLayoutCurrentFor(1)).toBe(true)
+    expect(reader.book.spine.isLayoutCurrentFor(2)).toBe(false)
 
     // The viewport it measures can change every item.
     reader.layout()
 
-    expect(reader.spine.value.firstItemIndexAwaitingLayout).toBe(0)
+    expect(reader.book.spine.value.firstItemIndexAwaitingLayout).toBe(0)
   })
 
   it("keeps the items a completed pass laid out awaiting layout until their pages are published, whatever a later request asks for", async () => {
@@ -60,7 +60,9 @@ describe("the first item awaiting layout", () => {
           ({ value }) => value.loadStatus,
         ),
       ).toEqual(["loaded", "loaded", "loaded"])
-      expect(reader.spine.value.firstItemIndexAwaitingLayout).toBeUndefined()
+      expect(
+        reader.book.spine.value.firstItemIndexAwaitingLayout,
+      ).toBeUndefined()
     })
 
     /**
@@ -70,11 +72,11 @@ describe("the first item awaiting layout", () => {
      * the pages still describe the second item as it was before either
      * layout.
      */
-    reader.spine.itemsLayout$.pipe(first()).subscribe(() => {
+    reader.book.spine.itemsLayout$.pipe(first()).subscribe(() => {
       thirdItem.unload()
     })
     const requestedFromTheThirdItem = firstValueFrom(
-      reader.spine.pages.spineLayout.lifecycle$.pipe(
+      reader.book.spine.pages.spineLayout.lifecycle$.pipe(
         filter(
           (event) =>
             event.stage === "requested" &&
@@ -86,6 +88,6 @@ describe("the first item awaiting layout", () => {
     await requestLayoutByUnloadingItem(reader, 1)
     await requestedFromTheThirdItem
 
-    expect(reader.spine.value.firstItemIndexAwaitingLayout).toBe(1)
+    expect(reader.book.spine.value.firstItemIndexAwaitingLayout).toBe(1)
   })
 })

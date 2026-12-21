@@ -81,7 +81,7 @@ export const registerTaps = ({
     filter((event) => event.recognizer === recognizer),
     withLatestFrom(
       reader.context.watch(`rootElement`),
-      reader.spine.watch(`element`),
+      reader.book.spine.watch(`element`),
     ),
     switchMap(([{ event }, containerElement, spineElement]) => {
       if (!containerElement || !spineElement) return EMPTY
@@ -110,7 +110,7 @@ export const registerTaps = ({
             )
 
           const spineItemPageInfo = positionInSpineNonTransformed
-            ? reader.spine.locator.getSpineItemPagePositionFromSpinePosition(
+            ? reader.book.spine.locator.getSpineItemPagePositionFromSpinePosition(
                 positionInSpineNonTransformed,
               )
             : undefined

@@ -109,7 +109,7 @@ const getPagesOfUnitInSpineItem = (
   if (!node || !spineItem) return undefined
 
   const { getSpineItemPageIndexFromNode, getSpineItemPageIndexesFromRange } =
-    reader.spine.locator
+    reader.book.spine.locator
 
   if (range) return getSpineItemPageIndexesFromRange(range, spineItem)
 

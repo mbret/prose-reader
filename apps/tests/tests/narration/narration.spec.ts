@@ -432,7 +432,7 @@ test.describe("Given a reader that speaks a book that scrolls", () => {
     const readTopOfSpineItemInBook = (spineItemIndex: number) =>
       reader.evaluate(
         (reader, spineItemIndex) =>
-          reader.spine.getSpineItemSpineLayoutInfo(spineItemIndex).top,
+          reader.book.spine.getSpineItemSpineLayoutInfo(spineItemIndex).top,
         spineItemIndex,
       )
     const topOfChapterInBook = await readTopOfSpineItemInBook(chapterIndex)

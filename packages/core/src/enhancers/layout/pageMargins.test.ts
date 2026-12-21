@@ -202,7 +202,7 @@ describe("getPageMargins with the safe area insets that the app gives", () => {
 
     reader.settings.update({ safeAreaInsets: { ...safeAreaInsets } })
 
-    const isLayoutCurrentAfterEqualInsets = reader.spine.isLayoutCurrent()
+    const isLayoutCurrentAfterEqualInsets = reader.book.spine.isLayoutCurrent()
 
     await layOutAfter(reader, () =>
       reader.settings.update({ safeAreaInsets: false }),
@@ -406,7 +406,7 @@ describe("getPageMargins with the safe area insets that the reader reads from th
       orientation.dispatchEvent(new Event("change"))
 
       const isLayoutCurrentAfterTurnWithSameInsets =
-        reader.spine.isLayoutCurrent()
+        reader.book.spine.isLayoutCurrent()
       const insetsOfTurnedScreen = { ...insetsOfScreen, right: 6, left: 20 }
 
       emulateScreenWithSafeAreaInsets(reader, { insets: insetsOfTurnedScreen })
@@ -431,7 +431,7 @@ describe("getPageMargins with the safe area insets that the reader reads from th
       await layOutAfter(reader, () => reader.layout())
       orientation.dispatchEvent(new Event("change"))
 
-      expect(reader.spine.isLayoutCurrent()).toBe(true)
+      expect(reader.book.spine.isLayoutCurrent()).toBe(true)
     })
   })
 })

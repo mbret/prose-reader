@@ -744,12 +744,12 @@ describe("Given a book that scrolls", () => {
       reader.hookManager.register("item.onAfterLayout", () => {
         scrollElement.scrollTop = topOfPage(1)
       })
-      reader.spine.itemsLayout$.pipe(first()).subscribe(() => {
+      reader.book.spine.itemsLayout$.pipe(first()).subscribe(() => {
         deliverScrollEvent(scrollElement)
       })
 
       reader.layout()
-      await firstValueFrom(reader.spine.layout$)
+      await firstValueFrom(reader.book.spine.layout$)
 
       expect(hasLockBeenHeld()).toBe(false)
 

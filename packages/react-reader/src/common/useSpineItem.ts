@@ -15,13 +15,15 @@ export const useSpineItem = ({
     if (!reader) return EMPTY
 
     if (itemIndex !== undefined)
-      return of(reader.spine.spineItemsManager.get(itemIndex))
+      return of(reader.book.spine.spineItemsManager.get(itemIndex))
 
     if (absolutePageIndex !== undefined) {
-      return reader.spine.pages
+      return reader.book.spine.pages
         .observeFromAbsolutePageIndex(absolutePageIndex)
         .pipe(
-          map((page) => reader.spine.spineItemsManager.get(page?.itemIndex)),
+          map((page) =>
+            reader.book.spine.spineItemsManager.get(page?.itemIndex),
+          ),
         )
     }
 

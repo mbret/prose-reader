@@ -1,6 +1,6 @@
 ---
 title: "Book"
-description: "What reader.book says about the book the reader shows, such as its manifest, its reading direction, whether a spread is allowed, its spine items and its CFIs, and the state in reader.context."
+description: "What reader.book says about the book the reader shows, such as its manifest, its reading direction, whether a spread is allowed, its spine and its items, its CFIs, and the state in reader.context."
 sidebar:
   label: "Book"
 ---
@@ -29,6 +29,8 @@ reader.book.hasVerticalWriting$.subscribe((hasVerticalWriting) => {
 ```typescript
 const firstSpineItem = reader.book.spineItemsManager.get(0)
 ```
+
+`reader.book.spine` lays those items out one after the other. See [reader.book.spine](/core-api/spine).
 
 `reader.book.cfi` parses, generates and resolves the CFIs of the book. See [reader.book.cfi](/core-api/cfi).
 

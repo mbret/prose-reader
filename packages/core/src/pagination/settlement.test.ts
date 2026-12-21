@@ -212,7 +212,7 @@ describe("pagination settlement", () => {
      * for it is in place.
      */
     let layoutsWithOnlyTheFirstItemReady = 0
-    reader.spine.layout$.subscribe(() => {
+    reader.book.spine.layout$.subscribe(() => {
       if (isReady(0) && !isReady(1)) layoutsWithOnlyTheFirstItemReady += 1
     })
 
@@ -342,12 +342,12 @@ describe("pagination settlement", () => {
         filter((isSettled) => !isSettled),
       )
       .subscribe(() => {
-        withdrawals.push(reader.spine.value.firstItemIndexAwaitingLayout)
+        withdrawals.push(reader.book.spine.value.firstItemIndexAwaitingLayout)
       })
 
     otherItem.release()
     await firstValueFrom(
-      reader.spine
+      reader.book.spine
         .watch("firstItemIndexAwaitingLayout")
         .pipe(
           filter(
@@ -359,7 +359,7 @@ describe("pagination settlement", () => {
 
     expect(reader.pagination.state.isSettled).toBe(true)
 
-    await firstValueFrom(reader.spine.pipe(filter(Spine.isLayoutCurrent)))
+    await firstValueFrom(reader.book.spine.pipe(filter(Spine.isLayoutCurrent)))
     await settledOn(reader, 0)
     await waitFor(50)
 
@@ -400,7 +400,7 @@ describe("pagination settlement", () => {
         map((state) => ({
           spineItemIndex: state.begin.spineItemIndex,
           firstItemIndexAwaitingLayout:
-            reader.spine.value.firstItemIndexAwaitingLayout,
+            reader.book.spine.value.firstItemIndexAwaitingLayout,
         })),
         timeout({ first: 2000, with: () => of(undefined) }),
       ),
@@ -518,7 +518,7 @@ describe("pagination settlement", () => {
      * could make the layout current again meanwhile.
      */
     let replaced = false
-    reader.spine.pages.spineLayout.layout$.pipe(first()).subscribe(() => {
+    reader.book.spine.pages.spineLayout.layout$.pipe(first()).subscribe(() => {
       laterItem.hold()
       reader.layout()
       replaced = true
@@ -623,7 +623,7 @@ describe("pagination settlement", () => {
       if (
         state.isSettled &&
         (lastItemIndex === undefined ||
-          !reader.spine.isLayoutCurrentFor(lastItemIndex))
+          !reader.book.spine.isLayoutCurrentFor(lastItemIndex))
       ) {
         settledWhileStale.push(state)
       }
@@ -635,7 +635,7 @@ describe("pagination settlement", () => {
      * before the later listeners have heard of it.
      */
     let requestedWhilePublishing = false
-    reader.spine.pages.state$.pipe(skip(1), first()).subscribe(() => {
+    reader.book.spine.pages.state$.pipe(skip(1), first()).subscribe(() => {
       reader.layout()
       requestedWhilePublishing = true
     })
@@ -813,7 +813,7 @@ describe("pagination settlement", () => {
     reader.pagination.state$.subscribe((state) => {
       if (!state.isSettled) return
 
-      const visible = reader.spine.locator.getVisiblePageEdgesFromPosition(
+      const visible = reader.book.spine.locator.getVisiblePageEdgesFromPosition(
         reader.navigation.getNavigation().position,
       )
       const range = `${state.begin.spineItemIndex}-${state.end.spineItemIndex}`
@@ -833,7 +833,7 @@ describe("pagination settlement", () => {
      * resolve its positions over the new layout.
      */
     const releaseViewport = reader.navigation.internalNavigator.locker.lock()
-    reader.spine.pages.state$.pipe(skip(1), first()).subscribe(() => {
+    reader.book.spine.pages.state$.pipe(skip(1), first()).subscribe(() => {
       releaseViewport()
     })
 

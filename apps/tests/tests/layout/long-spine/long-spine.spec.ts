@@ -25,7 +25,7 @@ test.describe(`Given a comic of ${LONG_COMIC_NUMBER_OF_PAGES} pages, one spine i
         () =>
           reader.evaluate(
             (reader, lastIndex) =>
-              reader.spine.getSpineItemSpineLayoutInfo(lastIndex).width,
+              reader.book.spine.getSpineItemSpineLayoutInfo(lastIndex).width,
             lastIndex,
           ),
         { message: "the width the layout gives the last page" },
@@ -46,7 +46,7 @@ test.describe(`Given a comic of ${LONG_COMIC_NUMBER_OF_PAGES} pages, one spine i
     await waitForSettledOnCurrentLayout(page)
     await page.waitForFunction(
       (reader) =>
-        reader.spine.isLayoutCurrent() &&
+        reader.book.spine.isLayoutCurrent() &&
         reader.book.spineItemsManager.items.every(
           ({ value }) => value.loadStatus !== "loading",
         ),

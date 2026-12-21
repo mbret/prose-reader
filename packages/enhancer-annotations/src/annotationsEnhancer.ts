@@ -132,7 +132,7 @@ export const annotationsEnhancer =
       absolutePageIndex,
     }: AnnotateAbsolutePageParams): Pick<Annotation, "cfi"> | undefined => {
       const pageEntry =
-        reader.spine.pages.fromAbsolutePageIndex(absolutePageIndex)
+        reader.book.spine.pages.fromAbsolutePageIndex(absolutePageIndex)
 
       if (!pageEntry) return undefined
 

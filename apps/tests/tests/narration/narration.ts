@@ -198,7 +198,7 @@ export const readPageOfActiveUnit = async (page: Page) =>
       throw new Error("the active unit is not in a loaded document")
     }
 
-    return reader.spine.locator.getSpineItemPageIndexFromNode(
+    return reader.book.spine.locator.getSpineItemPageIndexFromNode(
       range.startContainer,
       range.startOffset,
       spineItem,

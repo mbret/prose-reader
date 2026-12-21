@@ -58,7 +58,7 @@ describe("a destroyed reader", () => {
 
     const reader = createTestReader()
     const { itemStateChange$, itemLoadStatusChange$ } =
-      reader.spineItemsObserver
+      reader.book.spine.spineItemsObserver
     const itemStreams: Record<string, Observable<unknown>> = {
       itemStateChange$,
       itemLoadStatusChange$,

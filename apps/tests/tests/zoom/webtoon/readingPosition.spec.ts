@@ -53,7 +53,7 @@ const openOnFirstChapter = async (
 
   const reader = await getReader(page)
   const firstChapter = await reader.evaluate((reader) => {
-    const { top, height } = reader.spine.getSpineItemSpineLayoutInfo(0)
+    const { top, height } = reader.book.spine.getSpineItemSpineLayoutInfo(0)
 
     return {
       top,

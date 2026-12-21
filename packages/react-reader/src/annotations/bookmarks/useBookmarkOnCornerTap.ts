@@ -80,7 +80,7 @@ export const useBookmarkOnCornerTap = (
               return !CONTINUE_TAP_GESTURE
             }
 
-            const pageEntry = reader.spine.pages.fromSpineItemPageIndex(
+            const pageEntry = reader.book.spine.pages.fromSpineItemPageIndex(
               spineItem,
               spineItemPageIndex,
             )

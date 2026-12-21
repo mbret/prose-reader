@@ -106,7 +106,7 @@ describe("annotationsByItemPage$", () => {
     await vi.runAllTimersAsync()
 
     subscriptions.push(
-      reader.spine.layout$.subscribe(() => {
+      reader.book.spine.layout$.subscribe(() => {
         numberOfPublishedPages++
       }),
     )
@@ -214,7 +214,7 @@ describe("annotationsByItemPage$", () => {
 
     const whileHeld = {
       isFirstChapterLayoutCurrent:
-        reader.spine.isLayoutCurrentFor(firstChapter),
+        reader.book.spine.isLayoutCurrentFor(firstChapter),
       annotationIds: toAnnotationIds(emissions.at(-1) ?? new Map()),
     }
 

@@ -106,7 +106,7 @@ test.describe("Given a book open on its sixth page", () => {
               throw new Error("the reader has no scroll element")
 
             const { top: topOfPage, height } =
-              reader.spine.getSpineItemSpineLayoutInfo(pageIndex)
+              reader.book.spine.getSpineItemSpineLayoutInfo(pageIndex)
             const top = topOfPage + shareOfPageScrolledPast * height
             let stopWatchingTheLock = () => {}
 

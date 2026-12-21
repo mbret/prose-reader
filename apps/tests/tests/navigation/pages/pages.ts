@@ -102,16 +102,17 @@ export const readPagesOfShownSpineItem = async (page: Page) => {
     if (
       !isSettled ||
       spineItemIndex === undefined ||
-      !reader.spine.isLayoutCurrentFor(spineItemIndex)
+      !reader.book.spine.isLayoutCurrentFor(spineItemIndex)
     ) {
       return undefined
     }
 
-    const itemLayout = reader.spine.getSpineItemSpineLayoutInfo(spineItemIndex)
+    const itemLayout =
+      reader.book.spine.getSpineItemSpineLayoutInfo(spineItemIndex)
 
     return {
       numberOfPages: begin.numberOfPagesInSpineItem,
-      pages: reader.spine.pages.value.pages
+      pages: reader.book.spine.pages.value.pages
         .filter(({ itemIndex }) => itemIndex === spineItemIndex)
         .map(({ pageIndex, layout }) => ({
           pageIndex,
@@ -153,7 +154,7 @@ export const readFirstShownNode = async (page: Page) => {
 
     return {
       cfi,
-      pageIndex: reader.spine.locator.getSpineItemPageIndexFromNode(
+      pageIndex: reader.book.spine.locator.getSpineItemPageIndexFromNode(
         node,
         offset ?? 0,
         spineItem,
@@ -293,7 +294,7 @@ export const readStartOfFirstShownPage = async (page: Page) => {
 
     if (!isSettled) return undefined
 
-    const firstNode = reader.spine.pages.value.pages.find(
+    const firstNode = reader.book.spine.pages.value.pages.find(
       ({ itemIndex, pageIndex }) =>
         itemIndex === begin.spineItemIndex &&
         pageIndex === begin.pageIndexInSpineItem,
@@ -359,7 +360,7 @@ export const readPagesOfRangeInShownChapter = async (
     range.setStart(start.textNode, start.offset)
     range.setEnd(end.textNode, end.offset)
 
-    return reader.spine.locator.getSpineItemPageIndexesFromRange(
+    return reader.book.spine.locator.getSpineItemPageIndexesFromRange(
       range,
       spineItem,
     )

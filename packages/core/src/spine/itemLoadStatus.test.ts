@@ -26,7 +26,7 @@ describe("itemLoadStatusChange$", () => {
     // A change delivered once the item has moved on: its state then says
     // something else.
     const changesTheItemNoLongerHolds: string[] = []
-    reader.spineItemsObserver.itemLoadStatusChange$.subscribe(
+    reader.book.spine.spineItemsObserver.itemLoadStatusChange$.subscribe(
       ({ item, loadStatus }) => {
         changes.push({ index: item.index, loadStatus })
 
@@ -80,12 +80,12 @@ describe("the spine", () => {
 
     // What happens from now on, in order.
     const events: string[] = []
-    reader.spineItemsObserver.itemLoadStatusChange$.subscribe(
+    reader.book.spine.spineItemsObserver.itemLoadStatusChange$.subscribe(
       ({ item, loadStatus }) => {
         events.push(`${item.index} ${loadStatus}`)
       },
     )
-    reader.spine.layout$.subscribe(() => {
+    reader.book.spine.layout$.subscribe(() => {
       events.push("laid out")
     })
 
@@ -119,7 +119,7 @@ describe("the spine", () => {
      * the item left.
      */
     const outdatedStates: string[] = []
-    reader.spineItemsObserver.itemStateChange$.subscribe(
+    reader.book.spine.spineItemsObserver.itemStateChange$.subscribe(
       ({ item, ...state }) => {
         if (!isShallowEqual(state, item.value))
           outdatedStates.push(
