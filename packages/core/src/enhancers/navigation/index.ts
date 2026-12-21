@@ -4,6 +4,7 @@ import type {
   NavigationTarget,
   UserNavigationEntry,
 } from "../../navigation/types.ts"
+import { extendReader } from "../extendReader.ts"
 import type { HtmlEnhancerOutput } from "../html/enhancer.ts"
 import type {
   EnhancerOptions,
@@ -97,8 +98,11 @@ export const navigationEnhancer =
       reader.destroy()
     }
 
-    return {
-      ...reader,
+    const throttleLockOfReader: NavigationEnhancerOutput["navigation"]["throttleLock"] =
+      ({ duration, trigger }) =>
+        trigger.pipe(throttleLock({ duration, reader }))
+
+    return extendReader(reader, {
       destroy,
       navigation: {
         ...reader.navigation,
@@ -106,8 +110,7 @@ export const navigationEnhancer =
         goToUrl,
         state$,
         outOfSpineBoundary$,
-        throttleLock: ({ duration, trigger }) =>
-          trigger.pipe(throttleLock({ duration, reader })),
+        throttleLock: throttleLockOfReader,
         panNavigator,
         turnBottom: manualNavigator.turnBottom.bind(manualNavigator),
         turnTop: manualNavigator.turnTop.bind(manualNavigator),
@@ -139,5 +142,5 @@ export const navigationEnhancer =
         goToAbsolutePageIndex:
           manualNavigator.goToAbsolutePageIndex.bind(manualNavigator),
       },
-    }
+    })
   }
