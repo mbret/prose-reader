@@ -207,8 +207,8 @@ export const parseCfiOfCharacters = (
   range.setStart(text, start)
   range.setEnd(text, end)
 
-  const parsedCfi = reader.cfi.parseCfi(
-    reader.cfi.generateCfiFromRange(range, spineItem.item),
+  const parsedCfi = reader.book.cfi.parseCfi(
+    reader.book.cfi.generateCfiFromRange(range, spineItem.item),
   )
 
   if (!parsedCfi) throw new Error("the cfi of the range cannot be parsed")

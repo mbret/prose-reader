@@ -119,8 +119,8 @@ describe("paintHighlight", () => {
 
   it("paints a container and no box for a cfi that is not a range", async () => {
     const reader = await mountReader()
-    const parsedCfi = reader.cfi.parseCfi(
-      reader.cfi.generateRootCfi(getSpineItem(reader, 0).item),
+    const parsedCfi = reader.book.cfi.parseCfi(
+      reader.book.cfi.generateRootCfi(getSpineItem(reader, 0).item),
     )
 
     if (!parsedCfi) throw new Error("the root cfi cannot be parsed")
@@ -332,7 +332,7 @@ describe("paintHighlight", () => {
 
   it("resolves its cfi once for each cfi while its document stays loaded", async () => {
     const reader = await mountReader()
-    const resolveCfi = vi.spyOn(reader.cfi, "resolveCfi")
+    const resolveCfi = vi.spyOn(reader.book.cfi, "resolveCfi")
     const parsedCfi = parseCfiOfCharacters(reader, {
       spineItemIndex: 0,
       start: 2,
@@ -411,7 +411,7 @@ describe("paintHighlight", () => {
       start: 2,
       end: 11,
     })
-    const resolveCfi = vi.spyOn(reader.cfi, "resolveCfi")
+    const resolveCfi = vi.spyOn(reader.book.cfi, "resolveCfi")
     const highlight$ = new BehaviorSubject<Highlight>({
       parsedCfi,
       color: "red",

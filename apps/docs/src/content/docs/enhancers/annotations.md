@@ -163,13 +163,13 @@ of that page.
 ## The parsed CFI of an annotation
 
 Each annotation in `reader.annotations.annotations$` comes with `parsedCfi`:
-its `cfi`, already parsed by [`reader.cfi.parseCfi`](/core-api/cfi#parsecfi).
+its `cfi`, already parsed by [`reader.book.cfi.parseCfi`](/core-api/cfi#parsecfi).
 `parsedCfi.itemIndex` tells which spine item the annotation is in, and
 `parsedCfi.isCfiRange` whether it marks a range of text. To find that text,
-pass `parsedCfi` to `reader.cfi.resolveCfi`:
+pass `parsedCfi` to `reader.book.cfi.resolveCfi`:
 
 ```typescript
-const { range } = reader.cfi.resolveCfi(annotation.parsedCfi)
+const { range } = reader.book.cfi.resolveCfi(annotation.parsedCfi)
 ```
 
 `parsedCfi` is `undefined` when `cfi` is not a CFI. The enhancer parses each

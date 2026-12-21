@@ -82,7 +82,7 @@ test.describe("Given a cfi past the first page of a chapter that is not loaded, 
       spineItemIndex,
       beginPageIndex,
       isRootCfi: await reader.evaluate(
-        (reader, cfi) => reader.cfi.parseCfi(cfi)?.isRootCfi,
+        (reader, cfi) => reader.book.cfi.parseCfi(cfi)?.isRootCfi,
         cfi,
       ),
     }).toEqual({
@@ -97,7 +97,7 @@ test.describe("Given a cfi past the first page of a chapter that is not loaded, 
 
     const locatedPages = await reader.evaluateHandle((reader, cfi) => {
       const chapter = reader.spineItemsManager.get(
-        reader.cfi.parseCfi(cfi)?.itemIndex,
+        reader.book.cfi.parseCfi(cfi)?.itemIndex,
       )
       const pages: {
         isChapterReady: boolean | undefined
@@ -239,7 +239,7 @@ test.describe("Given cfis of a chapter that a change of font size lays out again
             return
 
           const chapterLocatedMeanwhile = reader.spineItemsManager.get(
-            reader.cfi.parseCfi(cfiLocatedMeanwhile)?.itemIndex,
+            reader.book.cfi.parseCfi(cfiLocatedMeanwhile)?.itemIndex,
           )
 
           if (!chapterLocatedMeanwhile) {
@@ -318,7 +318,7 @@ test.describe("Given cfis of a chapter that a change of font size lays out again
       spineItemIndex: shownAfter.spineItemIndex,
       isRootCfi: await reader.evaluate(
         (reader, cfis) =>
-          cfis.some((cfi) => reader.cfi.parseCfi(cfi)?.isRootCfi),
+          cfis.some((cfi) => reader.book.cfi.parseCfi(cfi)?.isRootCfi),
         [cfiLocatedBefore, cfiLocatedMeanwhile],
       ),
       hasPageOfCfiMoved:

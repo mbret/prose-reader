@@ -31,7 +31,7 @@ test.describe("Given a CFI", () => {
     // A cfi naming only its item would open on the item's first page.
     expect(
       await reader.evaluate((reader, cfi) => {
-        const parsedCfi = reader.cfi.parseCfi(cfi)
+        const parsedCfi = reader.book.cfi.parseCfi(cfi)
 
         return {
           isRootCfi: parsedCfi?.isRootCfi,

@@ -39,7 +39,7 @@ reader.
 import { paintHighlight } from "@prose-reader/highlight"
 import { of } from "rxjs"
 
-const parsedCfi = reader.cfi.parseCfi(cfi)
+const parsedCfi = reader.book.cfi.parseCfi(cfi)
 
 if (parsedCfi) {
   const subscription = paintHighlight(
@@ -56,7 +56,7 @@ A highlight is an object of three fields:
 
 | Field        | Type             | Meaning                                                                                                                                                                                                       |
 | ------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `parsedCfi`  | `ProseParsedCfi` | The range, as [`reader.cfi.parseCfi()`](/core-api/cfi#parsecfi) gives it. The highlight is in the spine item that the CFI names.                                                                               |
+| `parsedCfi`  | `ProseParsedCfi` | The range, as [`reader.book.cfi.parseCfi()`](/core-api/cfi#parsecfi) gives it. The highlight is in the spine item that the CFI names.                                                                               |
 | `color`      | `string`         | The color of the boxes, as a CSS color. The boxes paint it at 40% opacity, so the text shows through.                                                                                                          |
 | `isTappable` | `boolean`        | Optional, `false` by default. When `true`, the boxes take the pointer events, with a pointer cursor. When `false`, a tap goes through the boxes: a link under the highlight works, and a selection can start there. |
 

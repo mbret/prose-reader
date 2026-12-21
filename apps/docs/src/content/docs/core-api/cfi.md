@@ -1,8 +1,8 @@
 ---
-title: "reader.cfi"
+title: "reader.book.cfi"
 description: "Work with CFIs, the strings that point to a place in a book: find the spine item and the text a CFI points to, and make the CFI of a selection, a node or a page."
 sidebar:
-  label: ".cfi"
+  label: ".book.cfi"
 ---
 
 A [CFI](https://idpf.org/epub/linking/cfi/) is a string that points to a place
@@ -13,8 +13,8 @@ so it is the value to store for a reading position, a bookmark or a highlight.
 
 ## Do you need it?
 
-Most apps do not call `reader.cfi`. The reader gives you the CFIs to store, and
-takes them back:
+Most apps do not call `reader.book.cfi`. The reader gives you the CFIs to
+store, and takes them back:
 
 | To | Use |
 | --- | --- |
@@ -24,13 +24,13 @@ takes them back:
 | Paint a range that is not an annotation, such as the sentence read aloud | [`@prose-reader/highlight`](/highlight), which takes a parsed CFI |
 | Know where the page on screen starts | `begin.cfi` of [`reader.pagination`](/core-api/pagination) |
 
-Use `reader.cfi` when you look into a CFI yourself, or make one from the
+Use `reader.book.cfi` when you look into a CFI yourself, or make one from the
 content of the book. An enhancer does that more often than an app.
 
 ## Find the spine item of a CFI
 
 ```typescript
-const parsedCfi = reader.cfi.parseCfi(bookmark.cfi)
+const parsedCfi = reader.book.cfi.parseCfi(bookmark.cfi)
 const spineItem = reader.spineItemsManager.get(parsedCfi?.itemIndex)
 
 if (!spineItem) {
@@ -45,8 +45,8 @@ in this book.
 ## Find the text a CFI points to
 
 ```typescript
-const { node, offset, range } = reader.cfi.resolveCfi(
-  reader.cfi.parseCfi(highlight.cfi),
+const { node, offset, range } = reader.book.cfi.resolveCfi(
+  reader.book.cfi.parseCfi(highlight.cfi),
 )
 ```
 
@@ -62,7 +62,7 @@ Each method takes the spine item's entry in the manifest, `spineItem.item`:
 const spineItem = reader.spineItemsManager.get(itemIndex)
 
 // A range of the spine item's document, such as a selection.
-const cfi = reader.cfi.generateCfiFromRange(range, spineItem.item)
+const cfi = reader.book.cfi.generateCfiFromRange(range, spineItem.item)
 ```
 
 | Method | The CFI of |

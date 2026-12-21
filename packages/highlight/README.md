@@ -16,7 +16,7 @@ npm install @prose-reader/highlight @prose-reader/core rxjs
 import { paintHighlight } from "@prose-reader/highlight"
 import { of } from "rxjs"
 
-const parsedCfi = reader.cfi.parseCfi(cfi)
+const parsedCfi = reader.book.cfi.parseCfi(cfi)
 
 if (parsedCfi) {
   const subscription = paintHighlight(

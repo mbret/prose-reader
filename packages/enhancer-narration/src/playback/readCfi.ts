@@ -3,7 +3,7 @@ import type { ProseParsedCfi, Reader } from "@prose-reader/core"
 
 /** What the narration reads of a cfi. */
 export type ReadOfCfi = {
-  /** The cfi as `reader.cfi.parseCfi()` reads it. */
+  /** The cfi as `reader.book.cfi.parseCfi()` reads it. */
   parsedCfi: ProseParsedCfi
   /**
    * The point the cfi starts at, as a cfi: the start of a range, or the cfi
@@ -23,7 +23,7 @@ const getStartPointOfCfi = (cfi: string) => {
 
 /** `undefined` for a cfi that cannot be read. */
 export const readCfi = (reader: Reader, cfi: string): ReadOfCfi | undefined => {
-  const parsedCfi = reader.cfi.parseCfi(cfi)
+  const parsedCfi = reader.book.cfi.parseCfi(cfi)
   // The start point comes from the text, not from `parsedCfi`: the
   // `cfi.beforeResolve` hooks may have changed `parsedCfi`, and the reader
   // runs them again on the cfi it is asked to go to.

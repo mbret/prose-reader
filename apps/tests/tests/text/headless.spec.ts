@@ -50,12 +50,12 @@ test.describe("Given a text file", () => {
         rangeInHeadlessDocument.setStart(text, offsetOfPhrase)
         rangeInHeadlessDocument.setEnd(text, offsetOfPhrase + phrase.length)
 
-        const cfi = reader.cfi.generateCfiFromRange(
+        const cfi = reader.book.cfi.generateCfiFromRange(
           rangeInHeadlessDocument,
           spineItem.item,
         )
-        const { range: rangeOnScreen } = reader.cfi.resolveCfi(
-          reader.cfi.parseCfi(cfi),
+        const { range: rangeOnScreen } = reader.book.cfi.resolveCfi(
+          reader.book.cfi.parseCfi(cfi),
         )
 
         headlessDocument.release()

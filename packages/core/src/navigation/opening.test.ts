@@ -49,7 +49,7 @@ const expectSecondItemStartThenCfi = async (
 
   expect(positions).toHaveLength(2)
   expect(positions[0]).toEqual({
-    cfi: reader.cfi.generateRootCfi(item.item),
+    cfi: reader.book.cfi.generateRootCfi(item.item),
     percentageEstimateOfBook: 0.5,
     status: "pending",
   })

@@ -43,7 +43,7 @@ const recordReadingPositions = async (page: Page) => {
     recorded.evaluate(
       (recorded, reader) =>
         recorded.map(({ cfi, status }) => {
-          const parsedCfi = reader.cfi.parseCfi(cfi)
+          const parsedCfi = reader.book.cfi.parseCfi(cfi)
 
           return {
             cfi,
@@ -102,7 +102,7 @@ const navigateAndReadAtOnce = async (
       if (readingPosition === undefined) throw new Error("no reading position")
 
       const { cfi, percentageEstimateOfBook, status } = readingPosition
-      const parsedCfi = reader.cfi.parseCfi(cfi)
+      const parsedCfi = reader.book.cfi.parseCfi(cfi)
 
       return {
         cfi,
@@ -314,7 +314,7 @@ test.describe("Given a page reached by turning pages", () => {
 
           resolve({
             isReady: item.value.isReady,
-            isRootCfi: reader.cfi.parseCfi(readingPosition?.cfi ?? "")
+            isRootCfi: reader.book.cfi.parseCfi(readingPosition?.cfi ?? "")
               ?.isRootCfi,
             status: readingPosition?.status,
           })
@@ -486,7 +486,7 @@ test.describe("Given a page reached by turning pages", () => {
       const values = window.readingPositions as ReadingPosition[]
 
       return values.map((value) => {
-        const parsedCfi = reader.cfi.parseCfi(value.cfi)
+        const parsedCfi = reader.book.cfi.parseCfi(value.cfi)
 
         return {
           ...value,
@@ -639,7 +639,7 @@ test.describe("Given the chapter after the one being read laid out again", () =>
                         firstItemIndexAwaitingLayout,
                         status: readingPosition.status,
                         cfi: readingPosition.cfi,
-                        isRootCfi: reader.cfi.parseCfi(readingPosition.cfi)
+                        isRootCfi: reader.book.cfi.parseCfi(readingPosition.cfi)
                           ?.isRootCfi,
                       })
                     } catch (error) {
@@ -757,7 +757,7 @@ const openChapterAtRootCfi = async (page: Page) => {
 
     return {
       cfi: `epubcfi(/6/${(index + 1) * 2}!)`,
-      chapterStart: reader.cfi.generateRootCfi(item),
+      chapterStart: reader.book.cfi.generateRootCfi(item),
     }
   }, chapterIndex)
 
@@ -969,7 +969,9 @@ const getChapterTitleCfi = (chapterIndex: number) =>
  */
 const measureCharacterAtCfi = async (page: Page, cfi: string) =>
   (await getReader(page)).evaluate((reader, cfi) => {
-    const { node, offset = 0 } = reader.cfi.resolveCfi(reader.cfi.parseCfi(cfi))
+    const { node, offset = 0 } = reader.book.cfi.resolveCfi(
+      reader.book.cfi.parseCfi(cfi),
+    )
 
     if (!node?.ownerDocument) return "cfi did not resolve to a node"
 
@@ -1073,7 +1075,9 @@ test.describe("Given pages without a horizontal margin", () => {
     const reader = await getReader(page)
     const pageIndexes = await reader.evaluate(
       (reader, { cfi, chapterIndex }) => {
-        const { node: title } = reader.cfi.resolveCfi(reader.cfi.parseCfi(cfi))
+        const { node: title } = reader.book.cfi.resolveCfi(
+          reader.book.cfi.parseCfi(cfi),
+        )
         const document = title?.ownerDocument
 
         if (!title || !document) throw new Error("the title is not loaded")
@@ -1178,7 +1182,7 @@ const hideMarkerBeforeParagraphPastFirstPage = async (
     paragraph.parentNode?.insertBefore(marker, paragraph)
 
     const cfiOf = (node: Node) =>
-      reader.cfi.generateCfiForSpineItemPage({
+      reader.book.cfi.generateCfiForSpineItemPage({
         spineItem: spineItem.item,
         pageNode: { node },
       })

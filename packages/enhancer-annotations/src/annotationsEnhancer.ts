@@ -45,7 +45,7 @@ export const annotationsEnhancer =
       .pipe(switchMap((annotations) => annotations ?? NEVER))
 
     const parseAnnotationCfi = (annotation: Annotation) => {
-      const parsedCfi = reader.cfi.parseCfi(annotation.cfi)
+      const parsedCfi = reader.book.cfi.parseCfi(annotation.cfi)
 
       if (!parsedCfi) {
         report.warn(
@@ -122,7 +122,7 @@ export const annotationsEnhancer =
 
       return range
         ? {
-            cfi: reader.cfi.generateCfiFromRange(range, spineItem.item),
+            cfi: reader.book.cfi.generateCfiFromRange(range, spineItem.item),
             highlightedText: range.toString(),
           }
         : undefined
@@ -139,7 +139,7 @@ export const annotationsEnhancer =
       const spineItem = reader.spineItemsManager.get(pageEntry.itemIndex)
 
       return spineItem
-        ? { cfi: reader.cfi.generateCfiForPage(spineItem.item, pageEntry) }
+        ? { cfi: reader.book.cfi.generateCfiForPage(spineItem.item, pageEntry) }
         : undefined
     }
 

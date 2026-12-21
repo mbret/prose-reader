@@ -38,7 +38,7 @@ export const searchEnhancer =
             of(
               searchTextRangesInNode(doc, text).map(
                 (range): ResultItem => ({
-                  cfi: reader.cfi.generateCfiFromRange(range, item.item),
+                  cfi: reader.book.cfi.generateCfiFromRange(range, item.item),
                 }),
               ),
             ),

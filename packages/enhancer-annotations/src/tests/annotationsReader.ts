@@ -211,7 +211,9 @@ export const createAnnotationAtRootOfSpineItem = (
   id: string,
 ): Annotation => ({
   id,
-  cfi: reader.cfi.generateRootCfi(getSpineItem(reader, spineItemIndex).item),
+  cfi: reader.book.cfi.generateRootCfi(
+    getSpineItem(reader, spineItemIndex).item,
+  ),
 })
 
 /**

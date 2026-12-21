@@ -70,7 +70,7 @@ test.describe("Given headless rendering", () => {
       range.setStart(textNode, offset)
       range.setEnd(textNode, offset + "introduction".length)
 
-      const cfi = reader.cfi.generateCfiFromRange(range, spineItem.item)
+      const cfi = reader.book.cfi.generateCfiFromRange(range, spineItem.item)
 
       release?.()
 

@@ -312,7 +312,7 @@ describe.each([{ appObservesTaps: false }, { appObservesTaps: true }])(
       const { reader, annotations$ } = await mountReaderWithAnnotationsSubject({
         appObservesTaps,
       })
-      const parseCfi = vi.spyOn(reader.cfi, "parseCfi")
+      const parseCfi = vi.spyOn(reader.book.cfi, "parseCfi")
       const a0 = createAnnotationAtRootOfSpineItem(reader, 0, "a0")
       const a1 = createAnnotationAtRootOfSpineItem(reader, 1, "a1")
 
@@ -334,7 +334,7 @@ describe.each([{ appObservesTaps: false }, { appObservesTaps: true }])(
       const { reader, annotations$ } = await mountReaderWithAnnotationsSubject({
         appObservesTaps,
       })
-      const parseCfi = vi.spyOn(reader.cfi, "parseCfi")
+      const parseCfi = vi.spyOn(reader.book.cfi, "parseCfi")
       const warn = vi.spyOn(report, "warn").mockImplementation(() => {})
 
       onTestFinished(() => warn.mockRestore())
@@ -358,7 +358,7 @@ describe.each([{ appObservesTaps: false }, { appObservesTaps: true }])(
       const { reader, annotations$ } = await mountReaderWithAnnotationsSubject({
         appObservesTaps,
       })
-      const parseCfi = vi.spyOn(reader.cfi, "parseCfi")
+      const parseCfi = vi.spyOn(reader.book.cfi, "parseCfi")
       const a0 = createAnnotationAtRootOfSpineItem(reader, 0, "a0")
       const b0 = { ...a0, id: "b0" }
 
@@ -482,7 +482,10 @@ const createAnnotationOverText = (
   range.setStart(text, start)
   range.setEnd(text, end)
 
-  return { id, cfi: reader.cfi.generateCfiFromRange(range, spineItem.item) }
+  return {
+    id,
+    cfi: reader.book.cfi.generateCfiFromRange(range, spineItem.item),
+  }
 }
 
 const getRectElementsOfHighlight = (
@@ -552,7 +555,7 @@ describe("drawing", () => {
 
     giveRangesOfFrameOneRect(reader, 0)
 
-    const resolveCfi = vi.spyOn(reader.cfi, "resolveCfi")
+    const resolveCfi = vi.spyOn(reader.book.cfi, "resolveCfi")
     /**
      * The resolutions of the parsed cfi of `a0` that the enhancer holds. A
      * highlight that parsed the cfi again would resolve another object.
@@ -723,7 +726,7 @@ describe("drawing", () => {
       await loadMayFinish
     })
 
-    const resolveCfi = vi.spyOn(reader.cfi, "resolveCfi")
+    const resolveCfi = vi.spyOn(reader.book.cfi, "resolveCfi")
 
     annotations$.next([annotation])
     reader.navigation.goToSpineItem({ indexOrId: 1 })
@@ -767,7 +770,7 @@ describe("highlightTap$", () => {
     tapHighlight(reader, 0, "a0")
 
     expect(tappedAnnotations).toEqual([
-      { ...a0, parsedCfi: reader.cfi.parseCfi(a0.cfi) },
+      { ...a0, parsedCfi: reader.book.cfi.parseCfi(a0.cfi) },
     ])
   })
 
@@ -799,7 +802,7 @@ describe("highlightTap$", () => {
     tapHighlight(reader, 0, "a0")
 
     expect(tappedAnnotations).toEqual([
-      { ...a0, notes: "a note", parsedCfi: reader.cfi.parseCfi(a0.cfi) },
+      { ...a0, notes: "a note", parsedCfi: reader.book.cfi.parseCfi(a0.cfi) },
     ])
   })
 
@@ -819,7 +822,11 @@ describe("highlightTap$", () => {
     tapHighlight(reader, 0, "a0")
 
     expect(tappedAnnotations).toEqual([
-      { ...a0, notes: "last entry", parsedCfi: reader.cfi.parseCfi(a0.cfi) },
+      {
+        ...a0,
+        notes: "last entry",
+        parsedCfi: reader.book.cfi.parseCfi(a0.cfi),
+      },
     ])
   })
 
@@ -849,8 +856,8 @@ describe("highlightTap$", () => {
     tapHighlight(reader, 0, "b0")
 
     expect(tappedAnnotations).toEqual([
-      { ...a1, parsedCfi: reader.cfi.parseCfi(a1.cfi) },
-      { ...b0, parsedCfi: reader.cfi.parseCfi(b0.cfi) },
+      { ...a1, parsedCfi: reader.book.cfi.parseCfi(a1.cfi) },
+      { ...b0, parsedCfi: reader.book.cfi.parseCfi(b0.cfi) },
     ])
   })
 })
@@ -917,7 +924,7 @@ describe("createAnnotation", () => {
       cfi: expect.any(String),
       highlightedText: "paragraph",
     })
-    expect(reader.cfi.parseCfi(annotation?.cfi ?? "")).toMatchObject({
+    expect(reader.book.cfi.parseCfi(annotation?.cfi ?? "")).toMatchObject({
       itemIndex: 0,
       isCfiRange: true,
     })
@@ -953,8 +960,8 @@ describe("createAnnotation", () => {
 
     expect({
       highlightedText: annotation?.highlightedText,
-      textOfRangeAtCfi: reader.cfi
-        .resolveCfi(reader.cfi.parseCfi(annotation?.cfi ?? ""))
+      textOfRangeAtCfi: reader.book.cfi
+        .resolveCfi(reader.book.cfi.parseCfi(annotation?.cfi ?? ""))
         .range?.toString(),
     }).toEqual({
       highlightedText: "paragraph.Second",
@@ -974,7 +981,7 @@ describe("createAnnotation", () => {
     expect(annotation).toStrictEqual({
       cfi: expect.any(String),
     })
-    expect(reader.cfi.parseCfi(annotation?.cfi ?? "")).toMatchObject({
+    expect(reader.book.cfi.parseCfi(annotation?.cfi ?? "")).toMatchObject({
       itemIndex: 1,
       isCfiRange: false,
     })

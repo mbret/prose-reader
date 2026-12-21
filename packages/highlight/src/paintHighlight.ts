@@ -31,7 +31,7 @@ import {
 /** A highlight of a range of the book, as `paintHighlight` takes it. */
 export type Highlight = {
   /**
-   * The range, as `reader.cfi.parseCfi()` parses its cfi. The highlight is
+   * The range, as `reader.book.cfi.parseCfi()` parses its cfi. The highlight is
    * painted in the spine item that the cfi names. A cfi that is not a range
    * resolves to no range: the highlight then has its container and no box.
    */
@@ -194,7 +194,9 @@ const paintInReadySpineItem = (
     const rangeOfHighlight$ = highlight$.pipe(
       map(({ parsedCfi }) => parsedCfi),
       distinctUntilChanged(),
-      map((parsedCfi) => reader.cfi.resolveCfi(parsedCfi).range ?? undefined),
+      map(
+        (parsedCfi) => reader.book.cfi.resolveCfi(parsedCfi).range ?? undefined,
+      ),
     )
 
     const layoutOfSpineItem$ = spineItem.didLayout$.pipe(startWith(undefined))

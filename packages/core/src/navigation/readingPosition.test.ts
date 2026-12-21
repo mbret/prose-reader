@@ -51,7 +51,7 @@ describe("reading position", () => {
     const atOnce = await firstValueFrom(reader.navigation.readingPosition$)
 
     expect(reader.pagination.state.isSettled).toBe(false)
-    expect(reader.cfi.parseCfi(atOnce.cfi)?.itemIndex).toBe(1)
+    expect(reader.book.cfi.parseCfi(atOnce.cfi)?.itemIndex).toBe(1)
     expect(atOnce.percentageEstimateOfBook).toBe(itemStartProgression(1))
     expect(atOnce.status).toBe("success")
 
@@ -92,7 +92,7 @@ describe("reading position", () => {
 
     for (const { cfi, percentageEstimateOfBook } of positions) {
       expect(percentageEstimateOfBook).toBe(
-        itemStartProgression(reader.cfi.parseCfi(cfi)?.itemIndex ?? -1),
+        itemStartProgression(reader.book.cfi.parseCfi(cfi)?.itemIndex ?? -1),
       )
     }
   })
@@ -278,7 +278,7 @@ describe("reading position", () => {
 
     expect(reader.pagination.state.isSettled).toBe(false)
     expect(await firstValueFrom(reader.navigation.readingPosition$)).toEqual({
-      cfi: reader.cfi.generateRootCfi(item.item),
+      cfi: reader.book.cfi.generateRootCfi(item.item),
       percentageEstimateOfBook: itemStartProgression(1),
       status: "pending",
     })
@@ -378,7 +378,7 @@ describe("reading position", () => {
     const howMuchOfThePlaceIsFound = ({ cfi, status }: ReadingPosition) => {
       if (status === "success") return 2
 
-      return reader.cfi.parseCfi(cfi)?.isRootCfi ? 0 : 1
+      return reader.book.cfi.parseCfi(cfi)?.isRootCfi ? 0 : 1
     }
 
     for (const navigationId of navigationIds) {
@@ -439,7 +439,7 @@ describe("reading position", () => {
 
     expect(positions).toEqual([
       {
-        cfi: reader.cfi.generateRootCfi(item.item),
+        cfi: reader.book.cfi.generateRootCfi(item.item),
         percentageEstimateOfBook: itemStartProgression(1),
         status: "pending",
       },
@@ -833,7 +833,7 @@ describe("reading position of a cfi into a document", () => {
 
     if (!item) throw new Error("item 1 is missing")
 
-    return inSecondItem(reader.cfi.generateRootCfi(item.item), "pending")
+    return inSecondItem(reader.book.cfi.generateRootCfi(item.item), "pending")
   }
 
   /** Every reading position from now on, without the current one. */
@@ -966,7 +966,7 @@ describe("reading position of a cfi into a document", () => {
     }[] = []
 
     reader.navigation.readingPosition$.pipe(skip(1)).subscribe(({ cfi }) => {
-      const parsedCfi = reader.cfi.parseCfi(cfi)
+      const parsedCfi = reader.book.cfi.parseCfi(cfi)
 
       if (parsedCfi?.isRootCfi) return
 
@@ -1169,7 +1169,7 @@ describe("reading position while the spine is laid out again", () => {
     reader.navigation.goToSpineItem({ indexOrId: 2, animation: false })
 
     expect(await firstValueFrom(reader.navigation.readingPosition$)).toEqual({
-      cfi: reader.cfi.generateRootCfi(getItem(reader, 2).item),
+      cfi: reader.book.cfi.generateRootCfi(getItem(reader, 2).item),
       percentageEstimateOfBook: 2 / 3,
       status: "pending",
     })
@@ -1201,7 +1201,7 @@ describe("reading position while the spine is laid out again", () => {
     reader.navigation.turnLeft()
 
     expect(await firstValueFrom(reader.navigation.readingPosition$)).toEqual({
-      cfi: reader.cfi.generateRootCfi(getItem(reader, 0).item),
+      cfi: reader.book.cfi.generateRootCfi(getItem(reader, 0).item),
       percentageEstimateOfBook: 0,
       status: "pending",
     })

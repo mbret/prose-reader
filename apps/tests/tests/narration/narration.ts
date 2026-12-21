@@ -116,7 +116,9 @@ export const readActiveUnit = async (page: Page) =>
 
     return {
       cfi,
-      text: reader.cfi.resolveCfi(reader.cfi.parseCfi(cfi)).range?.toString(),
+      text: reader.book.cfi
+        .resolveCfi(reader.book.cfi.parseCfi(cfi))
+        .range?.toString(),
     }
   })
 
@@ -188,8 +190,8 @@ export const readPageOfActiveUnit = async (page: Page) =>
 
     if (!activeUnit) throw new Error("the narration has no active unit")
 
-    const { range, spineItem } = reader.cfi.resolveCfi(
-      reader.cfi.parseCfi(activeUnit.cfi),
+    const { range, spineItem } = reader.book.cfi.resolveCfi(
+      reader.book.cfi.parseCfi(activeUnit.cfi),
     )
 
     if (!range || !spineItem) {
@@ -258,7 +260,7 @@ export const playFromLastTextOfSpineItem = async (
     range.setStart(lastText, 0)
     range.collapse(true)
     reader.narration.playFromCfi(
-      reader.cfi.generateCfiFromRange(range, spineItem.item),
+      reader.book.cfi.generateCfiFromRange(range, spineItem.item),
     )
   }, spineItemIndex)
 

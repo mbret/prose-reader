@@ -208,7 +208,7 @@ describe("onAnnotationCreate", () => {
       highlightColor: "rgba(216, 191, 216, 1)",
       notes: "A note",
     })
-    expect(reader.cfi.parseCfi(reported?.cfi ?? "")).toMatchObject({
+    expect(reader.book.cfi.parseCfi(reported?.cfi ?? "")).toMatchObject({
       itemIndex: 0,
       isCfiRange: true,
     })

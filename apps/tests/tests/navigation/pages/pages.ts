@@ -139,13 +139,13 @@ export const readFirstShownNode = async (page: Page) => {
     if (!isSettled) return undefined
 
     const { cfi } = begin
-    const parsedCfi = cfi ? reader.cfi.parseCfi(cfi) : undefined
+    const parsedCfi = cfi ? reader.book.cfi.parseCfi(cfi) : undefined
 
     if (!parsedCfi || parsedCfi.isRootCfi) {
       throw new Error(`the first page shown has no node cfi: ${cfi}`)
     }
 
-    const { node, offset, spineItem } = reader.cfi.resolveCfi(parsedCfi)
+    const { node, offset, spineItem } = reader.book.cfi.resolveCfi(parsedCfi)
 
     if (!node || !spineItem) throw new Error(`${cfi} names no node`)
 
