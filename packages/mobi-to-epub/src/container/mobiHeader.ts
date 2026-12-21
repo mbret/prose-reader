@@ -196,11 +196,14 @@ export const getCoverResourceIndex = (header: MobiHeader) => {
 }
 
 /**
- * Whether the edition declares a fixed layout. Only a KF8 edition can: a
- * MOBI 7 edition is reflowable, also in a file whose KF8 edition is not.
+ * What a KF8 edition declares of its layout: `true` for a fixed layout,
+ * `false` for a reflowable one, `undefined` when it does not say.
  */
-export const isFixedLayout = (header: MobiHeader) =>
-  header.version >= 8 && getExthStrings(header, EXTH_FIXED_LAYOUT)[0] === "true"
+export const getDeclaredFixedLayout = (header: MobiHeader) => {
+  const [fixedLayout] = getExthStrings(header, EXTH_FIXED_LAYOUT)
+
+  return fixedLayout === undefined ? undefined : fixedLayout === "true"
+}
 
 /** The page progression direction that the book declares, if any. */
 export const getPageProgressionDirection = (header: MobiHeader) => {

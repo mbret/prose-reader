@@ -7,7 +7,7 @@ sidebar:
 
 `@prose-reader/mobi-to-epub` reads a Kindle `.mobi` or `.azw3` file as the files of an EPUB. Each file is converted when you read it, from the records of the book it needs, so the book is never loaded whole. It has no dependencies, no DOM and no zip library: it runs in a page, a worker, a service worker or Node, and you write the EPUB with the zip library of your choice.
 
-It converts KF8 (AZW3) books and MOBI 7 books, the format of older Kindles. A file that holds both editions, as KindleGen writes them, is converted from its KF8 edition, or from its MOBI 7 edition when the KF8 edition cannot be read. A fixed-layout KF8 book becomes a `pre-paginated` EPUB. Kindle's KFX format is not supported. Where the platform has no `DecompressionStream`, the EPUB leaves out the compressed fonts of a KF8 book.
+It converts KF8 (AZW3) books and MOBI 7 books, the format of older Kindles. A file that holds both editions, as KindleGen writes them, is converted from its KF8 edition, or from its MOBI 7 edition when the KF8 edition cannot be read. A fixed-layout KF8 book becomes a `pre-paginated` EPUB, whether its header says so or each page gives its size, as Calibre writes them. Kindle's KFX format is not supported. Where the platform has no `DecompressionStream`, the EPUB leaves out the compressed fonts of a KF8 book.
 
 To read a `.mobi` book in prose, open it with [`createArchiveFromMobi`](/archive-reader#from-a-kindle-mobi-book) of `@prose-reader/archive-reader`, which uses this package.
 
@@ -66,7 +66,7 @@ const book = await openMobi({
 })
 ```
 
-Opening a book reads its headers, its indexes and the first bytes of each image, font and stylesheet. A MOBI 7 book is also read whole once, to find its chapters and the targets of its links: only their offsets are kept. A KF8 book has them in its indexes, so opening it reads none of its chapters. Converting a file then reads only the records of that file. Keep the source readable until you are done with the book.
+Opening a book reads its headers, its indexes and the first bytes of each image, font and stylesheet. A MOBI 7 book is also read whole once, to find its chapters and the targets of its links: only their offsets are kept. A KF8 book has them in its indexes, so opening it reads only the head of its first chapter. When that chapter gives a page size, as in a fixed-layout book from Calibre, opening reads every chapter once. Converting a file then reads only the records of that file. Keep the source readable until you are done with the book.
 
 ## Strict XHTML
 

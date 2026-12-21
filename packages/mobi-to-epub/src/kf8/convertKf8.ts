@@ -1,5 +1,8 @@
 import { binaryStringToBytes, bytesToBinaryString } from "../container/bytes.ts"
-import { getCoverResourceIndex } from "../container/mobiHeader.ts"
+import {
+  getCoverResourceIndex,
+  getDeclaredFixedLayout,
+} from "../container/mobiHeader.ts"
 import { type NcxEntry, readEditionNcx } from "../container/ncx.ts"
 import type {
   MobiContainer,
@@ -7,7 +10,7 @@ import type {
 } from "../container/openMobiContainer.ts"
 import {
   assembleEpub,
-  type EpubFileSource,
+  type EpubDocumentSource,
   epubDocumentHref,
   epubFlowHref,
   epubFontHref,
@@ -17,6 +20,7 @@ import type { NavEntry } from "../epub/epubFiles.ts"
 import { epubMetadataFromMobiHeader } from "../epub/epubMetadataFromMobiHeader.ts"
 import type { MobiEpub } from "../epub/MobiEpub.ts"
 import { MobiError } from "../MobiError.ts"
+import { scanKf8Documents } from "./kf8DocumentScan.ts"
 import { assembleKf8Part, type Kf8Part, readKf8Layout } from "./kf8Layout.ts"
 import { createKf8LinkResolver } from "./kf8Links.ts"
 import { renderKf8Markup } from "./kf8Markup.ts"
@@ -41,9 +45,11 @@ const hrefToPackageFolder = (href: string) =>
   "../".repeat(href.split("/").length - 1)
 
 /**
- * Converts a KF8 (AZW3) edition. Opening reads the headers and the tables,
- * and the first bytes of each resource record and flow: no document. Each
- * document is put together from its skeleton and fragments when it is read.
+ * Converts a KF8 (AZW3) edition. Opening reads the headers, the tables, the
+ * first bytes of each resource record and flow, and the skeleton of the
+ * first document: every document only when {@link scanKf8Documents} needs
+ * them. Each document is put together from its skeleton and fragments when
+ * it is read.
  */
 export const convertKf8 = async ({
   edition,
@@ -72,6 +78,11 @@ export const convertKf8 = async ({
   const decodeBinaryText = (binaryText: string) =>
     textDecoder.decode(binaryStringToBytes(binaryText))
   const coverResourceIndex = getCoverResourceIndex(header)
+  const documentFacts = await scanKf8Documents({
+    parts: layout.parts,
+    declaredFixedLayout: getDeclaredFixedLayout(header),
+    readBinaryText,
+  })
 
   const flowFiles = await Promise.all(
     Array.from(layout.flows, async ([flowIndex, flow]) => {
@@ -129,12 +140,18 @@ export const convertKf8 = async ({
     return textEncoder.encode(decodeBinaryText(markup))
   }
 
-  const partDocument = (part: Kf8Part, partIndex: number): EpubFileSource => {
+  const partDocument = (
+    part: Kf8Part,
+    partIndex: number,
+  ): EpubDocumentSource => {
     const href = partHref(partIndex)
 
     return {
       href,
       mediaType: "application/xhtml+xml",
+      renditionLayout: documentFacts[partIndex]?.isPrePaginated
+        ? "pre-paginated"
+        : undefined,
       read: async () =>
         convertMarkup(
           assembleKf8Part(

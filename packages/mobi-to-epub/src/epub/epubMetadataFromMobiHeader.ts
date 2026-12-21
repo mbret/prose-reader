@@ -12,7 +12,6 @@ import {
   EXTH_UPDATED_TITLE,
   getExthStrings,
   getPageProgressionDirection,
-  isFixedLayout,
   type MobiHeader,
 } from "../container/mobiHeader.ts"
 import type { EpubMetadata } from "./epubFiles.ts"
@@ -47,6 +46,5 @@ export const epubMetadataFromMobiHeader = (
     rights: firstExthString(EXTH_RIGHTS),
     modified: toW3cDateTime(modificationTime),
     pageProgressionDirection: getPageProgressionDirection(header),
-    renditionLayout: isFixedLayout(header) ? "pre-paginated" : undefined,
   }
 }

@@ -3,6 +3,7 @@ import {
   EPUB_MIMETYPE,
   type EpubManifestItem,
   type EpubMetadata,
+  type EpubSpineItem,
   type NavEntry,
   navigationDocument,
   packageDocument,
@@ -23,6 +24,12 @@ export type EpubFileSource = {
   properties?: string
   /** Converts or reads the file. `path` is its path in the EPUB. */
   read: (path: string) => Promise<Uint8Array>
+}
+
+/** A document of the reading order. */
+export type EpubDocumentSource = EpubFileSource & {
+  /** `pre-paginated` for a document with a fixed layout, such as a comic page. */
+  renditionLayout?: "pre-paginated"
 }
 
 /** The href of document `index` among `documentCount`: `part0000.html` and on. */
@@ -69,7 +76,7 @@ export const assembleEpub = ({
 }: {
   metadata: EpubMetadata
   /** In reading order. */
-  documents: readonly [EpubFileSource, ...EpubFileSource[]]
+  documents: readonly [EpubDocumentSource, ...EpubDocumentSource[]]
   /** Files that are not in the reading order, such as images and stylesheets. */
   resources: readonly EpubFileSource[]
   /**
@@ -87,17 +94,38 @@ export const assembleEpub = ({
       mediaType,
       properties,
     })
-  const documentItems: EpubManifestItem[] = documents.map(
-    toManifestItem("document"),
-  )
   const resourceItems: EpubManifestItem[] = resources.map(
     toManifestItem("resource"),
   )
+  // When every document has a fixed layout, the book declares it once.
+  // Otherwise each fixed-layout document declares it in the spine.
+  const isEveryDocumentPrePaginated = documents.every(
+    ({ renditionLayout }) => renditionLayout === "pre-paginated",
+  )
+  const documentItems = documents.map((document, index) => {
+    const manifestItem: EpubManifestItem = toManifestItem("document")(
+      document,
+      index,
+    )
+    const spineItem: EpubSpineItem = {
+      idref: manifestItem.id,
+      properties:
+        !isEveryDocumentPrePaginated &&
+        document.renditionLayout === "pre-paginated"
+          ? "rendition:layout-pre-paginated"
+          : undefined,
+    }
+
+    return { manifestItem, spineItem }
+  })
 
   const convertPackageDocument = async () =>
     textEncoder.encode(
       packageDocument({
         metadata,
+        renditionLayout: isEveryDocumentPrePaginated
+          ? "pre-paginated"
+          : undefined,
         manifest: [
           {
             id: "nav",
@@ -105,10 +133,10 @@ export const assembleEpub = ({
             mediaType: "application/xhtml+xml",
             properties: "nav",
           },
-          ...documentItems,
+          ...documentItems.map(({ manifestItem }) => manifestItem),
           ...resourceItems,
         ],
-        spine: documentItems.map(({ id }) => id),
+        spine: documentItems.map(({ spineItem }) => spineItem),
       }),
     )
 

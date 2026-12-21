@@ -26,8 +26,6 @@ export type EpubMetadata = {
   /** `YYYY-MM-DDThh:mm:ssZ`. */
   modified: string
   pageProgressionDirection: "ltr" | "rtl" | undefined
-  /** `pre-paginated` for a fixed-layout book. */
-  renditionLayout: "pre-paginated" | undefined
 }
 
 export type EpubManifestItem = {
@@ -41,21 +39,30 @@ export type EpubManifestItem = {
 const metadataElement = (name: string, value: string | undefined) =>
   value === undefined ? "" : `    <${name}>${escapeXml(value)}</${name}>\n`
 
+/** A document of the reading order: the id of its manifest item. */
+export type EpubSpineItem = {
+  idref: string
+  properties?: "rendition:layout-pre-paginated"
+}
+
 export const packageDocument = ({
   metadata,
+  renditionLayout,
   manifest,
   spine,
 }: {
   metadata: EpubMetadata
+  /** `pre-paginated` for a book whose every document has a fixed layout. */
+  renditionLayout: "pre-paginated" | undefined
   manifest: readonly EpubManifestItem[]
-  /** Ids of manifest items, in reading order. */
-  spine: readonly string[]
+  /** In reading order. */
+  spine: readonly EpubSpineItem[]
 }) => `<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="book-id" xml:lang="${escapeXml(metadata.language)}">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
     <dc:identifier id="book-id">${escapeXml(metadata.identifier)}</dc:identifier>
 ${metadataElement("dc:title", metadata.title)}${metadataElement("dc:language", metadata.language)}${metadata.creators.map((creator) => metadataElement("dc:creator", creator)).join("")}${metadata.contributors.map((contributor) => metadataElement("dc:contributor", contributor)).join("")}${metadataElement("dc:publisher", metadata.publisher)}${metadataElement("dc:description", metadata.description)}${metadata.subjects.map((subject) => metadataElement("dc:subject", subject)).join("")}${metadataElement("dc:date", metadata.date)}${metadataElement("dc:rights", metadata.rights)}    <meta property="dcterms:modified">${metadata.modified}</meta>
-${metadata.renditionLayout ? `    <meta property="rendition:layout">${metadata.renditionLayout}</meta>\n` : ""}  </metadata>
+${renditionLayout ? `    <meta property="rendition:layout">${renditionLayout}</meta>\n` : ""}  </metadata>
   <manifest>
 ${manifest
   .map(
@@ -64,7 +71,7 @@ ${manifest
   )
   .join("")}  </manifest>
   <spine${metadata.pageProgressionDirection ? ` page-progression-direction="${metadata.pageProgressionDirection}"` : ""}>
-${spine.map((idref) => `    <itemref idref="${escapeXml(idref)}"/>\n`).join("")}  </spine>
+${spine.map(({ idref, properties }) => `    <itemref idref="${escapeXml(idref)}"${properties ? ` properties="${properties}"` : ""}/>\n`).join("")}  </spine>
 </package>
 `
 
