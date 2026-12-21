@@ -46,14 +46,23 @@ const createPagination = ({
   percentageEstimateOfBook: 0.184,
 })
 
+const NO_SAFE_AREA_INSETS = { top: 0, right: 0, bottom: 0, left: 0 }
+
 const MARGINS_WITH_ROOM: PageMargins = {
   top: 48,
   right: 24,
   bottom: 48,
   left: 24,
+  safeAreaInsets: NO_SAFE_AREA_INSETS,
 }
 
-const NO_MARGINS: PageMargins = { top: 0, right: 0, bottom: 0, left: 0 }
+const NO_MARGINS: PageMargins = {
+  top: 0,
+  right: 0,
+  bottom: 0,
+  left: 0,
+  safeAreaInsets: NO_SAFE_AREA_INSETS,
+}
 
 const getLines = (
   pagination: Pagination,
@@ -213,5 +222,44 @@ describe(`getPageHeadersAndFooters`, () => {
         getPageMarginsOfEdge: () => ({ ...MARGINS_WITH_ROOM, top: 24 }),
       }),
     }).toEqual({ roomOnTopOnly: [undefined], roomAtBottomOnly: [undefined] })
+  })
+
+  it(`leaves out the lines of a page whose margins have room for them only over a notch or the system bars`, () => {
+    const pagination = createPagination({
+      begin: createEdge({
+        spineItemIndex: 3,
+        pageIndexInSpineItem: 4,
+        numberOfPagesInSpineItem: 12,
+        chapterTitle: `Chapter IV`,
+      }),
+    })
+    const safeAreaInsets = { top: 44, right: 0, bottom: 30, left: 0 }
+
+    expect({
+      roomOverInsetsOnly: getLines(pagination, {
+        getPageMarginsOfEdge: () => ({
+          ...MARGINS_WITH_ROOM,
+          top: 24 + 44,
+          bottom: 24 + 30,
+          safeAreaInsets,
+        }),
+      }),
+      roomPastInsets: getLines(pagination, {
+        getPageMarginsOfEdge: () => ({
+          ...MARGINS_WITH_ROOM,
+          top: 48 + 44,
+          bottom: 48 + 30,
+          safeAreaInsets,
+        }),
+      }),
+    }).toEqual({
+      roomOverInsetsOnly: [undefined],
+      roomPastInsets: [
+        {
+          header: `Chapter IV`,
+          footer: `7 pages left in chapter · 18% of book`,
+        },
+      ],
+    })
   })
 })

@@ -6,7 +6,7 @@
 # it to a few megabytes. Plain exclusions rather than the "exclude everything,
 # then re-include" idiom: re-including a path under an excluded parent behaves
 # differently between builders, and the Dockerfile already copies only the
-# four workspaces it needs.
+# five workspaces it needs.
 
 # generated — the image builds its own
 **/node_modules

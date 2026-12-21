@@ -1,0 +1,69 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`openMobi > writes the package and navigation documents from the MOBI headers 1`] = `
+"<?xml version="1.0" encoding="UTF-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>
+"
+`;
+
+exports[`openMobi > writes the package and navigation documents from the MOBI headers 2`] = `
+"<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="book-id" xml:lang="fr">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="book-id">5e60284d-b271-4fc5-9430-ed8cf8edd420</dc:identifier>
+    <dc:title>Le voyage d’Éloïse</dc:title>
+    <dc:language>fr</dc:language>
+    <dc:creator>Zoé Martin</dc:creator>
+    <dc:contributor>calibre (9.21.0) [http://calibre-ebook.com]</dc:contributor>
+    <dc:publisher>Éditions prose</dc:publisher>
+    <dc:description>Un court livre pour tester la lecture des fichiers MOBI.</dc:description>
+    <dc:subject>Tests</dc:subject>
+    <dc:date>2026-12-21T00:00:00+00:00</dc:date>
+    <meta property="dcterms:modified">2026-12-21T11:13:30Z</meta>
+  </metadata>
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+    <item id="document0" href="part0000.html" media-type="text/html"/>
+    <item id="document1" href="part0001.html" media-type="text/html"/>
+    <item id="document2" href="part0002.html" media-type="text/html"/>
+    <item id="document3" href="part0003.html" media-type="text/html"/>
+    <item id="resource0" href="style.css" media-type="text/css"/>
+    <item id="resource1" href="images/00001.gif" media-type="image/gif" properties="cover-image"/>
+    <item id="resource2" href="images/00003.gif" media-type="image/gif"/>
+    <item id="resource3" href="images/00004.gif" media-type="image/gif"/>
+  </manifest>
+  <spine>
+    <itemref idref="document0"/>
+    <itemref idref="document1"/>
+    <itemref idref="document2"/>
+    <itemref idref="document3"/>
+  </spine>
+</package>
+"
+`;
+
+exports[`openMobi > writes the package and navigation documents from the MOBI headers 3`] = `
+"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="fr" lang="fr">
+<head>
+  <meta charset="utf-8"/>
+  <title>Le voyage d’Éloïse</title>
+</head>
+<body>
+  <nav epub:type="toc" id="toc">
+    <ol>
+      <li><a href="part0000.html">Chapitre un</a></li>
+      <li><a href="part0001.html">Chapitre deux</a></li>
+      <li><a href="part0001.html#filepos17110">Le marché</a></li>
+      <li><a href="part0002.html">Chapitre trois</a></li>
+    </ol>
+  </nav>
+</body>
+</html>
+"
+`;

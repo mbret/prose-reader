@@ -40,7 +40,7 @@ generateManifestFromArchive(
 ): Promise<Manifest>
 ```
 
-Produces a reader [`Manifest`](/learn/contract): the archive is resolved by `@prose-reader/archive-reader`'s [`resolveArchive`](/archive-reader#resolving-a-publication) (with the viewport `layoutScan` enabled), mapped into serving space (`baseUrl` rebasing, XML-safe ids, guide passthrough, audiobook/folder toc), then handed to any user [hooks](/learn/streamer/hooks) before the final defaults. The manifest keeps two facts from the container: its `mediaType`, the media type of the book file as [`resolveArchive`](/archive-reader#resolving-a-publication) resolves it, and each spine item's `containerUri`, the path of the archive record it shows, with no serving base.
+Produces a reader [`Manifest`](/learn/contract): the archive is resolved by `@prose-reader/archive-reader`'s [`resolveArchive`](/archive-reader#resolving-a-publication) (with the viewport `layoutScan` enabled), mapped into serving space (`baseUrl` rebasing, XML-safe ids, guide passthrough, audiobook/folder toc), then handed to any user [hooks](/learn/streamer/hooks) before the final defaults. The manifest keeps two facts from the container: its `mediaType`, the media type of the book file as [`resolveArchive`](/archive-reader#resolving-a-publication) resolves it, and each spine item's `containerUri`, the path of the archive record it shows, with no serving base. In the spine, the items and the table of contents, the `href` of a resource of the archive is its path under `baseUrl`, or under `https://book.invalid/` without one, so a table of contents entry has the `href` of the spine item it goes to. Nothing fetches `https://book.invalid/`: it sits under a domain reserved never to resolve, and your `getResource` hands these hrefs to `Streamer.fetchResource`, which strips it.
 
 ```typescript
 import { createArchiveFromJszip } from "@prose-reader/archive-reader/archives/createArchiveFromJszip"
@@ -71,13 +71,13 @@ createManifestResourceHref(params: {
 }): string
 ```
 
-Builds the `href` used for a manifest resource. An absolute `http(s)://` `resourcePath` is returned untouched (when no `baseUrl` is given); otherwise the path is prefixed with `baseUrl` (a trailing `/` is added when missing) or with `file://` when no `baseUrl` is provided. The result is always passed through `encodeURI`, and `#`/`?` characters appearing in the resource path itself are additionally escaped (`%23`/`%3F`) — in an archive filename they are data, not fragment/query delimiters.
+Builds the `href` that a generated manifest gives the archive record at `resourcePath`: the path, URL-escaped, under `baseUrl` (a trailing `/` is added when missing), or under `https://book.invalid/` without a `baseUrl`. `#` and `?` in the path are escaped too (`%23`/`%3F`): in an archive filename they are data, not fragment or query delimiters. An absolute `http(s)://` `resourcePath` keeps its URL.
 
 ```typescript
 import { createManifestResourceHref } from "@prose-reader/streamer"
 
 createManifestResourceHref({ resourcePath: "OEBPS/chapter-1.xhtml" })
-// "file://OEBPS/chapter-1.xhtml"
+// "https://book.invalid/OEBPS/chapter-1.xhtml"
 
 createManifestResourceHref({ baseUrl: "https://cdn.example.com/book", resourcePath: "OEBPS/chapter-1.xhtml" })
 // "https://cdn.example.com/book/OEBPS/chapter-1.xhtml"

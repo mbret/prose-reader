@@ -1,6 +1,6 @@
 ---
 title: "Archive Reader"
-description: "Turn an EPUB, CBZ, CBR, PDF or text file into an archive, then resolve its metadata, cover, reading order and table of contents with resolveArchive()."
+description: "Turn an EPUB, CBZ, CBR, MOBI, PDF or text file into an archive, then resolve its metadata, cover, reading order and table of contents with resolveArchive()."
 ---
 
 :::caution
@@ -87,13 +87,14 @@ A few rules of thumb:
 | `createArchiveFromLibArchive` | `@prose-reader/archive-reader/archives/createArchiveFromLibArchive` | a `libarchive.js` reader (rar, 7z, …) | optional peer dep `libarchive.js`; uses a web worker (not service-worker friendly) |
 | `createArchiveFromUnzipper` | `@prose-reader/archive-reader/archives/createArchiveFromUnzipper` | an `unzipper` `CentralDirectory` | optional peer dep `unzipper`; node, random-access |
 | `createArchiveFromNodeUnrarJs` | `@prose-reader/archive-reader/archives/createArchiveFromNodeUnrarJs` | a `node-unrar-js` `Extractor` (rar, cbr) | optional peer dep `node-unrar-js`; WASM-based |
+| `createArchiveFromMobi` | `@prose-reader/archive-reader/archives/createArchiveFromMobi` | a Kindle `.mobi` file, as a `Blob` or a `RandomAccessReader` | converts MOBI 7 to EPUB with [`@prose-reader/mobi-to-epub`](/mobi-to-epub), one file at a time |
 | `createArchiveFromArrayBufferList` | `@prose-reader/archive-reader` | a list of `{ name, size, isDir, data() }` | environment-agnostic |
 | `createArchiveFromText` | `@prose-reader/archive-reader` | a `string` or `Blob` of text | wraps plain text as a single-page reflowable book |
 | `createArchiveFromUrls` | `@prose-reader/archive-reader` | a list of image URLs | pre-paginated; URLs must be same-origin or CORS-enabled; declare the type of book the list stands for as `encodingFormat` |
 | `createArchiveFromPdf` | `@prose-reader/enhancer-pdf` | a `pdfjs-dist` loading task, from `getDocument` | see [PDF enhancer](/enhancers/pdf) |
 | `createArchiveFromExpoFileSystemNext` | `@prose-reader/react-native` | an `expo-file-system` `Directory` | see [React Native](/learn/streamer/react-native) |
 
-The `jszip`, `zip.js`, `libarchive.js`, `unzipper` and `node-unrar-js` creators ship as **subpath exports** so the underlying library stays an *optional* peer dependency — you only install (and bundle) the one you use.
+The `jszip`, `zip.js`, `libarchive.js`, `unzipper` and `node-unrar-js` creators ship as **subpath exports** so the underlying library stays an *optional* peer dependency — you only install (and bundle) the one you use. `createArchiveFromMobi` is a subpath export too, so an app that does not import it bundles no MOBI code.
 
 ### From a JSZip archive (browser)
 
@@ -137,6 +138,30 @@ import { createExtractorFromData } from "node-unrar-js"
 const extractor = await createExtractorFromData({ data: rarArrayBuffer })
 const archive = await createArchiveFromNodeUnrarJs(extractor, { name: "book.cbr" })
 ```
+
+### From a Kindle .mobi book { #from-a-kindle-mobi-book }
+
+The archive holds the files of an EPUB, converted from the book when the reader reads them. A book with DRM, or a file that holds only a KF8 (AZW3) book, rejects with a `MobiError`, which the subpath exports (its reasons are listed in [MOBI to EPUB](/mobi-to-epub#errors)).
+
+```typescript
+import {
+  createArchiveFromMobi,
+  MobiError,
+} from "@prose-reader/archive-reader/archives/createArchiveFromMobi"
+
+const file = await (await fetch("book.mobi")).blob()
+
+try {
+  const archive = await createArchiveFromMobi(file, { name: "book.mobi" })
+  // Give the archive to the streamer.
+} catch (error) {
+  if (error instanceof MobiError && error.reason === "drm") {
+    // Tell the user that the book is protected.
+  }
+}
+```
+
+It also takes the `htmlToXhtml` option of [`openMobi`](/mobi-to-epub#strict-xhtml), and a [`RandomAccessReader`](/mobi-to-epub#reading-from-another-source) in place of the `Blob`. The archive calls the `close` of a reader that has one, such as one that closes a file handle, when it closes or when the book is refused.
 
 ### From plain text
 
