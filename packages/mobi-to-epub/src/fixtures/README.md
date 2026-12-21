@@ -1,18 +1,20 @@
 # Fixture books
 
-Every fixture here comes from one small EPUB that `tools/build_fixtures.py`
-writes with the Python standard library. The script converts that EPUB with
-Calibre's `ebook-convert` into each fixture. The EPUB has three French
-chapters, a nested table of contents, text long enough to span several text
-records, a link from chapter 1 to an anchor in chapter 3, inline images and a
-cover.
+Every fixture here comes from one of two small EPUBs that
+`tools/build_fixtures.py` writes with the Python standard library. The script
+converts them with Calibre's `ebook-convert` into the fixtures. The synthetic
+EPUB has three French chapters, a nested table of contents, text long enough
+to span several text records, a link from chapter 1 to an anchor in chapter 3,
+inline images and a cover. The styles EPUB has one chapter with a stylesheet
+that shows an image, and an inline SVG image.
 
 | Fixture | `ebook-convert` options | What it covers |
 | --- | --- | --- |
 | `synthetic.mobi` | `--mobi-file-type old --mobi-keep-original-images` | MOBI 7 with PalmDOC compression, trailing entries, a flat NCX, EXTH metadata, a cover and image records |
 | `synthetic-uncompressed.mobi` | the same, with `--dont-compress` | The same book with no compression: the parts must be identical |
 | `synthetic-combo.mobi` | `--mobi-file-type both --mobi-keep-original-images` | A combo file: a MOBI 7 edition, then a KF8 edition after the EXTH 121 boundary |
-| `synthetic.azw3` | none | A KF8-only file: the nested KF8 NCX, and the `unsupported-format` error |
+| `synthetic.azw3` | none | A KF8-only file: skeletons and fragments, `kindle:` links, the nested KF8 NCX |
+| `styles.azw3` | `--dont-compress --no-inline-toc` (from the styles EPUB) | KF8 flows: a stylesheet with a `kindle:embed` image, and an SVG image in a flow. A non-ASCII id in the table of contents. No compression, so that a test can change its text in place |
 
 All fixtures are built in this repository and are MIT, like the package.
 The browser suite reads a copy of `synthetic.mobi`, in
@@ -40,6 +42,9 @@ Run the script with the `ebook-convert` of a Calibre install:
 ```sh
 python3 tools/build_fixtures.py /opt/calibre/ebook-convert src/fixtures
 ```
+
+The script writes every fixture. To add one, copy only the new file, so that
+the expected values of the other fixtures stay true.
 
 Calibre writes a random UID and the current time in each file, so the output
 is not identical from one run to the next. After you regenerate a fixture,

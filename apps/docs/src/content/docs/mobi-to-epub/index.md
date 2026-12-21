@@ -1,13 +1,13 @@
 ---
 title: "MOBI to EPUB"
-description: "Read a Kindle .mobi file as the files of an EPUB with @prose-reader/mobi-to-epub: one file at a time, without the whole book in memory, in a page, a worker or Node."
+description: "Read a Kindle .mobi or .azw3 file as the files of an EPUB with @prose-reader/mobi-to-epub: one file at a time, without the whole book in memory, in a page, a worker or Node."
 sidebar:
   label: "About"
 ---
 
-`@prose-reader/mobi-to-epub` reads a Kindle `.mobi` file as the files of an EPUB. Each file is converted when you read it, from the records of the book it needs, so the book is never loaded whole. It has no dependencies, no DOM and no zip library: it runs in a page, a worker, a service worker or Node, and you write the EPUB with the zip library of your choice.
+`@prose-reader/mobi-to-epub` reads a Kindle `.mobi` or `.azw3` file as the files of an EPUB. Each file is converted when you read it, from the records of the book it needs, so the book is never loaded whole. It has no dependencies, no DOM and no zip library: it runs in a page, a worker, a service worker or Node, and you write the EPUB with the zip library of your choice.
 
-It converts MOBI 7 books, the format of older Kindles. A file that also holds a KF8 (AZW3) edition, as KindleGen writes them, is converted from its MOBI 7 edition.
+It converts KF8 (AZW3) books and MOBI 7 books, the format of older Kindles. A file that holds both editions, as KindleGen writes them, is converted from its MOBI 7 edition. The images and fonts of a KF8 book are not converted yet. Kindle's KFX format is not supported.
 
 To read a `.mobi` book in prose, open it with [`createArchiveFromMobi`](/archive-reader#from-a-kindle-mobi-book) of `@prose-reader/archive-reader`, which uses this package.
 
@@ -66,11 +66,11 @@ const book = await openMobi({
 })
 ```
 
-Opening a book reads its headers, its indexes, the first bytes of each image and its whole text once, to find the chapters and the targets of its links, and keeps only their offsets. Converting a file then reads only the records of that file. Keep the source readable until you are done with the book.
+Opening a book reads its headers, its indexes and the first bytes of each image and stylesheet. A MOBI 7 book is also read whole once, to find its chapters and the targets of its links: only their offsets are kept. A KF8 book has them in its indexes, so opening it reads none of its chapters. Converting a file then reads only the records of that file. Keep the source readable until you are done with the book.
 
 ## Strict XHTML
 
-MOBI 7 markup is HTML, often not well formed, and the chapters stay HTML: their files end in `.html` and the package declares them `text/html`. A browser, and so prose, reads them. A strict EPUB reader may refuse them, since an EPUB expects XHTML.
+The chapters of a KF8 book are XHTML already, and `htmlToXhtml` does not apply to them. MOBI 7 markup is HTML, often not well formed, and the chapters stay HTML: their files end in `.html` and the package declares them `text/html`. A browser, and so prose, reads them. A strict EPUB reader may refuse them, since an EPUB expects XHTML.
 
 To write XHTML, pass `htmlToXhtml`. It receives the HTML document of each chapter and its path, and returns an XHTML document. The chapters then end in `.xhtml` and the package declares them `application/xhtml+xml`. On a page, the browser's parser does it:
 
@@ -91,7 +91,6 @@ const book = await openMobi(file, {
 
 - `not-mobi`: the file is not a MOBI book.
 - `drm`: the book is encrypted. It is never decrypted.
-- `unsupported-format`: the file holds only a KF8 (AZW3) book.
 - `unsupported-compression`: the text uses a compression the package does not know.
 - `corrupt`: a structure of the file is not valid.
 

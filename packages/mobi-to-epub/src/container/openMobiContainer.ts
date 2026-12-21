@@ -29,9 +29,10 @@ import { removeTrailingEntries } from "./trailingEntries.ts"
  */
 export type MobiContainer = {
   database: PalmDatabase
-  mobi7HeaderRecord: number | undefined
-  kf8HeaderRecord: number | undefined
-}
+} & (
+  | { mobi7HeaderRecord: number; kf8HeaderRecord: number | undefined }
+  | { mobi7HeaderRecord: undefined; kf8HeaderRecord: number }
+)
 
 /**
  * One edition of the book. Its record numbers, such as those of its header,
@@ -118,13 +119,6 @@ export const openMobiContainer = async (
   reader: RandomAccessReader,
 ): Promise<MobiContainer> => {
   const database = await openPalmDatabase(reader)
-
-  if (database.type !== "BOOK" || database.creator !== "MOBI") {
-    throw new MobiError(
-      "not-mobi",
-      `The file is not a MOBI book (type ${database.type}, creator ${database.creator})`,
-    )
-  }
 
   const firstHeader = readMobiHeader(await database.readRecord(0))
 

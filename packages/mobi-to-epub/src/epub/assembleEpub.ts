@@ -37,6 +37,10 @@ export const epubDocumentHref = (
 export const epubImageHref = (resourceIndex: number, extension: string) =>
   `images/${String(resourceIndex).padStart(5, "0")}.${extension}`
 
+/** The href of a KF8 flow, such as a stylesheet, by its flow index. */
+export const epubFlowHref = (flowIndex: number, extension: string) =>
+  `flows/${String(flowIndex).padStart(4, "0")}.${extension}`
+
 /** Drops the entries without a label, which a navigation document cannot hold, and keeps their children. */
 const keepLabeledNavEntries = (entries: readonly NavEntry[]): NavEntry[] =>
   entries.flatMap((entry) =>

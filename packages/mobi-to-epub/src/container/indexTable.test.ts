@@ -23,10 +23,30 @@ const readFixtureNcx = async (name: FixtureName) =>
 describe("readEditionNcx", () => {
   it("reads the table of contents of a MOBI 7 book", async () => {
     expect(await readFixtureNcx("synthetic.mobi")).toEqual([
-      { label: "Chapitre un", offset: 109, children: [] },
-      { label: "Chapitre deux", offset: 16983, children: [] },
-      { label: "Le marché", offset: 17110, children: [] },
-      { label: "Chapitre trois", offset: 17524, children: [] },
+      {
+        label: "Chapitre un",
+        offset: 109,
+        kf8Position: undefined,
+        children: [],
+      },
+      {
+        label: "Chapitre deux",
+        offset: 16983,
+        kf8Position: undefined,
+        children: [],
+      },
+      {
+        label: "Le marché",
+        offset: 17110,
+        kf8Position: undefined,
+        children: [],
+      },
+      {
+        label: "Chapitre trois",
+        offset: 17524,
+        kf8Position: undefined,
+        children: [],
+      },
     ])
   })
 
@@ -34,13 +54,31 @@ describe("readEditionNcx", () => {
     // Calibre writes a flat NCX in MOBI 7 and a nested one in KF8: the
     // index format is the same.
     expect(await readFixtureNcx("synthetic.azw3")).toEqual([
-      { label: "Chapitre un", offset: 418, children: [] },
+      {
+        label: "Chapitre un",
+        offset: 418,
+        kf8Position: { fragmentIndex: 0, offset: 0 },
+        children: [],
+      },
       {
         label: "Chapitre deux",
         offset: 17819,
-        children: [{ label: "Le marché", offset: 17961, children: [] }],
+        kf8Position: { fragmentIndex: 3, offset: 0 },
+        children: [
+          {
+            label: "Le marché",
+            offset: 17961,
+            kf8Position: { fragmentIndex: 3, offset: 108 },
+            children: [],
+          },
+        ],
       },
-      { label: "Chapitre trois", offset: 18822, children: [] },
+      {
+        label: "Chapitre trois",
+        offset: 18822,
+        kf8Position: { fragmentIndex: 4, offset: 0 },
+        children: [],
+      },
     ])
   })
 

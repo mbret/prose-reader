@@ -5,6 +5,10 @@
  * through unchanged. MOBI 7 markup is HTML written by a few tools, often not
  * well formed; KF8 markup is XHTML split in pieces. This finds tags, it does
  * not build a tree.
+ *
+ * Whitespace is the ASCII whitespace of HTML: tab, line feed, form feed,
+ * carriage return and space. `\s` also matches the byte 0xA0, which is part
+ * of many UTF-8 characters, such as `à`.
  */
 
 export type MarkupTag = {
@@ -30,7 +34,7 @@ type FindTagResult =
 
 /** A tag that does not end within this length is not a tag: its `<` is text. */
 const MAX_TAG_LENGTH = 0x10000
-const TAG_NAME = /[a-zA-Z][^\s/>]*/y
+const TAG_NAME = /[a-zA-Z][^\t\n\f\r />]*/y
 
 /** The position after the `>` of a tag, or -1 when it is not before `limit`. */
 const findTagEnd = (source: string, from: number, limit: number) => {
@@ -42,7 +46,7 @@ const findTagEnd = (source: string, from: number, limit: number) => {
     if (character === "=") {
       let valueStart = index + 1
 
-      while (/\s/.test(source[valueStart] ?? "")) valueStart++
+      while (/[\t\n\f\r ]/.test(source[valueStart] ?? "")) valueStart++
 
       const quote = source[valueStart]
 
@@ -160,19 +164,45 @@ export function* findTags(source: string) {
   }
 }
 
-const ATTRIBUTE = /([^\s=/>"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]*)))?/g
+const ATTRIBUTE =
+  /([^\t\n\f\r =/>"']+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"([^"]*)"|'([^']*)'|([^\t\n\f\r >]*)))?/g
 
-/** The attributes of a tag, by lower-case name, in source order. */
-export const readAttributes = (tag: MarkupTag) => {
-  const attributes = new Map<string, string>()
-
+/** Each attribute of a tag, in source order, with where it is in `attributesSource`. */
+function* readAttributeSpans(tag: MarkupTag) {
   for (const match of tag.attributesSource.matchAll(ATTRIBUTE)) {
     const name = match[1]?.toLowerCase()
 
-    if (name === undefined || attributes.has(name)) continue
+    if (name === undefined) continue
 
-    attributes.set(name, match[2] ?? match[3] ?? match[4] ?? "")
+    yield {
+      name,
+      value: match[2] ?? match[3] ?? match[4] ?? "",
+      start: match.index,
+      end: match.index + match[0].length,
+    }
+  }
+}
+
+/** The attributes of a tag, by lower-case name, in source order. The first of two with the same name counts. */
+export const readAttributes = (tag: MarkupTag) => {
+  const attributes = new Map<string, string>()
+
+  for (const { name, value } of readAttributeSpans(tag)) {
+    if (!attributes.has(name)) attributes.set(name, value)
   }
 
   return attributes
+}
+
+/**
+ * Where the attribute `name`, in lower case, is in `tag.attributesSource`,
+ * or `undefined` when the tag does not have it. The first of two with the
+ * same name counts, as in {@link readAttributes}.
+ */
+export const findAttributeSpan = (tag: MarkupTag, name: string) => {
+  for (const span of readAttributeSpans(tag)) {
+    if (span.name === name) return span
+  }
+
+  return undefined
 }

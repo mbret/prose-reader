@@ -8,12 +8,9 @@ const RECORD_ENTRY_LENGTH = 8
 /**
  * A Palm Database (PDB), the container of a MOBI file: a 78 bytes header,
  * then the offset of each record. A record is read only when asked for.
+ * A MOBI book has the type `BOOK` and the creator `MOBI`.
  */
 export type PalmDatabase = RecordSource & {
-  /** `BOOK` for a MOBI book. */
-  type: string
-  /** `MOBI` for a MOBI book. */
-  creator: string
   /** Seconds since 1970-01-01. */
   modificationTime: number
   /** Reads the first `length` bytes of a record, such as its magic number. */
@@ -66,6 +63,17 @@ export const openPalmDatabase = async (
     throw new MobiError("not-mobi", "The file is too small to be a MOBI book")
   }
 
+  // Checked before the record list, which another format fills with values
+  // that are not offsets.
+  const typeAndCreator = bytesToBinaryString(header.subarray(60, 68))
+
+  if (typeAndCreator !== "BOOKMOBI") {
+    throw new MobiError(
+      "not-mobi",
+      `The file is not a MOBI book (type and creator ${JSON.stringify(typeAndCreator)})`,
+    )
+  }
+
   const headerView = createCheckedByteView(header)
   const recordCount = headerView.uint16(76)
   const recordList = createCheckedByteView(
@@ -93,8 +101,6 @@ export const openPalmDatabase = async (
   }
 
   return {
-    type: bytesToBinaryString(header.subarray(60, 64)),
-    creator: bytesToBinaryString(header.subarray(64, 68)),
     modificationTime: palmTimeToUnixTime(headerView.uint32(40)),
     recordCount,
     readRecord: (index) => readRecordStart(index, Number.POSITIVE_INFINITY),

@@ -89,7 +89,7 @@ A few rules of thumb:
 | `createArchiveFromLibArchive` | `@prose-reader/archive-reader/archives/createArchiveFromLibArchive` | a `libarchive.js` reader (rar, 7z, …) | optional peer dep `libarchive.js`; uses a web worker (not service-worker friendly) |
 | `createArchiveFromUnzipper` | `@prose-reader/archive-reader/archives/createArchiveFromUnzipper` | an `unzipper` `CentralDirectory` | optional peer dep `unzipper`; node, random-access |
 | `createArchiveFromNodeUnrarJs` | `@prose-reader/archive-reader/archives/createArchiveFromNodeUnrarJs` | a `node-unrar-js` `Extractor` (rar, cbr) | optional peer dep `node-unrar-js`; WASM-based |
-| `createArchiveFromMobi` | `@prose-reader/archive-reader/archives/createArchiveFromMobi` | a Kindle `.mobi` file, as a `Blob` or a `RandomAccessReader` | converts MOBI 7 to EPUB with [`@prose-reader/mobi-to-epub`](/mobi-to-epub), one file at a time |
+| `createArchiveFromMobi` | `@prose-reader/archive-reader/archives/createArchiveFromMobi` | a Kindle `.mobi` file, as a `Blob` or a `RandomAccessReader` | converts KF8 (AZW3) and MOBI 7 to EPUB with [`@prose-reader/mobi-to-epub`](/mobi-to-epub), one file at a time |
 | `createArchiveFromArrayBufferList` | `@prose-reader/archive-reader` | a list of `{ name, size, isDir, data() }` | environment-agnostic |
 | `createArchiveFromText` | `@prose-reader/archive-reader` | a `string` or `Blob` of text | wraps plain text as a single-page reflowable book |
 | `createArchiveFromUrls` | `@prose-reader/archive-reader` | a list of image URLs | pre-paginated; URLs must be same-origin or CORS-enabled; declare the type of book the list stands for as `encodingFormat` |
@@ -143,7 +143,7 @@ const archive = await createArchiveFromNodeUnrarJs(extractor, { name: "book.cbr"
 
 ### From a Kindle .mobi book { #from-a-kindle-mobi-book }
 
-The archive holds the files of an EPUB, converted from the book when the reader reads them. A book with DRM, or a file that holds only a KF8 (AZW3) book, rejects with a `MobiError`, which the subpath exports (its reasons are listed in [MOBI to EPUB](/mobi-to-epub#errors)).
+The archive holds the files of an EPUB, converted from the book when the reader reads them. A book with DRM rejects with a `MobiError`, which the subpath exports (its reasons are listed in [MOBI to EPUB](/mobi-to-epub#errors)).
 
 ```typescript
 import {

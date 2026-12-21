@@ -6,6 +6,7 @@ export type FixtureName =
   | "synthetic-uncompressed.mobi"
   | "synthetic-combo.mobi"
   | "synthetic.azw3"
+  | "styles.azw3"
 
 export const readFixture = (name: FixtureName) =>
   new Uint8Array(readFileSync(new URL(`../fixtures/${name}`, import.meta.url)))

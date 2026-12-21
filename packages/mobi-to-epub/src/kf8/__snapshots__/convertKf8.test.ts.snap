@@ -1,0 +1,61 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`openMobi, KF8 > writes the package and navigation documents from the KF8 headers 1`] = `
+"<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="book-id" xml:lang="fr">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="book-id">c378d25f-9e53-4c2f-af50-f4e3dc977631</dc:identifier>
+    <dc:title>Le voyage d’Éloïse</dc:title>
+    <dc:language>fr</dc:language>
+    <dc:creator>Zoé Martin</dc:creator>
+    <dc:contributor>calibre (9.21.0) [http://calibre-ebook.com]</dc:contributor>
+    <dc:publisher>Éditions prose</dc:publisher>
+    <dc:description>Un court livre pour tester la lecture des fichiers MOBI.</dc:description>
+    <dc:subject>Tests</dc:subject>
+    <dc:date>2026-12-21T00:00:00+00:00</dc:date>
+    <meta property="dcterms:modified">2026-12-21T11:13:32Z</meta>
+  </metadata>
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+    <item id="document0" href="part0000.xhtml" media-type="application/xhtml+xml"/>
+    <item id="document1" href="part0001.xhtml" media-type="application/xhtml+xml"/>
+    <item id="document2" href="part0002.xhtml" media-type="application/xhtml+xml"/>
+    <item id="document3" href="part0003.xhtml" media-type="application/xhtml+xml"/>
+    <item id="resource0" href="flows/0001.css" media-type="text/css"/>
+    <item id="resource1" href="flows/0002.css" media-type="text/css"/>
+    <item id="resource2" href="flows/0003.css" media-type="text/css"/>
+  </manifest>
+  <spine>
+    <itemref idref="document0"/>
+    <itemref idref="document1"/>
+    <itemref idref="document2"/>
+    <itemref idref="document3"/>
+  </spine>
+</package>
+"
+`;
+
+exports[`openMobi, KF8 > writes the package and navigation documents from the KF8 headers 2`] = `
+"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="fr" lang="fr">
+<head>
+  <meta charset="utf-8"/>
+  <title>Le voyage d’Éloïse</title>
+</head>
+<body>
+  <nav epub:type="toc" id="toc">
+    <ol>
+      <li><a href="part0000.xhtml#aid-1">Chapitre un</a></li>
+      <li><a href="part0001.xhtml#aid-UGI1">Chapitre deux</a>
+        <ol>
+          <li><a href="part0001.xhtml#marche">Le marché</a></li>
+        </ol>
+      </li>
+      <li><a href="part0002.xhtml#aid-1T141">Chapitre trois</a></li>
+    </ol>
+  </nav>
+</body>
+</html>
+"
+`;

@@ -25,6 +25,8 @@ export type MobiHeader = {
   /** Length of the decompressed text, in bytes. */
   textLength: number
   textRecordCount: number
+  /** Length of a decompressed text record, the last one aside: 4096 in practice. */
+  textRecordSize: number
   /** 0 when the book is not encrypted. */
   encryption: number
   /** 6 for a MOBI 7 book, 8 for KF8. */
@@ -39,8 +41,30 @@ export type MobiHeader = {
   extraDataFlags: number
   /** The INDX record of the table of contents, or {@link NO_RECORD}. */
   ncxIndexRecord: number
+  /**
+   * The tables that lay out the text of a KF8 edition. `undefined` in a
+   * MOBI 7 edition, and in a KF8 edition whose header is too short to hold
+   * them.
+   */
+  kf8TableRecords: Kf8TableRecords | undefined
   /** EXTH records by type, in file order. */
   exth: ReadonlyMap<number, Uint8Array[]>
+}
+
+/**
+ * The records of the tables of a KF8 edition. KF8 splits each document into a
+ * skeleton and the fragments that go into it, and moves stylesheets and SVG
+ * images out of the documents into flows.
+ *
+ * @see https://wiki.mobileread.com/wiki/KF8
+ */
+export type Kf8TableRecords = {
+  /** The FDST record: where each flow starts and ends, or {@link NO_RECORD}. */
+  flowTableRecord: number
+  /** The INDX record of the skeleton table: one entry per document. */
+  skeletonIndexRecord: number
+  /** The INDX record of the fragment table. */
+  fragmentIndexRecord: number
 }
 
 const readExth = (record: Uint8Array, start: number) => {
@@ -86,13 +110,15 @@ export const readMobiHeader = (record: Uint8Array): MobiHeader => {
   const fullNameOffset = view.uint32(84)
   const hasField = (offset: number, length: number) =>
     offset + length <= 16 + headerLength && offset + length <= record.length
+  const version = view.uint32(36)
 
   return {
     compression: view.uint16(0),
     textLength: view.uint32(4),
     textRecordCount: view.uint16(8),
+    textRecordSize: view.uint16(10),
     encryption: view.uint16(12),
-    version: view.uint32(36),
+    version,
     encoding,
     uid: view.uint32(32),
     // A name that passes the record is cut, as other readers do: a book does
@@ -105,6 +131,14 @@ export const readMobiHeader = (record: Uint8Array): MobiHeader => {
     huffCdicRecordCount: view.uint32(116),
     extraDataFlags: hasField(242, 2) ? view.uint16(242) : 0,
     ncxIndexRecord: hasField(244, 4) ? view.uint32(244) : NO_RECORD,
+    kf8TableRecords:
+      version >= 8 && hasField(252, 4)
+        ? {
+            flowTableRecord: view.uint32(192),
+            fragmentIndexRecord: view.uint32(248),
+            skeletonIndexRecord: view.uint32(252),
+          }
+        : undefined,
     exth:
       view.uint32(128) & EXTH_FLAG
         ? readExth(record, 16 + headerLength)

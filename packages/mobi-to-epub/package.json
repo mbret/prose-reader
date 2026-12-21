@@ -1,12 +1,14 @@
 {
   "name": "@prose-reader/mobi-to-epub",
   "version": "36.0.0",
-  "description": "Read a Kindle .mobi file as the files of an EPUB, one file at a time, without loading the whole book in memory. No dependencies.",
+  "description": "Read a Kindle .mobi or .azw3 file as the files of an EPUB, one file at a time, without loading the whole book in memory. No dependencies.",
   "keywords": [
     "prose-reader",
     "mobi",
     "kindle",
     "mobipocket",
+    "azw3",
+    "kf8",
     "epub",
     "ebook",
     "converter"
