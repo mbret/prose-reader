@@ -159,6 +159,9 @@ const recordsManifest = (
       archive.filename ||
       ``,
     renditionLayout: metadata.renditionLayout,
+    ...(metadata.renditionFlow !== undefined
+      ? { renditionFlow: metadata.renditionFlow }
+      : {}),
     renditionSpread: `auto`,
     readingDirection: metadata.readingDirection,
     spineItems: readingOrder.map((item, index) => ({
@@ -167,6 +170,9 @@ const recordsManifest = (
       href: toSpineItemHref(baseUrl, item),
       containerUri: item.uri,
       renditionLayout: item.renditionLayout,
+      ...(item.renditionFlow !== undefined
+        ? { renditionFlow: item.renditionFlow }
+        : {}),
       progressionWeight: item.progressionWeight,
       pageSpreadLeft: undefined,
       pageSpreadRight: undefined,

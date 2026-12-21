@@ -1026,13 +1026,19 @@ describe(`Given an archive whose creator gives its structure`, () => {
   })
 
   it(`reads from the records what the structure leaves out`, async () => {
-    const { metadata, toc } = await resolveArchive(
+    const { metadata, readingOrder, toc } = await resolveArchive(
       archiveWithStructure({
         readingOrder: pages.slice(0, 2).map((uri) => ({ uri, id: uri })),
       }),
     )
 
     expect(metadata.readingDirection).toBe(`rtl`)
+    // an image is a page of its own, as it is without a structure
+    expect(readingOrder.map(({ renditionLayout }) => renditionLayout)).toEqual([
+      `pre-paginated`,
+      `pre-paginated`,
+    ])
+    expect(metadata.numberOfPages).toBe(2)
     expect(toc).toBeUndefined()
   })
 })

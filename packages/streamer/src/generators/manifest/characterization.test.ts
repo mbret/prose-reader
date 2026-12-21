@@ -882,6 +882,39 @@ describe(`Given text content`, () => {
   })
 })
 
+describe(`Given an archive whose creator gives a flow`, () => {
+  it(`should scroll the book and each of its spine items`, async () => {
+    const archive = createArchive({
+      records: [
+        file(`page2.jpg`, ``, { size: 1, encodingFormat: `image/jpeg` }),
+        file(`page1.jpg`, ``, { size: 1, encodingFormat: `image/jpeg` }),
+      ],
+      structure: {
+        readingOrder: [
+          { uri: `page2.jpg`, id: `first` },
+          { uri: `page1.jpg`, id: `second` },
+        ],
+        renditionLayout: `reflowable`,
+        renditionFlow: `scrolled-continuous`,
+      },
+      close: () => Promise.resolve(),
+    })
+
+    const manifest = await generateManifestFromArchive(archive)
+
+    expect(manifest.renditionFlow).toBe(`scrolled-continuous`)
+    expect(
+      manifest.spineItems.map(({ id, renditionFlow }) => ({
+        id,
+        renditionFlow,
+      })),
+    ).toEqual([
+      { id: `first`, renditionFlow: `scrolled-continuous` },
+      { id: `second`, renditionFlow: `scrolled-continuous` },
+    ])
+  })
+})
+
 describe(`Given a folder comic with a .db file`, () => {
   it(`should exclude .db from the spine and the weight denominator but keep it in items`, async () => {
     const archive = createArchive({

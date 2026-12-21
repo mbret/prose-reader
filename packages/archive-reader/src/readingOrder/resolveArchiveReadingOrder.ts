@@ -132,19 +132,30 @@ const mediaTypeOfRecord = (record: FileRecord) =>
   parseContentType(record.encodingFormat ?? "") ||
   detectMimeTypeFromName(record.basename)
 
+/**
+ * The layout of a record no package document describes: an image, an audio or
+ * a video is a page of its own.
+ */
+const inferRecordLayout = (mediaType: string | undefined) =>
+  mediaType !== undefined && isMediaContentMimeType(mediaType)
+    ? ("pre-paginated" as const)
+    : undefined
+
 const readingOrderFromStructure = (
   archive: Archive,
   structure: ArchiveStructure,
 ): ArchiveReadingOrderItem[] =>
   structure.readingOrder.map(({ uri, id }) => {
     const record = getArchiveFileRecordByUri(archive, uri)
+    const mediaType = record && mediaTypeOfRecord(record)
 
     return omitUndefined({
       uri,
       id,
-      mediaType: record && mediaTypeOfRecord(record),
+      mediaType,
       size: record?.size,
-      renditionLayout: structure.renditionLayout,
+      renditionLayout:
+        structure.renditionLayout ?? inferRecordLayout(mediaType),
       renditionFlow: structure.renditionFlow,
       progressionWeight: 1 / structure.readingOrder.length,
     })
@@ -167,10 +178,7 @@ const readingOrderFromRecords = (
       uri: record.uri,
       mediaType,
       size: record.size,
-      renditionLayout:
-        mediaType !== undefined && isMediaContentMimeType(mediaType)
-          ? ("pre-paginated" as const)
-          : undefined,
+      renditionLayout: inferRecordLayout(mediaType),
       progressionWeight: 1 / files.length,
     })
   })
