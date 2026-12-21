@@ -68,8 +68,9 @@ Store it to list, export or search highlights without the book. To find out whet
 
 ## Showing highlights
 
-Give the enhancer your annotations as an observable. Each time they change,
-emit a new array, and put each changed annotation in it as a new object:
+Give the enhancer the annotations of a book as an observable, with the book:
+`reader.load(book, { annotations$ })`. Each time they change, emit a new
+array, and put each changed annotation in it as a new object:
 
 <!-- npm-readme: @prose-reader/enhancer-annotations usage -->
 ```ts
@@ -82,11 +83,9 @@ import { BehaviorSubject } from "rxjs"
 
 const annotations$ = new BehaviorSubject<Annotation[]>([])
 
-const reader = annotationsEnhancer(createReader)({
-  annotations: { annotations$ },
-})
+const reader = annotationsEnhancer(createReader)({})
 
-reader.load({ manifest })
+reader.load({ manifest }, { annotations$ })
 
 // The user changed the color of an annotation.
 annotations$.next(
@@ -102,6 +101,10 @@ annotations$.next(
   annotations$.value.filter((annotation) => annotation.id !== removedId),
 )
 ```
+
+The book shows the annotations given with it until the reader loads another
+book, which shows those given with that book, or none when `load()` gets no
+`annotations$`.
 
 The enhancer compares each entry with the previous one by reference. It ignores
 an array that holds the same objects as the previous one, so it does not draw

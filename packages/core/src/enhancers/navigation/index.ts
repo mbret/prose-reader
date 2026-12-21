@@ -97,9 +97,14 @@ export const navigationEnhancer =
     return extendReader(reader, {
       load: (
         book: Book,
-        { target }: { target?: NavigationTarget | UrlNavigationTarget } = {},
+        {
+          target,
+          ...options
+        }: Parameters<NavigationEnhancerOutput["load"]>[1] = {},
       ) =>
+        // Passes on the options it does not read.
         reader.load(book, {
+          ...options,
           target:
             target?.type === "url" ? toSelector(target, book.manifest) : target,
         }),

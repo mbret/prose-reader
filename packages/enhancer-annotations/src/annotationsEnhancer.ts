@@ -5,49 +5,71 @@ import {
   type ReaderBook,
 } from "@prose-reader/core"
 import {
+  BehaviorSubject,
   distinctUntilChanged,
   map,
   merge,
-  NEVER,
+  type Observable,
+  of,
   ReplaySubject,
   scan,
   share,
   shareReplay,
+  startWith,
   switchMap,
   takeUntil,
   tap,
+  withLatestFrom,
 } from "rxjs"
 import { createAnnotationHighlights } from "./annotations/annotationHighlights.ts"
 import { createAnnotationsByItemPage$ } from "./annotations/createAnnotationsByItemPage.ts"
 import type { RuntimeAnnotation } from "./annotations/types.ts"
 import { report } from "./report.ts"
-import { Settings } from "./Settings.ts"
 import type {
   AnnotateAbsolutePageParams,
   AnnotateSelectionParams,
   Annotation,
   AnnotationsEnhancerAPI,
-  AnnotationsEnhancerOptions,
 } from "./types.ts"
 
 export type { AnnotationsEnhancerAPI }
 
+/** What a book loaded without `annotations$` shows. */
+const noAnnotations$: Observable<Annotation[]> = of([])
+
 export const annotationsEnhancer =
-  <InheritOptions, InheritOutput extends Reader>(
-    next: (options: InheritOptions) => InheritOutput,
+  <
+    InheritOptions,
+    InheritBook,
+    InheritLoadOptions extends object,
+    InheritOutput extends Reader,
+  >(
+    next: (options: InheritOptions) => InheritOutput & {
+      load: (book: InheritBook, options?: InheritLoadOptions) => void
+    },
   ) =>
   (
-    options: InheritOptions & { annotations?: AnnotationsEnhancerOptions },
-  ): InheritOutput & AnnotationsEnhancerAPI => {
-    const { annotations: annotationsOptions, ...rest } = options
-    const settings = new Settings({
-      annotations$: annotationsOptions?.annotations$,
-    })
-    const reader = next(rest as InheritOptions)
+    options: InheritOptions,
+  ): InheritOutput &
+    AnnotationsEnhancerAPI<InheritBook, InheritLoadOptions> => {
+    const reader = next(options)
 
-    const annotations$ = settings
-      .watch("annotations$")
-      .pipe(switchMap((annotations) => annotations ?? NEVER))
+    /**
+     * The `annotations$` given with the last `load()`. It is set before the
+     * reader loads the book, so the book reads it as `book$` emits it.
+     */
+    const annotationsGivenWithLoad$ = new BehaviorSubject(noAnnotations$)
+
+    const load: AnnotationsEnhancerAPI<
+      InheritBook,
+      InheritLoadOptions
+    >["load"] = (book, loadOptions) => {
+      annotationsGivenWithLoad$.next(
+        loadOptions?.annotations$ ?? noAnnotations$,
+      )
+      // The reader it enhances ignores `annotations$`.
+      reader.load(book, loadOptions)
+    }
 
     const parseAnnotationCfi = (book: ReaderBook, annotation: Annotation) => {
       const parsedCfi = book.cfi.parseCfi(annotation.cfi)
@@ -66,10 +88,13 @@ export const annotationsEnhancer =
      * that did not change is shallowly equal to the one it replaces.
      * Annotations that share a cfi share its parsed cfi. The cfis are parsed
      * in the book the reader shows, and the list and its parsed cfis are kept
-     * for as long as it shows that book, whoever subscribes.
+     * for as long as it shows that book, whoever subscribes. Each book starts
+     * with no annotation, so none of the previous book is left while the
+     * annotations of the next one have not come.
      */
     const runtimeAnnotations$ = reader.book$.pipe(
-      switchMap((book) =>
+      withLatestFrom(annotationsGivenWithLoad$),
+      switchMap(([book, annotations$]) =>
         annotations$.pipe(
           distinctUntilChanged(isShallowEqual),
           scan((previousAnnotations: RuntimeAnnotation[], annotations) => {
@@ -91,6 +116,7 @@ export const annotationsEnhancer =
               }
             })
           }, []),
+          startWith([]),
         ),
       ),
       tap((annotations) => {
@@ -201,6 +227,7 @@ export const annotationsEnhancer =
 
     return extendReader(reader, {
       __PROSE_READER_ENHANCER_ANNOTATIONS: true,
+      load,
       annotations: {
         annotations$: runtimeAnnotations$,
         highlightTap$: annotationHighlights.highlightTap$,
@@ -211,7 +238,6 @@ export const annotationsEnhancer =
         ),
         isTargetWithinHighlight: annotationHighlights.isTargetWithinHighlight,
         createAnnotation,
-        update: settings.update.bind(settings),
       },
     })
   }

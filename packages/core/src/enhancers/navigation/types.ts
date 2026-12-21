@@ -4,6 +4,7 @@ import type {
   NavigationTarget,
   UserNavigationEntry,
 } from "../../navigation/types.ts"
+import type { ReaderLoadOptions } from "../../reader.ts"
 import type { outOfSpineBoundary } from "./boundary.ts"
 import type { ManualNavigator } from "./navigators/manualNavigator.ts"
 import type { PanNavigator } from "./navigators/panNavigator.ts"
@@ -16,7 +17,9 @@ export type NavigationEnhancerOutput = {
   /** Shows a book as core's `load` does, and opens it at a url too. */
   load: (
     book: Book,
-    options?: { target?: NavigationTarget | UrlNavigationTarget },
+    options?: Omit<ReaderLoadOptions, "target"> & {
+      target?: NavigationTarget | UrlNavigationTarget
+    },
   ) => void
   navigation: {
     navigate: (

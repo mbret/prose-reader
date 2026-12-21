@@ -1,7 +1,7 @@
 import { memo, type ReactNode } from "react"
-import { useSyncAnnotationsWithReader } from "./annotations/useSyncAnnotationsWithReader.ts"
 import type {
   ProviderContextType,
+  ReactReaderLoadOptions,
   ReactReaderReader,
 } from "./context/context.ts"
 import { ReaderContextProvider } from "./context/ReaderContextProvider.tsx"
@@ -11,12 +11,9 @@ import { useZoomSettings } from "./zoom/useZoomSettings.ts"
 
 const ReaderEffects = memo(function ReaderEffects() {
   useZoomSettings()
-  useSyncAnnotationsWithReader()
 
   return <SyncReaderWithManagedSettings />
 })
-
-type ReactReaderLoadParameters = Parameters<ReactReaderReader["load"]>
 
 export type ReactReaderProviderProps = ProviderContextType & {
   /**
@@ -30,18 +27,11 @@ export type ReactReaderProviderProps = ProviderContextType & {
    */
   createReader: (() => ReactReaderReader) | undefined
   /**
-   * The book the reader shows, as the reader's `load()` takes it. The
-   * provider loads it into each reader it creates, and loads a book with
-   * another manifest into the reader as `book` changes. Pass `undefined`
-   * until you have the book.
-   */
-  book?: ReactReaderLoadParameters[0]
-  /**
    * Where the reader opens `book`, as the reader's `load()` takes it: the
    * start of the book when omitted. The provider reads it each time it loads
    * the book, so a new value moves nothing in a book already shown.
    */
-  target?: NonNullable<ReactReaderLoadParameters[1]>["target"]
+  target?: ReactReaderLoadOptions["target"]
   children?: ReactNode
 }
 
@@ -53,18 +43,13 @@ export type ReactReaderProviderProps = ProviderContextType & {
  */
 export function ReactReaderProvider({
   createReader,
-  book,
   target,
   children,
   ...props
 }: ReactReaderProviderProps) {
   return (
     <ReaderContextProvider {...props}>
-      <ReaderLifecycle
-        createReader={createReader}
-        book={book}
-        target={target}
-      />
+      <ReaderLifecycle createReader={createReader} target={target} />
       <ReaderEffects />
       {children}
     </ReaderContextProvider>

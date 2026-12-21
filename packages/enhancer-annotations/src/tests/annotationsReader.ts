@@ -177,15 +177,17 @@ export const mountAnnotationsReader = async ({
 
   const reader = annotationsEnhancer(createReader)({
     getRenderer: () => (props) => new Renderer(props),
-    annotations: { annotations$ },
     numberOfAdjacentSpineItemToPreLoad,
     ownerDocument,
   })
   readers.push(reader)
-  reader.load({
-    manifest: bookManifest,
-    getResource: () => of(new Response("", { status: 200 })),
-  })
+  reader.load(
+    {
+      manifest: bookManifest,
+      getResource: () => of(new Response("", { status: 200 })),
+    },
+    { annotations$ },
+  )
 
   const container = ownerDocument.createElement("div")
   ownerDocument.body.appendChild(container)

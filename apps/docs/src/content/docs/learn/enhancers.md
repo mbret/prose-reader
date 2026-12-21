@@ -419,8 +419,13 @@ import {
 
 type NoteTarget = { type: "note"; value: string }
 
-type NotesEnhancerOutput<InheritTarget> = {
-  load: (book: Book, options?: { target?: InheritTarget | NoteTarget }) => void
+type NotesEnhancerOutput<InheritTarget, InheritBook, InheritLoadOptions> = {
+  load: (
+    book: InheritBook,
+    options?: Omit<InheritLoadOptions, "target"> & {
+      target?: InheritTarget | NoteTarget
+    },
+  ) => void
   navigation: {
     navigate: (to: UserNavigationEntry<InheritTarget | NoteTarget>) => void
   }
@@ -448,25 +453,35 @@ export const notesEnhancer =
   <
     InheritOptions,
     InheritTarget extends { type: string },
+    InheritBook extends Book,
+    InheritLoadOptions extends { target?: InheritTarget },
     InheritOutput extends Reader,
   >(
     next: (options: InheritOptions) => InheritOutput & {
-      load: (book: Book, options?: { target?: InheritTarget }) => void
+      load: (book: InheritBook, options?: InheritLoadOptions) => void
       navigation: { navigate: (to: UserNavigationEntry<InheritTarget>) => void }
     },
   ) =>
   (
     options: InheritOptions,
-  ): InheritOutput & NotesEnhancerOutput<InheritTarget> => {
+  ): InheritOutput &
+    NotesEnhancerOutput<InheritTarget, InheritBook, InheritLoadOptions> => {
     const reader = next(options)
 
-    const load: NotesEnhancerOutput<InheritTarget>["load"] = (
-      book,
-      { target } = {},
-    ) => {
-      if (!target || !isNoteTarget(target)) return reader.load(book, { target })
+    const load: NotesEnhancerOutput<
+      InheritTarget,
+      InheritBook,
+      InheritLoadOptions
+    >["load"] = (book, options) => {
+      const target = options?.target
 
-      reader.load(book, { target: noteToSelector(target) })
+      if (target && isNoteTarget(target)) {
+        return reader.load(book, { ...options, target: noteToSelector(target) })
+      }
+
+      // Cast: with a target that is not a note, the options are those of the
+      // reader below.
+      reader.load(book, options as InheritLoadOptions | undefined)
     }
 
     const navigate = (to: UserNavigationEntry<InheritTarget | NoteTarget>) => {
@@ -498,6 +513,12 @@ way it [opens at any target](/learn/navigation#opening-the-book-somewhere):
 once the book is laid out, without its reading position passing through the
 start of the book. A translation that needs the book reads the book that
 `load` receives.
+
+`load` hands every other option to the reader below: an enhancer below may
+read one, as the annotations enhancer reads `annotations$`. `InheritBook` and
+`InheritLoadOptions` are read from the `load` of the reader `next` returns, so
+the book and the options of the enhancers below keep their types. An enhancer
+that takes a value for each book adds an option to `load` the same way.
 
 ### Adding reader settings
 

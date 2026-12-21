@@ -24,10 +24,9 @@ async function run() {
   const reader = annotationsEnhancer(createReader)({
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
-    annotations: { annotations$ },
   })
 
-  reader.load(book)
+  reader.load(book, { annotations$ })
 
   const container = document.getElementById(`app`)
 

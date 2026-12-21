@@ -6,7 +6,11 @@ import type { GalleryEnhancerAPI } from "@prose-reader/enhancer-gallery"
 import type { NarrationEnhancerAPI } from "@prose-reader/enhancer-narration"
 import type { RefitEnhancerAPI } from "@prose-reader/enhancer-refit"
 import type { SearchEnhancerAPI } from "@prose-reader/enhancer-search"
-import type { ReactReaderReader } from "./context.ts"
+import type {
+  ReactReaderBook,
+  ReactReaderLoadOptions,
+  ReactReaderReader,
+} from "./context.ts"
 import { useReaderContextValue } from "./useReaderContext.ts"
 
 /**
@@ -43,7 +47,18 @@ export const hasSearchEnhancer: EnhancerGuard<SearchEnhancerAPI> =
 export const hasAudioEnhancer: EnhancerGuard<AudioEnhancerAPI> =
   createEnhancerGuard("__PROSE_READER_ENHANCER_AUDIO")
 
-export const hasAnnotationsEnhancer: EnhancerGuard<AnnotationsEnhancerAPI> =
+/**
+ * The API of the annotations enhancer on the reader of the provider: its
+ * `load()` takes the book and the options of the reader, and `annotations$`.
+ * Every enhancer passes on the options of `load()` it does not read, so the
+ * annotations enhancer gets `annotations$` wherever it is among them.
+ */
+export type ReactReaderAnnotationsEnhancerAPI = AnnotationsEnhancerAPI<
+  ReactReaderBook,
+  ReactReaderLoadOptions
+>
+
+export const hasAnnotationsEnhancer: EnhancerGuard<ReactReaderAnnotationsEnhancerAPI> =
   createEnhancerGuard("__PROSE_READER_ENHANCER_ANNOTATIONS")
 
 export const hasGalleryEnhancer: EnhancerGuard<GalleryEnhancerAPI> =
