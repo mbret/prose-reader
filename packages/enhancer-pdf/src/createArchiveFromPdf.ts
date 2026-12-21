@@ -3,12 +3,16 @@ import {
   blobFileAccessors,
   createArchive,
 } from "@prose-reader/archive-reader"
-import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist"
+import type { PDFDocumentLoadingTask, PDFPageProxy } from "pdfjs-dist"
 import { createNavDocumentFromPdfOutline } from "./navDocumentFromPdfOutline.ts"
 
 type PdfJsArchive = Archive & {
   _symbol: symbol
-  proxyDocument: PDFDocumentProxy
+  /**
+   * The pdf.js page that a page record of the archive holds. It rejects for
+   * a record that holds no page, such as the package document.
+   */
+  getPageByRecordUri: (recordUri: string) => Promise<PDFPageProxy>
 }
 
 const PDF_SYMBOL = Symbol(`pdfjs`)
@@ -52,7 +56,11 @@ export const createArchiveFromPdf = async (
     (_, pageIndex) => ({
       id: `page-${pageIndex}`,
       uri: toPageRecordUri(pageIndex),
+      pageNumber: pageIndex + 1,
     }),
+  )
+  const pageNumberByRecordUri = new Map(
+    pageEntries.map(({ uri, pageNumber }) => [uri, pageNumber]),
   )
   const navDocument = await createNavDocumentFromPdfOutline(
     pdfDocument,
@@ -85,8 +93,6 @@ export const createArchiveFromPdf = async (
   const archive = createArchive({
     filename,
     encodingFormat: "application/pdf",
-    // The pages follow the package document in page order: the renderer reads
-    // the number of a page from the index of its record.
     records: [
       opfFile,
       ...pageEntries.map(({ uri }) => ({
@@ -115,7 +121,17 @@ export const createArchiveFromPdf = async (
 
   const pdfArchive: PdfJsArchive = {
     ...archive,
-    proxyDocument: pdfDocument,
+    getPageByRecordUri: (recordUri) => {
+      const pageNumber = pageNumberByRecordUri.get(recordUri)
+
+      if (pageNumber === undefined) {
+        return Promise.reject(
+          new Error(`The record ${recordUri} holds no page of the PDF`),
+        )
+      }
+
+      return pdfDocument.getPage(pageNumber)
+    },
     _symbol: PDF_SYMBOL,
   }
 
