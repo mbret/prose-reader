@@ -60,6 +60,8 @@ type Archive = {
   /** Container-level media type, e.g. `application/vnd.comicbook+zip` for a CBZ. */
   encodingFormat?: string
   records: ArchiveRecord[]
+  /** What the creator knows about the book that its records cannot tell. */
+  structure?: ArchiveStructure
   /** `uri` → record index, built once by `createArchive` for O(1) lookups. */
   recordsByUri: ReadonlyMap<string, ArchiveRecord>
   close: () => Promise<void>
@@ -281,7 +283,7 @@ import {
 const comicInfo = await readArchiveComicInfo(archive)
 ```
 
-The package document is the one `META-INF/container.xml` lists first: an EPUB lists one per rendition, and the first is the default rendition (EPUB 3.3, "Container file"). A listed one the archive does not hold is passed over. An archive without a container file, as prose synthesizes for a PDF, a text or a list of URLs, or one whose container file lists nothing it holds, reads its first `.opf` record instead. `readArchiveOpf` returns it parsed, with `basePath`, the folder its hrefs are relative to.
+The package document is the one `META-INF/container.xml` lists first: an EPUB lists one per rendition, and the first is the default rendition (EPUB 3.3, "Container file"). A listed one the archive does not hold is passed over. An archive without a container file, as prose synthesizes for a PDF or a list of URLs, or one whose container file lists nothing it holds, reads its first `.opf` record instead. `readArchiveOpf` returns it parsed, with `basePath`, the folder its hrefs are relative to.
 
 The parsed objects mirror their source document (`ComicInfo.Writer`, `OpfMetadata.spineRows`, …) and carry a `kind` discriminator. `resolveArchiveMetadata` normalizes a single one of them into the [`ResolvedMetadata`](/archive-reader/resolved-metadata) vocabulary, and `resolveMetadata` merges several with the documented precedence:
 
@@ -302,7 +304,7 @@ Malformed documents throw from the single-file readers (`readArchiveComicInfo`, 
 
 ## Resolving the reading order
 
-`resolveArchiveReadingOrder(archive, options?)` is the standalone building block behind `resolveArchive`'s `readingOrder` token: the OPF spine when a usable package document exists (container-relative `uri`s, per-itemref layout hints, size-proportional `progressionWeight`), the archive's files otherwise — including when the package document is missing or unparseable — sorted by path with numbers as numbers, so `page2.jpg` comes before `page10.jpg` whatever order the archive stores them in (sidecars like `ComicInfo.xml`/display-options and OS litter like `Thumbs.db` excluded, equal weights, discrete media marked `pre-paginated`). It always returns an array; a malformed OPF is treated as no OPF rather than throwing. Pass `{ opf }` to skip the internal OPF lookup.
+`resolveArchiveReadingOrder(archive, options?)` is the standalone building block behind `resolveArchive`'s `readingOrder` token: the reading order of the [archive structure](#giving-the-structure-of-the-book) when the creator gives one, else the OPF spine when a usable package document exists (container-relative `uri`s, per-itemref layout hints, size-proportional `progressionWeight`), the archive's files otherwise — including when the package document is missing or unparseable — sorted by path with numbers as numbers, so `page2.jpg` comes before `page10.jpg` whatever order the archive stores them in (sidecars like `ComicInfo.xml`/display-options and OS litter like `Thumbs.db` excluded, equal weights, discrete media marked `pre-paginated`). It always returns an array; a malformed OPF is treated as no OPF rather than throwing. Pass `{ opf }` to skip the internal OPF lookup.
 
 ## Resolving the cover
 
@@ -341,10 +343,11 @@ type ArchiveTocItem = {
 
 Strategies are tried in order:
 
+1. The table of contents of the [archive structure](#giving-the-structure-of-the-book)
 1. **EPUB nav document** (manifest item with `properties="nav"`)
-2. **NCX** (`spine@toc` idref)
-3. EPUB-like containers with neither resolve to an **explicit empty TOC** — the folder layout of an EPUB zip is not a meaningful TOC.
-4. Anything else falls back to the **folder hierarchy** (e.g. a CBZ with one folder per chapter), or `undefined` when the archive is flat.
+1. **NCX** (`spine@toc` idref)
+1. EPUB-like containers with neither resolve to an **explicit empty TOC** — the folder layout of an EPUB zip is not a meaningful TOC.
+1. Anything else falls back to the **folder hierarchy** (e.g. a CBZ with one folder per chapter), or `undefined` when the archive is flat.
 
 Entries carry no serving concern: `containerHref` lives in the container's coordinate space, and consumers rebase it into their own serving space by joining it onto a base URL (`generateManifestFromArchive` does exactly that to produce `manifest.nav.toc`). Pass `{ opf }` (an already parsed `readArchiveOpf` result) to skip the internal OPF lookup.
 
@@ -356,16 +359,46 @@ If none of the creators fit, build records and hand them to `createArchive` so t
 import { blobFileAccessors, createArchive } from "@prose-reader/archive-reader"
 
 const archive = createArchive({
-  filename: "custom",
-  records: [
-    {
-      dir: false,
-      basename: "content.opf",
-      uri: "content.opf",
-      size: opf.length,
-      ...blobFileAccessors(async () => new Blob([opf])),
-    },
-  ],
+  filename: "custom.cbz",
+  records: pages.map((page) => ({
+    dir: false,
+    basename: page.name,
+    uri: page.name,
+    size: page.blob.size,
+    encodingFormat: page.blob.type,
+    ...blobFileAccessors(async () => page.blob),
+  })),
   close: () => Promise.resolve(),
 })
 ```
+
+### Giving the structure of the book
+
+`resolveArchive` reads the structure of a book from its package document, or guesses it from the records: the files in path order, images pre-paginated, the folders as the table of contents. When the source knows better, such as the order of a list or the outline of a PDF, the creator gives it as `structure`, and `resolveArchive` takes it over what it would read or guess:
+
+```typescript
+const archive = createArchive({
+  records,
+  structure: {
+    // the content records, in reading order; each `id` names the item in the
+    // manifest and in the cfis of its positions, so keep it stable
+    readingOrder: [
+      { uri: "chapter-1.txt", id: "chapter-1" },
+      { uri: "chapter-2.txt", id: "chapter-2" },
+    ],
+    renditionLayout: "reflowable",
+    readingDirection: "rtl",
+    toc: [
+      {
+        title: "Chapter 2",
+        path: "chapter-2.txt",
+        containerHref: "chapter-2.txt",
+        contents: [],
+      },
+    ],
+  },
+  close: () => Promise.resolve(),
+})
+```
+
+Every field but `readingOrder` is optional: what the structure leaves out, `resolveArchive` reads from the records as usual. The `ArchiveStructure` type documents each field.
