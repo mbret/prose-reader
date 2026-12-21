@@ -50,7 +50,7 @@ The `pageMarginTop`, `pageMarginRight`, `pageMarginBottom` and `pageMarginLeft` 
 reader.settings.update({ pageMarginTop: 48, pageMarginBottom: 32 })
 ```
 
-Each side is the side of the page on screen, whatever the direction of the text: `pageMarginLeft` is on the left of a right-to-left page too. Every page of a document gets the same margins, both pages of a spread included. There is no shorthand setting. To give every side the same margin, set all four.
+Each side is the side of the page on screen, whatever the direction of the text: `pageMarginLeft` is on the left of a right-to-left page too. Every page of a document gets the same margins, both pages of a spread included. In [scrollable mode](/learn/page-turn-mode#text-in-scrollable-mode), the top margin is only before the start of a document, and the bottom margin only after its end. There is no shorthand setting. To give every side the same margin, set all four.
 
 On a phone, the margins also keep the text clear of the notch, the system bars and the rounded corners: each margin grows by the safe area inset on its side. The `safeAreaInsets` setting says where the insets come from:
 

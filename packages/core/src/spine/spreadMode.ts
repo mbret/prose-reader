@@ -1,6 +1,10 @@
 import type { Manifest } from "@prose-reader/shared"
+import { isFullyPrePaginated } from "../manifest/isFullyPrePaginated.ts"
 import { isSpreadAllowedByBook } from "../manifest/isSpreadAllowedByBook.ts"
-import type { CoreInputSettings } from "../settings/types.ts"
+import type {
+  ComputedCoreSettings,
+  CoreInputSettings,
+} from "../settings/types.ts"
 
 type ViewportDimensions = {
   height: number
@@ -28,14 +32,24 @@ const isSpreadEnabledInLandscape = (
  */
 export const shouldUseSpreadModeForViewport = ({
   spreadMode,
+  pageTurnMode,
   manifest,
   viewport,
 }: {
   spreadMode: CoreInputSettings["spreadMode"]
+  pageTurnMode: ComputedCoreSettings["computedPageTurnMode"]
   manifest: Manifest
   viewport: ViewportDimensions
 }) => {
   if (!isSpreadAllowedByBook(manifest)) return false
+
+  /**
+   * The two pages of a spread have the same height. A reflowable document that
+   * scrolls is as tall as its content, so nothing pairs with it.
+   */
+  if (pageTurnMode === `scrollable` && !isFullyPrePaginated(manifest)) {
+    return false
+  }
 
   if (spreadMode !== `auto`) return spreadMode === `always`
 

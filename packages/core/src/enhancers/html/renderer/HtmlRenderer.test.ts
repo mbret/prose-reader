@@ -1327,6 +1327,64 @@ describe(`HtmlRenderer`, () => {
     })
   })
 
+  describe(`given a loaded document`, () => {
+    const layoutPageTurnModes = [`scrollable`, `controlled`] as const
+
+    const readPageTurnModesWithOneColumn = async ({
+      head = ``,
+      spineItem,
+    }: {
+      head?: string
+      spineItem?: Partial<Manifest[`spineItems`][number]>
+    }) => {
+      const { load, waitForLoaded, renderer, createLayoutInputs } = setup({
+        documentHref: `https://book.invalid/EPUB/chapter.xhtml`,
+        resources: {},
+        spineItem,
+      })
+
+      load(documentWith(head))
+      await waitForLoaded()
+
+      const layoutInputs = createLayoutInputs()
+
+      return layoutPageTurnModes.filter((computedPageTurnMode) =>
+        renderer.isLaidOutAsOneColumn({
+          ...layoutInputs,
+          settings: { ...layoutInputs.settings, computedPageTurnMode },
+        }),
+      )
+    }
+
+    it(`lays reflowable text out as one column when the layout is for a book that scrolls, and in pages otherwise`, async () => {
+      expect(await readPageTurnModesWithOneColumn({})).toEqual([`scrollable`])
+    })
+
+    it.each([
+      {
+        name: `a pre-paginated document`,
+        spineItem: { renditionLayout: `pre-paginated` as const },
+      },
+      {
+        name: `a document with a viewport of its own, which is scaled to a page`,
+        head: `<meta name="viewport" content="width=600, height=800" />`,
+      },
+      {
+        name: `a document with a viewport of its own in an item that is declared reflowable`,
+        head: `<meta name="viewport" content="width=600, height=800" />`,
+        spineItem: { renditionLayout: `reflowable` as const },
+      },
+      {
+        name: `text written vertically`,
+        head: `<style>body { writing-mode: vertical-rl; }</style>`,
+      },
+    ])(`never lays out $name as one column`, async ({ head, spineItem }) => {
+      expect(await readPageTurnModesWithOneColumn({ head, spineItem })).toEqual(
+        [],
+      )
+    })
+  })
+
   describe(`given a document loaded by its url, with images`, () => {
     // On the page's origin, so the frame loads the document from its url.
     const documentHref = `${window.location.origin}/EPUB/chapter.xhtml`

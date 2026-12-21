@@ -5,34 +5,22 @@ import type { Reader } from "../../reader.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import type { LayoutEnhancerOutput } from "../layout/layoutEnhancer.ts"
 
-const getTotalProgressFromPercentages = (
-  estimateBeforeThisItem: number,
-  currentItemWeight: number,
-  progressWithinThisItem: number,
-) => {
-  return estimateBeforeThisItem + currentItemWeight * progressWithinThisItem
-}
-
-const getScrollPercentageWithinItem = (
-  reader: Reader,
+/**
+ * How much of a spine item is above the bottom of the viewport, from 0 to 1:
+ * the part that the user has scrolled through.
+ */
+const getShareOfItemScrolledThrough = (
   book: ReaderBook,
   currentPosition: { x: number; y: number },
   currentItem: SpineItem,
 ) => {
-  const { height, width } = currentItem.layoutInfo
-
-  const { top, left } = book.spine.getSpineItemSpineLayoutInfo(currentItem)
+  const { height } = currentItem.layoutInfo
+  const { top } = book.spine.getSpineItemSpineLayoutInfo(currentItem)
   const { viewportSize } = book.spine.layoutInputs
 
-  if (reader.settings.values.computedPageTurnDirection === `vertical`) {
-    return Math.max(
-      0,
-      Math.min(1, (currentPosition.y - top + viewportSize.height) / height),
-    )
-  }
   return Math.max(
     0,
-    Math.min(1, (currentPosition.x - left + viewportSize.width) / width),
+    Math.min(1, (currentPosition.y - top + viewportSize.height) / height),
   )
 }
 
@@ -50,8 +38,6 @@ export const getPercentageEstimate = (
     first(),
     withLatestFrom(reader.layoutInfo$),
     map(([itemIsReady, layout]) => {
-      const isGloballyPrePaginated =
-        manifest.renditionLayout === `pre-paginated`
       const readingOrderLength = manifest.spineItems.length || 0
       const { start: estimateBeforeThisItem, weight: currentItemWeight } =
         getSpineItemProgression(manifest, currentSpineIndex)
@@ -62,38 +48,23 @@ export const getPercentageEstimate = (
         layout.pages.filter((page) => page.itemIndex === itemIndexNumber)
           .length ?? 0
 
-      let progressWithinThisItem =
-        (pageIndex + 1) * (currentItemWeight / spineItemNumberOfPages)
-
-      if (
-        !isGloballyPrePaginated &&
-        currentItem.renditionLayout === `reflowable` &&
-        !itemIsReady
-      ) {
-        progressWithinThisItem = 0
-      }
-
-      let totalProgress = estimateBeforeThisItem + progressWithinThisItem
-
-      if (manifest.renditionFlow === `scrolled-continuous`) {
-        if (itemIsReady) {
-          progressWithinThisItem = getScrollPercentageWithinItem(
-            reader,
-            book,
-            currentPosition,
-            currentItem,
-          )
-        } else {
-          // that way we avoid having a progress of 1 just because the item is not loaded and cover all screen due to smaller size.
-          // Therefore it effectively prevent jump from 30% to 25% for example.
-          progressWithinThisItem = 0
-        }
-        totalProgress = getTotalProgressFromPercentages(
-          estimateBeforeThisItem,
-          currentItemWeight,
-          progressWithinThisItem,
-        )
-      }
+      /**
+       * A reflowable item takes the size of its content once it is ready. A
+       * share of it before that would be a share of a placeholder, and the
+       * progress would go back as the item loads.
+       */
+      const isSizeOfItemKnown =
+        itemIsReady ||
+        manifest.renditionLayout === `pre-paginated` ||
+        currentItem.renditionLayout === `pre-paginated`
+      const isScrolled =
+        layout.layoutInputs.settings.computedPageTurnMode === `scrollable`
+      const shareOfItemRead = isScrolled
+        ? getShareOfItemScrolledThrough(book, currentPosition, currentItem)
+        : (pageIndex + 1) / spineItemNumberOfPages
+      const totalProgress =
+        estimateBeforeThisItem +
+        (isSizeOfItemKnown ? currentItemWeight * shareOfItemRead : 0)
 
       // because the rounding of weight use a lot of decimals we will end up with
       // something like 0.999878 for the last page

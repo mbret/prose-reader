@@ -1,11 +1,13 @@
 import { detectMimeTypeFromUrl, parseContentType } from "@prose-reader/shared"
 import { filter, from, of, switchMap, tap } from "rxjs"
+import type { LayoutInputs } from "../../../spine/LayoutInputs.ts"
 import {
   DocumentRenderer,
   type DocumentRendererLayoutParams,
 } from "../../../spineItem/renderer/DocumentRenderer.ts"
 import { isHtmlTagElement, setAttributeIfChanged } from "../../../utils/dom.ts"
 import {
+  getFrameViewportInfo,
   upsertCSSToFrame,
   waitForFrameLoad,
   waitForFrameReady,
@@ -152,7 +154,6 @@ export class HtmlRenderer extends DocumentRenderer {
       return of(dims)
     }
 
-    const isUsingVerticalWriting = !!this.writingMode?.startsWith(`vertical`)
     const isImageType = this.isImageType()
 
     const measuredSize = renderReflowable({
@@ -160,10 +161,9 @@ export class HtmlRenderer extends DocumentRenderer {
       pageWidth,
       frameElement,
       manifest: this.bookContext.manifest,
-      renditionFlow:
-        this.item.renditionFlow ?? this.bookContext.manifest.renditionFlow,
+      isLaidOutAsOneColumn: this.isLaidOutAsOneColumn(layoutInputs),
       blankPagePosition,
-      isUsingVerticalWriting,
+      isUsingVerticalWriting: this.isUsingVerticalWriting(),
       isRTL: this.bookContext.isRTL,
       minPageSpread,
       isImageType,
@@ -221,6 +221,24 @@ export class HtmlRenderer extends DocumentRenderer {
       }),
     )
   }
+
+  /**
+   * A reflowable document is one column while the user scrolls the book. Two
+   * have pages all the same: one with a viewport of its own, which is scaled to
+   * a page, and one written vertically, whose lines run down a page and would
+   * otherwise be as long as the document.
+   */
+  override isLaidOutAsOneColumn({ settings }: LayoutInputs) {
+    return (
+      settings.computedPageTurnMode === `scrollable` &&
+      !this.isPrePaginated() &&
+      !getFrameViewportInfo(this.getFrameElement()).hasViewport &&
+      !this.isUsingVerticalWriting()
+    )
+  }
+
+  private isUsingVerticalWriting = () =>
+    !!this.writingMode?.startsWith(`vertical`)
 
   private isPrePaginated = () => {
     return (

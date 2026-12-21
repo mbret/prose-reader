@@ -85,7 +85,7 @@ export const featureGroups = [
       {
         title: "Page turns or continuous scrolling",
         description:
-          "Turn one page at a time, or scroll from top to bottom through webtoons, comics and PDF. Switch at any time without losing the page.",
+          "Turn one page at a time, or scroll from top to bottom through novels, webtoons, comics and PDF. Switch at any time without losing the page.",
         guideUrl: docsUrl("/learn/page-turn-mode"),
       },
       {

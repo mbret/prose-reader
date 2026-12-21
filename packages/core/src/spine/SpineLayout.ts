@@ -610,12 +610,15 @@ export class SpineLayout extends DestroyableClass {
 
   /**
    * Whether a viewport of this size would show two pages side by side, for
-   * this book and the current `spreadMode` setting. It is the rule each
-   * layout of the reader applies to the size it measures.
+   * this book and the current `spreadMode` and page turn mode. It is the rule
+   * each layout of the reader applies to the size it measures.
    */
   public wouldSpreadAt(size: { width: number; height: number }) {
+    const { spreadMode, computedPageTurnMode } = this.settings.values
+
     return shouldUseSpreadModeForViewport({
-      spreadMode: this.settings.values.spreadMode,
+      spreadMode,
+      pageTurnMode: computedPageTurnMode,
       manifest: this.bookContext.manifest,
       viewport: size,
     })

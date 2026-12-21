@@ -445,6 +445,15 @@ export abstract class DocumentRenderer extends ReactiveEntity<DocumentRendererSt
     return true
   }
 
+  /**
+   * Whether a layout with these inputs flows the document down one column, as
+   * wide as the page and as tall as its content, for the user to scroll
+   * through. Otherwise the document is laid out in pages of the page size.
+   */
+  isLaidOutAsOneColumn(_layoutInputs: LayoutInputs): boolean {
+    return false
+  }
+
   get writingMode(): `vertical-rl` | `horizontal-tb` | undefined {
     return undefined
   }

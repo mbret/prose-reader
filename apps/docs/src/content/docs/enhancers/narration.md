@@ -184,7 +184,7 @@ The reader turns the page with the narration. When the narration reaches a unit 
 
 A reader that is asked to go elsewhere is left there: a page turn of the user, a link, a `navigate()` of the app. The narration plays on. The reader follows again once it shows the active unit, and at the next `play()` or `playFromCfi()`.
 
-In [scrollable mode](/learn/page-turn-mode#scrollable-mode), the reader goes to the start of the spine item that the narration reaches, and does not scroll inside it.
+In [scrollable mode](/learn/page-turn-mode#scrollable-mode), the reader scrolls to it.
 
 ## React Integration
 

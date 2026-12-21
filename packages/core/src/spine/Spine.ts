@@ -224,10 +224,10 @@ export class Spine extends ReactiveEntity<SpineState> {
 
   /**
    * Whether a viewport of this size would show two pages side by side, for
-   * this book and the current `spreadMode` setting: the rule each layout of
-   * the reader applies to the size it measures. It tells what a rotation or a
-   * resize would show before it happens. `layoutInputs.isSpread` is what the
-   * items are laid out for.
+   * this book and the current `spreadMode` and page turn mode: the rule each
+   * layout of the reader applies to the size it measures. It tells what a
+   * rotation or a resize would show before it happens. `layoutInputs.isSpread`
+   * is what the items are laid out for.
    */
   public wouldSpreadAt(size: { width: number; height: number }) {
     return this.spineLayout.wouldSpreadAt(size)
