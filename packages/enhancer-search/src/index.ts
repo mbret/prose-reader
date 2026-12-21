@@ -1,4 +1,4 @@
-import { deferIdle, type Reader } from "@prose-reader/core"
+import { deferIdle, extendReader, type Reader } from "@prose-reader/core"
 import { catchError, defer, finalize, forkJoin, map, of, switchMap } from "rxjs"
 import { report } from "./report.ts"
 import { searchTextRangesInNode } from "./search.ts"
@@ -78,11 +78,10 @@ export const searchEnhancer =
         }),
       )
 
-    return {
-      ...reader,
+    return extendReader(reader, {
       __PROSE_READER_ENHANCER_SEARCH: true,
       search: {
         search,
       },
-    }
+    })
   }

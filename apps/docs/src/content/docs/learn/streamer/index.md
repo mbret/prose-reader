@@ -5,7 +5,7 @@ description: "@prose-reader/streamer turns a book archive into the manifest a re
 
 This package is a ready to use javascript streamer. It is by design environment agnostic in order to be compatible with the browser, node or React Native (to only cite a few).
 
-The streamer consumes archives — it generates manifests and serves resources from them. Reading, parsing and resolving the archives themselves (the `Archive` type, the `createArchiveFrom*` creators, `resolveArchive`) is owned by [`@prose-reader/archive-reader`](/archive-reader).
+The streamer consumes archives — it generates manifests and serves resources from them. Reading, parsing and resolving the archives themselves (the `Archive` type, the `createArchiveFrom*` creators, `resolveArchive`) is owned by [`@prose-reader/archive-reader`](/archive-reader). [From a book file to the reader](/learn/from-file-to-reader) shows how the two fit together.
 
 ## Installation
 

@@ -3,6 +3,7 @@ import {
   setAttributeIfChanged,
 } from "../utils/dom.ts"
 import { upsertCSSToFrame } from "../utils/frames.ts"
+import { extendReader } from "./extendReader.ts"
 import type { EnhancerOutput, RootEnhancer } from "./types/enhancer.ts"
 
 const XLINK_NAMESPACE = `http://www.w3.org/1999/xlink`
@@ -162,7 +163,5 @@ export const accessibilityEnhancer =
       cleanupByItemId.delete(itemId)
     })
 
-    return {
-      ...reader,
-    }
+    return extendReader(reader, {})
   }

@@ -78,6 +78,7 @@ export default defineConfig({
         {
           label: "Learn",
           items: [
+            "learn/from-file-to-reader",
             "learn/contract",
             {
               label: "Streamer",
