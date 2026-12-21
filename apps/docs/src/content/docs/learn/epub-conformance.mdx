@@ -1,0 +1,27 @@
+---
+title: "EPUB conformance"
+description: "How prose does on the EPUB tests of the W3C: its score in each browser, and the parts of EPUB that do not work yet."
+---
+
+import W3cTestScore from "../../../components/W3cTestScore.astro"
+import W3cTestsByReason from "../../../components/W3cTestsByReason.astro"
+
+The W3C publishes [test books](https://github.com/w3c/epub-tests) that check whether a reader follows the EPUB specification. The tests of prose open these books in [react-reader](/react-reader/getting-started), and this page shows the results.
+
+prose runs these tests itself. The W3C has not reviewed the results.
+
+## Score
+
+<W3cTestScore />
+
+The score leaves out the tests that the W3C marks as deprecated, as the reports of the W3C do.
+
+## What does not work yet
+
+<W3cTestsByReason tests="failed" />
+
+## What prose does not support
+
+These tests do not apply. They are about a feature that a reader can leave out, or they do not test a reader.
+
+<W3cTestsByReason tests="not applicable" />

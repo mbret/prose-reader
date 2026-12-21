@@ -114,6 +114,7 @@ export default defineConfig({
             "learn/error-handling",
             "learn/performances",
             "learn/contents-supports",
+            "learn/epub-conformance",
           ],
         },
         {

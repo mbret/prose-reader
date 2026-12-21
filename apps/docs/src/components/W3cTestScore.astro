@@ -1,0 +1,53 @@
+---
+import {
+  ENGINES,
+  isTestNotApplicable,
+  isTestPassedIn,
+  results,
+} from "../../../tests/epubConformance/results.ts"
+
+const BROWSER_NAMES = {
+  chromium: "Chromium",
+  firefox: "Firefox",
+  webkit: "WebKit",
+}
+
+const testIds = Object.keys(results)
+const numberOfNotApplicable = testIds.filter(isTestNotApplicable).length
+const scores = ENGINES.map((engine) => {
+  const numberOfPassed = testIds.filter((testId) =>
+    isTestPassedIn(testId, engine),
+  ).length
+
+  return {
+    browser: BROWSER_NAMES[engine],
+    numberOfPassed,
+    numberOfFailed: testIds.length - numberOfNotApplicable - numberOfPassed,
+  }
+})
+---
+
+<table>
+  <thead>
+    <tr>
+      <th>Browser</th>
+      <th>Pass</th>
+      <th>Fail</th>
+      <th>Do not apply</th>
+      <th>Tests</th>
+    </tr>
+  </thead>
+  <tbody>
+    {
+      scores.map(({ browser, numberOfPassed, numberOfFailed }) => (
+        <tr>
+          <td>{browser}</td>
+          <td>{numberOfPassed}</td>
+          <td>{numberOfFailed}</td>
+          <td>{numberOfNotApplicable}</td>
+          <td>{testIds.length}</td>
+        </tr>
+      ))
+    }
+  </tbody>
+</table>
