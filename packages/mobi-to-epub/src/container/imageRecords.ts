@@ -22,7 +22,22 @@ const SIGNATURES: { bytes: number[]; mediaType: string; extension: string }[] =
     },
     { bytes: [0x42, 0x4d], mediaType: "image/bmp", extension: "bmp" },
   ]
-const LONGEST_SIGNATURE_LENGTH = 8
+/** How many bytes of a record {@link findImageType} reads. */
+export const IMAGE_SIGNATURE_LENGTH = 8
+
+/** The type of the image whose first bytes are `start`, or `undefined` when they start no known image. */
+export const findImageType = (start: Uint8Array) => {
+  const signature = SIGNATURES.find(({ bytes }) =>
+    bytes.every((byte, position) => start[position] === byte),
+  )
+
+  return (
+    signature && {
+      mediaType: signature.mediaType,
+      extension: signature.extension,
+    }
+  )
+}
 
 /**
  * Finds the image record of each resource index, read from the first bytes
@@ -41,15 +56,11 @@ export const readImageRecords = async (
 
         if (index < 1 || record >= edition.recordCount) return undefined
 
-        const start = await edition.readRecordStart(
-          record,
-          LONGEST_SIGNATURE_LENGTH,
-        )
-        const signature = SIGNATURES.find(({ bytes }) =>
-          bytes.every((byte, position) => start[position] === byte),
+        const imageType = findImageType(
+          await edition.readRecordStart(record, IMAGE_SIGNATURE_LENGTH),
         )
 
-        return signature && { index, record, ...signature }
+        return imageType && { index, record, ...imageType }
       }),
   )
   const imageRecords = new Map<number, ImageRecord>()

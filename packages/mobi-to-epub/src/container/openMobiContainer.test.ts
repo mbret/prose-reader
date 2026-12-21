@@ -99,11 +99,13 @@ describe("openMobiContainer", () => {
   )
 
   it("reads both editions of a file that holds MOBI 7 and KF8", async () => {
-    const { database, mobi7HeaderRecord, kf8HeaderRecord } =
+    const { database, mobi7HeaderRecord, kf8HeaderRecord, resourceRecords } =
       await openMobiContainer(bytesReader(readFixture("synthetic-combo.mobi")))
 
     expect(mobi7HeaderRecord).toBe(0)
     expect(kf8HeaderRecord).toBe(17)
+    // The KF8 edition uses the resources of the MOBI 7 edition.
+    expect(resourceRecords).toEqual({ first: 10, count: 4 })
     expect((await openMobiEdition(database, 0)).header.version).toBe(6)
 
     const kf8 = await openMobiEdition(database, 17)
@@ -122,6 +124,7 @@ describe("openMobiContainer", () => {
     expect(await openMobiContainer(bytesReader(bytes))).toMatchObject({
       mobi7HeaderRecord: undefined,
       kf8HeaderRecord: 0,
+      resourceRecords: { first: 19, count: 4 },
     })
     expect((await openFirstEdition(bytes)).header).toMatchObject({
       version: 8,
