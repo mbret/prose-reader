@@ -28,3 +28,16 @@ export type LayoutInputs = {
    */
   readonly settings: CoreOutputSettings
 }
+
+/**
+ * The inputs before the first layout, which no item was laid out for: a
+ * viewport of 1 by 1 without spread, and the settings given.
+ */
+export const createLayoutInputsBeforeFirstLayout = (
+  settings: CoreOutputSettings,
+): LayoutInputs => ({
+  viewportSize: { width: 1, height: 1 },
+  isSpread: false,
+  pageSize: { width: 1, height: 1 },
+  settings,
+})

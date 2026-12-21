@@ -1,10 +1,8 @@
 import { BehaviorSubject } from "rxjs"
 import { describe, expect, it } from "vitest"
-import { Context } from "../context/Context.ts"
 import { Features } from "../features/Features.ts"
 import { ReaderSettingsManager } from "../settings/ReaderSettingsManager.ts"
 import { createTestManifest } from "../tests/utils.ts"
-import { Viewport } from "../viewport/Viewport.ts"
 import { BookContext } from "./BookContext.ts"
 
 const createReflowableBook = () =>
@@ -20,14 +18,6 @@ const createScrolledBook = () =>
     }),
   })
 
-/** A spread in landscape, the default of a pre-paginated book. */
-const createPrePaginatedBook = () =>
-  new BookContext({
-    manifest: createTestManifest({ renditionLayout: `pre-paginated` }),
-  })
-
-const LANDSCAPE = { width: 1000, height: 500 }
-
 /**
  * The parts of a reader that outlive a book read the book the reader shows
  * through a stream, and follow each change of it.
@@ -41,15 +31,13 @@ const createPartsThatOutliveTheBook = (
     bookContext$,
   )
   const features = new Features(bookContext$, settings)
-  const viewport = new Viewport(new Context(), bookContext$, settings)
 
-  return { bookContext$, settings, features, viewport }
+  return { bookContext$, settings, features }
 }
 
 describe(`Given the parts of a reader that outlive its book`, () => {
   it(`without a book, they compute their values from the settings alone`, () => {
-    const { settings, features, viewport } =
-      createPartsThatOutliveTheBook(undefined)
+    const { settings, features } = createPartsThatOutliveTheBook(undefined)
 
     expect(settings.values.computedPageTurnMode).toBe(`controlled`)
     expect(settings.values.computedPageTurnAnimation).toBe(`slide`)
@@ -57,7 +45,6 @@ describe(`Given the parts of a reader that outlive its book`, () => {
       `controlled`,
       `scrollable`,
     ])
-    expect(viewport.wouldSpreadAt(LANDSCAPE)).toBe(false)
   })
 
   it(`the settings follow the book the reader shows`, () => {
@@ -114,17 +101,5 @@ describe(`Given the parts of a reader that outlive its book`, () => {
       `controlled`,
       `scrollable`,
     ])
-  })
-
-  it(`the viewport tells the spread of the book the reader shows`, () => {
-    const { bookContext$, viewport } = createPartsThatOutliveTheBook(
-      createPrePaginatedBook(),
-    )
-
-    expect(viewport.wouldSpreadAt(LANDSCAPE)).toBe(true)
-
-    bookContext$.next(createScrolledBook())
-
-    expect(viewport.wouldSpreadAt(LANDSCAPE)).toBe(false)
   })
 })

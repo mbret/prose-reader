@@ -102,15 +102,11 @@ describe(`Given a reflowable document`, () => {
 
       await isReady
 
-      let layouts = 0
-
-      reader.viewport.layout$.subscribe(() => {
-        layouts += 1
-      })
+      const layout = vi.spyOn(reader.book.spine, "layout")
 
       reader.settings.update(change.settings)
 
-      expect(layouts).toBe(1)
+      expect(layout).toHaveBeenCalledTimes(1)
 
       await firstValueFrom(reader.layout$.pipe(timeout(2000)))
 
@@ -123,15 +119,11 @@ describe(`Given a reflowable document`, () => {
 
     await isReady
 
-    let layouts = 0
-
-    reader.viewport.layout$.subscribe(() => {
-      layouts += 1
-    })
+    const layout = vi.spyOn(reader.book.spine, "layout")
 
     reader.settings.update({ layoutLayerTransition: true })
 
-    expect(layouts).toBe(0)
+    expect(layout).not.toHaveBeenCalled()
   })
 })
 

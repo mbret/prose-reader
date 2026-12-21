@@ -88,10 +88,13 @@ test.describe("Given a reader on a page after the first of its chapter", () => {
 
           Object.assign(window, { recordedSinceHiding: recorded })
 
-          reader.viewport.layout$.subscribe(() => {
-            const { width, height } = reader.viewport.absoluteViewport
+          // a pass that an item's load asks for keeps the inputs of the last one
+          let inputsOfLastPass: unknown
+          reader.book.spine.itemsLayoutStart$.subscribe((layoutInputs) => {
+            if (layoutInputs === inputsOfLastPass) return
 
-            recorded.viewportSizesLaidOut.push({ width, height })
+            inputsOfLastPass = layoutInputs
+            recorded.viewportSizesLaidOut.push(layoutInputs.viewportSize)
           })
           reader.pagination.state$.subscribe(({ isSettled, begin }) => {
             if (!isSettled) return
@@ -174,10 +177,13 @@ test.describe("Given a reader on a page after the first of its chapter", () => {
 
         const viewportSizesLaidOut: { width: number; height: number }[] = []
 
-        reader.viewport.layout$.subscribe(() => {
-          const { width, height } = reader.viewport.absoluteViewport
+        // a pass that an item's load asks for keeps the inputs of the last one
+        let inputsOfLastPass: unknown
+        reader.book.spine.itemsLayoutStart$.subscribe((layoutInputs) => {
+          if (layoutInputs === inputsOfLastPass) return
 
-          viewportSizesLaidOut.push({ width, height })
+          inputsOfLastPass = layoutInputs
+          viewportSizesLaidOut.push(layoutInputs.viewportSize)
         })
 
         container.style.display = "none"

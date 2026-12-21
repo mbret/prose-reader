@@ -25,7 +25,7 @@ export class ViewportSlicePosition extends DOMRect {
 
   static from(
     position: SpinePosition | UnboundSpinePosition,
-    viewport: AbsoluteViewport | RelativeViewport,
+    size: { width: number; height: number },
   ): ViewportSlicePosition
 
   static from(
@@ -33,16 +33,16 @@ export class ViewportSlicePosition extends DOMRect {
       | SpinePosition
       | UnboundSpinePosition
       | { x: number; y: number; width: number; height: number },
-    viewport?: AbsoluteViewport | RelativeViewport,
+    size?: { width: number; height: number },
   ): ViewportSlicePosition {
-    if (viewport) {
-      // Second overload: position and viewport
+    if (size) {
+      // Second overload: position and size
       const position = positionOrRect as SpinePosition
       return new ViewportSlicePosition(
         position.x,
         position.y,
-        viewport.width,
-        viewport.height,
+        size.width,
+        size.height,
       )
     }
     // First overload: rect with x, y, width, height
@@ -53,29 +53,5 @@ export class ViewportSlicePosition extends DOMRect {
       height: number
     }
     return new ViewportSlicePosition(rect.x, rect.y, rect.width, rect.height)
-  }
-}
-
-export class AbsoluteViewport {
-  width: number
-  height: number
-
-  public readonly __symbol = Symbol(`AbsoluteViewport`)
-
-  constructor({ width, height }: { width: number; height: number }) {
-    this.width = width
-    this.height = height
-  }
-}
-
-export class RelativeViewport {
-  width: number
-  height: number
-
-  public readonly __symbol = Symbol(`RelativeViewport`)
-
-  constructor({ width, height }: { width: number; height: number }) {
-    this.width = width
-    this.height = height
   }
 }

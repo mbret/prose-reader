@@ -5,7 +5,10 @@ import { HTML_PREFIX_SPINE_ITEM } from "../constants.ts"
 import type { Context } from "../context/Context.ts"
 import type { HookManager } from "../hooks/HookManager.ts"
 import type { ReaderSettingsManager } from "../settings/ReaderSettingsManager.ts"
-import type { LayoutInputs } from "../spine/LayoutInputs.ts"
+import {
+  createLayoutInputsBeforeFirstLayout,
+  type LayoutInputs,
+} from "../spine/LayoutInputs.ts"
 import { ReactiveEntity } from "../utils/ReactiveEntity.ts"
 import type { Viewport } from "../viewport/Viewport.ts"
 import { DefaultRenderer } from "./renderer/DefaultRenderer.ts"
@@ -253,18 +256,20 @@ export class SpineItem extends ReactiveEntity<SpineItemState> {
   /**
    * How the item divides into pages: its size at its last layout, with the
    * page size and the settings of that layout. Before its first layout, the
-   * item has no size, at the viewport's page size and the current settings.
+   * item has no size, with the inputs that the spine has before its first
+   * layout.
    */
   get pageGeometry() {
-    const { layoutInputs } = this
+    const layoutInputs =
+      this.layoutInputs ??
+      createLayoutInputsBeforeFirstLayout(this.settings.values)
 
     return new SpineItemPageGeometry({
       itemSize: this.layoutInfo,
-      viewportPageSize: layoutInputs?.pageSize ?? this.viewport.pageSize,
+      viewportPageSize: layoutInputs.pageSize,
       isUsingVerticalWriting: () => this.isUsingVerticalWriting(),
       isRTL: this.bookContext.isRTL,
-      pageTurnDirection: (layoutInputs?.settings ?? this.settings.values)
-        .computedPageTurnDirection,
+      pageTurnDirection: layoutInputs.settings.computedPageTurnDirection,
     })
   }
 

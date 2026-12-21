@@ -39,7 +39,7 @@ const createSpineLocatorOverLaidOutItems = async ({
   const bookContext$ = new BehaviorSubject(bookContext)
   const readerSettings = new ReaderSettingsManager(settings, bookContext$)
   const hookManager = new HookManager()
-  const viewport = new Viewport(context, bookContext$, readerSettings)
+  const viewport = new Viewport(context)
   const spineItemsManager = new SpineItemsManager(
     context,
     bookContext,
@@ -58,13 +58,14 @@ const createSpineLocatorOverLaidOutItems = async ({
   vi.spyOn(viewport.value.element, "clientWidth", "get").mockReturnValue(100)
   vi.spyOn(viewport.value.element, "clientHeight", "get").mockReturnValue(100)
 
-  viewport.layout()
-
   spineItemsManager.items.forEach((spineItem, index) => {
     vi.spyOn(spineItem, "layoutInfo", "get").mockReturnValue(
       itemSizes[index] ?? { width: 0, height: 0 },
     )
     vi.spyOn(spineItem, "isLaidOutWith").mockReturnValue(true)
+    vi.spyOn(spineItem, "layoutInputs", "get").mockImplementation(
+      () => spineLayout.layoutInputs,
+    )
   })
 
   const laidOut = firstValueFrom(spineLayout.layout$)

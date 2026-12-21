@@ -41,8 +41,8 @@ A stream that the reader exposes as a property, such as `reader.pagination.state
 A method that returns a stream, such as `.watch()`, builds a new stream on every call. A hook that takes the stream as a dependency, such as reactjrx's `useObserve`, subscribes again each time the stream changes. Give it the call through a factory, with its dependencies:
 
 ```tsx
-const { data: isSpread } = useObserve(
-  () => reader?.viewport.watch("isSpread"),
+const { data: layoutInputs } = useObserve(
+  () => reader?.book.spine.pages.watch("layoutInputs"),
   [reader],
 )
 ```

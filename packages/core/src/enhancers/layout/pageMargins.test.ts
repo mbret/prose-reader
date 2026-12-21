@@ -11,6 +11,7 @@ import {
   installReaderTestEnvironment,
   mountTestReader,
   renderTextDocuments,
+  requestLayoutByUnloadingItem,
 } from "../../tests/readerHarness.ts"
 import {
   createTestManifest,
@@ -326,6 +327,28 @@ describe("getPageMargins with the safe area insets that the reader reads from th
       laidOut: { top: `84px`, right: `50px`, bottom: `50px`, left: `16px` },
       prePaginated: NO_PAGE_MARGINS,
     })
+  })
+
+  it("reads the screen as each layout of the reader starts, not for a layout that the load of an item asks for", async () => {
+    const reader = await mountReader()
+
+    emulateScreenWithSafeAreaInsets(reader, { insets: insetsOfScreen })
+
+    const getComputedStyle = vi.spyOn(window, "getComputedStyle")
+    const readsOfScreen = () =>
+      getComputedStyle.mock.calls.filter(
+        ([element]) => element === reader.viewport.value.element,
+      ).length
+
+    await layOutAfter(reader, () => reader.layout())
+
+    expect(readsOfScreen(), "the reads for the layout of the reader").toBe(1)
+
+    await layOutAfter(reader, () => {
+      void requestLayoutByUnloadingItem(reader, 0)
+    })
+
+    expect(readsOfScreen(), "the reads once an item laid out again").toBe(1)
   })
 
   it("counts only the part of an inset that reaches over the reader's element", async () => {

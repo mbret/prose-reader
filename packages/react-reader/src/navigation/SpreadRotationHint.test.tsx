@@ -92,13 +92,12 @@ const createFakeReader = ({ withCbzEnhancer = true } = {}) => {
   const reader = {
     pagination: { state$: paginationState$ },
     viewportState$,
-    viewport: { wouldSpreadAt },
     settings: {
       watch: () => settings$,
     },
     book$: of({
       spineItemsManager: { items: spineItems },
-      spine: { pages: { watch: () => layoutInputs$ } },
+      spine: { pages: { watch: () => layoutInputs$ }, wouldSpreadAt },
     }),
     ...(withCbzEnhancer
       ? {

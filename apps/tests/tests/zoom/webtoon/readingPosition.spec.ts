@@ -58,7 +58,7 @@ const openOnFirstChapter = async (
     return {
       top,
       chapterHeight: height,
-      viewportHeight: reader.viewport.absoluteViewport.height,
+      viewportHeight: reader.book.spine.layoutInputs.viewportSize.height,
       pageTurnMode: reader.settings.values.pageTurnMode,
       computedPageTurnMode: reader.settings.values.computedPageTurnMode,
     }

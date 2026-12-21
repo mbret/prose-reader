@@ -28,7 +28,8 @@ const createReaderWaitingOnLandscapeLayout = async () => {
   reader.layout()
 
   // The new viewport is measured, and the items are where they were.
-  expect(reader.viewport.value.isSpread).toBe(true)
+  expect(reader.book.spine.hasNewViewportSizeSinceLayout()).toBe(false)
+  expect(reader.book.spine.layoutInputs.isSpread).toBe(false)
   expect(reader.book.spine.isLayoutCurrent()).toBe(false)
   expect(reader.book.spine.getSpineItemSpineLayoutInfo(1).left).toBe(100)
 

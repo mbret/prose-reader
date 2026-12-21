@@ -23,16 +23,16 @@ installReaderTestEnvironment()
 /** The container observer waits this long for a resize to stop. */
 const RESIZE_DEBOUNCE = 100
 
-/** Counts every layout the reader runs from now on. */
+/** Counts every layout of the reader requested from now on. */
 const countLayouts = (reader: ReturnType<typeof createTestReader>) => {
-  let layouts = 0
+  const layout = vi.spyOn(reader.book.spine, "layout")
 
-  reader.viewport.layout$.subscribe(() => {
-    layouts += 1
-  })
-
-  return () => layouts
+  return () => layout.mock.calls.length
 }
+
+/** What the last completed layout laid the items out for. */
+const laidOutFor = (reader: ReturnType<typeof createTestReader>) =>
+  reader.book.spine.layoutInputs
 
 /** Where the second item starts, once the reader has laid out again. */
 const secondItemAfterLayout = async (
@@ -69,7 +69,7 @@ const mountedAndSettled = async (
 }
 
 describe("Given a reader being mounted", () => {
-  it("measures the viewport once", async () => {
+  it("lays out once", async () => {
     const reader = createTestReader()
     const layouts = countLayouts(reader)
 
@@ -89,8 +89,8 @@ describe("Given a mounted reader", () => {
     reader.layout()
 
     expect(layouts()).toBe(1)
-    expect(reader.viewport.value.isSpread).toBe(true)
     expect(await settledOnSpread(reader)).toEqual([0, 1])
+    expect(laidOutFor(reader).isSpread).toBe(true)
   })
 
   it("lays out once for a resize that turns the spread off, and shows one page at a time", async () => {
@@ -100,14 +100,14 @@ describe("Given a mounted reader", () => {
     const reader = await mountedAndSettled()
     const layouts = countLayouts(reader)
 
-    expect(reader.viewport.value.isSpread).toBe(true)
+    expect(laidOutFor(reader).isSpread).toBe(true)
 
     setTestViewport({ width: 100, height: 200 })
     reader.layout()
 
     expect(layouts()).toBe(1)
-    expect(reader.viewport.value.isSpread).toBe(false)
     expect(await secondItemAfterLayout(reader)).toEqual({ left: 100, top: 0 })
+    expect(laidOutFor(reader).isSpread).toBe(false)
   })
 
   it("keeps watching the container with the same observer when a setting changes", async () => {
@@ -158,7 +158,33 @@ describe("Given a mounted reader", () => {
     vi.advanceTimersByTime(RESIZE_DEBOUNCE * 2)
 
     expect(layouts()).toBe(1)
-    expect(reader.viewport.value.width).toBe(120)
+    expect(laidOutFor(reader).viewportSize.width).toBe(120)
+  })
+
+  it("lays out again for a resize back to the size of the completed layout, while a layout for another size runs", async () => {
+    const secondItem = holdItemLayout("/page_1.jpg")
+    const reader = await mountedAndSettled({
+      getRenderer: secondItem.getRenderer,
+    })
+    const layouts = countLayouts(reader)
+
+    // the layout for the new size waits on the second item
+    secondItem.hold()
+    setTestViewport({ width: 120, height: 200 })
+    notifyResize()
+    await vi.waitFor(() => expect(layouts(), "the layouts requested").toBe(1))
+
+    setTestViewport(defaultTestViewport)
+    notifyResize()
+    await vi.waitFor(() => expect(layouts(), "the layouts requested").toBe(2))
+
+    secondItem.release()
+    await vi.waitFor(() => {
+      expect(reader.book.spine.isLayoutCurrent(), "the layout is current").toBe(
+        true,
+      )
+    })
+    expect(laidOutFor(reader).viewportSize).toEqual(defaultTestViewport)
   })
 
   it("does not lay out for a resize reported just before layoutAutoResize is turned off", async () => {
@@ -265,7 +291,7 @@ describe("Given a mounted reader whose container is hidden", () => {
     vi.advanceTimersByTime(RESIZE_DEBOUNCE * 2)
 
     expect(layouts()).toBe(1)
-    expect(reader.viewport.value.width).toBe(120)
+    expect(laidOutFor(reader).viewportSize.width).toBe(120)
   })
 
   it("holds a layout requested while hidden until the container has a size, then lays out once at it", async () => {
@@ -278,7 +304,7 @@ describe("Given a mounted reader whose container is hidden", () => {
     reader.settings.update({ pageMarginLeft: 10 })
     await vi.advanceTimersByTimeAsync(RESIZE_DEBOUNCE * 2)
 
-    expect(layouts()).toBe(0)
+    expect(layouts()).toBe(1)
     expect(viewportSizesAtItemLayouts).toEqual([])
     expect(reader.book.spine.isLayoutCurrent()).toBe(false)
 
@@ -287,7 +313,7 @@ describe("Given a mounted reader whose container is hidden", () => {
     await vi.advanceTimersByTimeAsync(RESIZE_DEBOUNCE * 2)
 
     expect(layouts()).toBe(1)
-    expect(reader.viewport.value.width).toBe(120)
+    expect(laidOutFor(reader).viewportSize.width).toBe(120)
     expect(reader.book.spine.isLayoutCurrent()).toBe(true)
     expect(viewportSizesAtItemLayouts).not.toEqual([])
   })
@@ -312,8 +338,8 @@ describe("Given a mounted reader whose container is hidden", () => {
     notifyResize()
     await vi.advanceTimersByTimeAsync(RESIZE_DEBOUNCE * 2)
 
-    // the layout starts again from the measurement, and only it runs
-    expect(layouts()).toBe(2)
+    // the layout starts again, and no other one runs
+    expect(layouts()).toBe(1)
     expect(reader.book.spine.isLayoutCurrent()).toBe(true)
     expect(viewportSizesAtItemLayouts).not.toEqual([])
   })
@@ -357,7 +383,9 @@ describe("Given a mounted reader whose container is hidden", () => {
         true,
       )
     })
-    expect(reader.viewport.value.width, "the width laid out at").toBe(150)
+    expect(laidOutFor(reader).viewportSize.width, "the width laid out at").toBe(
+      150,
+    )
 
     const itemLayouts = () =>
       reader.book.spineItemsManager.items.map(({ index }) => {
@@ -481,7 +509,7 @@ describe("Given a mounted reader whose container is hidden", () => {
     notifyResize()
     await vi.advanceTimersByTimeAsync(RESIZE_DEBOUNCE * 2)
 
-    expect(layouts()).toBe(2)
+    expect(layouts()).toBe(1)
     expect(reader.book.spine.isLayoutCurrent()).toBe(true)
     expect(viewportSizesAtItemLayouts).not.toEqual([])
   })
@@ -555,7 +583,7 @@ describe("Given the spreadMode setting", () => {
     const { begin, end } = await settledOn(reader)
 
     expect(layouts()).toBe(1)
-    expect(reader.viewport.value.isSpread).toBe(true)
+    expect(laidOutFor(reader).isSpread).toBe(true)
     expect([begin.spineItemIndex, end.spineItemIndex]).toEqual([0, 1])
   })
 
@@ -563,13 +591,13 @@ describe("Given the spreadMode setting", () => {
     const reader = await mountedAndSettled()
     const layouts = countLayouts(reader)
 
-    expect(reader.viewport.value.isSpread).toBe(false)
+    expect(laidOutFor(reader).isSpread).toBe(false)
 
     reader.settings.update({ spreadMode: "always" })
 
     expect(layouts()).toBe(1)
-    expect(reader.viewport.value.isSpread).toBe(true)
     expect(await settledOnSpread(reader)).toEqual([0, 1])
+    expect(laidOutFor(reader).isSpread).toBe(true)
   })
 
   it("lays out once when it becomes never over a spread, and shows one page at a time", async () => {
@@ -579,13 +607,13 @@ describe("Given the spreadMode setting", () => {
     const reader = await mountedAndSettled()
     const layouts = countLayouts(reader)
 
-    expect(reader.viewport.value.isSpread).toBe(true)
+    expect(laidOutFor(reader).isSpread).toBe(true)
 
     reader.settings.update({ spreadMode: "never" })
 
     expect(layouts()).toBe(1)
-    expect(reader.viewport.value.isSpread).toBe(false)
     expect(await secondItemAfterLayout(reader)).toEqual({ left: 400, top: 0 })
+    expect(laidOutFor(reader).isSpread).toBe(false)
   })
 
   it("keeps one page at a time in landscape when it is never", async () => {
@@ -596,8 +624,8 @@ describe("Given the spreadMode setting", () => {
     reader.layout()
 
     expect(layouts()).toBe(1)
-    expect(reader.viewport.value.isSpread).toBe(false)
     expect(await secondItemAfterLayout(reader)).toEqual({ left: 400, top: 0 })
+    expect(laidOutFor(reader).isSpread).toBe(false)
   })
 
   it("reads back as it was given, whatever the viewport shows", async () => {
@@ -605,13 +633,15 @@ describe("Given the spreadMode setting", () => {
 
     setTestViewport({ width: 400, height: 200 })
     reader.layout()
+    await firstValueFrom(reader.layout$.pipe(timeout(2000)))
 
-    expect(reader.viewport.value.isSpread).toBe(true)
+    expect(laidOutFor(reader).isSpread).toBe(true)
     expect(reader.settings.values.spreadMode).toBe("auto")
 
     reader.settings.update({ spreadMode: "never" })
+    await firstValueFrom(reader.layout$.pipe(timeout(2000)))
 
-    expect(reader.viewport.value.isSpread).toBe(false)
+    expect(laidOutFor(reader).isSpread).toBe(false)
     expect(reader.settings.values.spreadMode).toBe("never")
   })
 })

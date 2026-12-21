@@ -54,7 +54,7 @@ const createTestSpineLayout = ({
   const bookContext$ = new BehaviorSubject(bookContext)
   const settings = new ReaderSettingsManager(initialSettings, bookContext$)
   const hookManager = new HookManager()
-  const viewport = new Viewport(context, bookContext$, settings)
+  const viewport = new Viewport(context)
   const spineItemsManager = new SpineItemsManager(
     context,
     bookContext,
@@ -72,7 +72,6 @@ const createTestSpineLayout = ({
   )
 
   resizeViewport(viewport, viewportSize)
-  viewport.layout()
 
   const destroy = () => {
     spineLayout.destroy()
@@ -1569,7 +1568,7 @@ describe("SpineLayout", () => {
       createDeferredSpineLayout(3)
     const stages = recordLayoutStages(spineLayout)
 
-    vi.spyOn(viewport, "layout").mockImplementationOnce(() => {
+    vi.spyOn(viewport, "measure").mockImplementationOnce(() => {
       throw failure
     })
 
@@ -1837,6 +1836,107 @@ describe("SpineLayout", () => {
       })
       expect(spineLayout.getSpineItemSpineLayoutInfo(3).width).toBe(200)
       expect(spineLayout.getSpineItemSpineLayoutInfo(4).width).toBe(100)
+    } finally {
+      destroy()
+    }
+  })
+})
+
+describe("Given a spine layout asked whether a viewport size shows a spread", () => {
+  const landscape = { width: 800, height: 400 }
+  const portrait = { width: 400, height: 800 }
+
+  it("answers for the book and the current spreadMode setting", () => {
+    const { destroy, settings, spineLayout } = createTestSpineLayout()
+
+    try {
+      expect(spineLayout.wouldSpreadAt(landscape)).toBe(true)
+      expect(spineLayout.wouldSpreadAt(portrait)).toBe(false)
+
+      settings.update({ spreadMode: "always" })
+
+      expect(spineLayout.wouldSpreadAt(portrait)).toBe(true)
+
+      settings.update({ spreadMode: "never" })
+
+      expect(spineLayout.wouldSpreadAt(landscape)).toBe(false)
+    } finally {
+      destroy()
+    }
+  })
+
+  it("never spreads a book that does not allow it", () => {
+    const { destroy, spineLayout } = createTestSpineLayout({
+      manifest: { renditionSpread: "none" },
+      initialSettings: { spreadMode: "always" },
+    })
+
+    try {
+      expect(spineLayout.wouldSpreadAt(landscape)).toBe(false)
+    } finally {
+      destroy()
+    }
+  })
+
+  it("applies the rule that a layout of the reader applies to the size it measures", () => {
+    const { destroy, spineLayout } = createTestSpineLayout({
+      viewportSize: landscape,
+    })
+
+    try {
+      spineLayout.layout({ immediate: true })
+
+      expect(spineLayout.layoutInputs.isSpread).toBe(true)
+      expect(spineLayout.layoutInputs.isSpread).toBe(
+        spineLayout.wouldSpreadAt(landscape),
+      )
+    } finally {
+      destroy()
+    }
+  })
+})
+
+describe("Given a spine layout asked whether the viewport has a new size", () => {
+  it("compares the size of the viewport with the one that the latest layout of the reader measured, while that layout still waits", () => {
+    const { destroy, spineLayout, viewport } = createTestSpineLayout({
+      viewportSize: { width: 100, height: 100 },
+    })
+
+    try {
+      spineLayout.layout({ immediate: true })
+
+      expect(spineLayout.hasNewViewportSizeSinceLayout()).toBe(false)
+
+      resizeViewport(viewport, { width: 200, height: 100 })
+
+      expect(spineLayout.hasNewViewportSizeSinceLayout()).toBe(true)
+
+      // measures the viewport at once, and lays the items out 50 ms later
+      spineLayout.layout()
+
+      expect(spineLayout.hasNewViewportSizeSinceLayout()).toBe(false)
+
+      // back to the size of the completed layout, while the new one waits
+      resizeViewport(viewport, { width: 100, height: 100 })
+
+      expect(spineLayout.layoutInputs.viewportSize).toEqual({
+        width: 100,
+        height: 100,
+      })
+      expect(spineLayout.hasNewViewportSizeSinceLayout()).toBe(true)
+    } finally {
+      destroy()
+    }
+  })
+
+  it("does not count a viewport with no size as a new size", () => {
+    const { destroy, spineLayout, viewport } = createTestSpineLayout()
+
+    try {
+      spineLayout.layout({ immediate: true })
+      resizeViewport(viewport, { width: 0, height: 0 })
+
+      expect(spineLayout.hasNewViewportSizeSinceLayout()).toBe(false)
     } finally {
       destroy()
     }

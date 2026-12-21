@@ -17,7 +17,7 @@ const createTestController = () => {
   const bookContext$ = new BehaviorSubject(bookContext)
   const settings = new ReaderSettingsManager({}, bookContext$)
   const hookManager = new HookManager()
-  const viewport = new Viewport(context, bookContext$, settings)
+  const viewport = new Viewport(context)
   const spineItemsManager = new SpineItemsManager(
     context,
     bookContext,

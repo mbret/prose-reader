@@ -542,48 +542,30 @@ describe("pagination settlement", () => {
     expect(next.begin.spineItemIndex).toBe(0)
   })
 
-  it("does not settle a navigation made while a requested layout measures the viewport", async () => {
+  it("does not settle a navigation made as a requested layout starts its pass", async () => {
     const reader = createTestReader()
 
     mountTestReader(reader)
     await settledOn(reader, 0)
 
     /**
-     * `reader.layout()` measures the viewport before it lays the spine out,
-     * and the viewport notifies synchronously. Anything reacting to that, an
-     * app following a resize for one, can navigate before the spine has heard
-     * of the request.
+     * The spine announces the start of a pass synchronously, before it moves
+     * the first item. Anything reacting to it, an enhancer that measures what
+     * the pass needs for one, can navigate before the pass ends.
      */
-    const settledInsideTheViewportLayout: boolean[] = []
-    reader.viewport.layout$.pipe(first()).subscribe(() => {
+    const settledAtPassStart: boolean[] = []
+    reader.book.spine.itemsLayoutStart$.pipe(first()).subscribe(() => {
       reader.navigation.goToSpineItem({ indexOrId: 0, animation: false })
-      settledInsideTheViewportLayout.push(reader.pagination.state.isSettled)
+      settledAtPassStart.push(reader.pagination.state.isSettled)
     })
 
     reader.layout()
 
-    expect(settledInsideTheViewportLayout).toEqual([false])
+    await vi.waitFor(() => expect(settledAtPassStart).toEqual([false]))
 
     const next = await settledOn(reader, 0)
 
     expect(next.begin.spineItemIndex).toBe(0)
-  })
-
-  it("keeps settlement through a viewport-only layout", async () => {
-    const reader = createTestReader()
-
-    mountTestReader(reader)
-    await settledOn(reader, 0)
-
-    /**
-     * Zooming re-measures the viewport alone: the spine's geometry still
-     * holds, and no spine layout follows. Treating it as a layout request
-     * would withdraw settlement with nothing to bring it back.
-     */
-    reader.viewport.layout()
-    await waitFor(100)
-
-    expect(reader.pagination.state.isSettled).toBe(true)
   })
 
   it("withdraws the enriched result while the spine relays out for an item before the page being read", async () => {

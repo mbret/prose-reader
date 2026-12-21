@@ -1,59 +1,47 @@
-import { BehaviorSubject } from "rxjs"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { BookContext } from "../book/BookContext.ts"
 import { Context } from "../context/Context.ts"
-import { ReaderSettingsManager } from "../settings/ReaderSettingsManager.ts"
 import { SpinePosition } from "../spine/types.ts"
-import { createTestManifest, holdAnimationFrames } from "../tests/utils.ts"
+import { holdAnimationFrames } from "../tests/utils.ts"
 import { Viewport } from "./Viewport.ts"
 
-/** A viewport laid out at 100 px, whose element sizes the test controls. */
-const laidOutViewport = () => {
-  const context = new Context()
-  const bookContext = new BookContext({ manifest: createTestManifest() })
-  const bookContext$ = new BehaviorSubject(bookContext)
-  const viewport = new Viewport(
-    context,
-    bookContext$,
-    new ReaderSettingsManager({}, bookContext$),
-  )
+/** A viewport of 100 px, whose element sizes the test controls. */
+const viewportOfSize = () => {
+  const viewport = new Viewport(new Context())
   const { element } = viewport.value
   const clientWidth = vi
     .spyOn(element, "clientWidth", "get")
     .mockReturnValue(100)
+  vi.spyOn(element, "clientHeight", "get").mockReturnValue(100)
   const renderedWidth = (width: number) =>
     vi
       .spyOn(element, "getBoundingClientRect")
       .mockReturnValue(new DOMRect(0, 0, width, 100))
 
-  vi.spyOn(element, "clientHeight", "get").mockReturnValue(100)
-  viewport.layout()
-
   return { viewport, clientWidth, renderedWidth }
 }
 
-describe("Given a viewport laid out at a size", () => {
+describe("Given a viewport at a size", () => {
   it("reports the scale it is rendered at", () => {
-    const { viewport, renderedWidth } = laidOutViewport()
+    const { viewport, renderedWidth } = viewportOfSize()
 
     renderedWidth(200)
 
     expect(viewport.scaleFactor).toBe(2)
   })
 
-  it("does not count a resize that has not been laid out yet as a scale", () => {
-    const { viewport, clientWidth, renderedWidth } = laidOutViewport()
+  it("does not count a resize that the reader has not laid out yet as a scale", () => {
+    const { viewport, clientWidth, renderedWidth } = viewportOfSize()
 
     // the container grew, and its layout is still waiting for the reader
     clientWidth.mockReturnValue(120)
     renderedWidth(240)
 
-    expect(viewport.value.width).toBe(100)
     expect(viewport.scaleFactor).toBe(2)
+    expect(viewport.relativeViewport).toEqual({ width: 60, height: 50 })
   })
 
   it("reports no scale while it has no rendered size", () => {
-    const { viewport, renderedWidth } = laidOutViewport()
+    const { viewport, renderedWidth } = viewportOfSize()
 
     renderedWidth(0)
 
@@ -61,63 +49,12 @@ describe("Given a viewport laid out at a size", () => {
   })
 })
 
-describe("Given a viewport asked what a size would show", () => {
-  const landscape = { width: 800, height: 400 }
-  const portrait = { width: 400, height: 800 }
-
-  const createViewport = (manifest = createTestManifest()) => {
-    const context = new Context()
-    const bookContext = new BookContext({ manifest: manifest })
-    const bookContext$ = new BehaviorSubject(bookContext)
-    const settings = new ReaderSettingsManager({}, bookContext$)
-
-    return { viewport: new Viewport(context, bookContext$, settings), settings }
-  }
-
-  it("answers for the book and the current spreadMode setting", () => {
-    const { viewport, settings } = createViewport()
-
-    expect(viewport.wouldSpreadAt(landscape)).toBe(true)
-    expect(viewport.wouldSpreadAt(portrait)).toBe(false)
-
-    settings.update({ spreadMode: "always" })
-
-    expect(viewport.wouldSpreadAt(portrait)).toBe(true)
-
-    settings.update({ spreadMode: "never" })
-
-    expect(viewport.wouldSpreadAt(landscape)).toBe(false)
-  })
-
-  it("never spreads a book that does not allow it", () => {
-    const { viewport, settings } = createViewport(
-      createTestManifest({ renditionSpread: "none" }),
-    )
-
-    settings.update({ spreadMode: "always" })
-
-    expect(viewport.wouldSpreadAt(landscape)).toBe(false)
-  })
-
-  it("is the rule its own layout applies", () => {
-    const { viewport } = createViewport()
-    const { element } = viewport.value
-
-    vi.spyOn(element, "clientWidth", "get").mockReturnValue(landscape.width)
-    vi.spyOn(element, "clientHeight", "get").mockReturnValue(landscape.height)
-    viewport.layout()
-
-    expect(viewport.value.isSpread).toBe(viewport.wouldSpreadAt(landscape))
-    expect(viewport.value.isSpread).toBe(true)
-  })
-})
-
 describe("Given a viewport laid out in a box, asked what it shows of the spine", () => {
   const position = new SpinePosition({ x: 1000, y: 2000 })
 
   /**
-   * The viewport laid out at 100 px in a box at the page's corner unless
-   * given another, which can be scrolled, and drawn at `renderedBox` by its
+   * The viewport of 100 px in a box at the page's corner unless given
+   * another, which can be scrolled, and drawn at `renderedBox` by its
    * transform.
    */
   const viewportRenderedAt = (
@@ -127,7 +64,7 @@ describe("Given a viewport laid out in a box, asked what it shows of the spine",
       layoutBoxScroll = { left: 0, top: 0 },
     } = {},
   ) => {
-    const { viewport } = laidOutViewport()
+    const { viewport } = viewportOfSize()
     const { element } = viewport.value
     const layoutBox = document.createElement("div")
 
@@ -148,7 +85,7 @@ describe("Given a viewport laid out in a box, asked what it shows of the spine",
     return viewport
   }
 
-  it("is the absolute viewport at the position, untransformed", () => {
+  it("is the size of the viewport at the position, untransformed", () => {
     const viewport = viewportRenderedAt(new DOMRect(0, 0, 100, 100))
 
     expect(viewport.getVisibleSlice(position)).toMatchObject({
@@ -159,7 +96,7 @@ describe("Given a viewport laid out in a box, asked what it shows of the spine",
     })
   })
 
-  it("is the absolute viewport at the position, not rendered", () => {
+  it("is the size of the viewport at the position, not rendered", () => {
     const viewport = viewportRenderedAt(new DOMRect(0, 0, 0, 0), {
       layoutBoxCorner: { left: 10, top: 20 },
     })
@@ -269,14 +206,7 @@ describe("Given a viewport whose element is hidden, then shown", () => {
 
   it("reports whether it has a size at once, then each change a resize brings", () => {
     const { reportResize } = stubResizeObserver()
-    const context = new Context()
-    const bookContext = new BookContext({ manifest: createTestManifest() })
-    const bookContext$ = new BehaviorSubject(bookContext)
-    const viewport = new Viewport(
-      context,
-      bookContext$,
-      new ReaderSettingsManager({}, bookContext$),
-    )
+    const viewport = new Viewport(new Context())
     const { element } = viewport.value
     let size = { width: 100, height: 100 }
 
@@ -310,14 +240,7 @@ describe("Given a viewport whose element is hidden, then shown", () => {
 
   it("stops observing the element when the reader is destroyed", () => {
     const { observing } = stubResizeObserver()
-    const context = new Context()
-    const bookContext = new BookContext({ manifest: createTestManifest() })
-    const bookContext$ = new BehaviorSubject(bookContext)
-    const viewport = new Viewport(
-      context,
-      bookContext$,
-      new ReaderSettingsManager({}, bookContext$),
-    )
+    const viewport = new Viewport(new Context())
     const { runAnimationFrame } = holdAnimationFrames(window)
     let isComplete = false
 
@@ -335,29 +258,5 @@ describe("Given a viewport whose element is hidden, then shown", () => {
 
     expect(isComplete).toBe(true)
     expect(observing()).toBe(0)
-  })
-})
-
-describe("Given a viewport laid out again", () => {
-  it("keeps its page size until the size changes, and reports every layout", () => {
-    const { viewport, clientWidth } = laidOutViewport()
-    const reportState = vi.fn()
-    const reportPageSize = vi.fn()
-
-    viewport.state$.subscribe(reportState)
-    viewport.watch("pageSize").subscribe(reportPageSize)
-
-    const pageSizeBefore = viewport.value.pageSize
-
-    viewport.layout()
-
-    expect(viewport.value.pageSize).toBe(pageSizeBefore)
-
-    clientWidth.mockReturnValue(50)
-    viewport.layout()
-
-    expect(viewport.value.pageSize).not.toBe(pageSizeBefore)
-    expect(reportPageSize).toHaveBeenCalledTimes(2)
-    expect(reportState).toHaveBeenCalledTimes(3)
   })
 })
