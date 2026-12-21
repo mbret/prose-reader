@@ -156,6 +156,10 @@ pnpm --filter prose-reader-tests test --project=chromium tests/<path>.spec.ts
 here `webkit`, `webkit-blob` and `Mobile Safari`, as the two CI jobs of that
 engine do together.
 
+The EPUB tests of the W3C run apart from this suite, in one CI job per browser
+engine, against a table of their results (`apps/tests/AGENTS.md`, *The W3C EPUB
+tests*). A change that fixes one of them updates the table.
+
 ## Internal `@prose-reader/*` ranges
 
 Every reference to a sibling uses the workspace protocol. Lerna reads those as
