@@ -97,6 +97,16 @@ describe("renderMobi7PartBody", () => {
     ).toBe('<p style="color: red; margin-top: 1em; text-indent: 0pt">A</p>')
   })
 
+  it("reads attribute names in any case", () => {
+    expect(
+      render(
+        '<A FILEPOS=0000000250>next</A><IMG RECINDEX="3"><P Height="1em">A</P>',
+      ),
+    ).toBe(
+      '<a href="part0001.html#filepos250">next</A><img src="images/00003.jpg"><p style="margin-top: 1em">A</P>',
+    )
+  })
+
   it("hangs a negative indent into a left margin", () => {
     expect(render('<p width="-14pt">A</p>')).toBe(
       '<p style="text-indent: -14pt; margin-left: 14pt">A</p>',

@@ -132,7 +132,10 @@ export const scanMobi7Text = async ({
       if (filepos !== undefined) {
         linkTargets.add(filepos)
 
-        if (tag.name === "reference" && attributes.get("type") === "toc") {
+        if (
+          tag.name === "reference" &&
+          attributes.get("type")?.toLowerCase() === "toc"
+        ) {
           guideTocOffset = filepos
         }
       }

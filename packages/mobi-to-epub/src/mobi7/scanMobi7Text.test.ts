@@ -139,6 +139,15 @@ describe("scanMobi7Text", () => {
     expect([...layout.resourceIndices]).toEqual([3, 4])
   })
 
+  it("reads the links and images of a tag written in upper case", async () => {
+    const layout = await scan([
+      '<BODY><IMG RECINDEX="2"><A FILEPOS=0>A</A></BODY>',
+    ])
+
+    expect([...layout.resourceIndices]).toEqual([2])
+    expect([...layout.linkTargets]).toEqual([0])
+  })
+
   it("reads a `<` that opens no tag as text", async () => {
     expect(await partTexts("<body>1 < 2<mbp:pagebreak/>3 <")).toEqual([
       "1 < 2",
@@ -153,6 +162,14 @@ describe("scanMobi7Text", () => {
 
     expect(layout.guideTocOffset).toBe(150)
     expect(layout.linkTargets.has(150)).toBe(true)
+  })
+
+  it("finds the table of contents of a guide written in upper case", async () => {
+    const layout = await scan([
+      '<HTML><HEAD><GUIDE><REFERENCE TYPE="TOC" FILEPOS=0000000150 /></GUIDE></HEAD><BODY>A</BODY></HTML>',
+    ])
+
+    expect(layout.guideTocOffset).toBe(150)
   })
 })
 

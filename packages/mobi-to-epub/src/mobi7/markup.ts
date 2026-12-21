@@ -193,10 +193,14 @@ export const RESOURCE_ATTRIBUTES_BY_PRIORITY = [
   "lorecindex",
 ]
 
-/** Whether a tag may link to a `filepos` or show an image record. */
+const MOBI7_REFERENCE_ATTRIBUTE = /filepos|recindex/i
+
+/**
+ * Whether a tag may link to a `filepos` or show an image record. Attribute
+ * names are case-insensitive in HTML.
+ */
 export const mayHoldMobi7References = (tag: MarkupTag) =>
-  tag.attributesSource.includes("filepos") ||
-  tag.attributesSource.includes("recindex")
+  MOBI7_REFERENCE_ATTRIBUTE.test(tag.attributesSource)
 
 /**
  * The `filepos` a tag links to and the image record it shows. The scan and

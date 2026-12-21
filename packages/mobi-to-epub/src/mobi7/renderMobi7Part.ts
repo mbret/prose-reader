@@ -27,6 +27,8 @@ const ELEMENTS_WITH_SIZE = new Set([
   "embed",
   "object",
 ])
+
+const KINDLE_SIZE_ATTRIBUTE = /height|width/i
 const CSS_LENGTH = /^-?(?:\d+\.?\d*|\.\d+)(?:em|ex|pt|px|pc|in|cm|mm|%)?$/i
 
 /** Kindle writes lengths without a unit for pixels. */
@@ -62,8 +64,7 @@ const rewriteTag = (
   const mayChange =
     id !== undefined ||
     mayHoldMobi7References(tag) ||
-    (!ELEMENTS_WITH_SIZE.has(tag.name) &&
-      (source.includes("height") || source.includes("width")))
+    (!ELEMENTS_WITH_SIZE.has(tag.name) && KINDLE_SIZE_ATTRIBUTE.test(source))
 
   if (!mayChange) return undefined
 
