@@ -41,8 +41,8 @@ const defaultLayoutSettings: EnhancerLayoutInputSettings = {
   // Room above and below the text for a line of interface, such as a running
   // head.
   pageMarginTop: 48,
-  pageMarginRight: 24,
   pageMarginBottom: 48,
+  pageMarginRight: 24,
   pageMarginLeft: 24,
   pageMaxTextWidth: 520,
   safeAreaInsets: `auto`,
