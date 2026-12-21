@@ -6,3 +6,7 @@ $css-var-absolute-viewport-width: "--#{$html-prefix}-absolute-viewport-width" !d
 $css-var-absolute-viewport-height: "--#{$html-prefix}-absolute-viewport-height" !default;
 $css-var-theme-background-color: "--#{$html-prefix}-theme-background-color" !default;
 $css-var-theme-placeholder-color: "--#{$html-prefix}-theme-placeholder-color" !default;
+$css-var-safe-area-inset-top: "--#{$html-prefix}-safe-area-inset-top" !default;
+$css-var-safe-area-inset-right: "--#{$html-prefix}-safe-area-inset-right" !default;
+$css-var-safe-area-inset-bottom: "--#{$html-prefix}-safe-area-inset-bottom" !default;
+$css-var-safe-area-inset-left: "--#{$html-prefix}-safe-area-inset-left" !default;

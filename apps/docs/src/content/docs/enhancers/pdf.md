@@ -39,6 +39,8 @@ The following integration example is simplified and does not use streamers. The 
 
 `createArchiveFromPdf` takes the loading task that `getDocument` from `pdfjs-dist` returns, so your app sets every pdf.js option. Give it `wasmUrl`, as below: see [Scanned PDFs](#scanned-pdfs).
 
+The archive holds one spine item per page. The outline of the PDF, its bookmarks, becomes the table of contents of the book, and each entry goes to the page it points to.
+
 <!-- npm-readme: @prose-reader/enhancer-pdf usage -->
 ```typescript
 import { createReader } from "@prose-reader/core"

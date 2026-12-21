@@ -1,14 +1,18 @@
 import {
   type Archive,
+  type ArchiveReadingOrderItem,
   type ArchiveTocItem,
   mainTitle,
   type ResolvedArchive,
   toContainerHref,
 } from "@prose-reader/archive-reader"
 import type { Manifest } from "@prose-reader/shared"
-import { createXmlSafeIdFactory, urlJoin } from "@prose-reader/shared"
+import { createXmlSafeIdFactory } from "@prose-reader/shared"
 import { buildAudiobookToc } from "./audiobookToc.ts"
-import { createManifestResourceHref } from "./createManifestResourceHref.ts"
+import {
+  createManifestResourceHref,
+  toManifestHref,
+} from "./createManifestResourceHref.ts"
 
 type TocItem = NonNullable<Manifest["nav"]>["toc"][number]
 type ManifestGuideEntry = NonNullable<Manifest["guide"]>[number]
@@ -22,9 +26,11 @@ const toManifestTocItem =
   (item: ArchiveTocItem): TocItem => ({
     title: item.title,
     path: item.path,
-    // rebase the container-relative ref into serving space; entries without a
-    // target (eg nav heading without link) keep an empty href
-    href: item.containerHref ? urlJoin(baseUrl, item.containerHref) : ``,
+    // entries without a target (eg nav heading without link) keep an empty
+    // href
+    href: item.containerHref
+      ? toManifestHref({ baseUrl, containerHref: item.containerHref })
+      : ``,
     contents: item.contents.map(toManifestTocItem(baseUrl)),
   })
 
@@ -43,7 +49,14 @@ const manifestGuideType = (
   return undefined
 }
 
-const isHttpUrl = (value: string) => /^https?:\/\//.test(value)
+/**
+ * The reference the book makes to the resource, which its navigation and links
+ * match as written, or the record's path without a package document.
+ */
+const toSpineItemHref = (baseUrl: string, item: ArchiveReadingOrderItem) =>
+  item.containerHref !== undefined
+    ? toManifestHref({ baseUrl, containerHref: item.containerHref })
+    : createManifestResourceHref({ baseUrl, resourcePath: item.uri })
 
 const firstDirectoryTitle = (archive: Archive): string | undefined =>
   archive.records.find(({ dir }) => dir)?.basename.replace(/\/$/, ``)
@@ -89,13 +102,7 @@ const epubManifest = (
     spineItems: readingOrder.map((item, index) => ({
       id: item.id ?? createSafeId(item.uri),
       index,
-      // remote resources pass through; local ones get the serving base, or
-      // the file:// scheme when the manifest is not served from anywhere, and
-      // the reference the book makes to them, which its navigation and links
-      // match as written
-      href: isHttpUrl(item.uri)
-        ? item.uri
-        : `${baseUrl || `file://`}${item.containerHref ?? item.uri}`,
+      href: toSpineItemHref(baseUrl, item),
       containerUri: item.uri,
       renditionLayout: item.renditionLayout,
       ...(item.renditionFlow !== undefined
@@ -108,10 +115,10 @@ const epubManifest = (
     })),
     items: opf.opf.manifestItems.map((item) => ({
       id: item.id,
-      // rebased as the spine item of the same resource is
-      href: isHttpUrl(item.href)
-        ? item.href
-        : `${baseUrl || `file://`}${toContainerHref(item.href, opfBasePath)}`,
+      href: toManifestHref({
+        baseUrl,
+        containerHref: toContainerHref(item.href, opfBasePath),
+      }),
       mediaType: item.mediaType,
     })),
     guide: guide.length > 0 ? guide : undefined,
@@ -149,7 +156,7 @@ const recordsManifest = (
     spineItems: readingOrder.map((item, index) => ({
       id: idByUri.get(item.uri) ?? createSafeId(item.uri),
       index,
-      href: createManifestResourceHref({ baseUrl, resourcePath: item.uri }),
+      href: toSpineItemHref(baseUrl, item),
       containerUri: item.uri,
       renditionLayout: item.renditionLayout,
       progressionWeight: item.progressionWeight,
@@ -161,7 +168,7 @@ const recordsManifest = (
     // the resource map, the reading order is the curation
     items: files.map((file) => ({
       id: idByUri.get(file.uri) ?? createSafeId(file.uri),
-      href: encodeURI(`${baseUrl}${file.uri}`),
+      href: createManifestResourceHref({ baseUrl, resourcePath: file.uri }),
     })),
   }
 
@@ -173,7 +180,7 @@ const recordsManifest = (
 
 /**
  * Maps a resolved archive into the streamer's serving space: hrefs get the
- * base url (or `file://`) baked in, ids become XML-safe, defaults are the
+ * base url (or `https://book.invalid/`) baked in, ids become XML-safe, defaults are the
  * manifest's own. The container understanding itself (format detection,
  * metadata precedence, spine rules) all happened in
  * `@prose-reader/archive-reader`.
