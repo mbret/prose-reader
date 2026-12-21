@@ -21,8 +21,8 @@ async function run() {
     hasStartedLoading: false,
   }))
 
-  reader.hookManager.register("item.onBeforeLayout", ({ item }) => {
-    const page = pagesFromMount[item.index]
+  reader.hookManager.register("item.onBeforeLayout", ({ spineItem }) => {
+    const page = pagesFromMount[spineItem.index]
 
     if (page) page.layouts += 1
   })

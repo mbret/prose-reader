@@ -57,6 +57,18 @@ An enhancer can declare hooks of its own: it creates a `HookManager` typed with 
 
 Use `executeIsolated` for hooks whose results nothing reads, so that one hook that throws stops neither the other hooks nor the work that runs them. Use `execute` or `executeSequential` when the caller reads the results: there, a hook that throws must not be taken for a hook that gave nothing.
 
+## Layout hooks
+
+`item.onBeforeLayout` runs each time a layout lays out a spine item, before its renderer does. `item.onAfterLayout` runs once the renderer gave the item its size. Both get the `spineItem` that the layout lays out, the `blankPagePosition` next to it in a spread, and its `minimumWidth`. A change to the document in `item.onBeforeLayout`, such as a stylesheet, counts in the size of the item:
+
+```typescript
+reader.hookManager.register(`item.onBeforeLayout`, ({ spineItem }) => {
+  const frame = spineItem.renderer.getDocumentFrame()
+
+  frame && upsertCSSToFrame(frame, `wide-gaps`, `body { column-gap: 48px; }`)
+})
+```
+
 ## A layout hook that throws
 
 An `item.onBeforeLayout` or `item.onAfterLayout` hook that throws does not stop the layout of its item: the reader lays the item out, and [reports the error](/learn/error-handling#errors-the-reader-recovers-from). The hooks registered after it still run.

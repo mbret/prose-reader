@@ -23,15 +23,13 @@ test.describe("Given a book that scrolls, laid out while a spine item loads with
         height: number
       }[] = []
 
-      reader.hookManager.register("item.onAfterLayout", ({ item }) => {
-        const spineItem = reader.book.spineItemsManager.get(item.index)
-
+      reader.hookManager.register("item.onAfterLayout", ({ spineItem }) => {
         if (
-          spineItem?.value.loadStatus === "loading" &&
+          spineItem.value.loadStatus === "loading" &&
           spineItem.renderer.getDocumentFrame()?.isConnected
         ) {
           layoutsOfLoadingSpineItems.push({
-            spineItemIndex: item.index,
+            spineItemIndex: spineItem.index,
             height: spineItem.layoutInfo.height,
           })
         }

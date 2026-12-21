@@ -213,10 +213,8 @@ export const layoutEnhancer =
     /**
      * @todo move to theming
      */
-    reader.hookManager.register(`item.onBeforeLayout`, ({ item }) => {
-      const spineItem = reader.book.spineItemsManager.get(item.id)
-
-      if (!spineItem || !isLaidOutInColumns(spineItem)) return
+    reader.hookManager.register(`item.onBeforeLayout`, ({ spineItem }) => {
+      if (!isLaidOutInColumns(spineItem)) return
 
       const margins = getPageMargins(spineItem)
       const pageSize = reader.viewport.pageSize

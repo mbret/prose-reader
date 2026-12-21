@@ -1,5 +1,19 @@
 import type { Manifest } from "@prose-reader/shared"
 import type { Observable } from "rxjs"
+import type { SpineItem } from "../spineItem/SpineItem.ts"
+
+/** What the `item.onBeforeLayout` and `item.onAfterLayout` hooks get. */
+export type SpineItemLayoutHookParams = {
+  /**
+   * The spine item the layout lays out. It is the item itself, so a hook
+   * needs no lookup that could find an item of another book.
+   */
+  spineItem: SpineItem
+  /** Where the layout puts a blank page next to the item, in a spread. */
+  blankPagePosition: "before" | "after" | "none"
+  /** The width the layout gives the item at least, in pixels. */
+  minimumWidth: number
+}
 
 export type AsyncHookParams = {
   signal: AbortSignal
@@ -81,20 +95,21 @@ export type CoreHook =
       }) => void
     }
   | {
+      /**
+       * Hook called each time a layout lays out a spine item, before its
+       * renderer does. A change to the document here, such as its styles,
+       * counts in the size the layout gives the item.
+       */
       name: "item.onBeforeLayout"
-      runFn: (params: {
-        blankPagePosition: "before" | "after" | "none"
-        item: Manifest["spineItems"][number]
-        minimumWidth: number
-      }) => void
+      runFn: (params: SpineItemLayoutHookParams) => void
     }
   | {
+      /**
+       * Hook called each time a layout has laid out a spine item, once its
+       * renderer gave the item its size.
+       */
       name: "item.onAfterLayout"
-      runFn: (params: {
-        blankPagePosition: "before" | "after" | "none"
-        item: Manifest["spineItems"][number]
-        minimumWidth: number
-      }) => void
+      runFn: (params: SpineItemLayoutHookParams) => void
     }
   /**
    * before the container of the item is attached to the dom

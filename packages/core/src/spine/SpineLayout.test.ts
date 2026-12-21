@@ -118,10 +118,10 @@ const createSpreadModeTestEnvironment = ({
 
   hookManager.register(
     "item.onBeforeLayout",
-    ({ blankPagePosition, item, minimumWidth }) => {
+    ({ blankPagePosition, spineItem, minimumWidth }) => {
       layoutRequests.push({
         blankPagePosition,
-        id: item.id,
+        id: spineItem.item.id,
         minimumWidth,
       })
     },
@@ -1049,6 +1049,39 @@ describe("SpineLayout", () => {
     }
   })
 
+  it("gives the layout hooks of each item the spine item it lays out", () => {
+    const { destroy, hookManager, spineItemsManager, spineLayout } =
+      createTestSpineLayout({ items: 3 })
+    const spineItemsBeforeLayout: SpineItem[] = []
+    const spineItemsAfterLayout: SpineItem[] = []
+
+    hookManager.register("item.onBeforeLayout", ({ spineItem }) => {
+      spineItemsBeforeLayout.push(spineItem)
+    })
+    hookManager.register("item.onAfterLayout", ({ spineItem }) => {
+      spineItemsAfterLayout.push(spineItem)
+    })
+
+    try {
+      spineLayout.layout({ immediate: true })
+
+      // Finds an item only if it is the same object.
+      const indexesOf = (spineItems: SpineItem[]) =>
+        spineItems.map((spineItem) =>
+          spineItemsManager.items.indexOf(spineItem),
+        )
+
+      expect(indexesOf(spineItemsBeforeLayout), "before the layout").toEqual([
+        0, 1, 2,
+      ])
+      expect(indexesOf(spineItemsAfterLayout), "after the layout").toEqual([
+        0, 1, 2,
+      ])
+    } finally {
+      destroy()
+    }
+  })
+
   it("lays out no other item once an item's hook cancels the pass, and leaves that item dirty", () => {
     const { destroy, hookManager, spineItemsManager, spineLayout } =
       createTestSpineLayout({
@@ -1057,11 +1090,11 @@ describe("SpineLayout", () => {
     const itemsLaidOut: number[] = []
     let itemsLaidOutWhenCancelled: number[] | undefined
 
-    hookManager.register("item.onBeforeLayout", ({ item }) => {
-      itemsLaidOut.push(item.index)
+    hookManager.register("item.onBeforeLayout", ({ spineItem }) => {
+      itemsLaidOut.push(spineItem.index)
     })
-    hookManager.register("item.onAfterLayout", ({ item }) => {
-      if (item.index !== 1 || itemsLaidOutWhenCancelled) return
+    hookManager.register("item.onAfterLayout", ({ spineItem }) => {
+      if (spineItem.index !== 1 || itemsLaidOutWhenCancelled) return
 
       spineLayout.layout()
       itemsLaidOutWhenCancelled = [...itemsLaidOut]
@@ -1098,8 +1131,8 @@ describe("SpineLayout", () => {
       const callStackDepthByItem: number[] = []
       const firstItemLayout = new Subject<ItemSize>()
 
-      hookManager.register("item.onBeforeLayout", ({ item }) => {
-        callStackDepthByItem[item.index] = getCallStackDepth()
+      hookManager.register("item.onBeforeLayout", ({ spineItem }) => {
+        callStackDepthByItem[spineItem.index] = getCallStackDepth()
       })
 
       if (isFirstItemLaidOutLater) {
@@ -1217,11 +1250,11 @@ describe("SpineLayout", () => {
         } = createDeferredSpineLayout(3)
         const itemsOfTheNextHook: number[] = []
 
-        hookManager.register(hookName, ({ item }) => {
-          if (item.index === 1) throw failure
+        hookManager.register(hookName, ({ spineItem }) => {
+          if (spineItem.index === 1) throw failure
         })
-        hookManager.register(hookName, ({ item }) => {
-          itemsOfTheNextHook.push(item.index)
+        hookManager.register(hookName, ({ spineItem }) => {
+          itemsOfTheNextHook.push(spineItem.index)
         })
 
         try {
@@ -1486,8 +1519,8 @@ describe("SpineLayout", () => {
     } = createDeferredSpineLayout(3)
     const itemsLaidOut: number[] = []
 
-    hookManager.register("item.onAfterLayout", ({ item }) => {
-      itemsLaidOut.push(item.index)
+    hookManager.register("item.onAfterLayout", ({ spineItem }) => {
+      itemsLaidOut.push(spineItem.index)
     })
 
     try {
