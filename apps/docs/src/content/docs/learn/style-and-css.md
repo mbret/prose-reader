@@ -62,7 +62,7 @@ On a phone, the margins also keep the text clear of the notch, the system bars a
 reader.settings.update({ safeAreaInsets: { top: 32, right: 0, bottom: 16, left: 0 } })
 ```
 
-With `"auto"`, the reader reads the insets each time it lays the book out, as it does when its element resizes. If your app moves the reader's element closer to an edge of the screen without a resize, call `reader.layout()`.
+With `"auto"`, the reader reads the insets each time it lays the book out, as it does when its element resizes, and when the phone turns from one landscape to the other. If your app moves the reader's element closer to an edge of the screen without a resize, call `reader.layout()`.
 
 `reader.getPageMargins(spineItem)` gives the margins of the pages of a spine item in the current layout, each grown by its inset, as `{ top, right, bottom, left }`, and `0` on every side when the item fills its pages. Its `safeAreaInsets` gives the part of each margin under the insets. Use them to fit an interface in the margins, such as a running head above the text, and read them again on `reader.layout$`:
 

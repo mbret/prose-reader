@@ -28,9 +28,10 @@ export type EnhancerLayoutInputSettings = {
    * - `"auto"`: the reader reads the safe area insets of the screen, which a
    *   browser reports only to a page with `viewport-fit=cover`, and keeps the
    *   part of each that covers its element. It reads them each time it lays
-   *   out, as it does when its element resizes. An app that changes them
-   *   another way, such as by moving the reader's element, calls
-   *   `reader.layout()`.
+   *   out, as it does when its element resizes, and lays out again when the
+   *   screen turns from one landscape to the other, which resizes nothing. An
+   *   app that changes them another way, such as by moving the reader's
+   *   element, calls `reader.layout()`.
    * - an object: the insets in pixels, as the app works them out. The reader
    *   reads nothing.
    * - `false`: no insets.

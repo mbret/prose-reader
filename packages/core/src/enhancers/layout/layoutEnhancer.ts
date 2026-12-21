@@ -32,6 +32,7 @@ import { flagSpineItems } from "./flagSpineItems.ts"
 import {
   measureSafeAreaInsetsOverReader,
   NO_SAFE_AREA_INSETS,
+  observeScreenOrientationChange,
 } from "./safeAreaInsets.ts"
 import type { EnhancerLayoutInputSettings, SafeAreaInsets } from "./types.ts"
 
@@ -325,6 +326,34 @@ export const layoutEnhancer =
       }),
     )
 
+    /**
+     * Turned from one landscape to the other, a phone moves its notch to the
+     * other side without resizing anything, so no layout would follow. With
+     * the insets read from the screen, a turn that changes them lays out
+     * again.
+     */
+    const layoutOnScreenTurnThatMovesSafeArea$ = settings
+      .watch([`safeAreaInsets`])
+      .pipe(
+        switchMap(({ safeAreaInsets }) => {
+          const window = reader.context.document.defaultView
+
+          return safeAreaInsets === `auto` && window
+            ? observeScreenOrientationChange(window)
+            : EMPTY
+        }),
+        filter(
+          () =>
+            !isShallowEqual(
+              measureSafeAreaInsetsOfScreen(),
+              safeAreaInsetsOfScreenAtLayout.value,
+            ),
+        ),
+        tap(() => {
+          reader.layout()
+        }),
+      )
+
     const movingSafePan$ = createMovingSafePan$(reader)
 
     settings
@@ -360,6 +389,7 @@ export const layoutEnhancer =
       revealItemOnReady$,
       movingSafePan$,
       layoutOnContainerResize$,
+      layoutOnScreenTurnThatMovesSafeArea$,
       layoutInfo$,
       flagSpineItems$,
       placeholderPages$,

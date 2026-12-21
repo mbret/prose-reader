@@ -1,3 +1,4 @@
+import { EMPTY, fromEvent, type Observable } from "rxjs"
 import {
   CSS_VAR_SAFE_AREA_INSET_BOTTOM,
   CSS_VAR_SAFE_AREA_INSET_LEFT,
@@ -63,3 +64,17 @@ export const measureSafeAreaInsetsOverReader = ({
     ),
   }
 }
+
+/**
+ * Emits each time the screen turns, also from one landscape to the other,
+ * which moves a notch to the other side without resizing the window. A
+ * browser without the Screen Orientation API never emits.
+ */
+export const observeScreenOrientationChange = (
+  window: Window,
+): Observable<Event> =>
+  // Typed as always there, but older browsers, such as Safari before 16.4,
+  // do not have it.
+  window.screen.orientation
+    ? fromEvent(window.screen.orientation, "change")
+    : EMPTY
