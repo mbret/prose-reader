@@ -16,16 +16,32 @@ const ReaderEffects = memo(function ReaderEffects() {
   return <SyncReaderWithManagedSettings />
 })
 
+type ReactReaderLoadParameters = Parameters<ReactReaderReader["load"]>
+
 export type ReactReaderProviderProps = ProviderContextType & {
   /**
-   * Creates the reader. The provider writes the settings it manages into the
-   * reader and mounts it in the element of its `ReactReader`. It destroys the
-   * reader when the provider unmounts, when `createReader` changes, or when
-   * the `ReactReader` unmounts. Memoize it: a new function creates a new
-   * reader. Return a new reader on each call: the provider calls it again for
-   * the next `ReactReader`. Pass `undefined` until you can create the reader.
+   * Creates the reader, without a book: the provider loads `book` into it.
+   * The provider writes the settings it manages into the reader and mounts
+   * it in the element of its `ReactReader`. It destroys the reader when the
+   * provider unmounts, when `createReader` changes, or when the
+   * `ReactReader` unmounts. Memoize it: a new function creates a new reader.
+   * Return a new reader on each call: the provider calls it again for the
+   * next `ReactReader`. Pass `undefined` until you can create the reader.
    */
   createReader: (() => ReactReaderReader) | undefined
+  /**
+   * The book the reader shows, as the reader's `load()` takes it. The
+   * provider loads it into each reader it creates, and loads a book with
+   * another manifest into the reader as `book` changes. Pass `undefined`
+   * until you have the book.
+   */
+  book?: ReactReaderLoadParameters[0]
+  /**
+   * Where the reader opens `book`, as the reader's `load()` takes it: the
+   * start of the book when omitted. The provider reads it each time it loads
+   * the book, so a new value moves nothing in a book already shown.
+   */
+  target?: NonNullable<ReactReaderLoadParameters[1]>["target"]
   children?: ReactNode
 }
 
@@ -37,12 +53,18 @@ export type ReactReaderProviderProps = ProviderContextType & {
  */
 export function ReactReaderProvider({
   createReader,
+  book,
+  target,
   children,
   ...props
 }: ReactReaderProviderProps) {
   return (
     <ReaderContextProvider {...props}>
-      <ReaderLifecycle createReader={createReader} />
+      <ReaderLifecycle
+        createReader={createReader}
+        book={book}
+        target={target}
+      />
       <ReaderEffects />
       {children}
     </ReaderContextProvider>

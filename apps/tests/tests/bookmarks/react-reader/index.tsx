@@ -7,7 +7,7 @@ import {
 } from "@prose-reader/enhancer-annotations"
 import { gesturesEnhancer } from "@prose-reader/enhancer-gestures"
 import { ReactReader, ReactReaderProvider } from "@prose-reader/react-reader"
-import { useCallback, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { openFixtureBook } from "../../fixtureBook"
 
@@ -18,9 +18,23 @@ const ANNOTATIONS_STORAGE_KEY = "annotations"
 const readStoredAnnotations = (): Annotation[] =>
   JSON.parse(sessionStorage.getItem(ANNOTATIONS_STORAGE_KEY) ?? "[]")
 
+/** No chapter is preloaded around the reading position. */
+const createReaderForProvider = () => {
+  const reader = createAppReader({
+    numberOfAdjacentSpineItemToPreLoad: 0,
+    pageTurnAnimation: "none",
+    layoutLayerTransition: false,
+  })
+
+  // @ts-expect-error export for the specs
+  window.reader = reader
+
+  return reader
+}
+
 /**
- * No chapter is preloaded around the reading position. The annotations outlive
- * a reload of the page, which opens the book again on its first page.
+ * The annotations outlive a reload of the page, which opens the book again on
+ * its first page.
  */
 function App({ book }: { book: Book }) {
   const [annotations, setAnnotations] = useState(readStoredAnnotations)
@@ -29,25 +43,11 @@ function App({ book }: { book: Book }) {
     sessionStorage.setItem(ANNOTATIONS_STORAGE_KEY, JSON.stringify(annotations))
   }, [annotations])
 
-  const createBookReader = useCallback(() => {
-    const reader = createAppReader({
-      numberOfAdjacentSpineItemToPreLoad: 0,
-      pageTurnAnimation: "none",
-      layoutLayerTransition: false,
-    })
-
-    reader.load(book)
-
-    // @ts-expect-error export for the specs
-    window.reader = reader
-
-    return reader
-  }, [book])
-
   return (
     <ChakraProvider value={defaultSystem}>
       <ReactReaderProvider
-        createReader={createBookReader}
+        createReader={createReaderForProvider}
+        book={book}
         annotations={annotations}
         onAnnotationCreate={(annotation) => {
           setAnnotations((previous) => [

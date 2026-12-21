@@ -1,5 +1,5 @@
 import { cbzEnhancer } from "@prose-reader/cbz"
-import { type Book, createReader } from "@prose-reader/core"
+import { createReader, type NavigationTarget } from "@prose-reader/core"
 import { annotationsEnhancer } from "@prose-reader/enhancer-annotations"
 import { audioEnhancer } from "@prose-reader/enhancer-audio"
 import { galleryEnhancer } from "@prose-reader/enhancer-gallery"
@@ -52,49 +52,49 @@ export const createAppReader = narrationEnhancer(
   ),
 )
 
-export const useCreateReader = (book: Book | undefined, bookKey: string) => {
+export const useCreateReader = (bookKey: string) => {
   const [searchParams] = useSearchParams()
 
-  return useMemo(() => {
-    if (!book) return undefined
+  return useMemo(
+    () =>
+      function createReaderOfDemo() {
+        const readerOptions: Parameters<typeof createAppReader>[0] = {
+          pageTurnAnimation: `slide`,
+          pageTurnDirection: searchParams.has("vertical")
+            ? `vertical`
+            : `horizontal`,
+          pageTurnMode: searchParams.has("free") ? `scrollable` : `controlled`,
+          gestures: {
+            ignore: [
+              // ignore gestures within the bookmark area
+              `[${BOOKMARK_AREA_DATA_ATTRIBUTE}]`,
+            ],
+          },
+          pdf: {
+            pdfjsViewerInlineCss,
+            getArchiveForItem: () => webStreamer.accessArchive(bookKey),
+          },
+          narration: {
+            sources: [
+              speech({ engine: browserVoices({ includeRemoteVoices: true }) }),
+            ],
+          },
+        }
 
-    return function createReaderForBook() {
-      const readingPosition = localStorage.getItem(
-        getReadingPositionKey(bookKey),
-      )
+        return createAppReader(readerOptions)
+      },
+    [bookKey, searchParams],
+  )
+}
 
-      const readerOptions: Parameters<typeof createAppReader>[0] = {
-        pageTurnAnimation: `slide`,
-        pageTurnDirection: searchParams.has("vertical")
-          ? `vertical`
-          : `horizontal`,
-        pageTurnMode: searchParams.has("free") ? `scrollable` : `controlled`,
-        gestures: {
-          ignore: [
-            // ignore gestures within the bookmark area
-            `[${BOOKMARK_AREA_DATA_ATTRIBUTE}]`,
-          ],
-        },
-        pdf: {
-          pdfjsViewerInlineCss,
-          getArchiveForItem: () => webStreamer.accessArchive(bookKey),
-        },
-        narration: {
-          sources: [
-            speech({ engine: browserVoices({ includeRemoteVoices: true }) }),
-          ],
-        },
-      }
+/**
+ * Where the demo opens a book: the reading position it saved for it, read
+ * when the reader loads the book.
+ */
+export const getSavedReadingPositionTarget = (
+  bookKey: string,
+): NavigationTarget<"cfi"> | undefined => {
+  const readingPosition = localStorage.getItem(getReadingPositionKey(bookKey))
 
-      const reader = createAppReader(readerOptions)
-
-      reader.load(book, {
-        target: readingPosition
-          ? { type: "cfi", value: readingPosition }
-          : undefined,
-      })
-
-      return reader
-    }
-  }, [book, bookKey, searchParams])
+  return readingPosition ? { type: "cfi", value: readingPosition } : undefined
 }

@@ -1,23 +1,28 @@
 import { useEffect } from "react"
 import { useLiveRef } from "reactjrx"
 import { skip } from "rxjs"
-import type { ReactReaderReader, ReaderContextType } from "./context/context.ts"
+import type { ReaderContextType } from "./context/context.ts"
 import {
   useReaderContext,
   useReaderContextValue,
 } from "./context/useReaderContext.ts"
+import type { ReactReaderProviderProps } from "./ReactReaderProvider.tsx"
 import { getManagedSettingValuesInEffect } from "./settings/settingValues.ts"
 import { useScreenSettingsScopeReference } from "./settings/useScreenSettingsScopeReference.ts"
 
 export function ReaderLifecycle({
   createReader,
-}: {
-  createReader: (() => ReactReaderReader) | undefined
-}) {
+  book,
+  target,
+}: Pick<ReactReaderProviderProps, "createReader" | "book" | "target">) {
   const context = useReaderContext()
-  const { readerElement } = useReaderContextValue(["readerElement"])
+  const { readerElement, reader } = useReaderContextValue([
+    "readerElement",
+    "reader",
+  ])
   const screen = useScreenSettingsScopeReference()
   const screenRef = useLiveRef(screen)
+  const targetRef = useLiveRef(target)
 
   useEffect(
     function createReaderInTheViewElement() {
@@ -65,6 +70,28 @@ export function ReaderLifecycle({
       }
     },
     [createReader, readerElement, context, screenRef],
+  )
+
+  useEffect(
+    function loadBookIntoReader() {
+      /**
+       * A reader the provider has replaced since this render is destroyed:
+       * the render the new one starts loads the book into it. A reader that
+       * shows this manifest already shows the book: loading it again, as a
+       * second run of this effect would, would open it anew.
+       */
+      if (
+        !reader ||
+        !book ||
+        reader !== context.value.reader ||
+        reader.book?.manifest === book.manifest
+      ) {
+        return
+      }
+
+      reader.load(book, { target: targetRef.current })
+    },
+    [reader, book, context, targetRef],
   )
 
   return null

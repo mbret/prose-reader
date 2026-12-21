@@ -20,7 +20,10 @@ import { useSettings } from "./settings/useSettings"
 import { useUpdateReaderSettings } from "./settings/useUpdateReaderSettings"
 import { isQuickMenuOpenSignal, useResetStateOnUnMount } from "./states"
 import { useStreamBookInPage } from "./streaming"
-import { useCreateReader } from "./useCreateReader"
+import {
+  getSavedReadingPositionTarget,
+  useCreateReader,
+} from "./useCreateReader"
 import { useDemoBook } from "./useDemoBook"
 import { usePersistReadingPosition } from "./usePersistReadingPosition"
 
@@ -46,10 +49,12 @@ const goBackToDemoPage = () => {
 const ReaderScreenView = memo(function ReaderScreenView({
   bookKey,
   hasBookError,
+  isBookLoading,
   waitsForServiceWorker,
 }: {
   bookKey: string
   hasBookError: boolean
+  isBookLoading: boolean
   waitsForServiceWorker: boolean
 }) {
   const reader = useReader()
@@ -104,7 +109,7 @@ const ReaderScreenView = memo(function ReaderScreenView({
       }}
     >
       {hasBookError && <BookError bookKey={bookKey} />}
-      {!reader && !hasBookError && (
+      {isBookLoading && (
         <BookLoading
           waitsForServiceWorker={waitsForServiceWorker}
           onOpenWithoutServiceWorker={streamBookInPage}
@@ -127,7 +132,7 @@ export const ReaderScreen = memo(() => {
     }),
   )
   const [_, __, bookSettingsSignal] = useBookSettings(bookKey)
-  const createReader = useCreateReader(book, bookKey)
+  const createReader = useCreateReader(bookKey)
   const reactReaderSettingsProps =
     useReactReaderSettingsProps(bookSettingsSignal)
 
@@ -138,6 +143,8 @@ export const ReaderScreen = memo(() => {
   return (
     <ReactReaderProvider
       createReader={createReader}
+      book={book}
+      target={getSavedReadingPositionTarget(bookKey)}
       {...reactReaderSettingsProps}
       annotations={annotations}
       onAnnotationCreate={(annotation) => {
@@ -160,6 +167,7 @@ export const ReaderScreen = memo(() => {
       <ReaderScreenView
         bookKey={bookKey}
         hasBookError={!!bookError}
+        isBookLoading={!book && !bookError}
         waitsForServiceWorker={waitsForServiceWorker}
       />
     </ReactReaderProvider>

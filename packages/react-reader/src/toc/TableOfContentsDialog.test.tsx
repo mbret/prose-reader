@@ -67,10 +67,6 @@ const openTableOfContents = async () => {
 
   const createBookReader = () => {
     reader = createAppReader({})
-    reader.load({
-      manifest: BOOK_WITH_ONE_CHAPTER_IN_ITS_TABLE_OF_CONTENTS,
-      getResource: () => NEVER,
-    })
 
     return reader
   }
@@ -78,7 +74,13 @@ const openTableOfContents = async () => {
   await act(async () => {
     root.render(
       <ChakraProvider value={defaultSystem}>
-        <ReactReaderProvider createReader={createBookReader}>
+        <ReactReaderProvider
+          createReader={createBookReader}
+          book={{
+            manifest: BOOK_WITH_ONE_CHAPTER_IN_ITS_TABLE_OF_CONTENTS,
+            getResource: () => NEVER,
+          }}
+        >
           <ReactReader quickMenuOpen />
         </ReactReaderProvider>
       </ChakraProvider>,

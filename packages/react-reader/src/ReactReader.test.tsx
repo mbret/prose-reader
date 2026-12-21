@@ -1,7 +1,7 @@
 /* @vitest-environment happy-dom */
 
 import { ChakraProvider, defaultSystem } from "@chakra-ui/react"
-import { createReader, type Manifest } from "@prose-reader/core"
+import { type Book, createReader, type Manifest } from "@prose-reader/core"
 import { gesturesEnhancer } from "@prose-reader/enhancer-gestures"
 import { Activity, act, type ReactNode, StrictMode } from "react"
 import { createRoot } from "react-dom/client"
@@ -20,7 +20,10 @@ import { useReaderViewContext } from "./context/ReaderViewContext.ts"
 import { useReader } from "./context/useReader.ts"
 import { useReaderContext } from "./context/useReaderContext.ts"
 import { ReactReader } from "./ReactReader.tsx"
-import { ReactReaderProvider } from "./ReactReaderProvider.tsx"
+import {
+  ReactReaderProvider,
+  type ReactReaderProviderProps,
+} from "./ReactReaderProvider.tsx"
 import type { ReactReaderSettings } from "./settings/managedSettings.ts"
 import { useManagedSetting } from "./settings/useManagedSetting.ts"
 import { setWindowWidth } from "./tests/setWindowWidth.ts"
@@ -45,6 +48,17 @@ const ONE_PAGE_MANIFEST: Manifest = {
   items: [],
 }
 
+const ONE_PAGE_BOOK: Book = {
+  manifest: ONE_PAGE_MANIFEST,
+  getResource: () => NEVER,
+}
+
+/** A book of one page with a manifest of its own, for a switch of books. */
+const createOnePageBook = (): Book => ({
+  manifest: { ...ONE_PAGE_MANIFEST },
+  getResource: () => NEVER,
+})
+
 const createAppReader = gesturesEnhancer(createReader)
 
 type AppReader = ReturnType<typeof createAppReader>
@@ -52,10 +66,8 @@ type AppReader = ReturnType<typeof createAppReader>
 const createReaderFactory = (creationSettings: ReactReaderSettings = {}) => {
   const onMounted = vi.fn()
   const onDestroyed = vi.fn()
-  const createOnePageReader = vi.fn(function createOnePageReader() {
+  const createReaderForProvider = vi.fn(function createReaderForProvider() {
     const reader = createAppReader(creationSettings)
-
-    reader.load({ manifest: ONE_PAGE_MANIFEST, getResource: () => NEVER })
 
     reader.mounted$
       .pipe(
@@ -70,14 +82,16 @@ const createReaderFactory = (creationSettings: ReactReaderSettings = {}) => {
     reader.$.destroy$.subscribe(function reportDestroyed() {
       onDestroyed(reader)
     })
+    // Records each load, and still loads.
+    vi.spyOn(reader, `load`)
 
     return reader
   })
 
   const getCreatedReaders = (): AppReader[] =>
-    createOnePageReader.mock.results.map(({ value }) => value)
+    createReaderForProvider.mock.results.map(({ value }) => value)
 
-  return { createOnePageReader, onMounted, onDestroyed, getCreatedReaders }
+  return { createReaderForProvider, onMounted, onDestroyed, getCreatedReaders }
 }
 
 const nameReaders = (
@@ -187,7 +201,7 @@ describe(`ReactReaderProvider and ReactReader`, () => {
   })
 
   it(`creates the reader on the settings it manages, and mounts it in the element of ReactReader`, async () => {
-    const { createOnePageReader, onMounted, getCreatedReaders } =
+    const { createReaderForProvider, onMounted, getCreatedReaders } =
       createReaderFactory()
     const appSettings = {
       fontScale: 1.5,
@@ -197,7 +211,8 @@ describe(`ReactReaderProvider and ReactReader`, () => {
 
     await render(
       <ReactReaderProvider
-        createReader={createOnePageReader}
+        createReader={createReaderForProvider}
+        book={ONE_PAGE_BOOK}
         settings={appSettings}
       >
         <ReactReader />
@@ -217,7 +232,7 @@ describe(`ReactReaderProvider and ReactReader`, () => {
   })
 
   it(`mounts the reader on defaultSettings, else the reader's default, for a setting the app gives no value, over the value it was created with, and reports no change`, async () => {
-    const { createOnePageReader, onMounted } = createReaderFactory({
+    const { createReaderForProvider, onMounted } = createReaderFactory({
       spreadMode: `always`,
       theme: `sepia`,
     })
@@ -225,7 +240,8 @@ describe(`ReactReaderProvider and ReactReader`, () => {
 
     await render(
       <ReactReaderProvider
-        createReader={createOnePageReader}
+        createReader={createReaderForProvider}
+        book={ONE_PAGE_BOOK}
         settings={{ fontScale: 1.5 }}
         defaultSettings={{ spreadMode: `never` }}
         onSettingsChange={onSettingsChange}
@@ -245,12 +261,13 @@ describe(`ReactReaderProvider and ReactReader`, () => {
     })
   })
   it(`mounts the reader on the value of a setting's screen scope`, async () => {
-    const { createOnePageReader, onMounted } = createReaderFactory()
+    const { createReaderForProvider, onMounted } = createReaderFactory()
 
     setWindowWidthForTest(1400)
     await render(
       <ReactReaderProvider
-        createReader={createOnePageReader}
+        createReader={createReaderForProvider}
+        book={ONE_PAGE_BOOK}
         settingsScopes={{ spreadMode: `screen` }}
         settingsByScope={{ desktop: { spreadMode: `always` } }}
       >
@@ -264,11 +281,12 @@ describe(`ReactReaderProvider and ReactReader`, () => {
   })
 
   it(`keeps the reader on the settings the app changes`, async () => {
-    const { createOnePageReader, getCreatedReaders } = createReaderFactory()
+    const { createReaderForProvider, getCreatedReaders } = createReaderFactory()
     const renderWithFontScale = (fontScale: number) =>
       render(
         <ReactReaderProvider
-          createReader={createOnePageReader}
+          createReader={createReaderForProvider}
+          book={ONE_PAGE_BOOK}
           settings={{ fontScale }}
         >
           <ReactReader />
@@ -280,23 +298,30 @@ describe(`ReactReaderProvider and ReactReader`, () => {
     const [reader] = getCreatedReaders()
 
     expect({
-      creations: createOnePageReader.mock.calls.length,
+      creations: createReaderForProvider.mock.calls.length,
       fontScale: reader?.settings.values.fontScale,
     }).toEqual({ creations: 1, fontScale: 2 })
   })
 
   it(`puts back the default of a prop the app stops passing`, async () => {
-    const { createOnePageReader, getCreatedReaders } = createReaderFactory()
+    const { createReaderForProvider, getCreatedReaders } = createReaderFactory()
 
     await render(
-      <ReactReaderProvider createReader={createOnePageReader} zoomMaxScale={3}>
+      <ReactReaderProvider
+        createReader={createReaderForProvider}
+        book={ONE_PAGE_BOOK}
+        zoomMaxScale={3}
+      >
         <ReactReader />
       </ReactReaderProvider>,
     )
     const [reader] = getCreatedReaders()
     const zoomMaxScaleWhenPassed = reader?.gestures.settings.values.zoomMaxScale
     await render(
-      <ReactReaderProvider createReader={createOnePageReader}>
+      <ReactReaderProvider
+        createReader={createReaderForProvider}
+        book={ONE_PAGE_BOOK}
+      >
         <ReactReader />
       </ReactReaderProvider>,
     )
@@ -321,7 +346,8 @@ describe(`ReactReaderProvider and ReactReader`, () => {
 
     await render(
       <ReactReaderProvider
-        createReader={firstBook.createOnePageReader}
+        createReader={firstBook.createReaderForProvider}
+        book={ONE_PAGE_BOOK}
         settings={{ fontScale: 1.5, spreadMode: `never`, theme: `night` }}
       >
         <ReactReader />
@@ -329,7 +355,8 @@ describe(`ReactReaderProvider and ReactReader`, () => {
     )
     await render(
       <ReactReaderProvider
-        createReader={secondBook.createOnePageReader}
+        createReader={secondBook.createReaderForProvider}
+        book={ONE_PAGE_BOOK}
         settings={secondBookSettings}
       >
         <ReactReader />
@@ -338,7 +365,7 @@ describe(`ReactReaderProvider and ReactReader`, () => {
     const [secondReader] = secondBook.getCreatedReaders()
     const [firstDestroyedAt] = firstBook.onDestroyed.mock.invocationCallOrder
     const [secondCreatedAt] =
-      secondBook.createOnePageReader.mock.invocationCallOrder
+      secondBook.createReaderForProvider.mock.invocationCallOrder
 
     expect({
       secondBookSettingsWhenMounted: secondBook.onMounted.mock.calls,
@@ -359,7 +386,10 @@ describe(`ReactReaderProvider and ReactReader`, () => {
     const secondBook = createReaderFactory()
 
     await render(
-      <ReactReaderProvider createReader={firstBook.createOnePageReader}>
+      <ReactReaderProvider
+        createReader={firstBook.createReaderForProvider}
+        book={ONE_PAGE_BOOK}
+      >
         <ReactReader />
       </ReactReaderProvider>,
     )
@@ -368,7 +398,10 @@ describe(`ReactReaderProvider and ReactReader`, () => {
       firstReader?.settings.update({ theme: `night` })
     })
     await render(
-      <ReactReaderProvider createReader={secondBook.createOnePageReader}>
+      <ReactReaderProvider
+        createReader={secondBook.createReaderForProvider}
+        book={ONE_PAGE_BOOK}
+      >
         <ReactReader />
       </ReactReaderProvider>,
     )
@@ -394,7 +427,8 @@ describe(`ReactReaderProvider and ReactReader`, () => {
     const renderBook = (book: ReturnType<typeof createReaderFactory>) =>
       render(
         <ReactReaderProvider
-          createReader={book.createOnePageReader}
+          createReader={book.createReaderForProvider}
+          book={ONE_PAGE_BOOK}
           settingsScopes={{ spreadMode: `book` }}
         >
           <ReactReader />
@@ -425,8 +459,8 @@ describe(`ReactReaderProvider and ReactReader`, () => {
     })
   })
 
-  it(`drops react-reader's own book value when the reader loads the next book, before its first layout, and keeps its global one`, async () => {
-    const book = createReaderFactory()
+  it(`drops react-reader's own book value when the provider loads the next book, before its first layout, and keeps its global one`, async () => {
+    const factory = createReaderFactory()
     const menus: {
       spreadMode?: ReturnType<typeof useManagedSetting<"spreadMode">>
       theme?: ReturnType<typeof useManagedSetting<"theme">>
@@ -438,21 +472,25 @@ describe(`ReactReaderProvider and ReactReader`, () => {
       return null
     }
 
-    await render(
-      <ReactReaderProvider
-        createReader={book.createOnePageReader}
-        settingsScopes={{ spreadMode: `book` }}
-      >
-        <ReactReader />
-        <SettingMenus />
-      </ReactReaderProvider>,
-    )
+    const renderBook = (book: Book) =>
+      render(
+        <ReactReaderProvider
+          createReader={factory.createReaderForProvider}
+          book={book}
+          settingsScopes={{ spreadMode: `book` }}
+        >
+          <ReactReader />
+          <SettingMenus />
+        </ReactReaderProvider>,
+      )
+
+    await renderBook(createOnePageBook())
     await act(async () => {
       menus.spreadMode?.changeValueForScope(`book`, `never`)
       menus.theme?.changeValueForScope(`global`, `sepia`)
     })
 
-    const [reader] = book.getCreatedReaders()
+    const [reader] = factory.getCreatedReaders()
     const valuesOfNextBookBeforeItsLayout: unknown[] = []
 
     // load() lays the next book out once every book$ subscriber has run.
@@ -461,9 +499,7 @@ describe(`ReactReaderProvider and ReactReader`, () => {
 
       valuesOfNextBookBeforeItsLayout.push({ spreadMode, theme })
     })
-    await act(async () => {
-      reader?.load({ manifest: ONE_PAGE_MANIFEST, getResource: () => NEVER })
-    })
+    await renderBook(createOnePageBook())
 
     expect(valuesOfNextBookBeforeItsLayout[0]).toEqual({
       spreadMode: `auto`,
@@ -472,7 +508,7 @@ describe(`ReactReaderProvider and ReactReader`, () => {
   })
 
   it(`lets the next book follow the global value of a setting whose book value it dropped`, async () => {
-    const book = createReaderFactory()
+    const factory = createReaderFactory()
     const onSettingsChange = vi.fn()
     const menus: {
       spreadMode?: ReturnType<typeof useManagedSetting<"spreadMode">>
@@ -483,25 +519,27 @@ describe(`ReactReaderProvider and ReactReader`, () => {
       return null
     }
 
-    await render(
-      <ReactReaderProvider
-        createReader={book.createOnePageReader}
-        settingsScopes={{ spreadMode: `book` }}
-        onSettingsChange={onSettingsChange}
-      >
-        <ReactReader />
-        <SettingMenus />
-      </ReactReaderProvider>,
-    )
+    const renderBook = (book: Book) =>
+      render(
+        <ReactReaderProvider
+          createReader={factory.createReaderForProvider}
+          book={book}
+          settingsScopes={{ spreadMode: `book` }}
+          onSettingsChange={onSettingsChange}
+        >
+          <ReactReader />
+          <SettingMenus />
+        </ReactReaderProvider>,
+      )
+
+    await renderBook(createOnePageBook())
     await act(async () => {
       menus.spreadMode?.changeValueForScope(`book`, `never`)
     })
 
-    const [reader] = book.getCreatedReaders()
+    const [reader] = factory.getCreatedReaders()
 
-    await act(async () => {
-      reader?.load({ manifest: ONE_PAGE_MANIFEST, getResource: () => NEVER })
-    })
+    await renderBook(createOnePageBook())
     const changesReportedOnNextBook = onSettingsChange.mock.calls.slice(1)
     await act(async () => {
       menus.spreadMode?.changeValueForScope(`global`, `always`)
@@ -517,11 +555,14 @@ describe(`ReactReaderProvider and ReactReader`, () => {
   })
 
   it(`keeps the reader when the window crosses a breakpoint`, async () => {
-    const { createOnePageReader, onDestroyed } = createReaderFactory()
+    const { createReaderForProvider, onDestroyed } = createReaderFactory()
 
     setWindowWidthForTest(800)
     await render(
-      <ReactReaderProvider createReader={createOnePageReader}>
+      <ReactReaderProvider
+        createReader={createReaderForProvider}
+        book={ONE_PAGE_BOOK}
+      >
         <ReactReader />
       </ReactReaderProvider>,
     )
@@ -530,13 +571,13 @@ describe(`ReactReaderProvider and ReactReader`, () => {
     })
 
     expect({
-      creations: createOnePageReader.mock.calls.length,
+      creations: createReaderForProvider.mock.calls.length,
       destroyed: nameReaders(onDestroyed.mock.calls, {}),
     }).toEqual({ creations: 1, destroyed: [] })
   })
 
   it(`gives the reader to the components under the provider, then undefined once createReader goes back to undefined`, async () => {
-    const { createOnePageReader, onDestroyed, getCreatedReaders } =
+    const { createReaderForProvider, onDestroyed, getCreatedReaders } =
       createReaderFactory()
     const onReaderRendered = vi.fn()
 
@@ -547,7 +588,10 @@ describe(`ReactReaderProvider and ReactReader`, () => {
     }
 
     await render(
-      <ReactReaderProvider createReader={createOnePageReader}>
+      <ReactReaderProvider
+        createReader={createReaderForProvider}
+        book={ONE_PAGE_BOOK}
+      >
         <ReactReader />
         <ReaderUser />
       </ReactReaderProvider>,
@@ -578,7 +622,7 @@ describe(`ReactReaderProvider and ReactReader`, () => {
   })
 
   it(`creates the reader once createReader arrives under a mounted ReactReader`, async () => {
-    const { createOnePageReader, getCreatedReaders } = createReaderFactory()
+    const { createReaderForProvider, getCreatedReaders } = createReaderFactory()
 
     await render(
       <ReactReaderProvider createReader={undefined}>
@@ -586,14 +630,17 @@ describe(`ReactReaderProvider and ReactReader`, () => {
       </ReactReaderProvider>,
     )
     await render(
-      <ReactReaderProvider createReader={createOnePageReader}>
+      <ReactReaderProvider
+        createReader={createReaderForProvider}
+        book={ONE_PAGE_BOOK}
+      >
         <ReactReader />
       </ReactReaderProvider>,
     )
     const [reader] = getCreatedReaders()
 
     expect({
-      creations: createOnePageReader.mock.calls.length,
+      creations: createReaderForProvider.mock.calls.length,
       isReaderElementInReactReader: isElementInReactReader(
         reader?.context.value.rootElement,
       ),
@@ -603,8 +650,124 @@ describe(`ReactReaderProvider and ReactReader`, () => {
     })
   })
 
+  it(`loads book into the reader it creates, at target, and loads nothing before book arrives`, async () => {
+    const { createReaderForProvider, getCreatedReaders } = createReaderFactory()
+    const target = { type: `spineItem`, value: 0 } as const
+    const renderWithBook = (book: Book | undefined) =>
+      render(
+        <StrictMode>
+          <ReactReaderProvider
+            createReader={createReaderForProvider}
+            book={book}
+            target={target}
+          >
+            <ReactReader />
+          </ReactReaderProvider>
+        </StrictMode>,
+      )
+
+    await renderWithBook(undefined)
+    const [reader] = getCreatedReaders().slice(-1)
+    const bookBeforeBookArrives = reader?.book
+    await renderWithBook(ONE_PAGE_BOOK)
+
+    expect({
+      bookBeforeBookArrives,
+      loads: reader && vi.mocked(reader.load).mock.calls,
+      manifestShown: reader?.book?.manifest,
+    }).toEqual({
+      bookBeforeBookArrives: undefined,
+      loads: [[ONE_PAGE_BOOK, { target }]],
+      manifestShown: ONE_PAGE_MANIFEST,
+    })
+  })
+
+  it(`loads a book with another manifest into the same reader as book changes, and nothing for the same manifest`, async () => {
+    const { createReaderForProvider, getCreatedReaders } = createReaderFactory()
+    const nextBook = createOnePageBook()
+    const renderWithBook = (book: Book) =>
+      render(
+        <ReactReaderProvider createReader={createReaderForProvider} book={book}>
+          <ReactReader />
+        </ReactReaderProvider>,
+      )
+
+    await renderWithBook(ONE_PAGE_BOOK)
+    await renderWithBook({ ...ONE_PAGE_BOOK })
+    await renderWithBook(nextBook)
+    const [reader] = getCreatedReaders()
+
+    expect({
+      creations: createReaderForProvider.mock.calls.length,
+      loadedBooks:
+        reader && vi.mocked(reader.load).mock.calls.map(([book]) => book),
+      manifestShown: reader?.book?.manifest,
+    }).toEqual({
+      creations: 1,
+      loadedBooks: [ONE_PAGE_BOOK, nextBook],
+      manifestShown: nextBook.manifest,
+    })
+  })
+
+  it(`loads book into the next reader it creates, at the target it has then`, async () => {
+    const firstFactory = createReaderFactory()
+    const nextFactory = createReaderFactory()
+    const renderWith = (
+      factory: ReturnType<typeof createReaderFactory>,
+      target: ReactReaderProviderProps[`target`],
+    ) =>
+      render(
+        <ReactReaderProvider
+          createReader={factory.createReaderForProvider}
+          book={ONE_PAGE_BOOK}
+          target={target}
+        >
+          <ReactReader />
+        </ReactReaderProvider>,
+      )
+
+    await renderWith(firstFactory, { type: `cfi`, value: `epubcfi(/6/2!)` })
+    await renderWith(nextFactory, { type: `spineItem`, value: 0 })
+    const [nextReader] = nextFactory.getCreatedReaders()
+
+    expect(nextReader && vi.mocked(nextReader.load).mock.calls).toEqual([
+      [ONE_PAGE_BOOK, { target: { type: `spineItem`, value: 0 } }],
+    ])
+  })
+
+  it(`loads nothing into the reader it destroys when createReader and book change together`, async () => {
+    const firstFactory = createReaderFactory()
+    const nextFactory = createReaderFactory()
+    const nextBook = createOnePageBook()
+    const renderWith = (
+      factory: ReturnType<typeof createReaderFactory>,
+      book: Book,
+    ) =>
+      render(
+        <ReactReaderProvider
+          createReader={factory.createReaderForProvider}
+          book={book}
+        >
+          <ReactReader />
+        </ReactReaderProvider>,
+      )
+
+    await renderWith(firstFactory, ONE_PAGE_BOOK)
+    await renderWith(nextFactory, nextBook)
+    const [firstReader] = firstFactory.getCreatedReaders()
+    const [nextReader] = nextFactory.getCreatedReaders()
+
+    expect({
+      firstReaderLoads: firstReader && vi.mocked(firstReader.load).mock.calls,
+      nextReaderLoads: nextReader && vi.mocked(nextReader.load).mock.calls,
+    }).toEqual({
+      firstReaderLoads: [[ONE_PAGE_BOOK, { target: undefined }]],
+      nextReaderLoads: [[nextBook, { target: undefined }]],
+    })
+  })
+
   it(`creates the reader in a ReactReader rendered into a container that joins the document later`, async () => {
-    const { createOnePageReader, getCreatedReaders } = createReaderFactory()
+    const { createReaderForProvider, getCreatedReaders } = createReaderFactory()
     const detachedContainer = document.createElement(`div`)
     const detachedRoot = createRoot(detachedContainer)
 
@@ -618,7 +781,10 @@ describe(`ReactReaderProvider and ReactReader`, () => {
     await act(async () => {
       detachedRoot.render(
         <ChakraProvider value={defaultSystem}>
-          <ReactReaderProvider createReader={createOnePageReader}>
+          <ReactReaderProvider
+            createReader={createReaderForProvider}
+            book={ONE_PAGE_BOOK}
+          >
             <ReactReader />
           </ReactReaderProvider>
         </ChakraProvider>,
@@ -630,7 +796,7 @@ describe(`ReactReaderProvider and ReactReader`, () => {
     const [reader] = getCreatedReaders()
 
     expect({
-      creations: createOnePageReader.mock.calls.length,
+      creations: createReaderForProvider.mock.calls.length,
       isReaderElementInReactReader:
         detachedContainer
           .querySelector(`[data-prose-react-reader]`)
@@ -639,29 +805,38 @@ describe(`ReactReaderProvider and ReactReader`, () => {
   })
 
   it(`creates no reader in the element of a ReactReader that unmounts as createReader arrives`, async () => {
-    const { createOnePageReader } = createReaderFactory()
+    const { createReaderForProvider } = createReaderFactory()
 
     await render(
       <ReactReaderProvider createReader={undefined}>
         <ReactReader />
       </ReactReaderProvider>,
     )
-    await render(<ReactReaderProvider createReader={createOnePageReader} />)
-    const creationsWithoutReactReader = createOnePageReader.mock.calls.length
     await render(
-      <ReactReaderProvider createReader={createOnePageReader}>
+      <ReactReaderProvider
+        createReader={createReaderForProvider}
+        book={ONE_PAGE_BOOK}
+      />,
+    )
+    const creationsWithoutReactReader =
+      createReaderForProvider.mock.calls.length
+    await render(
+      <ReactReaderProvider
+        createReader={createReaderForProvider}
+        book={ONE_PAGE_BOOK}
+      >
         <ReactReader />
       </ReactReaderProvider>,
     )
 
     expect({
       creationsWithoutReactReader,
-      creations: createOnePageReader.mock.calls.length,
+      creations: createReaderForProvider.mock.calls.length,
     }).toEqual({ creationsWithoutReactReader: 0, creations: 1 })
   })
 
   it(`keeps the reader while an Activity hides ReactReader, on the settings the app changes meanwhile`, async () => {
-    const { createOnePageReader, onDestroyed, getCreatedReaders } =
+    const { createReaderForProvider, onDestroyed, getCreatedReaders } =
       createReaderFactory()
     const renderInActivity = (
       mode: `visible` | `hidden`,
@@ -669,7 +844,8 @@ describe(`ReactReaderProvider and ReactReader`, () => {
     ) =>
       render(
         <ReactReaderProvider
-          createReader={createOnePageReader}
+          createReader={createReaderForProvider}
+          book={ONE_PAGE_BOOK}
           settings={settings}
         >
           <Activity mode={mode}>
@@ -686,7 +862,7 @@ describe(`ReactReaderProvider and ReactReader`, () => {
     await renderInActivity(`visible`, { fontScale: 2 })
 
     expect({
-      creations: createOnePageReader.mock.calls.length,
+      creations: createReaderForProvider.mock.calls.length,
       destroyed: nameReaders(onDestroyed.mock.calls, { reader }),
       fontScaleWhileHidden,
       isReaderElementInReactReader: isElementInReactReader(
@@ -701,12 +877,15 @@ describe(`ReactReaderProvider and ReactReader`, () => {
   })
 
   it(`destroys the reader while an Activity hides the provider, and creates a new one in the same element when it shows again`, async () => {
-    const { createOnePageReader, onDestroyed, getCreatedReaders } =
+    const { createReaderForProvider, onDestroyed, getCreatedReaders } =
       createReaderFactory()
     const renderInActivity = (mode: `visible` | `hidden`) =>
       render(
         <Activity mode={mode}>
-          <ReactReaderProvider createReader={createOnePageReader}>
+          <ReactReaderProvider
+            createReader={createReaderForProvider}
+            book={ONE_PAGE_BOOK}
+          >
             <ReactReader />
           </ReactReaderProvider>
         </Activity>,
@@ -723,7 +902,7 @@ describe(`ReactReaderProvider and ReactReader`, () => {
 
     expect({
       destroyedWhileHidden,
-      creations: createOnePageReader.mock.calls.length,
+      creations: createReaderForProvider.mock.calls.length,
       isShownReaderInTheSameElement:
         shownReader?.context.value.rootElement ===
         hiddenReader?.context.value.rootElement,
@@ -739,12 +918,15 @@ describe(`ReactReaderProvider and ReactReader`, () => {
   })
 
   it(`keeps one reader when strict mode runs the effects twice, also as an Activity shows ReactReader again`, async () => {
-    const { createOnePageReader, onDestroyed } = createReaderFactory()
+    const { createReaderForProvider, onDestroyed } = createReaderFactory()
     const renderInActivity = (mode: `visible` | `hidden`) =>
       renderRoot(
         <StrictMode>
           <ChakraProvider value={defaultSystem}>
-            <ReactReaderProvider createReader={createOnePageReader}>
+            <ReactReaderProvider
+              createReader={createReaderForProvider}
+              book={ONE_PAGE_BOOK}
+            >
               <Activity mode={mode}>
                 <ReactReader />
               </Activity>
@@ -758,17 +940,20 @@ describe(`ReactReaderProvider and ReactReader`, () => {
     await renderInActivity(`visible`)
 
     expect({
-      creations: createOnePageReader.mock.calls.length,
+      creations: createReaderForProvider.mock.calls.length,
       destroyed: nameReaders(onDestroyed.mock.calls, {}),
     }).toEqual({ creations: 1, destroyed: [] })
   })
 
   it(`destroys the reader once ReactReader unmounts, and creates one in the element of the next ReactReader`, async () => {
-    const { createOnePageReader, onDestroyed, getCreatedReaders } =
+    const { createReaderForProvider, onDestroyed, getCreatedReaders } =
       createReaderFactory()
     const renderWithReactReader = (reactReader: ReactNode) =>
       render(
-        <ReactReaderProvider createReader={createOnePageReader}>
+        <ReactReaderProvider
+          createReader={createReaderForProvider}
+          book={ONE_PAGE_BOOK}
+        >
           {reactReader}
         </ReactReaderProvider>,
       )
@@ -784,7 +969,7 @@ describe(`ReactReaderProvider and ReactReader`, () => {
 
     expect({
       destroyedOnceUnmounted,
-      creations: createOnePageReader.mock.calls.length,
+      creations: createReaderForProvider.mock.calls.length,
       isNextReaderElementInReactReader: isElementInReactReader(
         nextReader?.context.value.rootElement,
       ),
@@ -796,11 +981,14 @@ describe(`ReactReaderProvider and ReactReader`, () => {
   })
 
   it(`creates a reader in a ReactReader that replaces a hidden one in the same render`, async () => {
-    const { createOnePageReader, onDestroyed, getCreatedReaders } =
+    const { createReaderForProvider, onDestroyed, getCreatedReaders } =
       createReaderFactory()
     const renderInActivity = (mode: `visible` | `hidden`, key: string) =>
       render(
-        <ReactReaderProvider createReader={createOnePageReader}>
+        <ReactReaderProvider
+          createReader={createReaderForProvider}
+          book={ONE_PAGE_BOOK}
+        >
           <Activity mode={mode}>
             <ReactReader key={key} />
           </Activity>
@@ -827,11 +1015,14 @@ describe(`ReactReaderProvider and ReactReader`, () => {
   })
 
   it(`stops watching the element of a ReactReader that an Activity shows again`, async () => {
-    const { createOnePageReader, onDestroyed, getCreatedReaders } =
+    const { createReaderForProvider, onDestroyed, getCreatedReaders } =
       createReaderFactory()
     const renderInActivity = (mode: `visible` | `hidden`) =>
       render(
-        <ReactReaderProvider createReader={createOnePageReader}>
+        <ReactReaderProvider
+          createReader={createReaderForProvider}
+          book={ONE_PAGE_BOOK}
+        >
           <Activity mode={mode}>
             <ReactReader />
           </Activity>
@@ -852,11 +1043,14 @@ describe(`ReactReaderProvider and ReactReader`, () => {
   })
 
   it(`destroys the reader once React removes a ReactReader that an Activity hides`, async () => {
-    const { createOnePageReader, onDestroyed, getCreatedReaders } =
+    const { createReaderForProvider, onDestroyed, getCreatedReaders } =
       createReaderFactory()
     const renderWithReactReader = (reactReader: ReactNode) =>
       render(
-        <ReactReaderProvider createReader={createOnePageReader}>
+        <ReactReaderProvider
+          createReader={createReaderForProvider}
+          book={ONE_PAGE_BOOK}
+        >
           {reactReader}
         </ReactReaderProvider>,
       )
@@ -884,7 +1078,7 @@ describe(`ReactReaderProvider and ReactReader`, () => {
   })
 
   it(`opens a ReactReader that mounts again with its menus closed, and keeps open menus open while an Activity hides it`, async () => {
-    const { createOnePageReader } = createReaderFactory()
+    const { createReaderForProvider } = createReaderFactory()
     const onMenusRendered =
       vi.fn<
         (menus: { quickMenuOpen: boolean; fontSizeMenuOpen: boolean }) => void
@@ -914,7 +1108,10 @@ describe(`ReactReaderProvider and ReactReader`, () => {
 
     const renderReactReader = (reactReader: ReactNode) =>
       render(
-        <ReactReaderProvider createReader={createOnePageReader}>
+        <ReactReaderProvider
+          createReader={createReaderForProvider}
+          book={ONE_PAGE_BOOK}
+        >
           {reactReader}
         </ReactReaderProvider>,
       )
@@ -970,12 +1167,15 @@ describe(`ReactReaderProvider and ReactReader`, () => {
   })
 
   it(`opens react-reader's own quick menu unless the app controls it`, async () => {
-    const { createOnePageReader } = createReaderFactory()
+    const { createReaderForProvider } = createReaderFactory()
     const onQuickMenuRendered = vi.fn<(quickMenuOpen: boolean) => void>()
     const onAppQuickMenuOpenChange = vi.fn()
 
     await render(
-      <ReactReaderProvider createReader={createOnePageReader}>
+      <ReactReaderProvider
+        createReader={createReaderForProvider}
+        book={ONE_PAGE_BOOK}
+      >
         <ReactReader key="own">
           <QuickMenuToggle onQuickMenuRendered={onQuickMenuRendered} />
         </ReactReader>
@@ -984,7 +1184,10 @@ describe(`ReactReaderProvider and ReactReader`, () => {
     await clickQuickMenuToggle()
     const ownQuickMenuOpen = onQuickMenuRendered.mock.lastCall?.[0]
     await render(
-      <ReactReaderProvider createReader={createOnePageReader}>
+      <ReactReaderProvider
+        createReader={createReaderForProvider}
+        book={ONE_PAGE_BOOK}
+      >
         <ReactReader
           key="app"
           quickMenuOpen
@@ -1008,12 +1211,15 @@ describe(`ReactReaderProvider and ReactReader`, () => {
   })
 
   it(`keeps its own quick menu, and reports each change, when the app only listens to it`, async () => {
-    const { createOnePageReader } = createReaderFactory()
+    const { createReaderForProvider } = createReaderFactory()
     const onQuickMenuRendered = vi.fn<(quickMenuOpen: boolean) => void>()
     const onAppQuickMenuOpenChange = vi.fn()
 
     await render(
-      <ReactReaderProvider createReader={createOnePageReader}>
+      <ReactReaderProvider
+        createReader={createReaderForProvider}
+        book={ONE_PAGE_BOOK}
+      >
         <ReactReader onQuickMenuOpenChange={onAppQuickMenuOpenChange}>
           <QuickMenuToggle onQuickMenuRendered={onQuickMenuRendered} />
         </ReactReader>
@@ -1031,14 +1237,17 @@ describe(`ReactReaderProvider and ReactReader`, () => {
   })
 
   it(`hides the floating progress while a quick menu the app does not control is open`, async () => {
-    const { createOnePageReader } = createReaderFactory()
+    const { createReaderForProvider } = createReaderFactory()
     const getFloatingProgressState = () =>
       [...container.querySelectorAll(`[data-scope="presence"]`)]
         .find((presence) => presence.textContent?.endsWith(` %`))
         ?.getAttribute(`data-state`)
 
     await render(
-      <ReactReaderProvider createReader={createOnePageReader}>
+      <ReactReaderProvider
+        createReader={createReaderForProvider}
+        book={ONE_PAGE_BOOK}
+      >
         <ReactReader>
           <QuickMenuToggle />
         </ReactReader>
@@ -1057,14 +1266,17 @@ describe(`ReactReaderProvider and ReactReader`, () => {
   })
 
   it(`hides the floating time while a quick menu the app does not control is open`, async () => {
-    const { createOnePageReader } = createReaderFactory()
+    const { createReaderForProvider } = createReaderFactory()
     const getFloatingTimeState = () =>
       [...container.querySelectorAll(`[data-scope="presence"]`)]
         .find((presence) => /^\d{1,2}:\d{2}/.test(presence.textContent ?? ``))
         ?.getAttribute(`data-state`)
 
     await render(
-      <ReactReaderProvider createReader={createOnePageReader}>
+      <ReactReaderProvider
+        createReader={createReaderForProvider}
+        book={ONE_PAGE_BOOK}
+      >
         <ReactReader enableFloatingTime>
           <QuickMenuToggle />
         </ReactReader>
@@ -1095,7 +1307,10 @@ describe(`ReactReaderProvider and ReactReader`, () => {
     }
 
     await render(
-      <ReactReaderProvider createReader={firstBook.createOnePageReader}>
+      <ReactReaderProvider
+        createReader={firstBook.createReaderForProvider}
+        book={ONE_PAGE_BOOK}
+      >
         <ReactReader />
         <ContextUser />
       </ReactReaderProvider>,
@@ -1106,7 +1321,10 @@ describe(`ReactReaderProvider and ReactReader`, () => {
     })
     const selectedHighlightOnFirstReader = context?.value.selectedHighlight
     await render(
-      <ReactReaderProvider createReader={secondBook.createOnePageReader}>
+      <ReactReaderProvider
+        createReader={secondBook.createReaderForProvider}
+        book={ONE_PAGE_BOOK}
+      >
         <ReactReader />
         <ContextUser />
       </ReactReaderProvider>,
@@ -1122,11 +1340,14 @@ describe(`ReactReaderProvider and ReactReader`, () => {
   })
 
   it(`destroys the reader when the provider unmounts`, async () => {
-    const { createOnePageReader, onDestroyed, getCreatedReaders } =
+    const { createReaderForProvider, onDestroyed, getCreatedReaders } =
       createReaderFactory()
 
     await render(
-      <ReactReaderProvider createReader={createOnePageReader}>
+      <ReactReaderProvider
+        createReader={createReaderForProvider}
+        book={ONE_PAGE_BOOK}
+      >
         <ReactReader />
       </ReactReaderProvider>,
     )
@@ -1137,10 +1358,13 @@ describe(`ReactReaderProvider and ReactReader`, () => {
   })
 
   it(`throws when a second ReactReader renders under the same provider`, async () => {
-    const { createOnePageReader } = createReaderFactory()
+    const { createReaderForProvider } = createReaderFactory()
 
     const error = await renderAndGetThrownMessage(
-      <ReactReaderProvider createReader={createOnePageReader}>
+      <ReactReaderProvider
+        createReader={createReaderForProvider}
+        book={ONE_PAGE_BOOK}
+      >
         <ReactReader />
         <ReactReader />
       </ReactReaderProvider>,

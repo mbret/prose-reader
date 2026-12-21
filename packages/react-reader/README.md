@@ -25,32 +25,18 @@ export const createAppReader = gesturesEnhancer(createReader)
 ```
 
 ```tsx
-import type { Manifest } from "@prose-reader/core"
+import type { Book } from "@prose-reader/core"
 import { ReactReader, ReactReaderProvider } from "@prose-reader/react-reader"
-import { useMemo } from "react"
 // Don't forget to import the package css
 import "@prose-reader/react-reader/index.css"
 
-const MyAppReader = ({ manifest }: { manifest: Manifest | undefined }) => {
-  const createReader = useMemo(
-    () =>
-      manifest &&
-      (() => {
-        const reader = createAppReader({})
+const createReader = () => createAppReader({})
 
-        reader.load({ manifest })
-
-        return reader
-      }),
-    [manifest],
-  )
-
-  return (
-    <ReactReaderProvider createReader={createReader}>
-      <ReactReader />
-    </ReactReaderProvider>
-  )
-}
+const MyAppReader = ({ book }: { book: Book | undefined }) => (
+  <ReactReaderProvider createReader={createReader} book={book}>
+    <ReactReader />
+  </ReactReaderProvider>
+)
 ```
 
 ## Documentation

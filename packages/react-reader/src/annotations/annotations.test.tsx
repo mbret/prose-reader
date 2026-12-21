@@ -169,11 +169,12 @@ const openBook = async ({
       numberOfAdjacentSpineItemToPreLoad: 0,
       getRenderer: () => (props) => new EmptyRenderer(props),
     })
-    reader.load({ manifest: createBook(numberOfChapters, renditionLayout) })
     vi.spyOn(reader, "locateResource")
 
     return reader
   }
+
+  const book = { manifest: createBook(numberOfChapters, renditionLayout) }
 
   /** Renders the app with these annotations, as an app does when they change. */
   const setAnnotations = (annotations: Annotation[]) =>
@@ -182,6 +183,7 @@ const openBook = async ({
         <ChakraProvider value={defaultSystem}>
           <ReactReaderProvider
             createReader={createBookReader}
+            book={book}
             annotations={annotations}
             onAnnotationDelete={onAnnotationDelete}
           >
