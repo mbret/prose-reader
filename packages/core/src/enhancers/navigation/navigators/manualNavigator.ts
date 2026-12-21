@@ -33,7 +33,9 @@ export class ManualNavigator {
 
   protected turnTo(side: PageTurnSide) {
     const navigation = this.reader.navigation.getNavigation()
-    const spineItem = this.reader.spineItemsManager.get(navigation.spineItem)
+    const spineItem = this.reader.book.spineItemsManager.get(
+      navigation.spineItem,
+    )
 
     if (!spineItem) return
 
@@ -43,7 +45,7 @@ export class ManualNavigator {
       navigationResolver: this.reader.navigation.navigationResolver,
       position: navigation.position,
       spineItem,
-      spineItemsManager: this.reader.spineItemsManager,
+      spineItemsManager: this.reader.book.spineItemsManager,
       spineLocator: this.reader.spine.locator,
       viewport: this.reader.viewport,
       settings: this.reader.settings,
@@ -76,7 +78,7 @@ export class ManualNavigator {
     UserNavigationEntry,
     "animation"
   >) {
-    const spineItem = this.reader.spineItemsManager.get(indexOrId)
+    const spineItem = this.reader.book.spineItemsManager.get(indexOrId)
 
     if (spineItem === undefined) {
       navigationReport.warn(

@@ -24,7 +24,7 @@ describe("Given a reader of pre-paginated items, from mount to settled", () => {
     reader.hookManager.register("item.onBeforeLayout", ({ item }) => {
       layoutsOfItemIndex[item.index] = (layoutsOfItemIndex[item.index] ?? 0) + 1
     })
-    reader.spineItemsManager.items.forEach((item) => {
+    reader.book.spineItemsManager.items.forEach((item) => {
       item.watch("loadStatus").subscribe((loadStatus) => {
         if (loadStatus !== "idle") itemIndexesWhoseLoadStarted.add(item.index)
       })
@@ -59,7 +59,7 @@ describe("Given a reader of pre-paginated items, from mount to settled", () => {
 
     // A loaded item is ready only once a layout follows its load.
     expect(
-      reader.spineItemsManager.items
+      reader.book.spineItemsManager.items
         .filter(({ value }) => value.loadStatus === "loaded")
         .filter(({ value }) => !value.isReady)
         .map(({ index }) => index),

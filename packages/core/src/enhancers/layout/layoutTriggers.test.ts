@@ -323,7 +323,7 @@ describe("Given a mounted reader whose container is hidden", () => {
     const reader = await mountedAndSettled({
       getRenderer: secondItem.getRenderer,
     })
-    const firstItem = reader.spineItemsManager.get(0)
+    const firstItem = reader.book.spineItemsManager.get(0)
 
     if (!firstItem) throw new Error("item 0 is missing")
 
@@ -358,7 +358,7 @@ describe("Given a mounted reader whose container is hidden", () => {
     expect(reader.viewport.value.width, "the width laid out at").toBe(150)
 
     const itemLayouts = () =>
-      reader.spineItemsManager.items.map(({ index }) => {
+      reader.book.spineItemsManager.items.map(({ index }) => {
         const { left, width } = reader.spine.getSpineItemSpineLayoutInfo(index)
 
         return { left, width }
@@ -493,7 +493,9 @@ describe("Given a mounted reader whose container is hidden", () => {
     secondItem.release()
     await vi.advanceTimersByTimeAsync(RESIZE_DEBOUNCE * 2)
 
-    expect(reader.spineItemsManager.get(1)?.value.loadStatus).toBe("loaded")
+    expect(reader.book.spineItemsManager.get(1)?.value.loadStatus).toBe(
+      "loaded",
+    )
     expect(viewportSizesAtItemLayouts).toEqual([])
     expect(reader.spine.isLayoutCurrent()).toBe(false)
 
@@ -515,7 +517,7 @@ describe("Given a mounted reader whose container is hidden", () => {
       pageTurnAnimation: "none",
     })
     const loadStatusOf = (spineItemIndex: number) =>
-      reader.spineItemsManager.get(spineItemIndex)?.value.loadStatus
+      reader.book.spineItemsManager.get(spineItemIndex)?.value.loadStatus
 
     recordViewportSizeAtItemLayouts(reader)
     mountTestReader(reader)

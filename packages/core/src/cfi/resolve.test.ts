@@ -65,7 +65,7 @@ describe("resolveCfi", () => {
     mountTestReader(reader)
     await settledOn(reader, 0)
 
-    const item = reader.spineItemsManager.get(1)
+    const item = reader.book.spineItemsManager.get(1)
 
     if (!item) throw new Error("item 1 is missing")
 

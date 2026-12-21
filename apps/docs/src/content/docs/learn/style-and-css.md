@@ -67,7 +67,7 @@ With `"auto"`, the reader reads the insets each time it lays the book out, as it
 `reader.getPageMargins(spineItem)` gives the margins of the pages of a spine item in the current layout, each grown by its inset, as `{ top, right, bottom, left }`, and `0` on every side when the item fills its pages. Its `safeAreaInsets` gives the part of each margin under the insets. Use them to fit an interface in the margins, such as a running head above the text, and read them again on `reader.layout$`:
 
 ```typescript
-const spineItem = reader.spineItemsManager.get(0)
+const spineItem = reader.book.spineItemsManager.get(0)
 
 reader.layout$.subscribe(() => {
   if (!spineItem) return

@@ -142,7 +142,7 @@ const getProgressionForPagination = ({
   navigationPosition: { x: number; y: number }
   manifest: Manifest
 }) => {
-  const endItem = reader.spineItemsManager.get(
+  const endItem = reader.book.spineItemsManager.get(
     paginationInfo.end.spineItemIndex,
   )
 
@@ -202,7 +202,7 @@ export const trackPaginationEnrichment = (
     map(([paginationInfo, pagesState]) => {
       const mapEdge = (edge: ChapterPaginationEdge) =>
         mapEdgeChapterInfo({
-          spineItem: reader.spineItemsManager.get(edge.spineItemIndex),
+          spineItem: reader.book.spineItemsManager.get(edge.spineItemIndex),
           pageIndexInSpineItem: edge.pageIndexInSpineItem,
           chapterLookups,
           pagesState,
@@ -223,7 +223,7 @@ export const trackPaginationEnrichment = (
   const totals$ = pagesState$.pipe(
     map((pagesState) =>
       mapTotalsFromPagesState({
-        items: reader.spineItemsManager.items,
+        items: reader.book.spineItemsManager.items,
         pagesState,
       }),
     ),

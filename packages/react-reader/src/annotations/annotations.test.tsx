@@ -208,7 +208,7 @@ const openBook = async ({
 const letTimePass = () => act(() => vi.advanceTimersByTimeAsync(3000))
 
 const getLoadedChapterIndexes = (reader: AppReader) =>
-  reader.spineItemsManager.items
+  reader.book.spineItemsManager.items
     .filter((item) => item.value.loadStatus !== "idle")
     .map((item) => item.index)
 

@@ -272,7 +272,7 @@ describe("reading position", () => {
      * left item 0 all the same: reopening there would be in the wrong item,
      * where item 1's start is at worst the wrong page of the right one.
      */
-    const item = reader.spineItemsManager.get(1)
+    const item = reader.book.spineItemsManager.get(1)
 
     if (!item) throw new Error("item 1 is missing")
 
@@ -315,7 +315,7 @@ describe("reading position", () => {
 
     expect(positions).toEqual([expected])
 
-    const item = reader.spineItemsManager.get(1)
+    const item = reader.book.spineItemsManager.get(1)
 
     if (!item) throw new Error("item 1 is missing")
 
@@ -358,7 +358,7 @@ describe("reading position", () => {
     await settledOn(reader, 1)
     reader.layout()
     await settledOn(reader, 1)
-    reader.spineItemsManager.get(1)?.unload()
+    reader.book.spineItemsManager.get(1)?.unload()
     await settledOn(reader, 1)
 
     const navigationIds = [
@@ -419,7 +419,7 @@ describe("reading position", () => {
       positions.push(position)
     })
 
-    const item = reader.spineItemsManager.get(1)
+    const item = reader.book.spineItemsManager.get(1)
 
     if (!item) throw new Error("item 1 is missing")
 
@@ -573,8 +573,8 @@ describe("reading position and settled pagination", () => {
             spineItemIndex: begin.spineItemIndex ?? 0,
             pageIndex: begin.pageIndexInSpineItem ?? 0,
             numberOfPages:
-              reader.spineItemsManager.get(begin.spineItemIndex)?.pageGeometry
-                .numberOfPages ?? 1,
+              reader.book.spineItemsManager.get(begin.spineItemIndex)
+                ?.pageGeometry.numberOfPages ?? 1,
           }),
         })
       })
@@ -829,7 +829,7 @@ describe("reading position of a cfi into a document", () => {
 
   /** The second item's start, the closest the reader knows while it loads. */
   const secondItemStart = (reader: ReturnType<typeof createTestReader>) => {
-    const item = reader.spineItemsManager.get(1)
+    const item = reader.book.spineItemsManager.get(1)
 
     if (!item) throw new Error("item 1 is missing")
 
@@ -873,7 +873,9 @@ describe("reading position of a cfi into a document", () => {
     reader.layout()
     await firstValueFrom(reader.spine.layout$)
 
-    expect(reader.spineItemsManager.get(1)?.value.loadStatus).toBe("loading")
+    expect(reader.book.spineItemsManager.get(1)?.value.loadStatus).toBe(
+      "loading",
+    )
     expect(positions).toEqual([itemStart])
 
     secondItem.release()
@@ -910,7 +912,7 @@ describe("reading position of a cfi into a document", () => {
 
     // The adjacent item is preloaded.
     await vi.waitFor(() =>
-      expect(reader.spineItemsManager.get(1)?.value.isReady).toBe(true),
+      expect(reader.book.spineItemsManager.get(1)?.value.isReady).toBe(true),
     )
 
     const positions = recordReadingPositions(reader)
@@ -972,8 +974,8 @@ describe("reading position of a cfi into a document", () => {
 
       placesNamed.push({
         cfi,
-        loadStatus: reader.spineItemsManager.get(parsedCfi?.itemIndex)?.value
-          .loadStatus,
+        loadStatus: reader.book.spineItemsManager.get(parsedCfi?.itemIndex)
+          ?.value.loadStatus,
       })
     })
 
@@ -1028,7 +1030,7 @@ describe("reading position of a cfi into a document", () => {
       mountTestReader(reader)
       await settledOn(reader, 0)
 
-      const item = reader.spineItemsManager.get(1)
+      const item = reader.book.spineItemsManager.get(1)
 
       if (!item) throw new Error("item 1 is missing")
 
@@ -1074,7 +1076,7 @@ describe("reading position while the spine is laid out again", () => {
     reader: ReturnType<typeof createTestReader>,
     index: number,
   ) => {
-    const item = reader.spineItemsManager.get(index)
+    const item = reader.book.spineItemsManager.get(index)
 
     if (!item) throw new Error(`item ${index} is missing`)
 

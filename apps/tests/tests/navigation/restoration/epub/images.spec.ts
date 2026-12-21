@@ -30,7 +30,7 @@ const goToChapterRecordingImages = async (page: Page, href: string) =>
           item.href.endsWith(href),
         )
         const loadStatusBeforeNavigation =
-          reader.spineItemsManager.get(chapterIndex)?.value.loadStatus
+          reader.book.spineItemsManager.get(chapterIndex)?.value.loadStatus
         const imagesWhenLoaded: ChapterImagesWhenLoaded[] = []
 
         if (loadStatusBeforeNavigation !== "idle") {

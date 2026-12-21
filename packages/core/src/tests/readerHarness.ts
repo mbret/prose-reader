@@ -449,10 +449,10 @@ export const renderTextDocumentsWithParagraphOnSetPage = () => {
  * the items around the position loaded.
  */
 export const requestLayoutByUnloadingItem = async (
-  reader: { spine: Spine; spineItemsManager: SpineItemsManager },
+  reader: { spine: Spine; book: { spineItemsManager: SpineItemsManager } },
   spineItemIndex: number,
 ) => {
-  const spineItem = reader.spineItemsManager.get(spineItemIndex)
+  const spineItem = reader.book.spineItemsManager.get(spineItemIndex)
 
   if (!spineItem) throw new Error(`item ${spineItemIndex} is missing`)
 

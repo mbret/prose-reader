@@ -22,7 +22,7 @@ export const searchEnhancer =
     const reader = next(options)
 
     const searchForItem = (index: number, text: string) => {
-      const item = reader.spineItemsManager.get(index)
+      const item = reader.book.spineItemsManager.get(index)
 
       if (!item) {
         return of([])

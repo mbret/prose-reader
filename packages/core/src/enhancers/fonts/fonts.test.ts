@@ -40,7 +40,7 @@ const createReaderOfOneDocument = ({
     }),
     ...settings,
   })
-  const [item] = reader.spineItemsManager.items
+  const [item] = reader.book.spineItemsManager.items
 
   if (!item) throw new Error(`the reader has no item`)
 

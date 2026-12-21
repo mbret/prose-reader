@@ -67,7 +67,7 @@ const growMarginsBy = (margins: Sides, safeAreaInsets: Sides) => ({
 /** The margins the reader reports for the page shown. */
 const readPageMarginsOfPageShown = async (page: Page) =>
   (await getReader(page)).evaluate((reader) => {
-    const spineItem = reader.spineItemsManager.get(
+    const spineItem = reader.book.spineItemsManager.get(
       reader.pagination.state.begin.spineItemIndex,
     )
 
@@ -242,7 +242,7 @@ for (const book of Object.keys(TEXT_DIRECTION_BOOKS) as TextDirectionBook[]) {
           (reader, chapterIndex) => ({
             isRTL: reader.book.isRTL,
             isUsingVerticalWriting: Boolean(
-              reader.spineItemsManager
+              reader.book.spineItemsManager
                 .get(chapterIndex)
                 ?.isUsingVerticalWriting(),
             ),

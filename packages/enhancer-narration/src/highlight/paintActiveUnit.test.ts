@@ -36,7 +36,7 @@ const getLatest = <Entry>(entries: Entry[]) => {
 }
 
 const getSpineItem = (reader: NarrationReader, spineItemIndex: number) => {
-  const spineItem = reader.spineItemsManager.get(spineItemIndex)
+  const spineItem = reader.book.spineItemsManager.get(spineItemIndex)
 
   if (!spineItem) throw new Error(`no spine item ${spineItemIndex}`)
 
@@ -257,7 +257,7 @@ describe("the active unit in the book", () => {
     reader.navigation.goToSpineItem({ indexOrId: 9 })
     await vi.runAllTimersAsync()
 
-    expect(reader.spineItemsManager.get(0)?.loadedDocument).toBeUndefined()
+    expect(reader.book.spineItemsManager.get(0)?.loadedDocument).toBeUndefined()
     expect(highlightOfFirstLoad?.isConnected).toBe(false)
 
     reader.navigation.goToSpineItem({ indexOrId: 0 })
@@ -292,7 +292,7 @@ describe("the active unit in the book", () => {
           getBodyHtmlOfSpineItem: () => `<p>First sentence. Second one.</p>`,
         },
       })
-      const spineItem = reader.spineItemsManager.get(0)
+      const spineItem = reader.book.spineItemsManager.get(0)
       const chapterDocument = spineItem?.loadedDocument
       const text = chapterDocument?.querySelector("p")?.firstChild
 

@@ -26,7 +26,7 @@ describe("a destroyed reader", () => {
     // Not immediate, so it still waits to lay the items out at the destroy.
     reader.layout()
 
-    const itemLayoutSpies = reader.spineItemsManager.items.map((item) =>
+    const itemLayoutSpies = reader.book.spineItemsManager.items.map((item) =>
       vi.spyOn(item, "layout"),
     )
 

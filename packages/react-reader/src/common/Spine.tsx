@@ -10,7 +10,7 @@ export const Spine = memo(({ children }: { children: React.ReactNode }) => {
     () => reader?.spine.watch("element"),
     [reader],
   )
-  const spineItems = reader?.spineItemsManager.items
+  const spineItems = reader?.book.spineItemsManager.items
 
   if (!spineElement) return null
 

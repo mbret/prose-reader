@@ -131,6 +131,19 @@ const createReader = ({
   const reader = {
     book: {
       manifest: createManifest(spineItems),
+      spineItemsManager: {
+        get: vi.fn((index: number) => {
+          const getResource = spineItemResources.get(index)
+
+          if (!getResource) return undefined
+
+          return {
+            resourcesHandler: {
+              getResource,
+            },
+          }
+        }),
+      },
     },
     pagination: {
       state$: paginationState$,
@@ -138,19 +151,6 @@ const createReader = ({
     navigation: {
       navigate: vi.fn(),
       goToRightOrBottomSpineItem: vi.fn(),
-    },
-    spineItemsManager: {
-      get: vi.fn((index: number) => {
-        const getResource = spineItemResources.get(index)
-
-        if (!getResource) return undefined
-
-        return {
-          resourcesHandler: {
-            getResource,
-          },
-        }
-      }),
     },
   }
 

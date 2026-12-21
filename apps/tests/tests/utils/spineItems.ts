@@ -21,7 +21,8 @@ const holdLoadOfSpineItems = async (page: Page, spineItemIndexes: number[]) =>
       letLoadsFinish = resolve
     })
     const idsOfSpineItemsHeld = spineItemIndexes.map(
-      (spineItemIndex) => reader.spineItemsManager.get(spineItemIndex)?.item.id,
+      (spineItemIndex) =>
+        reader.book.spineItemsManager.get(spineItemIndex)?.item.id,
     )
     const idsOfSpineItemsWaiting = new Set<string>()
 
@@ -42,8 +43,8 @@ const holdLoadOfSpineItems = async (page: Page, spineItemIndexes: number[]) =>
       haveAllLoaded: () =>
         spineItemIndexes.every(
           (spineItemIndex) =>
-            reader.spineItemsManager.get(spineItemIndex)?.value.loadStatus ===
-            "loaded",
+            reader.book.spineItemsManager.get(spineItemIndex)?.value
+              .loadStatus === "loaded",
         ),
     }
   }, spineItemIndexes)
@@ -56,7 +57,7 @@ const holdLoadOfSpineItems = async (page: Page, spineItemIndexes: number[]) =>
 const getPlaceOfSpineItem = async (page: Page, spineItemIndex: number) =>
   (await getReader(page)).evaluate((reader, spineItemIndex) => {
     const readerElement = reader.context.value.rootElement
-    const spineItem = reader.spineItemsManager.get(spineItemIndex)
+    const spineItem = reader.book.spineItemsManager.get(spineItemIndex)
 
     if (!readerElement || !spineItem) {
       throw new Error(`no reader element or no spine item ${spineItemIndex}`)
@@ -91,7 +92,7 @@ const recordDistanceFromSpineItemToCornerOfReaderAtEachFrame = async (
   const recordInPage = await (await getReader(page)).evaluateHandle(
     (reader, spineItemIndex) => {
       const readerElement = reader.context.value.rootElement
-      const spineItem = reader.spineItemsManager.get(spineItemIndex)
+      const spineItem = reader.book.spineItemsManager.get(spineItemIndex)
 
       if (!readerElement || !spineItem) {
         throw new Error(`no reader element or no spine item ${spineItemIndex}`)

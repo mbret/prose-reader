@@ -23,7 +23,7 @@ describe("layoutLayerTransition", () => {
 
       mountTestReader(reader)
 
-      const [firstItem] = reader.spineItemsManager.items
+      const [firstItem] = reader.book.spineItemsManager.items
 
       if (!firstItem) throw new Error(`the reader has no item`)
 

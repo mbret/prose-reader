@@ -26,7 +26,7 @@ test.describe("Given a resource located on a reader destroyed right away", () =>
     await waitForSettled(page)
 
     const locateResult = await (await getReader(page)).evaluate((reader) => {
-      const item = reader.spineItemsManager.get(1)
+      const item = reader.book.spineItemsManager.get(1)
 
       if (!item) return "the book has no second item"
 
@@ -96,7 +96,7 @@ test.describe("Given a cfi past the first page of a chapter that is not loaded, 
     await waitForSpineItemUnloaded(page, [chapterIndex])
 
     const locatedPages = await reader.evaluateHandle((reader, cfi) => {
-      const chapter = reader.spineItemsManager.get(
+      const chapter = reader.book.spineItemsManager.get(
         reader.book.cfi.parseCfi(cfi)?.itemIndex,
       )
       const pages: {
@@ -238,7 +238,7 @@ test.describe("Given cfis of a chapter that a change of font size lays out again
           if (located.isChapterLayoutCurrentAsLocatedMeanwhile !== undefined)
             return
 
-          const chapterLocatedMeanwhile = reader.spineItemsManager.get(
+          const chapterLocatedMeanwhile = reader.book.spineItemsManager.get(
             reader.book.cfi.parseCfi(cfiLocatedMeanwhile)?.itemIndex,
           )
 

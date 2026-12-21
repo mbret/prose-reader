@@ -42,7 +42,7 @@ describe("trackSpineItemSelection", () => {
     mountTestReader(reader)
     await settledOn(reader, 0)
 
-    const item = reader.spineItemsManager.get(0)
+    const item = reader.book.spineItemsManager.get(0)
     const document = item?.loadedDocument
 
     if (!item || !document) throw new Error("no loaded first item")
@@ -82,7 +82,7 @@ describe("trackSpineItemSelection", () => {
     mountTestReader(reader)
     await settledOn(reader, 0)
 
-    const item = reader.spineItemsManager.get(1)
+    const item = reader.book.spineItemsManager.get(1)
 
     if (!item) throw new Error("no second item")
 

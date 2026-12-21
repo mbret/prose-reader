@@ -145,7 +145,7 @@ describe("speech source", () => {
   it("gives the engine the language of each sentence", async () => {
     const { reader, utterances } = await mountReaderWithSpeech()
 
-    const frenchSpineItem = reader.spineItemsManager.get(2)
+    const frenchSpineItem = reader.book.spineItemsManager.get(2)
 
     if (!frenchSpineItem) throw new Error("the book has three spine items")
 
@@ -200,7 +200,7 @@ describe("speech source", () => {
     })
     const loadStatusChangesSincePlay: string[] = []
 
-    for (const spineItem of reader.spineItemsManager.items) {
+    for (const spineItem of reader.book.spineItemsManager.items) {
       spineItem
         .watch("loadStatus")
         .pipe(skip(1))
@@ -237,7 +237,8 @@ describe("speech source", () => {
           ...htmlDocuments,
         },
       })
-      const farSpineItem = reader.spineItemsManager.get(FAR_SPINE_ITEM_INDEX)
+      const farSpineItem =
+        reader.book.spineItemsManager.get(FAR_SPINE_ITEM_INDEX)
 
       if (!farSpineItem) throw new Error("the book has no such spine item")
 

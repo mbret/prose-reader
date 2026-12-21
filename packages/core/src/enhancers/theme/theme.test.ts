@@ -57,7 +57,7 @@ const getLoadingPlaceholder = (
   reader: ReturnType<typeof createTestReader>,
   itemIndex: number,
 ) => {
-  const placeholder = reader.spineItemsManager
+  const placeholder = reader.book.spineItemsManager
     .get(itemIndex)
     ?.element.querySelector(`.${PLACEHOLDER_CLASS_NAME}`)
 
@@ -70,7 +70,7 @@ const getDocumentBodyPaintedBackground = (
   reader: ReturnType<typeof createTestReader>,
   itemIndex: number,
 ) => {
-  const frame = reader.spineItemsManager
+  const frame = reader.book.spineItemsManager
     .get(itemIndex)
     ?.renderer.getDocumentFrame()
   const body = frame?.contentDocument?.body
@@ -86,7 +86,7 @@ const getDocumentBodyPaintedBackground = (
 const everyItemReady = (reader: ReturnType<typeof createTestReader>) =>
   firstValueFrom(
     combineLatest(
-      reader.spineItemsManager.items.map((item) => item.isReady$),
+      reader.book.spineItemsManager.items.map((item) => item.isReady$),
     ).pipe(
       filter((readiness) => readiness.every(Boolean)),
       timeout(2000),
@@ -190,7 +190,9 @@ describe("theme", () => {
       }),
     })
     const getTextColorOfDocument = () => {
-      const frame = reader.spineItemsManager.get(0)?.renderer.getDocumentFrame()
+      const frame = reader.book.spineItemsManager
+        .get(0)
+        ?.renderer.getDocumentFrame()
       const paragraph = frame?.contentDocument?.createElement(`p`)
 
       if (!paragraph || !frame?.contentWindow) {

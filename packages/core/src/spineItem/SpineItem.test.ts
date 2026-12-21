@@ -18,7 +18,7 @@ describe("SpineItem readiness", () => {
   it("never reports readiness without a loaded document", async () => {
     const reader = createTestReader()
 
-    const item = reader.spineItemsManager.items[0]
+    const item = reader.book.spineItemsManager.items[0]
     if (!item) throw new Error("expected a spine item")
 
     const samples: Pick<SpineItemState, "loadStatus" | "isReady">[] = []
@@ -65,7 +65,7 @@ describe("SpineItem loaded document", () => {
     mountTestReader(reader)
     await settledOn(reader, 0)
 
-    const item = reader.spineItemsManager.get(1)
+    const item = reader.book.spineItemsManager.get(1)
 
     if (!item) throw new Error("item 1 is missing")
 
@@ -145,7 +145,7 @@ describe("SpineItem loaded document", () => {
     mountTestReader(reader)
     await settledOn(reader, 0)
 
-    const item = reader.spineItemsManager.get(0)
+    const item = reader.book.spineItemsManager.get(0)
 
     expect(item?.loadedDocument).toBeDefined()
 
@@ -163,7 +163,7 @@ describe("SpineItem loaded document", () => {
     mountTestReader(reader)
     await settledOn(reader, 0)
 
-    const item = reader.spineItemsManager.get(0)
+    const item = reader.book.spineItemsManager.get(0)
 
     expect(item?.value.loadStatus).toBe("loaded")
     expect(item?.loadedDocument).toBeUndefined()

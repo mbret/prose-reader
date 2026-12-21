@@ -286,7 +286,7 @@ describe("Given a layout that moves the spine item the navigation shows", () => 
     it("lays the spine out for a spine item that finished loading once the scroll is over, and restores the navigation where the user scrolled to", async () => {
       const { reader, scrollElement, setSizeOfFirstPage, isNavigationLocked } =
         await openOnThirdPageOfScrollingBook()
-      const firstPage = reader.spineItemsManager.get(0)
+      const firstPage = reader.book.spineItemsManager.get(0)
 
       if (!firstPage) throw new Error("the book has no first page")
 

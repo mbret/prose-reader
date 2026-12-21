@@ -33,7 +33,7 @@ export async function waitForReaderToSettle(page: Page) {
       return false
     }
 
-    const shownSpineItems = reader.spineItemsManager.items.slice(
+    const shownSpineItems = reader.book.spineItemsManager.items.slice(
       begin.spineItemIndex,
       end.spineItemIndex + 1,
     )

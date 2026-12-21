@@ -100,7 +100,7 @@ const createFakeReader = ({ withCbzEnhancer = true } = {}) => {
     settings: {
       watch: () => settings$,
     },
-    spineItemsManager: { items: spineItems },
+    book: { spineItemsManager: { items: spineItems } },
     ...(withCbzEnhancer
       ? {
           __PROSE_READER_ENHANCER_CBZ: true,

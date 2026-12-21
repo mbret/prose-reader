@@ -28,7 +28,7 @@ const readVisibleRange = async (page: Page) => {
       if (!pagination.isSettled) return undefined
 
       const isReady = (index: number | undefined) =>
-        reader.spineItemsManager.get(index)?.value.isReady ?? false
+        reader.book.spineItemsManager.get(index)?.value.isReady ?? false
       let readingPosition:
         | { cfi: string; percentageEstimateOfBook: number }
         | undefined

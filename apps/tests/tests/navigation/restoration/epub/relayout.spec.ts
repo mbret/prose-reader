@@ -241,7 +241,7 @@ test.describe("Given a layout that changes nothing", () => {
 
     await reader.evaluate((reader, chapterIndex) => {
       const document =
-        reader.spineItemsManager.get(chapterIndex)?.loadedDocument
+        reader.book.spineItemsManager.get(chapterIndex)?.loadedDocument
 
       if (!document) throw new Error("the chapter is not loaded")
 

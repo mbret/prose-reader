@@ -73,7 +73,9 @@ describe("the spine", () => {
     mountTestReader(reader)
     await settledOn(reader, 0)
     await vi.waitFor(() =>
-      expect(reader.spineItemsManager.get(1)?.value.loadStatus).toBe("loaded"),
+      expect(reader.book.spineItemsManager.get(1)?.value.loadStatus).toBe(
+        "loaded",
+      ),
     )
 
     // What happens from now on, in order.
@@ -103,7 +105,7 @@ describe("the spine", () => {
     mountTestReader(reader)
     await settledOn(reader, 0)
 
-    const secondItem = reader.spineItemsManager.get(1)
+    const secondItem = reader.book.spineItemsManager.get(1)
 
     if (!secondItem) throw new Error("no second item")
 
@@ -152,7 +154,7 @@ describe("the spine", () => {
         new VerticalTextDocumentRenderer(props),
       numberOfAdjacentSpineItemToPreLoad: 0,
     })
-    const item = reader.spineItemsManager.get(0)
+    const item = reader.book.spineItemsManager.get(0)
 
     if (!item) throw new Error("no first item")
 

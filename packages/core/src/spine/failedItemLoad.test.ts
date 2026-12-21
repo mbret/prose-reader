@@ -48,7 +48,7 @@ const loadFailureOf = (
   reader: ReturnType<typeof createTestReader>,
   index: number,
 ) => {
-  const spineItem = reader.spineItemsManager.get(index)
+  const spineItem = reader.book.spineItemsManager.get(index)
 
   if (!spineItem) throw new Error(`no item ${index}`)
 
@@ -173,7 +173,7 @@ describe("an item whose load fails", () => {
     const settled = await settledOn(reader, 1)
 
     expect(settled.begin.spineItemIndex).toBe(1)
-    expect(reader.spineItemsManager.get(0)?.value.loadStatus).toBe("idle")
+    expect(reader.book.spineItemsManager.get(0)?.value.loadStatus).toBe("idle")
   })
 
   it("does not lay the spine out when unloaded, since its failure released it already", async () => {
@@ -234,7 +234,7 @@ describe("an item whose load fails", () => {
     await settledOn(reader, 1)
 
     expect(secondItem.failedLoads()).toBe(1)
-    expect(reader.spineItemsManager.get(1)?.value.isReady).toBe(true)
+    expect(reader.book.spineItemsManager.get(1)?.value.isReady).toBe(true)
     expect(await readingPositionOf(reader)).toMatchObject({
       cfi: cfiNamingText,
       status: "success",

@@ -198,7 +198,7 @@ export const getSpineItem = (
   reader: AnnotationsReader,
   spineItemIndex: number,
 ) => {
-  const spineItem = reader.spineItemsManager.get(spineItemIndex)
+  const spineItem = reader.book.spineItemsManager.get(spineItemIndex)
 
   if (!spineItem) throw new Error(`no spine item ${spineItemIndex}`)
 
@@ -247,7 +247,9 @@ export const mountReaderHoldingOneDocument = async ({
 }
 
 export const getLoadStatusOfEachSpineItem = (reader: AnnotationsReader) =>
-  reader.spineItemsManager.items.map((spineItem) => spineItem.value.loadStatus)
+  reader.book.spineItemsManager.items.map(
+    (spineItem) => spineItem.value.loadStatus,
+  )
 
 export const goToSpineItem = async (
   reader: AnnotationsReader,

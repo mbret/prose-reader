@@ -51,7 +51,7 @@ const isPanoramaHalf = ({ href }: Pick<SpineItem, "href">) =>
 const getOriginalSpineIndex = (reader: Reader, containerUri: string) => {
   const containerUrisBefore = new Set<string>()
 
-  for (const { item } of reader.spineItemsManager.items) {
+  for (const { item } of reader.book.spineItemsManager.items) {
     if (item.containerUri === containerUri) return containerUrisBefore.size
 
     containerUrisBefore.add(item.containerUri)
@@ -91,7 +91,7 @@ const restoreVirtualSpineReference = (reader: Reader, cfi: string) => {
 
   if (!virtualSpineId) return undefined
 
-  const virtualSpineItem = reader.spineItemsManager.get(
+  const virtualSpineItem = reader.book.spineItemsManager.get(
     decodeURIComponentSafe(virtualSpineId),
   )
 

@@ -13,7 +13,8 @@ const url = "http://localhost:3333/tests/layout/fonts/index.html"
 /** Whether bold text is wider than regular text in the chapter's body font. */
 const isBoldWiderInBodyFont = async (page: Page, chapterIndex: number) =>
   (await getReader(page)).evaluate((reader, chapterIndex) => {
-    const document = reader.spineItemsManager.get(chapterIndex)?.loadedDocument
+    const document =
+      reader.book.spineItemsManager.get(chapterIndex)?.loadedDocument
 
     if (!document) throw new Error("the chapter is not loaded")
 

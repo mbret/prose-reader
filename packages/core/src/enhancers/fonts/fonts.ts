@@ -77,7 +77,7 @@ export const fontsEnhancer =
     }
 
     reader.hookManager.register(`item.onBeforeLayout`, ({ item }) => {
-      const spineItem = reader.spineItemsManager.get(item.id)
+      const spineItem = reader.book.spineItemsManager.get(item.id)
 
       if (spineItem && !keepsPublisherFonts(spineItem)) {
         applyFontsStylesheet(spineItem)

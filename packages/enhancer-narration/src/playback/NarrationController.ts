@@ -408,7 +408,7 @@ export class NarrationController {
     private readonly reader: Reader,
     private readonly sources: readonly NarrationSource[],
   ) {
-    this.hasNothingToNarrate = !reader.spineItemsManager.items.some(
+    this.hasNothingToNarrate = !reader.book.spineItemsManager.items.some(
       (spineItem) => spineItem.renderer.mayContainText,
     )
 
@@ -471,7 +471,7 @@ export class NarrationController {
 
   public playFromCfi(cfi: string) {
     const readOfCfi = readCfi(this.reader, cfi)
-    const spineItem = this.reader.spineItemsManager.get(
+    const spineItem = this.reader.book.spineItemsManager.get(
       readOfCfi?.parsedCfi.itemIndex,
     )
 
@@ -638,7 +638,7 @@ export class NarrationController {
 
     return range(
       spineItemIndex,
-      this.reader.spineItemsManager.items.length - spineItemIndex,
+      this.reader.book.spineItemsManager.items.length - spineItemIndex,
     ).pipe(
       concatMap((indexOfSpineItemToNarrate) =>
         indexOfSpineItemToNarrate === spineItemIndex
@@ -710,7 +710,9 @@ export class NarrationController {
   ): Observable<PlaybackStep> {
     if (isPlaceOnUnit(place)) return this.playSpineItemNarrationFromUnit$(place)
 
-    const spineItem = this.reader.spineItemsManager.get(place.spineItemIndex)
+    const spineItem = this.reader.book.spineItemsManager.get(
+      place.spineItemIndex,
+    )
 
     if (!spineItem) return EMPTY
 

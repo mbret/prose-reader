@@ -38,7 +38,7 @@ describe("pagination settlement", () => {
     const state = await settledOn(reader)
 
     expect(state.isSettled).toBe(true)
-    expect(reader.spineItemsManager.items[0]?.value.isReady).toBe(true)
+    expect(reader.book.spineItemsManager.items[0]?.value.isReady).toBe(true)
     /**
      * The settled variant guarantees positions, so no narrowing is needed to
      * read them. A completed pre-paginated item legitimately resolves to its
@@ -56,7 +56,7 @@ describe("pagination settlement", () => {
       samples.push({
         isSettled: state.isSettled,
         beginIsReady:
-          reader.spineItemsManager.get(state.begin.spineItemIndex)?.value
+          reader.book.spineItemsManager.get(state.begin.spineItemIndex)?.value
             .isReady ?? false,
       })
     })
@@ -197,7 +197,7 @@ describe("pagination settlement", () => {
     const secondItem = holdItem("/page_1.jpg")
     const reader = createTestReader({ getRenderer: secondItem.getRenderer })
     const isReady = (index: number | undefined) =>
-      reader.spineItemsManager.get(index)?.value.isReady ?? false
+      reader.book.spineItemsManager.get(index)?.value.isReady ?? false
 
     const settledWithSecondItemNotReady: number[] = []
     reader.pagination.state$.subscribe((state) => {
@@ -248,7 +248,7 @@ describe("pagination settlement", () => {
     await settledOn(reader)
 
     const isDirty = (index: number | undefined) =>
-      reader.spineItemsManager.get(index)?.value.isDirty ?? false
+      reader.book.spineItemsManager.get(index)?.value.isDirty ?? false
     const settledOverDirtyItems: PaginationInfo[] = []
     reader.pagination.state$.subscribe((state) => {
       if (
@@ -285,7 +285,7 @@ describe("pagination settlement", () => {
     reader.navigation.goToSpineItem({ indexOrId: 1, animation: false })
     await settledOn(reader, 1)
 
-    const item = reader.spineItemsManager.get(1)
+    const item = reader.book.spineItemsManager.get(1)
 
     if (!item) throw new Error("item 1 is missing")
 
@@ -424,8 +424,8 @@ describe("pagination settlement", () => {
     mountTestReader(reader)
     await settledOn(reader, 0)
 
-    const visibleItem = reader.spineItemsManager.get(0)
-    const nextItem = reader.spineItemsManager.get(1)
+    const visibleItem = reader.book.spineItemsManager.get(0)
+    const nextItem = reader.book.spineItemsManager.get(1)
 
     if (!visibleItem || !nextItem) throw new Error("an item is missing")
 
@@ -461,8 +461,8 @@ describe("pagination settlement", () => {
     mountTestReader(reader)
     await settledOn(reader, 0)
 
-    const visibleItem = reader.spineItemsManager.get(0)
-    const nextItem = reader.spineItemsManager.get(1)
+    const visibleItem = reader.book.spineItemsManager.get(0)
+    const nextItem = reader.book.spineItemsManager.get(1)
 
     if (!visibleItem || !nextItem) throw new Error("an item is missing")
 

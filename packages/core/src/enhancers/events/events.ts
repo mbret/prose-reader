@@ -24,7 +24,7 @@ export const eventsEnhancer =
       cleanupByItemId.get(itemId)?.()
       cleanupByItemId.delete(itemId)
 
-      const item = reader.spineItemsManager.get(itemId)
+      const item = reader.book.spineItemsManager.get(itemId)
 
       const frame = item?.renderer.getDocumentFrame()
 

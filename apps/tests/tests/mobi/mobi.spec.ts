@@ -59,8 +59,9 @@ test("a link that the book gives as a byte offset goes to the chapter of its anc
 
   await reader.evaluate((reader) => {
     const link = Array.from(
-      reader.spineItemsManager.get(0)?.loadedDocument?.querySelectorAll("a") ??
-        [],
+      reader.book.spineItemsManager
+        .get(0)
+        ?.loadedDocument?.querySelectorAll("a") ?? [],
     ).find((link) => link.textContent === "l’arrivée")
 
     if (!link?.getAttribute("href")?.endsWith("#filepos17599")) {
@@ -83,8 +84,9 @@ test("an image of the book shows", async ({ page }) => {
     .poll(() =>
       reader.evaluate(
         (reader) =>
-          reader.spineItemsManager.get(0)?.loadedDocument?.querySelector("img")
-            ?.naturalWidth,
+          reader.book.spineItemsManager
+            .get(0)
+            ?.loadedDocument?.querySelector("img")?.naturalWidth,
       ),
     )
     .toBe(24)

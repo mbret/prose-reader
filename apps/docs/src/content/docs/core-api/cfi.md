@@ -31,7 +31,7 @@ content of the book. An enhancer does that more often than an app.
 
 ```typescript
 const parsedCfi = reader.book.cfi.parseCfi(bookmark.cfi)
-const spineItem = reader.spineItemsManager.get(parsedCfi?.itemIndex)
+const spineItem = reader.book.spineItemsManager.get(parsedCfi?.itemIndex)
 
 if (!spineItem) {
   // The string is not a CFI, or the book has no such spine item, such as
@@ -59,7 +59,7 @@ must be loaded: until it is, `node` is `null`.
 Each method takes the spine item's entry in the manifest, `spineItem.item`:
 
 ```typescript
-const spineItem = reader.spineItemsManager.get(itemIndex)
+const spineItem = reader.book.spineItemsManager.get(itemIndex)
 
 // A range of the spine item's document, such as a selection.
 const cfi = reader.book.cfi.generateCfiFromRange(range, spineItem.item)

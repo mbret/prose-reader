@@ -16,7 +16,7 @@ async function run() {
    * layouts of the page, and whether its load started. Recorded before the
    * mount, which starts the first layout.
    */
-  const pagesFromMount = reader.spineItemsManager.items.map(() => ({
+  const pagesFromMount = reader.book.spineItemsManager.items.map(() => ({
     layouts: 0,
     hasStartedLoading: false,
   }))
@@ -26,7 +26,7 @@ async function run() {
 
     if (page) page.layouts += 1
   })
-  reader.spineItemsManager.items.forEach((item) => {
+  reader.book.spineItemsManager.items.forEach((item) => {
     item.watch("loadStatus").subscribe((loadStatus) => {
       const page = pagesFromMount[item.index]
 

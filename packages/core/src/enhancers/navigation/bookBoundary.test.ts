@@ -103,7 +103,7 @@ const createTestReader = ({
 
   const reader = {
     navigation: navigator,
-    spineItemsManager,
+    book: { spineItemsManager },
     spine,
     context,
     settings,

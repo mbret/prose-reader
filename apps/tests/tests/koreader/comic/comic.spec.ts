@@ -46,7 +46,7 @@ const koreaderPageOf = (containerUri: string | undefined) => {
 
 const getSpineItemCount = async (page: Page) =>
   (await getReader(page)).evaluate(
-    (reader) => reader.spineItemsManager.items.length,
+    (reader) => reader.book.spineItemsManager.items.length,
   )
 
 test.beforeEach(async ({ page }) => {

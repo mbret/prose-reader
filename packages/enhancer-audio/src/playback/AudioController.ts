@@ -327,7 +327,7 @@ export class AudioController extends ReactiveEntity<AudioEnhancerState> {
   }
 
   private resolveTrackSource(track: AudioTrack) {
-    const spineItem = this.reader.spineItemsManager.get(track.index)
+    const spineItem = this.reader.book.spineItemsManager.get(track.index)
 
     if (!spineItem) return EMPTY
 
