@@ -1,4 +1,8 @@
-export type { MobiEpub, MobiEpubEntry } from "./epub/MobiEpub.ts"
+export type {
+  MobiEpub,
+  MobiEpubEntry,
+  MobiEpubFile,
+} from "./epub/MobiEpub.ts"
 export { MobiError, type MobiErrorReason } from "./MobiError.ts"
 export {
   type HtmlToXhtml,

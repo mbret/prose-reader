@@ -139,6 +139,7 @@ export const convertKf8 = async ({
         ? "pre-paginated"
         : undefined,
       properties: documentFacts[partIndex]?.showsSvgFlow ? "svg" : undefined,
+      estimatedSize: part.length,
       read: async () =>
         convertMarkup(
           await inlineSvgFlows(

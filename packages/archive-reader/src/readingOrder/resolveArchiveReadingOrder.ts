@@ -36,7 +36,7 @@ export type ArchiveReadingOrderItem = {
   /** OPF manifest item id, when the container has a package document. */
   readonly id?: string
   readonly mediaType?: string
-  /** Uncompressed byte length from the archive record, when known. */
+  /** The `size` of the archive record, when known. */
   readonly size?: number
   /**
    * Resolved per-item layout: the itemref override when authored, else the

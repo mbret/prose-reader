@@ -47,12 +47,12 @@ export const createArchiveFromMobi = async (
   )
 
   return createArchiveFromEntries(
-    book.paths,
-    (path) => ({
+    book.files,
+    ({ path, estimatedSize }) => ({
       dir: false,
       uri: path,
-      // Known only once the file is converted.
-      size: 0,
+      // The exact size is known only once the file is converted.
+      size: estimatedSize ?? 0,
       ...uint8ArrayFileAccessors(
         () => book.getFile(path),
         detectMimeTypeFromName(path) ?? ``,

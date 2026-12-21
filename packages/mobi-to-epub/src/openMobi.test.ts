@@ -11,6 +11,7 @@ import {
   bytesReader,
   createRecordingReader,
   type FixtureName,
+  filePaths,
   readFixture,
   recordOffset,
   withRecord0Uint16,
@@ -26,7 +27,7 @@ const readText = async (epub: MobiEpub, path: string) =>
   decoder.decode(await epub.getFile(path))
 
 const partPaths = (epub: MobiEpub) =>
-  epub.paths.filter((path) => /\/part\d+\.x?html$/.test(path))
+  filePaths(epub).filter((path) => /\/part\d+\.x?html$/.test(path))
 
 /** The characters a reader sees, without markup or whitespace. */
 const visibleCharacters = (html: string) =>
@@ -36,7 +37,7 @@ describe("openMobi", () => {
   it("lists the files in the order of an EPUB zip", async () => {
     const epub = await openFixture("synthetic.mobi")
 
-    expect(epub.paths).toEqual([
+    expect(filePaths(epub)).toEqual([
       "mimetype",
       "META-INF/container.xml",
       "OEBPS/content.opf",
@@ -258,7 +259,7 @@ describe("openMobi", () => {
       ),
     )
 
-    expect(epub.paths.filter((path) => path.includes("images/"))).toEqual([
+    expect(filePaths(epub).filter((path) => path.includes("images/"))).toEqual([
       "OEBPS/images/00001.jpg",
       "OEBPS/images/00002.png",
       "OEBPS/images/00003.bmp",
@@ -268,13 +269,41 @@ describe("openMobi", () => {
     )
   })
 
+  it.each<FixtureName>(["synthetic.mobi", "synthetic.azw3"])(
+    "estimates the size of each document of %s, in proportion to its converted length",
+    async (name) => {
+      const epub = await openFixture(name)
+      const documents = epub.files.filter(
+        ({ estimatedSize }) => estimatedSize !== undefined,
+      )
+      const convertedLengths = await Promise.all(
+        documents.map(async ({ path }) => (await epub.getFile(path)).length),
+      )
+      const sum = (values: number[]) =>
+        values.reduce((total, value) => total + value, 0)
+      const estimatedSizes = documents.map(
+        ({ estimatedSize }) => estimatedSize ?? 0,
+      )
+
+      expect(documents.map(({ path }) => path)).toEqual(partPaths(epub))
+      documents.forEach(({ path }, index) => {
+        const estimatedShare =
+          (estimatedSizes[index] ?? 0) / sum(estimatedSizes)
+        const convertedShare =
+          (convertedLengths[index] ?? 0) / sum(convertedLengths)
+
+        expect(estimatedShare, path).toBeCloseTo(convertedShare, 1)
+      })
+    },
+  )
+
   it("streams the files in the order of their paths", async () => {
     const epub = await openFixture("synthetic.mobi")
     const entries: { path: string; data: Uint8Array }[] = []
 
     for await (const entry of epub.entries()) entries.push(entry)
 
-    expect(entries.map(({ path }) => path)).toEqual(epub.paths)
+    expect(entries.map(({ path }) => path)).toEqual(filePaths(epub))
     expect(entries[4]?.data).toEqual(await epub.getFile("OEBPS/part0000.html"))
   })
 

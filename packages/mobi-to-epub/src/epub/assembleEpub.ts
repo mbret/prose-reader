@@ -30,6 +30,8 @@ export type EpubFileSource = {
 export type EpubDocumentSource = EpubFileSource & {
   /** `pre-paginated` for a document with a fixed layout, such as a comic page. */
   renditionLayout?: "pre-paginated"
+  /** The length of the document's text in the book, in bytes, as `MobiEpubFile.estimatedSize`. */
+  estimatedSize: number
 }
 
 /** The href of document `index` among `documentCount`: `part0000.html` and on. */
@@ -61,6 +63,12 @@ const keepLabeledNavEntries = (entries: readonly NavEntry[]): NavEntry[] =>
   )
 
 const textEncoder = new TextEncoder()
+
+const toConvertibleFile = ({ href, read }: EpubFileSource) => {
+  const path = `${PACKAGE_FOLDER}${href}`
+
+  return { path, convert: () => read(path) }
+}
 
 /**
  * Lays out the files of an EPUB: `mimetype`, `META-INF/container.xml`, the
@@ -174,10 +182,10 @@ export const assembleEpub = ({
       path: `${PACKAGE_FOLDER}${NAVIGATION_DOCUMENT_HREF}`,
       convert: convertNavigationDocument,
     },
-    ...[...documents, ...resources].map(({ href, read }) => {
-      const path = `${PACKAGE_FOLDER}${href}`
-
-      return { path, convert: () => read(path) }
-    }),
+    ...documents.map((document) => ({
+      ...toConvertibleFile(document),
+      estimatedSize: document.estimatedSize,
+    })),
+    ...resources.map(toConvertibleFile),
   ])
 }

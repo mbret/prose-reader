@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest"
-import {
-  assembleEpub,
-  type EpubDocumentSource,
-  type EpubFileSource,
-} from "./assembleEpub.ts"
+import { assembleEpub, type EpubDocumentSource } from "./assembleEpub.ts"
 import type { EpubMetadata, NavEntry } from "./epubFiles.ts"
 
 const metadata: EpubMetadata = {
@@ -21,9 +17,10 @@ const metadata: EpubMetadata = {
   pageProgressionDirection: undefined,
 }
 
-const document: EpubFileSource = {
+const document: EpubDocumentSource = {
   href: "part0000.html",
   mediaType: "text/html",
+  estimatedSize: 0,
   read: async () => new Uint8Array(),
 }
 
