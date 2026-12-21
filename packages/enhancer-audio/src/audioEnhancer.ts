@@ -1,4 +1,8 @@
-import type { CreateReaderOptions, Reader } from "@prose-reader/core"
+import {
+  type CreateReaderOptions,
+  extendReader,
+  type Reader,
+} from "@prose-reader/core"
 import { AudioElementAdapter } from "./playback/AudioElementAdapter.ts"
 import { createReaderAudio } from "./playback/createReaderAudio.ts"
 import { AudioRenderer } from "./renderer/AudioRenderer.ts"
@@ -43,10 +47,9 @@ export const audioEnhancer =
       reader.destroy()
     }
 
-    return {
-      ...reader,
+    return extendReader(reader, {
       __PROSE_READER_ENHANCER_AUDIO: true,
       destroy,
       audio: readerAudio.api,
-    }
+    } satisfies AudioEnhancerAPI & Pick<InheritOutput, "destroy">)
   }
