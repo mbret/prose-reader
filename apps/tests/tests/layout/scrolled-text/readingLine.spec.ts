@@ -1,13 +1,16 @@
 import { expect, type Page } from "@playwright/test"
+import { waitForSpineItemReady } from "../../utils"
 import {
   layOutAndSettle,
   readSettledBeginWithReadingPosition,
   resizeAndSettle,
   waitForSettledOnCurrentLayout,
 } from "../../utils/pagination"
+import { getReader } from "../../utils/reader"
 import { test } from "../../utils/test"
 import {
   openAtCfi,
+  openBook,
   openLongChapter,
   PAGE_MARGIN_TOP,
   portrait,
@@ -49,6 +52,16 @@ const scrollIntoLongChapter = async (page: Page) => {
   const { cfi } = await readReadingPosition(page)
 
   return { chapterIndex, cfi, topOfLine: await readTopInWindow(page, cfi) }
+}
+
+const readSpineItemIndexOfReadingPosition = async (page: Page) => {
+  const { cfi } = await readReadingPosition(page)
+
+  return (await getReader(page)).evaluate(
+    ({ book }, cfi) =>
+      book.cfi.resolveCfi(book.cfi.parseCfi(cfi)).spineItem?.index,
+    cfi,
+  )
 }
 
 const expectLineAt = (page: Page, cfi: string, top: number) =>
@@ -167,4 +180,44 @@ test.describe("Given a book that the user scrolled into a long chapter", () => {
 
     await expectLineAt(page, cfi, topOfLine)
   })
+})
+
+test.describe("Given a book that scrolls, with a cover of fixed layout before a chapter of text", () => {
+  for (const { shareOfCoverAboveScreen, name, spineItemIndex } of [
+    {
+      shareOfCoverAboveScreen: 0.4,
+      name: "the cover while it is what the screen shows most",
+      spineItemIndex: 0,
+    },
+    {
+      shareOfCoverAboveScreen: 0.8,
+      name: "a line of the chapter once the cover is almost gone",
+      spineItemIndex: 1,
+    },
+  ]) {
+    test(`the reading position is ${name}`, async ({ page }) => {
+      await openBook(page, {
+        query: "pageTurnMode=scrollable&fixedLayoutCover=true",
+      })
+      await waitForSpineItemReady(page, [0])
+      await waitForSettledOnCurrentLayout(page)
+
+      const distanceThatShowsChapter = 50
+
+      await scrollBy(page, distanceThatShowsChapter)
+      await waitForSpineItemReady(page, [0, 1])
+      await waitForSettledOnCurrentLayout(page)
+
+      await scrollBy(
+        page,
+        Math.round(shareOfCoverAboveScreen * portrait.height) -
+          distanceThatShowsChapter,
+      )
+      await waitForSettledOnCurrentLayout(page)
+
+      await expect
+        .poll(() => readSpineItemIndexOfReadingPosition(page))
+        .toBe(spineItemIndex)
+    })
+  }
 })

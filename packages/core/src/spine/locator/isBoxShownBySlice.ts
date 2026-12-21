@@ -4,6 +4,10 @@ import type { ViewportSlicePosition } from "../../viewport/types.ts"
 type Extent = { start: number; end: number }
 
 const isExtentShown = (box: Extent, viewport: Extent) => {
+  const isPoint = box.start === box.end
+
+  if (isPoint) return box.start >= viewport.start && box.start < viewport.end
+
   const lengthShown =
     Math.min(box.end, viewport.end) - Math.max(box.start, viewport.start)
   const lengthThatFits = Math.min(
@@ -16,7 +20,9 @@ const isExtentShown = (box: Extent, viewport: Extent) => {
 
 /**
  * Whether a viewport shows a box: on each axis, half of the box is in view, or
- * the box fills half of the viewport. Both are in the same coordinates.
+ * the box fills half of the viewport. A box without a width or a height, such
+ * as the one of the end of a text, is in view where it is a point. Both are in
+ * the same coordinates.
  */
 export const isBoxShownBySlice = (
   { left, right, top, bottom }: Box,
