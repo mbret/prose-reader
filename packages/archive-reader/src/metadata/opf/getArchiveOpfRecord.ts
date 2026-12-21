@@ -50,9 +50,8 @@ const readListedPackageDocumentPaths = async (
  * the archive does not hold is passed over.
  *
  * Without a container file, or with one that lists no package document the
- * archive holds, the first `.opf` record stands in: the archive prose
- * synthesizes for a PDF holds one and no container file, and books in the
- * wild misname theirs.
+ * archive holds, the first `.opf` record stands in: books in the wild leave
+ * out the container file or misname their package document.
  */
 export const getArchiveOpfRecord = async (
   archive: Archive,
