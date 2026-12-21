@@ -6,17 +6,19 @@ import type {
 import type { Manifest } from "@prose-reader/shared"
 import type { Observable } from "rxjs"
 
-export type AudioControllerReader = {
-  book: {
-    manifest: Manifest
-    spineItemsManager: {
-      get: (
-        index: number,
-      ) =>
-        | { resourcesHandler: Pick<ResourceHandler, "getResource"> }
-        | undefined
-    }
+/** What an audio controller reads of the book it plays. */
+export type AudioControllerBook = {
+  manifest: Manifest
+  spineItemsManager: {
+    get: (
+      index: number,
+    ) => { resourcesHandler: Pick<ResourceHandler, "getResource"> } | undefined
   }
+}
+
+/** What the reader's audio reads of the reader. */
+export type AudioReader = {
+  book$: Observable<AudioControllerBook>
   pagination: {
     state$: Observable<PaginationInfo>
   }
@@ -24,4 +26,12 @@ export type AudioControllerReader = {
     Reader["navigation"],
     "navigate" | "goToRightOrBottomSpineItem"
   >
+}
+
+/**
+ * What an audio controller reads: the book it plays, and the reader's
+ * pagination and navigation.
+ */
+export type AudioControllerReader = Omit<AudioReader, "book$"> & {
+  book: AudioControllerBook
 }

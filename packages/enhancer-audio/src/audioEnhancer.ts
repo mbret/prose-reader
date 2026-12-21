@@ -1,8 +1,10 @@
 import type { CreateReaderOptions, Reader } from "@prose-reader/core"
-import { AudioController } from "./playback/AudioController.ts"
+import { AudioElementAdapter } from "./playback/AudioElementAdapter.ts"
+import { createReaderAudio } from "./playback/createReaderAudio.ts"
 import { AudioRenderer } from "./renderer/AudioRenderer.ts"
 import type { AudioEnhancerAPI } from "./types.ts"
 import { isAudioSpineItem } from "./utils.ts"
+import { AudioVisualizer } from "./visualizer/index.ts"
 
 export const audioEnhancer =
   <
@@ -31,10 +33,13 @@ export const audioEnhancer =
       },
     })
 
-    const controller = new AudioController(reader)
+    const audio = new AudioElementAdapter()
+    const visualizer = new AudioVisualizer(audio.element)
+    const readerAudio = createReaderAudio({ reader, audio, visualizer })
 
     const destroy = () => {
-      controller.destroy()
+      readerAudio.destroy()
+      visualizer.destroy()
       reader.destroy()
     }
 
@@ -42,22 +47,6 @@ export const audioEnhancer =
       ...reader,
       __PROSE_READER_ENHANCER_AUDIO: true,
       destroy,
-      audio: {
-        state$: controller.state$,
-        visualizer$: controller.visualizer$,
-        visibleTrackIds$: controller.visibleTrackIds$,
-        get state() {
-          return controller.state
-        },
-        get visualizer() {
-          return controller.visualizer
-        },
-        isAudioRenderer: (renderer) => renderer instanceof AudioRenderer,
-        play: () => controller.play(),
-        pause: () => controller.pause(),
-        toggle: () => controller.toggle(),
-        setCurrentTime: (value) => controller.setCurrentTime(value),
-        select: (trackId, options) => controller.select(trackId, options),
-      },
+      audio: readerAudio.api,
     }
   }

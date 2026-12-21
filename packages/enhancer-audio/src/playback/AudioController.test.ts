@@ -1,21 +1,17 @@
 /* @vitest-environment happy-dom */
 
-import type {
-  PaginationEdge,
-  PaginationInfo,
-  ResourceHandler,
-} from "@prose-reader/core"
-import type { Manifest } from "@prose-reader/shared"
-import { BehaviorSubject } from "rxjs"
+import type { ResourceHandler } from "@prose-reader/core"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import {
+  createAudio,
+  createManifestSpineItem,
+  createPaginationState,
+  createReader,
+  createUrlResource,
+  flush,
+} from "../tests/audioReader.ts"
 import type { AudioTrack } from "../types.ts"
 import { AudioController } from "./AudioController.ts"
-import { AudioElementAdapter } from "./AudioElementAdapter.ts"
-
-const flush = async () => {
-  await Promise.resolve()
-  await Promise.resolve()
-}
 
 const createDeferred = <T>() => {
   let resolve: (value: T) => void = () => undefined
@@ -36,130 +32,6 @@ const createTrack = (): AudioTrack => ({
   mediaType: `audio/mpeg`,
 })
 
-const createManifestSpineItem = ({
-  id = `track-1`,
-  href = `${id}.mp3`,
-  index = 0,
-  mediaType = `audio/mpeg`,
-}: {
-  id?: string
-  href?: string
-  index?: number
-  mediaType?: string
-} = {}) => ({
-  id,
-  href,
-  containerUri: href,
-  index,
-  mediaType,
-})
-
-const createManifest = (spineItems: Manifest["spineItems"] = []): Manifest => ({
-  filename: ``,
-  mediaType: `application/zip`,
-  title: ``,
-  renditionLayout: undefined,
-  renditionSpread: undefined,
-  readingDirection: `ltr`,
-  spineItems,
-  items: [],
-})
-
-const createPaginationEdge = (
-  spineItemIndex: number | undefined,
-): PaginationEdge => ({
-  cfi: undefined,
-  spineItemIndex,
-  pageIndexInSpineItem: undefined,
-  numberOfPagesInSpineItem: 0,
-})
-
-const createPaginationState = ({
-  beginSpineItemIndex,
-  endSpineItemIndex,
-}: {
-  beginSpineItemIndex: number | undefined
-  endSpineItemIndex: number | undefined
-}): PaginationInfo => ({
-  isSettled: false,
-  begin: createPaginationEdge(beginSpineItemIndex),
-  end: createPaginationEdge(endSpineItemIndex),
-})
-
-const createUrlResource = (href: string) =>
-  new URL(`https://example.com/${href}`)
-
-const createAudio = () => {
-  const audio = new AudioElementAdapter()
-  const pauseSpy = vi
-    .spyOn(audio.element, `pause`)
-    .mockImplementation(() => undefined)
-  const loadSpy = vi
-    .spyOn(audio.element, `load`)
-    .mockImplementation(() => undefined)
-
-  return { audio, pauseSpy, loadSpy }
-}
-
-const createReader = ({
-  spineItems = [],
-  spineItemResources = new Map<
-    number,
-    ResourceHandler["getResource"] | undefined
-  >(),
-  initialPagination = {
-    beginSpineItemIndex: undefined,
-    endSpineItemIndex: undefined,
-  },
-}: {
-  spineItems?: Array<ReturnType<typeof createManifestSpineItem>>
-  spineItemResources?: Map<number, ResourceHandler["getResource"] | undefined>
-  initialPagination?: Parameters<typeof createPaginationState>[0]
-} = {}) => {
-  const paginationState$ = new BehaviorSubject(
-    createPaginationState(initialPagination),
-  )
-
-  for (const spineItem of spineItems) {
-    if (!spineItemResources.has(spineItem.index)) {
-      spineItemResources.set(spineItem.index, async () =>
-        createUrlResource(spineItem.href),
-      )
-    }
-  }
-
-  const reader = {
-    book: {
-      manifest: createManifest(spineItems),
-      spineItemsManager: {
-        get: vi.fn((index: number) => {
-          const getResource = spineItemResources.get(index)
-
-          if (!getResource) return undefined
-
-          return {
-            resourcesHandler: {
-              getResource,
-            },
-          }
-        }),
-      },
-    },
-    pagination: {
-      state$: paginationState$,
-    },
-    navigation: {
-      navigate: vi.fn(),
-      goToRightOrBottomSpineItem: vi.fn(),
-    },
-  }
-
-  return {
-    paginationState$,
-    reader,
-  }
-}
-
 describe(`AudioController`, () => {
   afterEach(() => {
     vi.restoreAllMocks()
@@ -169,8 +41,8 @@ describe(`AudioController`, () => {
     const { reader } = createReader({
       spineItems: [createManifestSpineItem()],
     })
-    const { audio } = createAudio()
-    const controller = new AudioController(reader, audio)
+    const { audio, visualizer } = createAudio()
+    const controller = new AudioController(reader, audio, visualizer)
 
     expect(controller.state.tracks).toEqual([
       {
@@ -190,8 +62,8 @@ describe(`AudioController`, () => {
       ],
       initialPagination: { beginSpineItemIndex: 1, endSpineItemIndex: 1 },
     })
-    const { audio } = createAudio()
-    const controller = new AudioController(reader, audio)
+    const { audio, visualizer } = createAudio()
+    const controller = new AudioController(reader, audio, visualizer)
     const playedSources: string[] = []
 
     vi.spyOn(audio.element, `play`).mockImplementation(() => {
@@ -227,8 +99,8 @@ describe(`AudioController`, () => {
         ResourceHandler["getResource"] | undefined
       >([[track.index, () => deferredSource.promise]]),
     })
-    const { audio, loadSpy } = createAudio()
-    const controller = new AudioController(reader, audio)
+    const { audio, visualizer, loadSpy } = createAudio()
+    const controller = new AudioController(reader, audio, visualizer)
 
     controller.select(track.id, {
       navigate: false,
@@ -257,8 +129,8 @@ describe(`AudioController`, () => {
         ResourceHandler["getResource"] | undefined
       >([[0, undefined]]),
     })
-    const { audio } = createAudio()
-    const controller = new AudioController(reader, audio)
+    const { audio, visualizer } = createAudio()
+    const controller = new AudioController(reader, audio, visualizer)
 
     controller.select(`track-1`, {
       navigate: false,
@@ -284,8 +156,8 @@ describe(`AudioController`, () => {
         ResourceHandler["getResource"] | undefined
       >([[0, getResource]]),
     })
-    const { audio } = createAudio()
-    const controller = new AudioController(reader, audio)
+    const { audio, visualizer } = createAudio()
+    const controller = new AudioController(reader, audio, visualizer)
 
     controller.select(`track-1`, {
       navigate: false,
@@ -324,8 +196,8 @@ describe(`AudioController`, () => {
         ResourceHandler["getResource"] | undefined
       >([[0, getResource]]),
     })
-    const { audio } = createAudio()
-    const controller = new AudioController(reader, audio)
+    const { audio, visualizer } = createAudio()
+    const controller = new AudioController(reader, audio, visualizer)
 
     controller.select(`track-1`, {
       navigate: false,
@@ -358,8 +230,8 @@ describe(`AudioController`, () => {
 
   it(`mirrors native duration semantics for unknown and finite values`, async () => {
     const { reader } = createReader()
-    const { audio } = createAudio()
-    const controller = new AudioController(reader, audio)
+    const { audio, visualizer } = createAudio()
+    const controller = new AudioController(reader, audio, visualizer)
 
     Object.defineProperty(audio.element, `duration`, {
       configurable: true,
@@ -420,8 +292,8 @@ describe(`AudioController`, () => {
         ResourceHandler["getResource"] | undefined
       >([[0, () => deferredTrack1Source.promise]]),
     })
-    const { audio } = createAudio()
-    const controller = new AudioController(reader, audio)
+    const { audio, visualizer } = createAudio()
+    const controller = new AudioController(reader, audio, visualizer)
     const createObjectUrl = vi.spyOn(URL, `createObjectURL`)
 
     controller.select(`track-1`, {
@@ -478,8 +350,8 @@ describe(`AudioController`, () => {
         }),
       ],
     })
-    const { audio } = createAudio()
-    const controller = new AudioController(reader, audio)
+    const { audio, visualizer } = createAudio()
+    const controller = new AudioController(reader, audio, visualizer)
     const playSpy = vi.spyOn(audio.element, `play`).mockResolvedValue(undefined)
 
     paginationState$.next(
@@ -542,8 +414,8 @@ describe(`AudioController`, () => {
         }),
       ],
     })
-    const { audio } = createAudio()
-    const controller = new AudioController(reader, audio)
+    const { audio, visualizer } = createAudio()
+    const controller = new AudioController(reader, audio, visualizer)
     const playSpy = vi.spyOn(audio.element, `play`).mockResolvedValue(undefined)
 
     paginationState$.next(
@@ -604,8 +476,8 @@ describe(`AudioController`, () => {
         }),
       ],
     })
-    const { audio } = createAudio()
-    const controller = new AudioController(reader, audio)
+    const { audio, visualizer } = createAudio()
+    const controller = new AudioController(reader, audio, visualizer)
     const playSpy = vi.spyOn(audio.element, `play`).mockResolvedValue(undefined)
 
     paginationState$.next(
@@ -644,8 +516,8 @@ describe(`AudioController`, () => {
         }),
       ],
     })
-    const { audio } = createAudio()
-    const controller = new AudioController(reader, audio)
+    const { audio, visualizer } = createAudio()
+    const controller = new AudioController(reader, audio, visualizer)
     const playSpy = vi.spyOn(audio.element, `play`).mockResolvedValue(undefined)
 
     paginationState$.next(
@@ -691,8 +563,8 @@ describe(`AudioController`, () => {
         }),
       ],
     })
-    const { audio, pauseSpy } = createAudio()
-    const controller = new AudioController(reader, audio)
+    const { audio, visualizer, pauseSpy } = createAudio()
+    const controller = new AudioController(reader, audio, visualizer)
     const playSpy = vi.spyOn(audio.element, `play`).mockResolvedValue(undefined)
 
     paginationState$.next(
@@ -745,8 +617,8 @@ describe(`AudioController`, () => {
         }),
       ],
     })
-    const { audio } = createAudio()
-    const controller = new AudioController(reader, audio)
+    const { audio, visualizer } = createAudio()
+    const controller = new AudioController(reader, audio, visualizer)
     const playedSources: string[] = []
 
     Object.defineProperty(audio.element, `readyState`, {
@@ -844,8 +716,8 @@ describe(`AudioController`, () => {
         ],
       ]),
     })
-    const { audio } = createAudio()
-    const controller = new AudioController(reader, audio)
+    const { audio, visualizer } = createAudio()
+    const controller = new AudioController(reader, audio, visualizer)
 
     controller.select(track1.id, {
       navigate: false,
@@ -928,8 +800,8 @@ describe(`AudioController`, () => {
         ],
       ]),
     })
-    const { audio } = createAudio()
-    const controller = new AudioController(reader, audio)
+    const { audio, visualizer } = createAudio()
+    const controller = new AudioController(reader, audio, visualizer)
 
     controller.select(track1.id, {
       navigate: false,
@@ -962,8 +834,8 @@ describe(`AudioController`, () => {
     const { reader, paginationState$ } = createReader({
       spineItems: [createManifestSpineItem()],
     })
-    const { audio, pauseSpy } = createAudio()
-    const controller = new AudioController(reader, audio)
+    const { audio, visualizer, pauseSpy } = createAudio()
+    const controller = new AudioController(reader, audio, visualizer)
     let isElementPaused = true
 
     Object.defineProperty(audio.element, `paused`, {
@@ -1009,8 +881,8 @@ describe(`AudioController`, () => {
     const { reader, paginationState$ } = createReader({
       spineItems: [createManifestSpineItem()],
     })
-    const { audio, pauseSpy } = createAudio()
-    const controller = new AudioController(reader, audio)
+    const { audio, visualizer, pauseSpy } = createAudio()
+    const controller = new AudioController(reader, audio, visualizer)
     const rejectPendingPlays: Array<(reason: DOMException) => void> = []
 
     const playSpy = vi.spyOn(audio.element, `play`).mockImplementation(
@@ -1059,8 +931,8 @@ describe(`AudioController`, () => {
         createManifestSpineItem({ id: `track-2`, index: 1 }),
       ],
     })
-    const { audio } = createAudio()
-    const controller = new AudioController(reader, audio)
+    const { audio, visualizer } = createAudio()
+    const controller = new AudioController(reader, audio, visualizer)
 
     vi.spyOn(audio.element, `play`).mockRejectedValue(
       new DOMException(``, `NotSupportedError`),
@@ -1093,8 +965,8 @@ describe(`AudioController`, () => {
     const { reader, paginationState$ } = createReader({
       spineItems: [createManifestSpineItem()],
     })
-    const { audio } = createAudio()
-    const controller = new AudioController(reader, audio)
+    const { audio, visualizer } = createAudio()
+    const controller = new AudioController(reader, audio, visualizer)
 
     const playSpy = vi
       .spyOn(audio.element, `play`)

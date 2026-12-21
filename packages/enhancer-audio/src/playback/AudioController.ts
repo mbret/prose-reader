@@ -22,8 +22,8 @@ import type {
   AudioTrack,
   SelectAudioTrackOptions,
 } from "../types.ts"
-import { AudioVisualizer } from "../visualizer/index.ts"
-import { AudioElementAdapter } from "./AudioElementAdapter.ts"
+import type { AudioVisualizer } from "../visualizer/index.ts"
+import type { AudioElementAdapter } from "./AudioElementAdapter.ts"
 import { ResourcesResolver } from "./ResourcesResolver.ts"
 import { createTrackStreams, getManifestAudioTracks } from "./trackStreams.ts"
 import type { AudioControllerReader } from "./types.ts"
@@ -54,10 +54,15 @@ const initialState: Omit<AudioEnhancerState, "tracks"> = {
 
 export type { AudioControllerReader }
 
+/**
+ * Plays the audio tracks of one book. The reader's audio builds one for each
+ * book it shows, on the audio element and the visualizer it keeps whatever the
+ * book, and destroys it when the book changes.
+ */
 export class AudioController extends ReactiveEntity<AudioEnhancerState> {
   private readonly reader: AudioControllerReader
   private readonly audio: AudioElementAdapter
-  readonly visualizer$: AudioVisualizer
+  private readonly visualizer$: AudioVisualizer
   readonly resourcesResolver = new ResourcesResolver()
   readonly visibleTrackIds$: Observable<string[]>
 
@@ -71,7 +76,8 @@ export class AudioController extends ReactiveEntity<AudioEnhancerState> {
 
   constructor(
     reader: AudioControllerReader,
-    audio = new AudioElementAdapter(),
+    audio: AudioElementAdapter,
+    visualizer: AudioVisualizer,
   ) {
     super({
       ...initialState,
@@ -80,7 +86,7 @@ export class AudioController extends ReactiveEntity<AudioEnhancerState> {
 
     this.reader = reader
     this.audio = audio
-    this.visualizer$ = new AudioVisualizer(this.audio.element)
+    this.visualizer$ = visualizer
 
     const { visibleTrackIds$, firstVisibleTrackId$, nextTrack$ } =
       createTrackStreams({
@@ -272,10 +278,6 @@ export class AudioController extends ReactiveEntity<AudioEnhancerState> {
     return this.value
   }
 
-  get visualizer() {
-    return this.visualizer$.value
-  }
-
   private resetTrackSelection({
     currentTrack,
     isLoading,
@@ -420,8 +422,10 @@ export class AudioController extends ReactiveEntity<AudioEnhancerState> {
     this.pauseCommandSubject.complete()
     this.selectCommandSubject.complete()
     this.desiredPlayback$.complete()
-    this.visualizer$.destroy()
     this.unmountCurrentSource()
+    // The visualizer outlives the book: it goes back to idle for the next one.
+    this.visualizer$.stop({ resetLevels: true })
+    this.visualizer$.reset(undefined)
     this.resourcesResolver.destroy()
 
     super.destroy()

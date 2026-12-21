@@ -54,7 +54,7 @@ We encourage you to visit the [prose reader demo](https://github.com/mbret/prose
 
 ### How It Works
 
-When the reader is created, the enhancer filters the manifest's spine items to build a list of audio tracks. For each audio spine item, a dedicated `AudioRenderer` is used instead of the default HTML renderer. This renderer produces a minimal placeholder page (pre-paginated, no iframe) since audio content has no visual document to display.
+For the book the reader shows, the enhancer filters the manifest's spine items to build a list of audio tracks. For each audio spine item, a dedicated `AudioRenderer` is used instead of the default HTML renderer. This renderer produces a minimal placeholder page (pre-paginated, no iframe) since audio content has no visual document to display.
 
 The first audio track at the pagination boundaries is the current track, including the one the book opens on: its source starts loading without any user action. Navigating off audio content stops playback and clears the current track.
 
