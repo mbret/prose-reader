@@ -44,7 +44,6 @@ export class HtmlRenderer extends DocumentRenderer {
       attachFrameSrc({
         item: this.item,
         resourcesHandler: this.resourcesHandler,
-        settings: this.settings,
       }),
       /**
        * Preload iframes only when the viewport is stable to avoid competing with
@@ -77,8 +76,8 @@ export class HtmlRenderer extends DocumentRenderer {
       }),
       loadAssets({
         manifest: this.bookContext.manifest,
+        getResource: this.bookContext.getResource,
         item: this.item,
-        settings: this.settings,
       }),
       /**
        * A frame with no layout requests none of its fonts, so its fonts read

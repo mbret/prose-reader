@@ -1,9 +1,6 @@
 import { of } from "rxjs"
 import { describe, expect, it } from "vitest"
-import { BookContext } from "../../book/BookContext.ts"
-import { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
-import type { CoreInputSettings } from "../../settings/types.ts"
-import { createTestManifest } from "../../tests/utils.ts"
+import type { GetResource } from "../../book/BookContext.ts"
 import { ResourceHandler } from "./ResourceHandler.ts"
 
 const item = {
@@ -12,16 +9,8 @@ const item = {
   mediaType: `application/xhtml+xml`,
 }
 
-const createResourceHandler = (
-  getResource: CoreInputSettings["getResource"],
-) => {
-  const bookContext = new BookContext(createTestManifest({ items: [item] }))
-
-  return new ResourceHandler(
-    item,
-    new ReaderSettingsManager({ getResource }, bookContext),
-  )
-}
+const createResourceHandler = (getResource: GetResource | undefined) =>
+  new ResourceHandler(item, getResource)
 
 describe(`Given a getResource that returns a Promise`, () => {
   it(`serves the response the promise resolves to`, async () => {

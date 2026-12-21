@@ -15,7 +15,7 @@ import {
   onTestFinished,
   vi,
 } from "vitest"
-import { BookContext } from "../../../book/BookContext.ts"
+import { BookContext, type GetResource } from "../../../book/BookContext.ts"
 import { Context } from "../../../context/Context.ts"
 import { HookManager } from "../../../hooks/HookManager.ts"
 import { ReaderSettingsManager } from "../../../settings/ReaderSettingsManager.ts"
@@ -220,8 +220,25 @@ const createHarness = ({
   /** The href of each resource the reader asked `getResource` for. */
   const requestedResourceHrefs: string[] = []
   const context = new Context()
-  const bookContext = new BookContext(
-    createTestManifest({
+  const getResource: GetResource = (resourceItem) => {
+    requestedResourceHrefs.push(resourceItem.href)
+
+    if (failingResources.includes(resourceItem.href)) {
+      throw new Error(`the archive could not read ${resourceItem.href}`)
+    }
+
+    const resource = served[resourceItem.href]
+
+    return of(
+      resource && !servesAtUrls
+        ? new Response(resource.body, {
+            headers: { "content-type": resource.mediaType },
+          })
+        : undefined,
+    )
+  }
+  const bookContext = new BookContext({
+    manifest: createTestManifest({
       spineItems: [item],
       items: [
         item,
@@ -236,29 +253,9 @@ const createHarness = ({
         })),
       ],
     }),
-  )
-  const settings = new ReaderSettingsManager(
-    {
-      getResource: (resourceItem) => {
-        requestedResourceHrefs.push(resourceItem.href)
-
-        if (failingResources.includes(resourceItem.href)) {
-          throw new Error(`the archive could not read ${resourceItem.href}`)
-        }
-
-        const resource = served[resourceItem.href]
-
-        return of(
-          resource && !servesAtUrls
-            ? new Response(resource.body, {
-                headers: { "content-type": resource.mediaType },
-              })
-            : undefined,
-        )
-      },
-    },
-    bookContext,
-  )
+    getResource,
+  })
+  const settings = new ReaderSettingsManager({}, bookContext)
   const viewport = new Viewport(context, bookContext, settings)
   // happy-dom lays nothing out: the size a shown container gives the viewport
   let viewportSize = { width: 100, height: 100 }
@@ -372,7 +369,7 @@ const createHarness = ({
     hookManager,
     item,
     containerElement,
-    resourcesHandler: new ResourceHandler(item, settings),
+    resourcesHandler: new ResourceHandler(item, getResource),
     viewport,
   })
 

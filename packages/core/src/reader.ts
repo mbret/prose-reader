@@ -12,7 +12,7 @@ import {
   takeUntil,
   tap,
 } from "rxjs"
-import { BookContext } from "./book/BookContext.ts"
+import { BookContext, type GetResource } from "./book/BookContext.ts"
 import { createReaderBook } from "./book/createReaderBook.ts"
 import {
   HTML_ATTRIBUTE_DATA_READER_ID,
@@ -39,6 +39,43 @@ export type CreateReaderOptions = Partial<CoreInputSettings> & {
    * create a new reader if you need to open another book.
    */
   manifest: Manifest
+  /**
+   * Specify how you want to fetch resources for each spine item.
+   * By default the reader will use an HTTP request with the uri provided in the manifest. We encourage
+   * you to keep this behavior as it let the browser to optimize requests. Ideally you would serve your
+   * content using a service worker or a backend service and the item uri will hit theses endpoints.
+   *
+   * @example
+   * - Web app with back end to serve content
+   * - Web app with service worker to serve content via http interceptor
+   *
+   * If for whatever reason you need a specific behavior for your items you can specify a function.
+   * It returns a Promise or an Observable, of which the reader takes the last value.
+   * @example
+   * - Web app without backend and no service worker
+   * - Providing custom font, img, etc with direct import
+   *
+   * @important
+   * A spine item's document reaches its frame by its url only when the item's href is on the page's
+   * origin, `getResource` gives a `URL` or nothing for it, and the item is not one the reader wraps
+   * in an html page (a JPEG, PNG, WebP or AVIF image, or a plain text file). The frame's `src` is
+   * then that url, so the document and the requests it makes go through the network and any service
+   * worker. The page counts as loaded once its frame fires `load` and its images, lazy ones included,
+   * have loaded or failed, or have reported neither for 5 seconds.
+   *
+   * Anything else is fetched and built into a page by the reader, which the frame loads from a blob
+   * url. A relative reference in such a page reaches neither the network nor a service worker. The
+   * reader swaps in the `src` of the page's images, videos and audio, the `href` of its SVG images
+   * and `<link>` elements (stylesheets, icons, preloads), and the fonts those stylesheets declare,
+   * from the manifest items they name, and only for an item `getResource` gives a `Response` for.
+   * The page counts as loaded once its stylesheets and images, lazy ones included, have loaded or
+   * failed, or have reported neither for 5 seconds. Any other relative reference, such as a script's
+   * `src`, a `<source>` element, a `srcset` candidate or a stylesheet's background image, does not
+   * load. So if you return a `Response` for a document, return one for the assets it references
+   * too, or leave `getResource` out and serve the whole book by url from the page's origin, through
+   * a backend or a service worker.
+   */
+  getResource?: GetResource
   /**
    * Where the reader opens, the start of the book when omitted. The reader
    * goes there once its items are first laid out, so its reading position
@@ -68,6 +105,7 @@ type ReaderLayoutOptions = {
 
 export const createReader = ({
   manifest,
+  getResource,
   target,
   ownerDocument = globalThis.document,
   ...inputSettings
@@ -82,7 +120,7 @@ export const createReader = ({
   const destroy$ = new ReplaySubject<void>(1)
   const hookManager = new HookManager()
   const context = new Context(ownerDocument)
-  const bookContext = new BookContext(manifest)
+  const bookContext = new BookContext({ manifest, getResource })
   const settingsManager = new ReaderSettingsManager(inputSettings, bookContext)
   const features = new Features(bookContext, settingsManager)
   const viewport = new Viewport(context, bookContext, settingsManager)

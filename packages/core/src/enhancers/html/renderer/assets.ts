@@ -19,8 +19,8 @@ import {
   throwError,
   timeout,
 } from "rxjs"
+import type { GetResource } from "../../../book/BookContext.ts"
 import { Report } from "../../../report.ts"
-import type { ReaderSettingsManager } from "../../../settings/ReaderSettingsManager.ts"
 import { ResourceHandler } from "../../../spineItem/resources/ResourceHandler.ts"
 
 /** Bounds a browser that never reports on an asset. */
@@ -80,7 +80,7 @@ const toResourceUrl = (href: string) => {
 /** Gives nothing for a url missing from the manifest or served as a url. */
 const createAssetFetcher = (
   manifest: Manifest,
-  settings: ReaderSettingsManager,
+  getResource: GetResource | undefined,
 ) => {
   const itemsByUrl = new Map<string, Manifest["items"][number]>()
 
@@ -95,7 +95,7 @@ const createAssetFetcher = (
 
     if (!item) return EMPTY
 
-    return from(new ResourceHandler(item, settings).getResource()).pipe(
+    return from(new ResourceHandler(item, getResource).getResource()).pipe(
       mergeMap((resource) =>
         resource instanceof Response ? from(resource.blob()) : EMPTY,
       ),
@@ -380,11 +380,11 @@ const loadElementAsset = ({
 
 export const loadAssets =
   ({
-    settings,
+    getResource,
     item,
     manifest,
   }: {
-    settings: ReaderSettingsManager
+    getResource: GetResource | undefined
     item: Manifest["items"][number]
     manifest: Manifest
   }) =>
@@ -397,7 +397,7 @@ export const loadAssets =
 
         if (!document || !view || !documentUrl) return of(frameElement)
 
-        const fetchAsset = createAssetFetcher(manifest, settings)
+        const fetchAsset = createAssetFetcher(manifest, getResource)
 
         const assetLoads = Array.from(
           document.querySelectorAll(ELEMENTS_WITH_ASSET_SELECTOR),

@@ -22,12 +22,12 @@ const createTestReader = ({
   readingDirection,
   pageTurnDirection,
 }: TestBook) => {
-  const bookContext = new BookContext(
-    createTestManifest({
+  const bookContext = new BookContext({
+    manifest: createTestManifest({
       readingDirection,
       spineItems: createTestManifestSpineItems(3),
     }),
-  )
+  })
   const settings = new ReaderSettingsManager(
     pageTurnDirection ? { pageTurnDirection } : {},
     bookContext,

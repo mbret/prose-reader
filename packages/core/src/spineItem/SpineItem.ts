@@ -83,7 +83,10 @@ export class SpineItem extends ReactiveEntity<SpineItemState> {
 
     const rendererFactory = this.settings.values.getRenderer?.(item)
 
-    this.resourcesHandler = new ResourceHandler(item, this.settings)
+    this.resourcesHandler = new ResourceHandler(
+      item,
+      this.bookContext.getResource,
+    )
 
     const rendererParams = {
       context,

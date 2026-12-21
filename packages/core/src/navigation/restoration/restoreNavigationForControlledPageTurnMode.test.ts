@@ -35,11 +35,11 @@ const createLaidOutTwoPageItems = async ({
   isFirstItemReady?: boolean
 } = {}) => {
   const context = new Context()
-  const bookContext = new BookContext(
-    createTestManifest({
+  const bookContext = new BookContext({
+    manifest: createTestManifest({
       spineItems: createTestManifestSpineItems(2),
     }),
-  )
+  })
   const settings = new ReaderSettingsManager({}, bookContext)
   const hooksManager = new HookManager()
   const viewport = new Viewport(context, bookContext, settings)

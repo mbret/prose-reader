@@ -20,11 +20,11 @@ import type { InternalNavigationEntry } from "./types.ts"
 
 const createNavigatorContext = (numberOfItems = 0) => {
   const context = new Context()
-  const bookContext = new BookContext(
-    createTestManifest({
+  const bookContext = new BookContext({
+    manifest: createTestManifest({
       spineItems: createTestManifestSpineItems(numberOfItems),
     }),
-  )
+  })
   const settings = new ReaderSettingsManager({}, bookContext)
   const hookManager = new HookManager()
   const viewport = new Viewport(context, bookContext, settings)

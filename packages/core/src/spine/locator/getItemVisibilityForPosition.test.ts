@@ -9,7 +9,7 @@ import { SpinePosition } from "../types.ts"
 import { getItemVisibilityForPosition } from "./getItemVisibilityForPosition.ts"
 
 const context = new Context()
-const bookContext = new BookContext(createTestManifest())
+const bookContext = new BookContext({ manifest: createTestManifest() })
 const settingsManager = new ReaderSettingsManager({}, bookContext)
 const viewport = new Viewport(context, bookContext, settingsManager)
 

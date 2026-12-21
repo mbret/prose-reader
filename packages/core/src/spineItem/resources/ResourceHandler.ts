@@ -1,18 +1,18 @@
 import type { Manifest } from "@prose-reader/shared"
 import { from, lastValueFrom, of } from "rxjs"
-import type { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
+import type { GetResource } from "../../book/BookContext.ts"
 
 const defaultGetResource = (item: Manifest["items"][0]) => new URL(item.href)
 
 export class ResourceHandler {
   constructor(
     protected item: Manifest["items"][number],
-    protected settings: ReaderSettingsManager,
+    private readonly getBookResource: GetResource | undefined,
   ) {}
 
   public async getResource() {
     const resource = await lastValueFrom(
-      from(this.settings.values.getResource?.(this.item) ?? of(undefined)),
+      from(this.getBookResource?.(this.item) ?? of(undefined)),
     )
 
     return resource ?? defaultGetResource(this.item)

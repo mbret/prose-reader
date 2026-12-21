@@ -36,11 +36,11 @@ const singlePageItems = [
 
 const createTestEnvironment = () => {
   const context = new Context()
-  const bookContext = new BookContext(
-    createTestManifest({
+  const bookContext = new BookContext({
+    manifest: createTestManifest({
       spineItems: createTestManifestSpineItems(singlePageItems.length),
     }),
-  )
+  })
   const settings = new ReaderSettingsManager({}, bookContext)
   const hookManager = new HookManager()
   const viewport = new Viewport(context, bookContext, settings)
