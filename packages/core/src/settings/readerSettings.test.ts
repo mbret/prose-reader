@@ -42,9 +42,9 @@ const updatesAcrossEnhancers: FullTestReaderSettings[] = [
   { spreadMode: `auto` },
   { spreadMode: `never` },
   { fontScale: 1.5 },
-  { pageHorizontalMargin: 10, spreadMode: `always` },
+  { pageMarginLeft: 10, spreadMode: `always` },
   { layoutLayerTransition: false, fontScale: 2 },
-  { pageTurnAnimation: `none`, pageVerticalMargin: 12, lineHeight: 1.4 },
+  { pageTurnAnimation: `none`, pageMarginTop: 12, lineHeight: 1.4 },
   { fontScale: 2 },
   { spreadMode: `auto` },
   { theme: `night`, pageTurnAnimation: `slide` },
@@ -55,7 +55,7 @@ describe("the reader's settings", () => {
   it("start from each enhancer's defaults, under the settings given at creation", () => {
     const reader = createFullTestReader({
       fontScale: 2,
-      pageHorizontalMargin: 7,
+      pageMarginLeft: 7,
     })
 
     expect(reader.settings.values).toEqual(
@@ -64,8 +64,10 @@ describe("the reader's settings", () => {
         lineHeight: `publisher`,
         fontWeight: `publisher`,
         fontJustification: `publisher`,
-        pageHorizontalMargin: 7,
-        pageVerticalMargin: 24,
+        pageMarginTop: 24,
+        pageMarginRight: 24,
+        pageMarginBottom: 24,
+        pageMarginLeft: 7,
         layoutAutoResize: `container`,
         layoutLayerTransition: true,
         spreadMode: `auto`,
@@ -248,16 +250,16 @@ describe("the reader's settings", () => {
 
     reader.settings.values$.subscribe(function widenMarginsForLargeFont({
       fontScale,
-      pageHorizontalMargin,
+      pageMarginLeft,
     }) {
-      if (fontScale === 2 && pageHorizontalMargin !== 10) {
-        reader.settings.update({ pageHorizontalMargin: 10 })
+      if (fontScale === 2 && pageMarginLeft !== 10) {
+        reader.settings.update({ pageMarginLeft: 10 })
       }
     })
     reader.settings.values$.subscribe(onValuesAfterTheUpdatingSubscriber)
     reader.settings.update({ fontScale: 2 })
 
-    expect(reader.settings.values.pageHorizontalMargin).toBe(10)
+    expect(reader.settings.values.pageMarginLeft).toBe(10)
     expect(onValuesAfterTheUpdatingSubscriber).toHaveBeenLastCalledWith(
       reader.settings.values,
     )

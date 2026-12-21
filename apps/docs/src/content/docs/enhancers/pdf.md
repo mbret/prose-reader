@@ -1,6 +1,6 @@
 ---
 title: "PDF enhancer"
-description: "Set up @prose-reader/enhancer-pdf with pdf.js: the pdfjs-dist version to install, the worker, createArchiveFromPdf, and why PDFs stay out of a service worker."
+description: "Set up @prose-reader/enhancer-pdf with pdf.js: the pdfjs-dist version to install, the worker and the image decoders, createArchiveFromPdf, and why PDFs stay out of a service worker."
 sidebar:
   label: "PDF"
 ---
@@ -15,7 +15,7 @@ PDFs are incompatible with service workers due to the limitation from the librar
 
 The enhancer renders each spine item whose container path ends in `.pdf`, unless a `getRenderer` you pass gives a renderer for it. It reads the pages from the archive `getArchiveForItem` gives, so none of them is fetched through an HTTP request. The `getResource` you pass to the reader serves every other item.
 
-The archive must stay open until the reader is destroyed. The enhancer calls `getArchiveForItem` and subscribes when it first reads a page of an item, and again on the next read after it errors. It unsubscribes when the reader is destroyed, so `Streamer.accessArchive` holds the archive exactly that long. Closing an archive made by `createArchiveFromPdf` destroys its pdf.js document and the worker pdf.js started for it.
+The archive must stay open until the reader is destroyed. The enhancer calls `getArchiveForItem` and subscribes when it first reads a page of an item, and again on the next read after it errors. It unsubscribes when the reader is destroyed, so `Streamer.accessArchive` holds the archive exactly that long. Closing an archive made by `createArchiveFromPdf` destroys its pdf.js loading task and the worker pdf.js started for it.
 
 ## Getting started
 
@@ -36,6 +36,10 @@ lets a malicious PDF execute arbitrary JavaScript, and that range includes `6.0.
 and `6.1.x`. `pdfjs-dist` 6 also requires Node `>=22.13`.
 
 The following integration example is simplified and does not use streamers. The prose reader demo uses a client streamer to streamline the process and have a more unified way to stream documents but it's not required. Since the package provides an archive creator helper it can be used as any other archives.
+
+`createArchiveFromPdf` takes the loading task that `getDocument` from `pdfjs-dist` returns, so your app sets every pdf.js option. Give it `wasmUrl`, as below: see [Scanned PDFs](#scanned-pdfs).
+
+The archive holds one spine item per page. The outline of the PDF, its bookmarks, becomes the table of contents of the book, and each entry goes to the page it points to.
 
 <!-- npm-readme: @prose-reader/enhancer-pdf usage -->
 ```typescript
@@ -68,7 +72,14 @@ const run = async () => {
   // Once you have an archive, you can use it to
   // generate manifest and or provide it to the enhancer.
   // It is not required per se but will blend better with prose flow
-  const archive = await createArchiveFromPdf(pdfBlob, `myPdf.pdf`)
+  const archive = await createArchiveFromPdf(
+    pdfjsLib.getDocument({
+      data: new Uint8Array(await pdfBlob.arrayBuffer()),
+      // The folder that serves the files of `pdfjs-dist/wasm`
+      wasmUrl: new URL(`/pdfjs-dist/wasm/`, window.location.origin).href,
+    }),
+    `myPdf.pdf`,
+  )
 
   const reader = createAppReader({
     // The generated manifest will have uri that matches the
@@ -92,6 +103,34 @@ const run = async () => {
 
 run()
 ```
+
+## Scanned PDFs
+
+A scanned PDF draws each page as one image, often in JBIG2, CCITT fax or JPEG 2000. pdf.js decodes these formats only with the decoders it loads from `wasmUrl`. Without them the scan is not drawn, and a page shows only the text the OCR software wrote under the scan.
+
+Serve the files of `pdfjs-dist/wasm` from one folder and pass its URL, with a trailing slash. With Vite, [vite-plugin-static-copy](https://github.com/sapphi-red/vite-plugin-static-copy) copies them:
+
+```typescript
+// vite.config.ts
+import { defineConfig } from "vite"
+import { viteStaticCopy } from "vite-plugin-static-copy"
+
+export default defineConfig({
+  plugins: [
+    viteStaticCopy({
+      targets: [
+        {
+          src: "node_modules/pdfjs-dist/wasm/*",
+          dest: "pdfjs-dist/wasm",
+          rename: { stripBase: true },
+        },
+      ],
+    }),
+  ],
+})
+```
+
+`getDocument` takes the other pdf.js options in the same way, such as `cMapUrl` and `standardFontDataUrl`. See the [pdf.js API](https://mozilla.github.io/pdf.js/api/draft/module-pdfjsLib.html).
 
 ## With a streamer
 

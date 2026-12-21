@@ -1,39 +1,21 @@
-import { expect, type Page } from "@playwright/test"
-import { goToLongChapter, navigateToPageOfSpineItem } from "../../utils"
-import { readSettledPagination, waitForSettled } from "../../utils/pagination"
+import { expect } from "@playwright/test"
+import {
+  goToLongChapter,
+  navigateToPageOfSpineItem,
+  updateSettings,
+} from "../../utils"
+import {
+  readSettledChapterTitles,
+  readSettledPagination,
+  waitForSettled,
+} from "../../utils/pagination"
 import { getReader } from "../../utils/reader"
 import { test } from "../../utils/test"
+import { readTextColumnOfPageShown } from "../../utils/visibility"
 
 const url =
   "http://localhost:3333/tests/pageHeaderAndFooter/react-reader/index.html"
 const windowSize = { width: 600, height: 800 }
-
-/**
- * Where the text of the page the view begins with lies, top to bottom, in the
- * window: the content box of its document's body, which the layout fits
- * between the page margins.
- */
-const getTextBoxOfBeginPage = async (page: Page) =>
-  (await getReader(page)).evaluate((reader) => {
-    const spineItemIndex = reader.pagination.state.begin.spineItemIndex
-    const frame =
-      spineItemIndex === undefined
-        ? undefined
-        : reader.spineItemsManager
-            .get(spineItemIndex)
-            ?.renderer.getDocumentFrame()
-    const body = frame?.contentDocument?.body
-
-    if (!frame || !body) throw new Error("the page has no document")
-
-    const frameTop = frame.getBoundingClientRect().top
-    const bodyBox = body.getBoundingClientRect()
-
-    return {
-      top: frameTop + bodyBox.top,
-      bottom: frameTop + bodyBox.top + bodyBox.height,
-    }
-  })
 
 test.describe("Given a reflowable book whose page margins can hold a line, in react-reader", () => {
   test("the page shows its chapter title above the text and the progress below it, each in the page margin, clear of the text", async ({
@@ -56,13 +38,8 @@ test.describe("Given a reflowable book whose page margins can hold a line, in re
       beginPageIndex: 2,
     })
 
-    const chapterTitle = await (await getReader(page)).evaluate((reader) => {
-      let chapterInfo = reader.pagination.state.begin.chapterInfo
-
-      while (chapterInfo?.subChapter) chapterInfo = chapterInfo.subChapter
-
-      return chapterInfo?.title
-    })
+    const chapterTitles = await readSettledChapterTitles(page)
+    const chapterTitle = chapterTitles[chapterTitles.length - 1]
 
     expect(chapterTitle, "the reader knows the page's chapter").toBeTruthy()
 
@@ -72,10 +49,10 @@ test.describe("Given a reflowable book whose page margins can hold a line, in re
     await expect(header).toBeVisible()
     await expect(footer).toBeVisible()
 
-    const pageVerticalMargin = await (await getReader(page)).evaluate(
-      (reader) => reader.settings.values.pageVerticalMargin,
-    )
-    const textBox = await getTextBoxOfBeginPage(page)
+    const { pageMarginTop, pageMarginBottom } = await (
+      await getReader(page)
+    ).evaluate((reader) => reader.settings.values)
+    const textBox = await readTextColumnOfPageShown(page)
     const headerBox = await header.boundingBox()
     const footerBox = await footer.boundingBox()
 
@@ -96,9 +73,54 @@ test.describe("Given a reflowable book whose page margins can hold a line, in re
       footerBelowText: true,
       footerInBottomMargin: true,
       textBetweenMargins: {
-        top: pageVerticalMargin,
-        bottom: windowSize.height - pageVerticalMargin,
+        top: pageMarginTop,
+        bottom: windowSize.height - pageMarginBottom,
       },
     })
+  })
+
+  test("once the reader lays out with a bottom margin too small for a line, the page loses its footer and the progress shows in a corner", async ({
+    page,
+  }) => {
+    await page.setViewportSize(windowSize)
+    await page.goto(url)
+    await waitForSettled(page)
+    await goToLongChapter(page)
+
+    const footer = page.getByText(/^\d+ pages left in chapter · \d+% of book$/)
+    const progressInCorner = page.getByText(/^\d+ %$/)
+
+    await expect(footer).toBeVisible()
+    await expect(progressInCorner).toBeHidden()
+
+    await updateSettings({ page, settings: { pageMarginBottom: 24 } })
+
+    await expect(footer).toBeHidden()
+    await expect(progressInCorner).toBeVisible()
+  })
+
+  test("with a left margin unlike the right one, the lines are centered between them", async ({
+    page,
+  }) => {
+    await page.setViewportSize(windowSize)
+    await page.goto(url)
+    await waitForSettled(page)
+    await goToLongChapter(page)
+
+    const footer = page.getByText(/^\d+ pages left in chapter · \d+% of book$/)
+    const centerBetweenMargins = (8 + (windowSize.width - 56)) / 2
+
+    await updateSettings({
+      page,
+      settings: { pageMarginLeft: 8, pageMarginRight: 56 },
+    })
+
+    await expect
+      .poll(async () => {
+        const box = await footer.boundingBox()
+
+        return box && Math.round(box.x + box.width / 2)
+      })
+      .toBe(centerBetweenMargins)
   })
 })

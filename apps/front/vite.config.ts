@@ -3,6 +3,7 @@ import babel from "@rolldown/plugin-babel"
 import react, { reactCompilerPreset } from "@vitejs/plugin-react"
 import { type Connect, defineConfig, type Plugin } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
+import { viteStaticCopy } from "vite-plugin-static-copy"
 import svgr from "vite-plugin-svgr"
 import { DEMO_READER_PATH } from "./src/constants.ts"
 
@@ -95,6 +96,20 @@ export default defineConfig(({ mode }) => ({
           enabled: true,
         },
       }),
+    }),
+    /**
+     * pdf.js decodes JBIG2, CCITT fax and JPEG 2000 images, which scanned PDFs
+     * hold, only with the decoders it loads from its `wasmUrl`,
+     * `/pdfjs-dist/wasm/` here.
+     */
+    viteStaticCopy({
+      targets: [
+        {
+          src: "node_modules/pdfjs-dist/wasm/*",
+          dest: "pdfjs-dist/wasm",
+          rename: { stripBase: true },
+        },
+      ],
     }),
     react(),
     babel({

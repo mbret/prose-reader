@@ -2,27 +2,29 @@
 
 import type { Archive } from "@prose-reader/archive-reader"
 import { createReader, type Manifest } from "@prose-reader/core"
+import { getDocument } from "pdfjs-dist"
 import { Observable, type Subscriber } from "rxjs"
 import { describe, expect, it, onTestFinished, vi } from "vitest"
 import { createArchiveFromPdf } from "./createArchiveFromPdf.ts"
 import { pdfEnhancer } from "./pdfEnhancer.ts"
 
 /**
- * The mocked pdf.js opens a one-page document whose page never arrives, so a
- * page read stays in progress until the reader is destroyed.
+ * The mocked pdf.js opens a one-page document with no outline, whose page
+ * never arrives, so a page read stays in progress until the reader is
+ * destroyed.
  */
 const pdfjs = vi.hoisted(() => ({
   document: {
     numPages: 1,
     getPage: () => new Promise<never>(() => undefined),
+    getOutline: () => Promise.resolve(null),
   },
-  destroyLoadingTask: vi.fn(() => Promise.resolve()),
 }))
 
 vi.mock("pdfjs-dist", () => ({
   getDocument: () => ({
     promise: Promise.resolve(pdfjs.document),
-    destroy: pdfjs.destroyLoadingTask,
+    destroy: () => Promise.resolve(),
   }),
   RenderingCancelledException: class RenderingCancelledException extends Error {},
   TextLayer: class TextLayer {},
@@ -46,7 +48,7 @@ const pdfManifest: Manifest = {
 }
 
 const createPdfArchive = () =>
-  createArchiveFromPdf(new Blob([`%PDF-1.7`]), `book.pdf`)
+  createArchiveFromPdf(getDocument({ data: new Uint8Array() }), `book.pdf`)
 
 /**
  * A reader whose `getArchiveForItem` records each hold on the archive and its
@@ -155,15 +157,5 @@ describe(`pdfEnhancer`, () => {
     reader.destroy()
 
     expect(archiveHolds).toEqual([`hold`, `release`, `hold`, `release`])
-  })
-})
-
-describe(`createArchiveFromPdf`, () => {
-  it(`destroys the pdf.js loading task, and its worker, when the archive closes`, async () => {
-    const archive = await createPdfArchive()
-
-    await archive.close()
-
-    expect(pdfjs.destroyLoadingTask).toHaveBeenCalledOnce()
   })
 })

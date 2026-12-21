@@ -2,6 +2,7 @@ import { createReadStream } from "node:fs"
 import { createRequire } from "node:module"
 import react from "@vitejs/plugin-react"
 import { defineConfig, type Plugin } from "vite"
+import { viteStaticCopy } from "vite-plugin-static-copy"
 import { serveBooks } from "./server/serveBooks.ts"
 
 const require = createRequire(import.meta.url)
@@ -57,6 +58,23 @@ export default defineConfig(() => {
     server: {
       port: 3333,
     },
-    plugins: [serveBooks(), serveRawPdfWorker(), react()],
+    plugins: [
+      serveBooks(),
+      serveRawPdfWorker(),
+      /**
+       * pdf.js decodes JBIG2, CCITT fax and JPEG 2000 images only with the
+       * decoders it loads from its `wasmUrl`, `/pdfjs-dist/wasm/` here.
+       */
+      viteStaticCopy({
+        targets: [
+          {
+            src: "node_modules/pdfjs-dist/wasm/*",
+            dest: "pdfjs-dist/wasm",
+            rename: { stripBase: true },
+          },
+        ],
+      }),
+      react(),
+    ],
   }
 })
