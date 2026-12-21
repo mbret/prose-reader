@@ -15,6 +15,7 @@ import {
 } from "rxjs"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import { isDefined } from "../../utils/isDefined.ts"
+import { extendReader } from "../extendReader.ts"
 import type { EnhancerOutput, RootEnhancer } from "../types/enhancer.ts"
 import { createOrderedRangeFromSelection } from "./selection.ts"
 import { trackSpineItemSelection } from "./trackSpineItemSelection.ts"
@@ -131,8 +132,7 @@ export const selectionEnhancer =
       .pipe(takeUntil(reader.$.destroy$))
       .subscribe()
 
-    return {
-      ...reader,
+    return extendReader(reader, {
       selection: {
         selection$,
         selectionStart$,
@@ -142,5 +142,5 @@ export const selectionEnhancer =
         getSelection: () => lasSelection,
         createOrderedRangeFromSelection,
       },
-    }
+    })
   }

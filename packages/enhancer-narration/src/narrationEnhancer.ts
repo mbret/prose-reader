@@ -1,4 +1,4 @@
-import type { Reader } from "@prose-reader/core"
+import { extendReader, type Reader } from "@prose-reader/core"
 import { createReaderNarration } from "./createReaderNarration.ts"
 import type { NarrationEnhancerAPI, NarrationEnhancerOptions } from "./types.ts"
 
@@ -20,10 +20,9 @@ export const narrationEnhancer =
       reader.destroy()
     }
 
-    return {
-      ...reader,
+    return extendReader(reader, {
       __PROSE_READER_ENHANCER_NARRATION: true,
       destroy,
       narration: readerNarration.api,
-    }
+    } satisfies NarrationEnhancerAPI & Pick<InheritOutput, "destroy">)
   }
