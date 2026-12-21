@@ -285,7 +285,8 @@ export const expectEveryFrameToShowWhereUserScrollsInSpineItemWhile = async (
     distancesAtEachFrame.filter(
       (distance, frameIndex) =>
         frameIndex > 0 &&
-        distance.y <= (distancesAtEachFrame[frameIndex - 1]?.y ?? 0) - 1,
+        Math.abs(distance.y) <=
+          Math.abs(distancesAtEachFrame[frameIndex - 1]?.y ?? 0) - 1,
     ),
     "the distances from the spine item to the corner of the reader, at the frames that showed a place the scroll had already passed",
   ).toEqual([])
@@ -302,8 +303,9 @@ export const expectEveryFrameToShowWhereUserScrollsInSpineItemWhile = async (
  * Given `duringUserScroll`, that function lets them finish once the
  * navigation is locked, as the user's scroll locks it from its first move:
  * the scroll is then still in progress as they finish. With
- * `scrollsDownFirstBy`, it first scrolls the book down by as much, as the
- * user does. Without it, the spec scrolls before the call.
+ * `scrollsFirstBy`, it first scrolls the book by as much, as the user does:
+ * down, or up for a negative distance. Without it, the spec scrolls before
+ * the call.
  *
  * The reader lays out for a load once the user's scroll is over. With
  * `laysOutReaderOnceLoadsFinish`, the function asks for a layout of the
@@ -342,7 +344,7 @@ export const goToSpineItemWithOnesBeforeItStillLoading = async (
     duringUserScroll,
   }: {
     duringUserScroll?: {
-      scrollsDownFirstBy?: number
+      scrollsFirstBy?: number
       laysOutReaderOnceLoadsFinish?: boolean
     }
   } = {}) => {
@@ -357,9 +359,9 @@ export const goToSpineItemWithOnesBeforeItStillLoading = async (
 
         let isNavigationLocked = false
 
-        if (duringUserScroll?.scrollsDownFirstBy !== undefined) {
+        if (duringUserScroll?.scrollsFirstBy !== undefined) {
           scrollElement?.scrollTo({
-            top: scrollElement.scrollTop + duringUserScroll.scrollsDownFirstBy,
+            top: scrollElement.scrollTop + duringUserScroll.scrollsFirstBy,
           })
         }
 

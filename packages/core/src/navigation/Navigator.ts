@@ -26,6 +26,7 @@ import type {
   NavigationModeController,
   NavigationTarget,
   UserNavigationEntry,
+  ViewportActivity,
 } from "./types.ts"
 
 export const createNavigator = ({
@@ -52,7 +53,16 @@ export const createNavigator = ({
 }) => {
   const userExplicitNavigationSubject = new Subject<UserNavigationEntry>()
   const userNavigation$ = userExplicitNavigationSubject.asObservable()
+  /** What `lock()` holds, for a pan or the app. */
   const navigationLock = new Locker()
+  const userScrollLock = new Locker()
+  const isLocked$ = combineLatest([
+    navigationLock.isLocked$,
+    userScrollLock.isLocked$,
+  ]).pipe(
+    map((locks) => locks.some((isLocked) => isLocked)),
+    distinctUntilChanged(),
+  )
   const cfiManager = cfi
   const navigationResolver = createNavigationResolver({
     cfi: cfiManager,
@@ -121,19 +131,55 @@ export const createNavigator = ({
     spine,
     viewport,
     cfiManager,
-    navigationLock.isLocked$,
+    isLocked$,
     target,
   )
 
   const navigationState$ = combineLatest([
     // The only controller that takes time to navigate: a scroll is instant.
     controlledNavigationController.isNavigating$,
-    navigationLock.isLocked$,
+    isLocked$,
     internalNavigator.locker.isLocked$,
   ]).pipe(
     map((states) => (states.some((isLocked) => isLocked) ? `busy` : `free`)),
     distinctUntilChanged(),
     shareReplay(1),
+  )
+
+  const viewportActivity$ = combineLatest([
+    navigationState$,
+    navigationLock.isLocked$,
+    userScrollLock.isLocked$,
+    internalNavigator.navigationSubject,
+  ]).pipe(
+    map(
+      ([
+        navigationState,
+        isHeldByPanOrApp,
+        isHeldByUserScroll,
+        navigation,
+      ]): ViewportActivity => {
+        if (navigationState === `free`) return { type: `none` }
+
+        const isOnlyScrolledByUser = isHeldByUserScroll && !isHeldByPanOrApp
+        const spineItemAtTopOfScreen = isOnlyScrolledByUser
+          ? spineItemsManager.get(navigation.spineItem)
+          : undefined
+
+        if (!spineItemAtTopOfScreen) return { type: `other` }
+
+        const isReadFromItsEnd =
+          navigation.directionFromLastNavigation === `backward`
+
+        return {
+          type: `userScroll`,
+          firstSpineItemFreeToResize: isReadFromItsEnd
+            ? spineItemAtTopOfScreen.index + 1
+            : spineItemAtTopOfScreen.index,
+        }
+      },
+    ),
+    distinctUntilChanged(isShallowEqual),
   )
 
   /**
@@ -168,11 +214,18 @@ export const createNavigator = ({
     scrollNavigationController,
     controlledNavigationController,
     navigationState$,
+    viewportActivity$,
     navigate,
     /** Holds the navigation for a pan, and returns its release. */
     lock: () => navigationLock.lock(),
-    /** Whether a `lock()` is held. */
-    isLocked$: navigationLock.isLocked$,
+    /**
+     * Holds the navigation while the user scrolls, and returns its release.
+     * Unlike under a `lock()`, documents load during it, and the spine items
+     * whose size moves nothing the user reads are laid out.
+     */
+    lockForUserScroll: () => userScrollLock.lock(),
+    /** Whether a `lock()` is held, or the one of the user's scrolling. */
+    isLocked$,
     navigationResolver: navigationResolver,
     /** Every navigation as it happens, restorations included. */
     navigation$: internalNavigator.navigation$,

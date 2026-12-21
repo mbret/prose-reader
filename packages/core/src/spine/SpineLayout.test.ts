@@ -728,7 +728,7 @@ describe("SpineLayout", () => {
         expect(stages, "the stages once the load ended").toEqual(["requested"])
 
         // The viewport becomes busy during the delay, as when the user scrolls.
-        bookContext.bridgeEvent.viewportStateSubject.next("busy")
+        bookContext.bridgeEvent.viewportActivitySubject.next({ type: "other" })
         await vi.advanceTimersByTimeAsync(1000)
 
         expect(stages, "the stages while the viewport is busy").toEqual([
@@ -736,9 +736,9 @@ describe("SpineLayout", () => {
         ])
 
         // Free for less than the delay, then busy: the delay starts again.
-        bookContext.bridgeEvent.viewportStateSubject.next("free")
+        bookContext.bridgeEvent.viewportActivitySubject.next({ type: "none" })
         await vi.advanceTimersByTimeAsync(49)
-        bookContext.bridgeEvent.viewportStateSubject.next("busy")
+        bookContext.bridgeEvent.viewportActivitySubject.next({ type: "other" })
         await vi.advanceTimersByTimeAsync(1000)
 
         expect(
@@ -746,7 +746,7 @@ describe("SpineLayout", () => {
           "the stages once the viewport is busy a second time",
         ).toEqual(["requested"])
 
-        bookContext.bridgeEvent.viewportStateSubject.next("free")
+        bookContext.bridgeEvent.viewportActivitySubject.next({ type: "none" })
         await vi.advanceTimersByTimeAsync(49)
 
         expect(stages, "the stages before the delay is over").toEqual([
@@ -781,7 +781,7 @@ describe("SpineLayout", () => {
         await vi.advanceTimersByTimeAsync(10)
         items[2]?.load()
         await vi.advanceTimersByTimeAsync(0)
-        bookContext.bridgeEvent.viewportStateSubject.next("busy")
+        bookContext.bridgeEvent.viewportActivitySubject.next({ type: "other" })
         await vi.advanceTimersByTimeAsync(1000)
 
         expect(stages, "the stages while the viewport is busy").toEqual([
@@ -789,7 +789,7 @@ describe("SpineLayout", () => {
           "requested",
         ])
 
-        bookContext.bridgeEvent.viewportStateSubject.next("free")
+        bookContext.bridgeEvent.viewportActivitySubject.next({ type: "none" })
         await vi.advanceTimersByTimeAsync(50)
 
         expect(stages, "the stages once the delay is over").toEqual([
@@ -802,6 +802,103 @@ describe("SpineLayout", () => {
         vi.useRealTimers()
       }
     })
+  })
+
+  describe("Given a book that the user scrolls, with its second item at the top of the screen", () => {
+    const layOutThenScroll = async () => {
+      vi.useFakeTimers()
+
+      const spine = createDeferredSpineLayout(3)
+      const { bookContext, items, layOutSpine, spineLayout } = spine
+
+      items[0]?.load()
+      await vi.advanceTimersByTimeAsync(0)
+      await layOutSpine({ height: 100, width: 100 })
+      bookContext.bridgeEvent.viewportActivitySubject.next({
+        type: "userScroll",
+        firstSpineItemFreeToResize: 1,
+      })
+
+      return {
+        ...spine,
+        stages: recordLayoutStages(spineLayout),
+        endScroll: () => {
+          bookContext.bridgeEvent.viewportActivitySubject.next({ type: "none" })
+        },
+      }
+    }
+
+    it("starts the pass that an item after it asks for during the scroll", async () => {
+      const { destroy, items, stages } = await layOutThenScroll()
+
+      try {
+        items[2]?.load()
+        await vi.advanceTimersByTimeAsync(50)
+
+        expect(stages).toEqual(["requested", "layingOut"])
+      } finally {
+        destroy()
+        vi.useRealTimers()
+      }
+    })
+
+    it("starts the pass that only an item before it asks for once the scroll is over", async () => {
+      const { destroy, endScroll, items, stages } = await layOutThenScroll()
+
+      try {
+        items[0]?.unload()
+        await vi.advanceTimersByTimeAsync(1000)
+
+        expect(stages, "the stages during the scroll").toEqual(["requested"])
+
+        endScroll()
+        await vi.advanceTimersByTimeAsync(50)
+
+        expect(stages, "the stages after the scroll").toEqual([
+          "requested",
+          "layingOut",
+        ])
+      } finally {
+        destroy()
+        vi.useRealTimers()
+      }
+    })
+
+    it.each([
+      {
+        order: "an item after it, then an item before it",
+        askInOrder: [
+          (items: readonly SpineItem[]) => items[2]?.load(),
+          (items: readonly SpineItem[]) => items[0]?.unload(),
+        ],
+      },
+      {
+        order: "an item before it, then an item after it",
+        askInOrder: [
+          (items: readonly SpineItem[]) => items[0]?.unload(),
+          (items: readonly SpineItem[]) => items[2]?.load(),
+        ],
+      },
+    ])(
+      "starts the pass that $order ask for during the scroll",
+      async ({ askInOrder }) => {
+        const { destroy, items, stages } = await layOutThenScroll()
+
+        try {
+          for (const askForPass of askInOrder) {
+            askForPass(items)
+            await vi.advanceTimersByTimeAsync(10)
+          }
+
+          await vi.advanceTimersByTimeAsync(50)
+
+          expect(stages).toEqual(["requested", "requested", "layingOut"])
+        } finally {
+          destroy()
+          vi.useRealTimers()
+        }
+      },
+    )
   })
 
   describe("Given a layout that the load of an item asks for, after a pass that started and did not complete", () => {
@@ -837,7 +934,7 @@ describe("SpineLayout", () => {
         // The load of the third item cancels it, then the viewport is busy.
         items[2]?.load()
         await vi.advanceTimersByTimeAsync(0)
-        bookContext.bridgeEvent.viewportStateSubject.next("busy")
+        bookContext.bridgeEvent.viewportActivitySubject.next({ type: "other" })
         await vi.advanceTimersByTimeAsync(50)
 
         expect(stages, "the stages once the delay is over").toEqual([
@@ -882,7 +979,7 @@ describe("SpineLayout", () => {
 
         thirdItem.load()
         await vi.advanceTimersByTimeAsync(0)
-        bookContext.bridgeEvent.viewportStateSubject.next("busy")
+        bookContext.bridgeEvent.viewportActivitySubject.next({ type: "other" })
         await vi.advanceTimersByTimeAsync(50)
 
         expect(stages, "the stages once the delay is over").toEqual([
@@ -912,7 +1009,7 @@ describe("SpineLayout", () => {
 
         const stages = recordLayoutStages(spineLayout)
 
-        bookContext.bridgeEvent.viewportStateSubject.next("busy")
+        bookContext.bridgeEvent.viewportActivitySubject.next({ type: "other" })
         spineLayout.layout()
         await vi.advanceTimersByTimeAsync(50)
 
@@ -945,7 +1042,7 @@ describe("SpineLayout", () => {
           "requested",
         ])
 
-        bookContext.bridgeEvent.viewportStateSubject.next("busy")
+        bookContext.bridgeEvent.viewportActivitySubject.next({ type: "other" })
         await vi.advanceTimersByTimeAsync(50)
 
         expect(stages, "the stages once the delay is over").toEqual([

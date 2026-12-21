@@ -137,7 +137,13 @@ export abstract class DocumentRenderer extends ReactiveEntity<DocumentRendererSt
         const loadDocument$ = this.onLoadDocument().pipe(endWith(null), first())
 
         return loadDocument$.pipe(
-          waitForSwitch(this.bookContext.bridgeEvent.viewportFree$),
+          /**
+           * Once loaded, the item is laid out at the size of its document. So
+           * the load ends once that moves nothing the user reads.
+           */
+          waitForSwitch(
+            this.bookContext.bridgeEvent.isFreeToResize$(this.item.index),
+          ),
           switchMap(() =>
             this.hookManager.fromExecuteAsync(
               `item.onDocumentLoad`,
@@ -168,9 +174,9 @@ export abstract class DocumentRenderer extends ReactiveEntity<DocumentRendererSt
     )
 
     /**
-     * Releases the document once the viewport is free, so the release does
-     * not compete with a navigation. Without a document there is nothing to
-     * release: none was loaded, or its failed load released it.
+     * Releases the document once that does not compete with a page turn or a
+     * pan. Without a document there is nothing to release: none was loaded, or
+     * its failed load released it.
      */
     const unload$ = defer(() => {
       if (!this.holdsDocument) {
@@ -181,8 +187,8 @@ export abstract class DocumentRenderer extends ReactiveEntity<DocumentRendererSt
 
       this.setLoad({ loadStatus: `unloading`, loadError: undefined })
 
-      return this.bookContext.bridgeEvent.viewportFree$.pipe(
-        first(),
+      return this.bookContext.bridgeEvent.isFreeToLoad$.pipe(
+        first((isFreeToLoad) => isFreeToLoad),
         map(() => {
           this.releaseDocument()
           this.setLoad({ loadStatus: `idle`, loadError: undefined })
@@ -192,8 +198,8 @@ export abstract class DocumentRenderer extends ReactiveEntity<DocumentRendererSt
 
     /**
      * A renderer holds one document at a time: a load unloads what is held
-     * first, so a load asked for while the document waits for the viewport to
-     * release it waits for that release, then creates a new one.
+     * first, so a load asked for while the document waits for its release
+     * waits for that release, then creates a new one.
      */
     const load$ = concat(unload$, createAndLoadDocument$)
 
@@ -218,7 +224,7 @@ export abstract class DocumentRenderer extends ReactiveEntity<DocumentRendererSt
       switchMap((request) => (request === `load` ? load$ : unload$)),
       /**
        * Once the requests end, what runs for the last one stops as well: a
-       * load in progress, or a release waiting for the viewport.
+       * load in progress, or a release that waits.
        */
       takeUntil(endOfRequests$),
     )
@@ -288,16 +294,17 @@ export abstract class DocumentRenderer extends ReactiveEntity<DocumentRendererSt
   /**
    * Asks for the document to be loaded. It is not loaded again while it is
    * loaded, loading, or its load failed: a failed load stays failed until
-   * `unload()`. While the document waits for the viewport to release it, the
-   * load waits for that release, then loads a new document.
+   * `unload()`. While the document waits for its release, the load waits for
+   * that release, then loads a new document.
    */
   public load() {
     this.documentRequestSubject.next(`load`)
   }
 
   /**
-   * Asks for the document to be released, once the viewport is free. A load
-   * in progress is cancelled first. A `load()` that comes before the release
+   * Asks for the document to be released, once no page turns and no lock is
+   * held, except by the user's scrolling. A load in progress is cancelled
+   * first. A `load()` that comes before the release
    * does not keep the document: it loads a new one after the release. After
    * a failed load there is nothing left to release, and the renderer only
    * becomes idle.

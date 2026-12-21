@@ -361,3 +361,19 @@ export type NavigationAgainstCurrentLayout = {
   navigation: Navigation
   holdsOnCurrentLayout: boolean
 }
+
+/**
+ * What keeps the viewport busy: nothing, the user's scrolling, or anything
+ * else that navigates or holds a `lock()`, such as a page turn or a pan.
+ *
+ * A spine item that changes size moves the ones after it. While the user
+ * scrolls, scrolling the book back to what they read would stop their scroll.
+ * `firstSpineItemFreeToResize` is the index of the first spine item that can
+ * change size without that: the one at the top of the screen, which then
+ * grows below what the user reads. If the user scrolled up into it, they came
+ * in by its end and read that end, so it is the one after it.
+ */
+export type ViewportActivity =
+  | { type: "none" }
+  | { type: "userScroll"; firstSpineItemFreeToResize: number }
+  | { type: "other" }

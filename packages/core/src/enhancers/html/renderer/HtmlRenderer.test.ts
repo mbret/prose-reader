@@ -18,6 +18,7 @@ import {
 import { BookContext, type GetResource } from "../../../book/BookContext.ts"
 import { Context } from "../../../context/Context.ts"
 import { HookManager } from "../../../hooks/HookManager.ts"
+import type { ViewportActivity } from "../../../navigation/types.ts"
 import { ReaderSettingsManager } from "../../../settings/ReaderSettingsManager.ts"
 import type { LayoutInputs } from "../../../spine/LayoutInputs.ts"
 import { ResourceHandler } from "../../../spineItem/resources/ResourceHandler.ts"
@@ -450,8 +451,8 @@ const createHarness = ({
     waitForLoaded: () =>
       vi.waitFor(() => expect(renderer.value.loadStatus).toBe(`loaded`)),
     /** A release of the document waits for the viewport to be free. */
-    setViewportState: (state: `free` | `busy`) => {
-      bookContext.bridgeEvent.viewportStateSubject.next(state)
+    setViewportActivity: (activity: ViewportActivity) => {
+      bookContext.bridgeEvent.viewportActivitySubject.next(activity)
     },
     /** Resizes the viewport, and reports it as a browser does once laid out. */
     resizeViewport: (size: { width: number; height: number }) => {
@@ -1272,7 +1273,7 @@ describe(`HtmlRenderer`, () => {
       const {
         load,
         waitForImageRequests,
-        setViewportState,
+        setViewportActivity,
         renderer,
         createLayoutInputs,
       } = setup({
@@ -1283,7 +1284,7 @@ describe(`HtmlRenderer`, () => {
 
       load(documentWith(``, `<img src="images/a.png" />`))
       await waitForImageRequests(1)
-      setViewportState(`busy`)
+      setViewportActivity({ type: `other` })
       renderer.unload()
 
       expect({
@@ -1302,7 +1303,7 @@ describe(`HtmlRenderer`, () => {
       const {
         load,
         waitForLoaded,
-        setViewportState,
+        setViewportActivity,
         renderer,
         createLayoutInputs,
       } = setup({
@@ -1312,7 +1313,7 @@ describe(`HtmlRenderer`, () => {
 
       load(documentWith(``, `<img src="images/a.png" />`))
       await waitForLoaded()
-      setViewportState(`busy`)
+      setViewportActivity({ type: `other` })
       renderer.unload()
 
       expect({
@@ -1324,6 +1325,28 @@ describe(`HtmlRenderer`, () => {
           }),
         ),
       }).toEqual({ loadStatusWhenLaidOut: `unloading`, size: undefined })
+    })
+  })
+
+  describe(`given a document asked for while a page turns`, () => {
+    it(`does not attach the frame until the page has turned, or while the user scrolls`, async () => {
+      const { load, waitForLoaded, setViewportActivity, renderer } = setup({
+        documentHref: `https://book.invalid/EPUB/chapter.xhtml`,
+        resources: {},
+      })
+      const getFrame = () => renderer.getDocumentFrame()
+
+      setViewportActivity({ type: `other` })
+      load(documentWith(``))
+      await vi.waitFor(() => expect(getFrame()?.src).toMatch(/^blob:/))
+
+      expect(getFrame()?.isConnected).toBe(false)
+
+      setViewportActivity({ type: `userScroll`, firstSpineItemFreeToResize: 0 })
+
+      expect(getFrame()?.isConnected).toBe(true)
+
+      await waitForLoaded()
     })
   })
 

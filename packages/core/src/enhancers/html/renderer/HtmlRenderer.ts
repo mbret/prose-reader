@@ -1,5 +1,5 @@
 import { detectMimeTypeFromUrl, parseContentType } from "@prose-reader/shared"
-import { filter, from, of, switchMap, tap } from "rxjs"
+import { from, of, switchMap, tap } from "rxjs"
 import type { LayoutInputs } from "../../../spine/LayoutInputs.ts"
 import {
   DocumentRenderer,
@@ -51,10 +51,10 @@ export class HtmlRenderer extends DocumentRenderer {
         resourcesHandler: this.resourcesHandler,
       }),
       /**
-       * Preload iframes only when the viewport is stable to avoid competing with
-       * navigation/transition work on the main thread.
+       * An iframe loads on the main thread, where it would compete with a page
+       * turn or a pan.
        */
-      waitForSwitch(this.bookContext.bridgeEvent.viewportFree$),
+      waitForSwitch(this.bookContext.bridgeEvent.isFreeToLoad$),
       tap((frameElement) => {
         /**
          * Attach hidden so parsing/layout/asset work can start off-screen.
@@ -89,7 +89,7 @@ export class HtmlRenderer extends DocumentRenderer {
        * as ready before they arrive. A document loading while the viewport
        * has no size, its container hidden, waits for one first.
        */
-      waitForSwitch(this.viewport.isSized$.pipe(filter((isSized) => isSized))),
+      waitForSwitch(this.viewport.isSized$),
       waitForFrameReady,
       tap((frameElement) => {
         this.revealFrameAfterReady(frameElement)

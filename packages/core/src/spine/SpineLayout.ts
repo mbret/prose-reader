@@ -143,11 +143,15 @@ type SpineLayoutState =
   | ({
       stage: "requested"
       /**
-       * Whether the next pass to start waits for a free viewport first. It
-       * does when only the loads of items ask for a layout, and no pass has
-       * started since the last completed one.
+       * The last of the items whose loads ask for the next pass: the pass
+       * waits until that item is free to change size. While the user scrolls,
+       * the pass can then also resize an earlier item, whose load ended just
+       * before they scrolled past it. The reader keeps what they read in
+       * place, and no chapter they come to stays blank for the rest of the
+       * scroll. `undefined` when the pass does not wait: a layout of the
+       * reader is pending, or a pass has started since the last completed one.
        */
-      nextPassWaitsForFreeViewport: boolean
+      itemIndexThatNextPassWaitsFor: number | undefined
     } & CompletedLayout &
       PendingLayout)
   | ({
@@ -159,16 +163,25 @@ type SpineLayoutState =
   | ({ stage: "laidOut" } & CompletedLayout)
 
 /**
- * Whether a pass that starts from a state waits for a free viewport first.
- * A pass that follows one that started and did not complete does not wait.
- * That pass may have moved some items, and they stay there until a pass
- * completes.
+ * What the pass of an item's load waits for, see `SpineLayoutState`. A pass
+ * that follows one that started and did not complete does not wait. That pass
+ * may have moved some items, and they stay there until a pass completes.
  */
-const doesPassStartingFromStateWaitForFreeViewport = (
-  state: SpineLayoutState,
-) =>
-  state.stage === "laidOut" ||
-  (state.stage === "requested" && state.nextPassWaitsForFreeViewport)
+const getItemIndexThatNextPassWaitsFor = (
+  previousState: SpineLayoutState,
+  itemWhoseLoadEnded: SpineItem,
+) => {
+  if (previousState.stage === "laidOut") return itemWhoseLoadEnded.index
+
+  const itemIndexAlreadyWaitedFor =
+    previousState.stage === "requested"
+      ? previousState.itemIndexThatNextPassWaitsFor
+      : undefined
+
+  return itemIndexAlreadyWaitedFor === undefined
+    ? undefined
+    : Math.max(itemIndexAlreadyWaitedFor, itemWhoseLoadEnded.index)
+}
 
 /**
  * A layout requested, with the first item its pass can lay out, then its
@@ -411,16 +424,19 @@ export class SpineLayout extends DestroyableClass {
 
     /**
      * A pass that only the loads of items ask for can move the items after
-     * them, which can be the ones on screen. So it starts once the viewport
-     * has stayed free for the delay of the request: not while a page turns,
-     * while the user scrolls, or while a lock is held. A request from a load
-     * is never immediate, so the pass starts in a task of its own, not in
-     * the task that frees the viewport.
+     * them, which can be the ones on screen. So it starts once the item it
+     * waits for has stayed free to change size for the delay of the request:
+     * not while a page turns or a lock is held, nor while the user scrolls,
+     * if that would move what they read. A request from a load is never
+     * immediate, so the pass starts in a task of its own, not in the task that
+     * frees the item.
      */
-    const viewportStaysFreeForDelayOfRequest$: Observable<unknown> =
-      this.bookContext.bridgeEvent.viewportState$.pipe(
-        switchMap((viewportState) =>
-          viewportState === "free" ? delayOfRequest$ : NEVER,
+    const itemStaysFreeToResizeForDelayOfRequest = (
+      itemIndex: number,
+    ): Observable<unknown> =>
+      this.bookContext.bridgeEvent.isFreeToResize$(itemIndex).pipe(
+        switchMap((isFreeToResize) =>
+          isFreeToResize ? delayOfRequest$ : NEVER,
         ),
         first(),
       )
@@ -434,7 +450,7 @@ export class SpineLayout extends DestroyableClass {
      * once the items are laid out.
      *
      * A pass starts from the state that the one before it left, so one that
-     * starts again after it had started does not wait for a free viewport.
+     * starts again after it had started waits for no item.
      */
     const layOutWhileSized = (
       stateBeforePass: SpineLayoutState,
@@ -488,11 +504,14 @@ export class SpineLayout extends DestroyableClass {
           (pendingLayoutOfReader
             ? pendingLayoutOfReader.layoutInputs
             : completedLayout.layoutInputs) ?? this.createLayoutInputs()
-        const wait$ = doesPassStartingFromStateWaitForFreeViewport(
-          stateBeforePass,
-        )
-          ? viewportStaysFreeForDelayOfRequest$
-          : delayOfRequest$
+        const itemIndexToWaitFor =
+          stateBeforePass.stage === "requested"
+            ? stateBeforePass.itemIndexThatNextPassWaitsFor
+            : undefined
+        const wait$ =
+          itemIndexToWaitFor === undefined
+            ? delayOfRequest$
+            : itemStaysFreeToResizeForDelayOfRequest(itemIndexToWaitFor)
 
         return wait$.pipe(map(() => layoutInputs))
       }).pipe(
@@ -516,18 +535,16 @@ export class SpineLayout extends DestroyableClass {
      * synchronously, and whatever it notifies may navigate, so everything
      * tracking whether the layout is current must already know it is not.
      *
-     * The pass of a layout of the reader does not wait for a free viewport:
-     * the viewport or the settings may have changed, and the items may no
-     * longer fit them. When a request replaces an older one whose pass has
-     * not started, its pass waits only if the pass of the older one did.
+     * The pass of a layout of the reader waits for no item: the viewport or
+     * the settings may have changed, and the items may no longer fit them.
      */
     const requestedState: SpineLayoutState = {
       stage: "requested",
       ...completedLayout,
       ...pendingLayout,
-      nextPassWaitsForFreeViewport:
-        !isLayoutOfReader &&
-        doesPassStartingFromStateWaitForFreeViewport(previousState),
+      itemIndexThatNextPassWaitsFor:
+        itemWhoseLoadEnded &&
+        getItemIndexThatNextPassWaitsFor(previousState, itemWhoseLoadEnded),
     }
 
     /**
@@ -554,14 +571,14 @@ export class SpineLayout extends DestroyableClass {
        * subscription to the requests, and no layout would run again.
        *
        * The pass may have moved some items before it failed, so the next one
-       * does not wait for a free viewport.
+       * waits for no item.
        */
       catchError((error) => {
         reportRecoveredError(error)
 
         return of<SpineLayoutState>({
           ...requestedState,
-          nextPassWaitsForFreeViewport: false,
+          itemIndexThatNextPassWaitsFor: undefined,
         })
       }),
     )

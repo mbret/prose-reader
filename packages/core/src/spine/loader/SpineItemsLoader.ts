@@ -1,4 +1,4 @@
-import { arrayEqual } from "@prose-reader/shared"
+import { arrayEqual, isShallowEqual } from "@prose-reader/shared"
 import {
   BehaviorSubject,
   combineLatest,
@@ -16,7 +16,10 @@ import {
 } from "rxjs"
 import type { BookContext } from "../../book/BookContext.ts"
 import type { Context } from "../../context/Context.ts"
-import type { NavigationAgainstCurrentLayout } from "../../navigation/types.ts"
+import type {
+  Navigation,
+  NavigationAgainstCurrentLayout,
+} from "../../navigation/types.ts"
 import type { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
 import type { SpineItemReference } from "../../spineItem/SpineItem.ts"
 import { DestroyableClass } from "../../utils/DestroyableClass.ts"
@@ -57,13 +60,15 @@ export class SpineItemsLoader extends DestroyableClass {
       shareReplay({ bufferSize: 1, refCount: true }),
     )
 
+    const { viewportState$, isScrolledByUser$ } = this.bookContext.bridgeEvent
+
     /**
      * The window is measured from the position of the latest navigation, once
      * the viewport is free and while the navigation holds on the current
      * layout: a navigation's position and the items' places only agree then.
      */
     const navigationToMeasureFrom$ = combineLatest([
-      this.bookContext.bridgeEvent.viewportState$,
+      viewportState$,
       navigationAgainstCurrentLayout$,
     ]).pipe(
       map(([viewportState, { navigation, holdsOnCurrentLayout }]) =>
@@ -76,38 +81,75 @@ export class SpineItemsLoader extends DestroyableClass {
 
     /**
      * The items in view around which the window is measured, as the screen
-     * shows them at the navigation's position, zoom included. Zoomed out it
-     * shows more items than the navigation holds over, which is what
-     * pagination shows: a layout of one of those leaves the navigation
-     * holding, yet the places of that item and the ones after it are unknown
-     * until the layout is done. So the window also waits for the layout of
-     * every item in view, and is measured once its pages are published.
+     * shows them at the navigation's position, zoom included.
      */
-    const visibleSpineItemsToMeasureFrom$ = combineLatest([
+    const getSpineItemsInView = ({ position }: Navigation) => {
+      const { beginIndex = 0, endIndex = 0 } =
+        spine.locator.getVisibleSpineItemsFromSlice({
+          slice: viewport.getVisibleSlice(position),
+          threshold: { type: "percentage", value: 0 },
+        }) || {}
+
+      return { beginIndex, endIndex }
+    }
+
+    /**
+     * Zoomed out, the screen shows more items than the navigation holds over,
+     * which is what pagination shows: a layout of one of those leaves the
+     * navigation holding, yet the places of that item and the ones after it
+     * are unknown until the layout is done. So the window also waits for the
+     * layout of every item in view, and is measured once its pages are
+     * published.
+     */
+    const spineItemsInViewOnCurrentLayout$ = combineLatest([
       navigationToMeasureFrom$,
       spine.watch(["firstItemIndexAwaitingLayout"]),
     ]).pipe(
-      map(([{ position }, spineState]) => {
-        const { beginIndex = 0, endIndex = 0 } =
-          spine.locator.getVisibleSpineItemsFromSlice({
-            slice: viewport.getVisibleSlice(position),
-            threshold: { type: "percentage", value: 0 },
-          }) || {}
+      map(([navigation, spineState]) => {
+        const spineItemsInView = getSpineItemsInView(navigation)
 
-        return Spine.isLayoutCurrentFor(spineState, endIndex)
-          ? { beginIndex, endIndex }
+        return Spine.isLayoutCurrentFor(spineState, spineItemsInView.endIndex)
+          ? spineItemsInView
           : undefined
       }),
       filter(isDefined),
     )
 
     /**
+     * The user's scrolling makes a navigation at each move, to where the book
+     * is. A layout that waits for the end of the scroll has moved no item yet,
+     * so the window does not wait for it.
+     */
+    const spineItemsInViewOfUserScroll$ = navigationAgainstCurrentLayout$.pipe(
+      map(({ navigation }) => getSpineItemsInView(navigation)),
+      distinctUntilChanged(isShallowEqual),
+    )
+
+    const spineItemsInView$ = isScrolledByUser$.pipe(
+      switchMap((isScrolledByUser) =>
+        isScrolledByUser
+          ? spineItemsInViewOfUserScroll$
+          : spineItemsInViewOnCurrentLayout$,
+      ),
+    )
+
+    /**
      * Every report of the latest navigation is a reason to measure again:
      * every layout ends with the navigation restored onto it, which is when
-     * the window can be measured again.
+     * the window can be measured again. Of the moves of the user's scrolling,
+     * only the ones that show other items are: a wait that each move starts
+     * again would last until the scroll is over.
      */
+    const reasonToMeasureAgain$ = isScrolledByUser$.pipe(
+      switchMap((isScrolledByUser) =>
+        isScrolledByUser
+          ? spineItemsInViewOfUserScroll$
+          : navigationAgainstCurrentLayout$,
+      ),
+    )
+
     const shouldReloadSpineItems$ = merge(
-      navigationAgainstCurrentLayout$,
+      reasonToMeasureAgain$,
       heldSpineItemIndexes$,
       settings.watch(["numberOfAdjacentSpineItemToPreLoad"]),
     )
@@ -142,9 +184,7 @@ export class SpineItemsLoader extends DestroyableClass {
        * either. The items load and unload once the viewport has a size.
        */
       switchMap(() =>
-        runWhileSized(this.viewport, visibleSpineItemsToMeasureFrom$).pipe(
-          first(),
-        ),
+        runWhileSized(this.viewport, spineItemsInView$).pipe(first()),
       ),
       withLatestFrom(heldSpineItemIndexes$),
       map(([{ beginIndex, endIndex }, heldSpineItemIndexes]) => {

@@ -30,10 +30,17 @@ const getSpineItemAndPlaceInItOfNavigation = async (page: Page) =>
     return { spineItem, yInSpineItem: positionInSpineItem?.y }
   })
 
+const getHeightOfSpineItem = async (page: Page, spineItemIndex: number) =>
+  (await getReader(page)).evaluate(
+    (reader, spineItemIndex) =>
+      reader.book.spine.getSpineItemSpineLayoutInfo(spineItemIndex).height,
+    spineItemIndex,
+  )
+
 /**
- * The user scrolls down, and the two spine items above finish loading before
- * that scroll is over. Expects every frame to show the top of the spine item,
- * then the place the user scrolled to, and the navigation to name that place.
+ * The user scrolls down, or up for a negative distance, and the two spine
+ * items above finish loading before that scroll is over. Expects every frame
+ * to show the top of the spine item, then the place the user scrolled to.
  *
  * With `laysOutReaderOnceLoadsFinish`, a layout of the reader follows the
  * loads at once. `isUserScrollingAsSpineItemsAreLaidOut` says whether the
@@ -43,14 +50,15 @@ const expectEveryFrameToShowWhereUserScrollsWhileSpineItemsAboveFinishLoading =
   async (
     page: Page,
     {
+      distanceUserScrollsDown,
       laysOutReaderOnceLoadsFinish,
       isUserScrollingAsSpineItemsAreLaidOut,
     }: {
+      distanceUserScrollsDown: number
       laysOutReaderOnceLoadsFinish: boolean
       isUserScrollingAsSpineItemsAreLaidOut: boolean
     },
   ) => {
-    const distanceUserScrollsDown = 150
     const letSpineItemsAboveFinishLoading =
       await openAtTopOfSpineItemWithTwoAboveStillLoading(page)
 
@@ -63,7 +71,7 @@ const expectEveryFrameToShowWhereUserScrollsWhileSpineItemsAboveFinishLoading =
           wasNavigationLockedAsSpineItemsWereLaidOut,
         } = await letSpineItemsAboveFinishLoading({
           duringUserScroll: {
-            scrollsDownFirstBy: distanceUserScrollsDown,
+            scrollsFirstBy: distanceUserScrollsDown,
             laysOutReaderOnceLoadsFinish,
           },
         })
@@ -82,11 +90,6 @@ const expectEveryFrameToShowWhereUserScrollsWhileSpineItemsAboveFinishLoading =
         canScrollStopOnItsWay: false,
       },
     )
-
-    expect(await getSpineItemAndPlaceInItOfNavigation(page)).toEqual({
-      spineItem: spineItemIndex,
-      yInSpineItem: distanceUserScrollsDown,
-    })
   }
 
 test.describe("Given a book that scrolls, at the top of a spine item with the two above it still loading", () => {
@@ -110,10 +113,37 @@ test.describe("Given a book that scrolls, at the top of a spine item with the tw
       await expectEveryFrameToShowWhereUserScrollsWhileSpineItemsAboveFinishLoading(
         page,
         {
+          distanceUserScrollsDown: 150,
           laysOutReaderOnceLoadsFinish: false,
           isUserScrollingAsSpineItemsAreLaidOut: false,
         },
       )
+
+      expect(await getSpineItemAndPlaceInItOfNavigation(page)).toEqual({
+        spineItem: spineItemIndex,
+        yInSpineItem: 150,
+      })
+    })
+  })
+
+  test.describe("When the user scrolls up into the one above, and the two finish loading before that scroll is over", () => {
+    test("every frame shows the top of that spine item, then the place the user scrolled to, at the same distance from the end of the one above", async ({
+      page,
+    }) => {
+      await expectEveryFrameToShowWhereUserScrollsWhileSpineItemsAboveFinishLoading(
+        page,
+        {
+          distanceUserScrollsDown: -150,
+          laysOutReaderOnceLoadsFinish: false,
+          isUserScrollingAsSpineItemsAreLaidOut: false,
+        },
+      )
+
+      expect(await getSpineItemAndPlaceInItOfNavigation(page)).toEqual({
+        spineItem: spineItemIndex - 1,
+        yInSpineItem:
+          (await getHeightOfSpineItem(page, spineItemIndex - 1)) - 150,
+      })
     })
   })
 
@@ -124,10 +154,16 @@ test.describe("Given a book that scrolls, at the top of a spine item with the tw
       await expectEveryFrameToShowWhereUserScrollsWhileSpineItemsAboveFinishLoading(
         page,
         {
+          distanceUserScrollsDown: 150,
           laysOutReaderOnceLoadsFinish: true,
           isUserScrollingAsSpineItemsAreLaidOut: true,
         },
       )
+
+      expect(await getSpineItemAndPlaceInItOfNavigation(page)).toEqual({
+        spineItem: spineItemIndex,
+        yInSpineItem: 150,
+      })
     })
 
     test("every frame shows a place of that spine item the wheel scrolls over, and the navigation names it", async ({
