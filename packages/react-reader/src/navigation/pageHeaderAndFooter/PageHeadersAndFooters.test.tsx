@@ -61,18 +61,16 @@ const renderReaderOfNovel = async ({
   pageMarginBottom: number
   enablePageHeaderAndFooter?: boolean
 }) => {
-  const createNovelReader = () => {
-    const reader = createAppReader({ pageMarginTop, pageMarginBottom })
-
-    reader.load({ manifest: REFLOWABLE_MANIFEST, getResource: () => NEVER })
-
-    return reader
-  }
+  const createNovelReader = () =>
+    createAppReader({ pageMarginTop, pageMarginBottom })
 
   await act(async () =>
     root.render(
       <ChakraProvider value={defaultSystem}>
-        <ReactReaderProvider createReader={createNovelReader}>
+        <ReactReaderProvider
+          createReader={createNovelReader}
+          book={{ manifest: REFLOWABLE_MANIFEST, getResource: () => NEVER }}
+        >
           <ReactReader enablePageHeaderAndFooter={enablePageHeaderAndFooter} />
         </ReactReaderProvider>
       </ChakraProvider>,

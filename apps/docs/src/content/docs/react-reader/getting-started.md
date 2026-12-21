@@ -35,39 +35,27 @@ export const createAppReader = gesturesEnhancer(createReader)
 
 <!-- npm-readme: @prose-reader/react-reader usage -->
 ```tsx
-import type { Manifest } from "@prose-reader/core"
+import type { Book } from "@prose-reader/core"
 import { ReactReader, ReactReaderProvider } from "@prose-reader/react-reader"
-import { useMemo } from "react"
 // Don't forget to import the package css
 import "@prose-reader/react-reader/index.css"
 
-const MyAppReader = ({ manifest }: { manifest: Manifest | undefined }) => {
-  const createReader = useMemo(
-    () =>
-      manifest &&
-      (() => {
-        const reader = createAppReader({})
+const createReader = () => createAppReader({})
 
-        reader.load({ manifest })
-
-        return reader
-      }),
-    [manifest],
-  )
-
-  return (
-    <ReactReaderProvider createReader={createReader}>
-      <ReactReader />
-    </ReactReaderProvider>
-  )
-}
+const MyAppReader = ({ book }: { book: Book | undefined }) => (
+  <ReactReaderProvider createReader={createReader} book={book}>
+    <ReactReader />
+  </ReactReaderProvider>
+)
 ```
 
-`ReactReaderProvider` creates the reader with `createReader` once `ReactReader` mounts, writes the [settings](#settings) it manages into it, and mounts it in the element of `ReactReader`. It destroys the reader when it unmounts, or when `createReader` changes.
+`ReactReaderProvider` creates the reader with `createReader` once `ReactReader` mounts, writes the [settings](#settings) it manages into it, and mounts it in the element of `ReactReader`. It then loads `book` into the reader, with [`reader.load()`](/learn/book). It destroys the reader when it unmounts, or when `createReader` changes.
 
-- Memoize `createReader`: a new function creates a new reader, so an inline one creates a reader on every render.
-- Return a new reader on each call: the provider calls it again for the next `ReactReader`.
-- Pass `undefined` until you can create the reader, while the manifest loads for example.
+- Return a reader without a book from `createReader`, and a new reader on each call: the provider calls it again for the next `ReactReader`, and loads `book` into each reader it creates.
+- Memoize `createReader`, or declare it outside your component: a new function creates a new reader, so an inline one creates a reader on every render.
+- Pass `undefined` as `book` until you have it, while its manifest loads for example. Pass `undefined` as `createReader` until you can create the reader.
+- Pass another book to show it in the same reader: the provider loads a book with another manifest as `book` changes.
+- Pass `target` to open the book at a saved position, as `reader.load()` takes it. The provider reads it each time it loads the book.
 
 Children of `ReactReader` render after the element the book shows in. To show one over the book, such as a loading screen, position it absolutely.
 

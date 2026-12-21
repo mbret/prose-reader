@@ -57,18 +57,8 @@ const RIGHT_TO_LEFT_MANIFEST: Manifest = {
   readingDirection: `rtl`,
 }
 
-type ReaderOptions = Partial<CreateReaderOptions> & { manifest?: Manifest }
-
-const createReaderWithGestures = ({
-  manifest = ONE_PAGE_MANIFEST,
-  ...options
-}: ReaderOptions = {}) => {
-  const reader = gesturesEnhancer(createReader)(options)
-
-  reader.load({ manifest, getResource: () => NEVER })
-
-  return reader
-}
+const createReaderWithGestures = (options: Partial<CreateReaderOptions> = {}) =>
+  gesturesEnhancer(createReader)(options)
 
 /** A reader with every enhancer that adds a tool to the bottom bar. */
 const createReaderWithEveryTool = () => {
@@ -82,42 +72,44 @@ const createReaderWithEveryTool = () => {
     narration: { sources: [{ getNarrationOfSpineItem: () => NEVER }] },
   })
 
-  reader.load({ manifest: ONE_PAGE_MANIFEST, getResource: () => NEVER })
-
   return reader
 }
 
-const createReaderWithNarration = (manifest = ONE_PAGE_MANIFEST) => {
-  const reader = narrationEnhancer(gesturesEnhancer(createReader))({
+const createReaderWithNarration = () =>
+  narrationEnhancer(gesturesEnhancer(createReader))({
     // A first play waits for a settled pagination, which this environment
     // never gives: the narration stays loading. With one, this source would
     // keep it loading too.
     narration: { sources: [{ getNarrationOfSpineItem: () => NEVER }] },
   })
 
-  reader.load({ manifest, getResource: () => NEVER })
-
-  return reader
-}
-
-const createReaderOfComicWithNarration = () =>
-  createReaderWithNarration(COMIC_MANIFEST)
-
 describe(`BottomBar`, () => {
   let container: HTMLDivElement
   let root: ReturnType<typeof createRoot>
 
-  /** Renders the reader's view with its quick menu open. */
+  /**
+   * Renders the reader's view with its quick menu open, on a book of
+   * `manifest`, one page by default.
+   */
   const renderQuickMenu = async (
     createReaderOfBook: Parameters<
       typeof ReactReaderProvider
     >[0][`createReader`],
-    onItemClick?: Parameters<typeof ReactReader>[0][`onItemClick`],
+    {
+      manifest = ONE_PAGE_MANIFEST,
+      onItemClick,
+    }: {
+      manifest?: Manifest
+      onItemClick?: Parameters<typeof ReactReader>[0][`onItemClick`]
+    } = {},
   ) => {
     await act(async () => {
       root.render(
         <ChakraProvider value={defaultSystem}>
-          <ReactReaderProvider createReader={createReaderOfBook}>
+          <ReactReaderProvider
+            createReader={createReaderOfBook}
+            book={{ manifest, getResource: () => NEVER }}
+          >
             <ReactReader quickMenuOpen onItemClick={onItemClick} />
           </ReactReaderProvider>
         </ChakraProvider>,
@@ -163,31 +155,34 @@ describe(`BottomBar`, () => {
 
   it.each<{
     book: string
-    options: ReaderOptions
+    manifest: Manifest
+    options: Partial<CreateReaderOptions>
     labelsOfChapterButtons: string[]
   }>([
     {
       book: `a book read from left to right`,
+      manifest: ONE_PAGE_MANIFEST,
       options: {},
       labelsOfChapterButtons: [`Previous chapter`, `Next chapter`],
     },
     {
       book: `a book read from right to left`,
-      options: { manifest: RIGHT_TO_LEFT_MANIFEST },
+      manifest: RIGHT_TO_LEFT_MANIFEST,
+      options: {},
       labelsOfChapterButtons: [`Next chapter`, `Previous chapter`],
     },
     {
       book: `a book read from right to left, with pages that turn vertically`,
-      options: {
-        manifest: RIGHT_TO_LEFT_MANIFEST,
-        pageTurnDirection: `vertical`,
-      },
+      manifest: RIGHT_TO_LEFT_MANIFEST,
+      options: { pageTurnDirection: `vertical` },
       labelsOfChapterButtons: [`Previous chapter`, `Next chapter`],
     },
   ])(
     `names the chapter buttons after where they go, for $book`,
-    async ({ options, labelsOfChapterButtons }) => {
-      await renderQuickMenu(() => createReaderWithGestures(options))
+    async ({ manifest, options, labelsOfChapterButtons }) => {
+      await renderQuickMenu(() => createReaderWithGestures(options), {
+        manifest,
+      })
 
       expect(
         [...container.querySelectorAll(`button`)]
@@ -235,7 +230,7 @@ describe(`BottomBar`, () => {
     it(`report a tool picked in the More tools menu to the app, and close the menu`, async () => {
       const onItemClick = vi.fn()
 
-      await renderQuickMenu(createReaderWithGestures, onItemClick)
+      await renderQuickMenu(createReaderWithGestures, { onItemClick })
       await selectBottomBarTool(`Help`)
 
       expect({
@@ -294,7 +289,9 @@ describe(`BottomBar`, () => {
       await renderQuickMenu(createReaderWithNarration)
       await clickButton(`Read aloud`)
       const labelsForBookWithText = getLabelsOfNarrationButtons()
-      await renderQuickMenu(createReaderOfComicWithNarration)
+      await renderQuickMenu(createReaderWithNarration, {
+        manifest: COMIC_MANIFEST,
+      })
 
       expect({
         labelsForBookWithText,

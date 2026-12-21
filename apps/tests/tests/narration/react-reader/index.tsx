@@ -9,7 +9,6 @@ import {
   speech,
 } from "@prose-reader/enhancer-narration"
 import { ReactReader, ReactReaderProvider } from "@prose-reader/react-reader"
-import { useCallback } from "react"
 import { createRoot } from "react-dom/client"
 import { Observable } from "rxjs"
 import { NUMBERED_SENTENCES_BOOK } from "../../../server/numberedSentences"
@@ -27,25 +26,23 @@ const engine: SpeechEngine = {
     }),
 }
 
+const createReaderForProvider = () => {
+  const reader = createAppReader({
+    pageTurnAnimation: "none",
+    layoutLayerTransition: false,
+    narration: { sources: [speech({ engine })] },
+  })
+
+  // @ts-expect-error export for the specs
+  window.reader = reader
+
+  return reader
+}
+
 function App({ book }: { book: Book }) {
-  const createBookReader = useCallback(() => {
-    const reader = createAppReader({
-      pageTurnAnimation: "none",
-      layoutLayerTransition: false,
-      narration: { sources: [speech({ engine })] },
-    })
-
-    reader.load(book)
-
-    // @ts-expect-error export for the specs
-    window.reader = reader
-
-    return reader
-  }, [book])
-
   return (
     <ChakraProvider value={defaultSystem}>
-      <ReactReaderProvider createReader={createBookReader}>
+      <ReactReaderProvider createReader={createReaderForProvider} book={book}>
         <ReactReader quickMenuOpen />
       </ReactReaderProvider>
     </ChakraProvider>
