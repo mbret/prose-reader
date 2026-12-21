@@ -331,6 +331,22 @@ Malformed documents throw from the single-file readers (`readArchiveComicInfo`, 
 
 `resolveArchiveReadingOrder(archive, options?)` is the standalone building block behind `resolveArchive`'s `readingOrder` token: the reading order of the [archive structure](#giving-the-structure-of-the-book) when the creator gives one, else the OPF spine when a usable package document exists (container-relative `uri`s, per-itemref layout hints, size-proportional `progressionWeight`), the archive's files otherwise — including when the package document is missing or unparseable — sorted by path with numbers as numbers, so `page2.jpg` comes before `page10.jpg` whatever order the archive stores them in (sidecars like `ComicInfo.xml`/display-options and OS litter like `Thumbs.db` excluded, equal weights, discrete media marked `pre-paginated`). It always returns an array; a malformed OPF is treated as no OPF rather than throwing. Pass `{ opf }` to skip the internal OPF lookup.
 
+## Using the fallback of a file
+
+A book can hold a file that some browsers cannot show, such as a TIFF image, with a [manifest fallback](https://www.w3.org/TR/epub-33/#sec-manifest-fallbacks) to use in its place. `resolveArchive` already uses the fallbacks in the reading order, the table of contents and the cover, and the [streamer](/learn/streamer) serves them. If you serve the files of a book yourself, `resolveManifestFallbacks` gives the item to serve for each file to replace:
+
+```typescript
+import {
+  readArchiveOpf,
+  resolveManifestFallbacks,
+} from "@prose-reader/archive-reader"
+
+const archiveOpf = await readArchiveOpf(archive)
+const fallback =
+  archiveOpf && resolveManifestFallbacks(archiveOpf).get("OEBPS/star.psd")
+// { id: "star-png", href: "star.png", mediaType: "image/png" } | undefined
+```
+
 ## Resolving the cover
 
 `resolveArchiveCover(archive, options?)` is the standalone building block behind `metadata.cover`: the OPF-declared cover image rebased to a container-relative `uri` (`confidence: "derived"`), else the first image of the reading order for image-content containers — comics, image archives, `createArchiveFromUrls` lists (`confidence: "assumed"`). It returns `undefined` when no cover is derivable: an authored reflowable EPUB (text spine, so an interior illustration is never promoted) or an audiobook/video archive has none.

@@ -324,6 +324,71 @@ describe(`Given a table of contents in another folder than its chapters`, () => 
   })
 })
 
+describe(`Given an EPUB with files that some browsers cannot show, and a fallback for each`, () => {
+  const opf = `<package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+  <manifest>
+    <item id="book" href="book.xml" media-type="application/x-dtbook+xml" fallback="text"/>
+    <item id="text" href="fallbacks/text%201.xhtml" media-type="application/xhtml+xml"/>
+    <item id="cover" href="cover.psd" media-type="image/psd" properties="cover-image" fallback="cover-png"/>
+    <item id="cover-png" href="cover.png" media-type="image/png"/>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+  </manifest>
+  <spine>
+    <itemref idref="book" properties="page-spread-right"/>
+  </spine>
+</package>`
+  const nav = `<html xmlns="http://www.w3.org/1999/xhtml"><body><nav><ol>
+    <li><a href="book.xml">The book</a><ol><li><a href="book.xml#part-2">Part 2</a></li></ol></li>
+    <li><span>No link</span></li>
+  </ol></nav></body></html>`
+
+  it(`the reading order, the table of contents and the cover lead to the fallbacks`, async () => {
+    const { metadata, readingOrder, toc } = await resolveArchive(
+      archiveWith([
+        textRecord(`OEBPS/content.opf`, opf),
+        textRecord(`OEBPS/book.xml`),
+        textRecord(`OEBPS/fallbacks/text 1.xhtml`, ``, { size: 100 }),
+        textRecord(`OEBPS/cover.psd`),
+        textRecord(`OEBPS/cover.png`),
+        textRecord(`OEBPS/nav.xhtml`, nav),
+      ]),
+    )
+
+    expect(readingOrder).toEqual([
+      {
+        uri: `OEBPS/fallbacks/text 1.xhtml`,
+        containerHref: `OEBPS/fallbacks/text%201.xhtml`,
+        id: `text`,
+        mediaType: `application/xhtml+xml`,
+        size: 100,
+        pageSpreadRight: true,
+        progressionWeight: 1,
+      },
+    ])
+    expect(toc).toEqual([
+      {
+        title: `The book`,
+        path: `OEBPS/fallbacks/text%201.xhtml`,
+        containerHref: `OEBPS/fallbacks/text%201.xhtml`,
+        contents: [
+          {
+            title: `Part 2`,
+            path: `OEBPS/fallbacks/text%201.xhtml#part-2`,
+            containerHref: `OEBPS/fallbacks/text%201.xhtml#part-2`,
+            contents: [],
+          },
+        ],
+      },
+      { title: `No link`, path: ``, containerHref: ``, contents: [] },
+    ])
+    expect(metadata.cover).toEqual({
+      uri: `OEBPS/cover.png`,
+      mediaType: `image/png`,
+      confidence: `derived`,
+    })
+  })
+})
+
 describe(`Given an EPUB with several renditions`, () => {
   const packageDocument = (title: string) =>
     `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0">` +

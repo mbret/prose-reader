@@ -104,6 +104,7 @@ export type {
 export { parseOpf } from "./metadata/opf/parse.ts"
 export type { ArchiveOpfParsed } from "./metadata/opf/readArchiveOpf.ts"
 export { readArchiveOpf } from "./metadata/opf/readArchiveOpf.ts"
+export { resolveManifestFallbacks } from "./metadata/opf/resolveManifestFallbacks.ts"
 export type { ArchiveReadingOrderItem } from "./readingOrder/resolveArchiveReadingOrder.ts"
 export { resolveArchiveReadingOrder } from "./readingOrder/resolveArchiveReadingOrder.ts"
 export type { ResolvedArchiveInput } from "./resolve.ts"

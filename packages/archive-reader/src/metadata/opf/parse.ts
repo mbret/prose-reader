@@ -19,6 +19,11 @@ export type OpfSpineManifestItem = {
   readonly href: string
   readonly mediaType?: string
   readonly properties?: string
+  /**
+   * The `id` of the item to use when a reader does not support this one. See
+   * `resolveManifestFallbacks` for the item a reader ends up with.
+   */
+  readonly fallback?: string
 }
 
 export type OpfIdentifier = {
@@ -397,6 +402,7 @@ const manifestItemFromXmlElement = (
 
   const mediaType = item.attr["media-type"]
   const properties = item.attr.properties?.trim()
+  const fallback = item.attr.fallback?.trim()
   return {
     id,
     href,
@@ -404,6 +410,7 @@ const manifestItemFromXmlElement = (
     ...(properties !== undefined && properties.length > 0
       ? { properties }
       : {}),
+    ...(fallback !== undefined && fallback.length > 0 ? { fallback } : {}),
   }
 }
 

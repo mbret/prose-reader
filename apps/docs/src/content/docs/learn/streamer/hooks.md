@@ -54,3 +54,5 @@ const textPlainEverything: StreamerResourceHookFactory =
     params: { ...resource.params, contentType: "text/plain" },
   })
 ```
+
+`resourcePath` is the file that the streamer serves. When a document asks for a file that some browsers cannot show, such as a TIFF image, it is the [fallback](https://www.w3.org/TR/epub-33/#sec-manifest-fallbacks) that the book gives for that file.
