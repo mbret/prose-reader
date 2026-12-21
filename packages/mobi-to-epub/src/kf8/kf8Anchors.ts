@@ -3,7 +3,7 @@ import { findTags, readAttributes } from "../markup.ts"
 /** An `aid` value that can be part of an id. */
 const AID_VALUE = /^[0-9A-Za-z]+$/
 /** An id that a link can name without escaping. */
-const LINKABLE_ID = /^[^\s"'<>&]+$/
+const LINKABLE_ID = /^[^\t\n\f\r "'<>&]+$/
 
 /**
  * The id that an element of a KF8 document has in the EPUB: its own `id`,
@@ -34,7 +34,7 @@ export const findKf8Anchors = (source: string) => {
 
     if (tag.name === "body") anchors = []
 
-    if (!/id\s*=/i.test(tag.attributesSource)) continue
+    if (!/id[\t\n\f\r ]*=/i.test(tag.attributesSource)) continue
 
     const id = epubIdOfKf8Element(readAttributes(tag))
 

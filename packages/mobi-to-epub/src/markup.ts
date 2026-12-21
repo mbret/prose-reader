@@ -5,6 +5,10 @@
  * through unchanged. MOBI 7 markup is HTML written by a few tools, often not
  * well formed; KF8 markup is XHTML split in pieces. This finds tags, it does
  * not build a tree.
+ *
+ * Whitespace is the ASCII whitespace of HTML: tab, line feed, form feed,
+ * carriage return and space. `\s` also matches the byte 0xA0, which is part
+ * of many UTF-8 characters, such as `à`.
  */
 
 export type MarkupTag = {
@@ -30,7 +34,7 @@ type FindTagResult =
 
 /** A tag that does not end within this length is not a tag: its `<` is text. */
 const MAX_TAG_LENGTH = 0x10000
-const TAG_NAME = /[a-zA-Z][^\s/>]*/y
+const TAG_NAME = /[a-zA-Z][^\t\n\f\r />]*/y
 
 /** The position after the `>` of a tag, or -1 when it is not before `limit`. */
 const findTagEnd = (source: string, from: number, limit: number) => {
@@ -42,7 +46,7 @@ const findTagEnd = (source: string, from: number, limit: number) => {
     if (character === "=") {
       let valueStart = index + 1
 
-      while (/\s/.test(source[valueStart] ?? "")) valueStart++
+      while (/[\t\n\f\r ]/.test(source[valueStart] ?? "")) valueStart++
 
       const quote = source[valueStart]
 
@@ -160,7 +164,8 @@ export function* findTags(source: string) {
   }
 }
 
-const ATTRIBUTE = /([^\s=/>"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]*)))?/g
+const ATTRIBUTE =
+  /([^\t\n\f\r =/>"']+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"([^"]*)"|'([^']*)'|([^\t\n\f\r >]*)))?/g
 
 /** Each attribute of a tag, in source order, with where it is in `attributesSource`. */
 function* readAttributeSpans(tag: MarkupTag) {

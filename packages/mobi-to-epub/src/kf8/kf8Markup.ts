@@ -19,7 +19,7 @@ const KINDLE_POSITION_URI = new RegExp(
   "g",
 )
 const KINDLE_FLOW_URI = new RegExp(
-  `kindle:flow:(${BASE_32_NUMBER})(?:\\?mime=[^"'\\s)]*)?`,
+  `kindle:flow:(${BASE_32_NUMBER})(?:\\?mime=[^"'\\t\\n\\f\\r )]*)?`,
   "g",
 )
 
@@ -34,7 +34,8 @@ const replaceAidAttributes = (source: string) => {
   let copiedUntil = 0
 
   for (const tag of findTags(source)) {
-    if (tag.isEndTag || !/aid\s*=/i.test(tag.attributesSource)) continue
+    if (tag.isEndTag || !/aid[\t\n\f\r ]*=/i.test(tag.attributesSource))
+      continue
 
     const aidSpan = findAttributeSpan(tag, "aid")
 
@@ -50,7 +51,7 @@ const replaceAidAttributes = (source: string) => {
     pieces.push(
       source.slice(copiedUntil, attributesStart),
       idFromAid === undefined
-        ? attributesSource.slice(0, aidSpan.start).trimEnd()
+        ? attributesSource.slice(0, aidSpan.start).replace(/[\t\n\f\r ]+$/, "")
         : `${attributesSource.slice(0, aidSpan.start)}id="${idFromAid}"`,
       attributesSource.slice(aidSpan.end),
       ">",

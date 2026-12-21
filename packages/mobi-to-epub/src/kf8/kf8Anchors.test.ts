@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { bytesToBinaryString } from "../container/bytes.ts"
 import { findKf8AnchorIdAtOrBefore, findKf8Anchors } from "./kf8Anchors.ts"
 
 describe("findKf8AnchorIdAtOrBefore", () => {
@@ -22,6 +23,17 @@ describe("findKf8AnchorIdAtOrBefore", () => {
   it("leaves out the elements before the body", () => {
     expect(findKf8AnchorIdAtOrBefore(anchors, offsetOf("T</title>"))).toBe(
       undefined,
+    )
+  })
+
+  it("keeps an id with a UTF-8 character that has the byte 0xA0", () => {
+    const source = bytesToBinaryString(
+      new TextEncoder().encode('<body><h1 id="chapàtre">T</h1></body>'),
+    )
+    const [anchor] = findKf8Anchors(source)
+
+    expect(anchor?.id).toBe(
+      bytesToBinaryString(new TextEncoder().encode("chapàtre")),
     )
   })
 

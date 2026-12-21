@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
+import { bytesToBinaryString } from "../container/bytes.ts"
 import type { Kf8Position } from "../container/ncx.ts"
 import { renderKf8Markup } from "./kf8Markup.ts"
 
@@ -30,6 +31,18 @@ describe("renderKf8Markup", () => {
     ).toBe(
       '<img alt="see aid=3 here" id="aid-5" src="a.png"/><p title=\'aid="9"\'>x</p>',
     )
+  })
+
+  it("keeps the bytes of a UTF-8 character before a removed aid", async () => {
+    const binaryStringOf = (text: string) =>
+      bytesToBinaryString(new TextEncoder().encode(text))
+
+    expect(
+      await renderKf8Markup(
+        binaryStringOf('<p id="x" title=voilà aid="1">a</p>'),
+        hrefs,
+      ),
+    ).toBe(binaryStringOf('<p id="x" title=voilà>a</p>'))
   })
 
   it("turns kindle: URIs into the hrefs of their files, in markup and in CSS", async () => {
