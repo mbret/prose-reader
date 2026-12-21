@@ -26,7 +26,7 @@ describe("Given a book that has not been laid out yet", () => {
    * The core already places the edges on an estimate by then, the start of
    * the first item. What the enhancer adds waits for a layout.
    */
-  it(`should not claim a page, a chapter or a direction on either edge`, () => {
+  it(`should place both edges on the core's estimate, and claim no page, chapter or direction on either`, () => {
     const reader = createEnhancedTestReader({
       manifest: {
         ...BASE_MANIFEST,
@@ -55,6 +55,8 @@ describe("Given a book that has not been laid out yet", () => {
 
     for (const edge of [state.begin, state.end]) {
       expect(edge).toMatchObject({
+        spineItemIndex: 0,
+        pageIndexInSpineItem: 0,
         absolutePageIndex: undefined,
         chapterInfo: undefined,
         spineItemReadingDirection: undefined,

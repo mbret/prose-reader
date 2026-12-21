@@ -35,7 +35,9 @@ import JSZip from "jszip";
   // including jszip archive
   const manifest = await generateManifestFromArchive(archive);
 
-  const reader = createReader({
+  const reader = createReader({});
+
+  reader.load({
     manifest,
     // By default prose will fetch the resources via http. In our case we don't have
     // a server or a service worker so we want to serve the resource directly from

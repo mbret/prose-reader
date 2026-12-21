@@ -27,6 +27,7 @@ export async function waitForReaderToSettle(page: Page) {
 
     if (
       !isSettled ||
+      !reader.book ||
       begin.spineItemIndex === undefined ||
       end.spineItemIndex === undefined
     ) {

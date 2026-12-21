@@ -18,7 +18,7 @@ export const createCoordinatesApi = (reader: Reader) => {
       x: number
       y: number
     }) => {
-      const { element } = reader.book.spine.value
+      const element = reader.book?.spine.value.element
 
       return element
         ? getSpinePositionFromClientPosition(position, element)

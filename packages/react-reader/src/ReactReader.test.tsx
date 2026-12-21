@@ -53,11 +53,9 @@ const createReaderFactory = (creationSettings: ReactReaderSettings = {}) => {
   const onMounted = vi.fn()
   const onDestroyed = vi.fn()
   const createOnePageReader = vi.fn(function createOnePageReader() {
-    const reader = createAppReader({
-      manifest: ONE_PAGE_MANIFEST,
-      getResource: () => NEVER,
-      ...creationSettings,
-    })
+    const reader = createAppReader(creationSettings)
+
+    reader.load({ manifest: ONE_PAGE_MANIFEST, getResource: () => NEVER })
 
     reader.mounted$
       .pipe(

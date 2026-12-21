@@ -19,11 +19,12 @@ import { refitEnhancer } from "@prose-reader/enhancer-refit"
 const createAppReader = refitEnhancer(createReader)
 
 const reader = createAppReader({
-  manifest,
   refit: {
     viewportFit: "tablet"
-  }
+  },
 })
+
+reader.load({ manifest })
 ```
 
 ## Documentation

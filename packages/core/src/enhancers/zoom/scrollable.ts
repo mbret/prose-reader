@@ -44,11 +44,13 @@ export const applyScaleToViewportForScroll = (
   scale: number,
   reader: Reader,
 ) => {
-  const viewport = reader.viewport
   const scrollNavigationController =
-    reader.book.navigator.scrollNavigationController
+    reader.book?.navigator.scrollNavigationController
+
+  if (!scrollNavigationController) return
+
+  const viewport = reader.viewport
   const viewportElement = viewport.value.element
-  const scrollContainer = scrollNavigationController.value.element
   const scrollNavigationElement = scrollNavigationController.value.element
 
   const currentScale = Math.round(viewport.scaleFactor * 100) / 100
@@ -60,7 +62,7 @@ export const applyScaleToViewportForScroll = (
 
   const newCenterPositionAfterNewScaleProjection =
     adjustScrollToKeepContentCentered(
-      scrollContainer ?? noopElement(),
+      scrollNavigationElement ?? noopElement(),
       currentScale,
       scale,
       marginX,

@@ -17,8 +17,6 @@ async function run() {
   const pageMarginRight = query.get("pageMarginRight")
 
   const reader = createReader({
-    ...book,
-    target: cfi ? { type: "cfi", value: cfi } : undefined,
     ...(preload !== null && {
       numberOfAdjacentSpineItemToPreLoad: Number(preload),
     }),
@@ -29,6 +27,8 @@ async function run() {
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
   })
+
+  reader.load(book, { target: cfi ? { type: "cfi", value: cfi } : undefined })
 
   // Every reading position from the reader's creation on, earlier than a spec
   // can subscribe.

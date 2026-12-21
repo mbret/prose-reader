@@ -43,7 +43,9 @@ A spread shows two pages side by side. The `spreadMode` setting says when you wa
 The setting only decides within what the book allows. A book whose `rendition:spread` is `none` is never shown in a spread, since the EPUB specification forbids it, and neither is a book whose `rendition:flow` is `scrolled-continuous`.
 
 ```typescript
-const reader = createReader({ manifest, spreadMode: "never" })
+const reader = createReader({ spreadMode: "never" })
+
+reader.load({ manifest })
 
 reader.settings.update({ spreadMode: "always" }) // lays the book out again
 ```

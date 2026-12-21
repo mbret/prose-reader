@@ -17,14 +17,17 @@ import {
 async function run() {
   const annotations$ = new BehaviorSubject<Annotation[]>([])
 
+  const book = await openFixtureBook(
+    getFileOfRequestedBook(TEXT_DIRECTION_BOOKS, "ltr"),
+  )
+
   const reader = annotationsEnhancer(createReader)({
-    ...(await openFixtureBook(
-      getFileOfRequestedBook(TEXT_DIRECTION_BOOKS, "ltr"),
-    )),
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
     annotations: { annotations$ },
   })
+
+  reader.load(book)
 
   const container = document.getElementById(`app`)
 

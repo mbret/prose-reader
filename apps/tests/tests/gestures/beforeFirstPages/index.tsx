@@ -23,14 +23,15 @@ async function run() {
   )
 
   const reader = createReaderWithEnhancers({
-    ...book,
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
   })
 
+  reader.load(book)
+
   const isFirstItemLayoutReleased = new BehaviorSubject(false)
   const firstItemRenderer: DocumentRenderer | undefined =
-    reader.book.spineItemsManager.get(0)?.renderer
+    reader.book?.spineItemsManager.get(0)?.renderer
 
   if (!firstItemRenderer) throw new Error("the book has no first item")
 
@@ -52,7 +53,9 @@ async function run() {
   reader.gestures.hooks.register("beforeTapGesture", ({ event$ }) =>
     event$.pipe(
       tap(() => {
-        publishedPagesOnEachTap.push(reader.book.spine.pages.value.pages.length)
+        publishedPagesOnEachTap.push(
+          reader.book?.spine.pages.value.pages.length ?? 0,
+        )
       }),
       withLatestFrom(reader.annotations.candidates$),
       map(() => true),

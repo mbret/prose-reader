@@ -57,36 +57,48 @@ const RIGHT_TO_LEFT_MANIFEST: Manifest = {
   readingDirection: `rtl`,
 }
 
-const createReaderWithGestures = (options: Partial<CreateReaderOptions> = {}) =>
-  gesturesEnhancer(createReader)({
-    manifest: ONE_PAGE_MANIFEST,
-    getResource: () => NEVER,
-    ...options,
-  })
+type ReaderOptions = Partial<CreateReaderOptions> & { manifest?: Manifest }
+
+const createReaderWithGestures = ({
+  manifest = ONE_PAGE_MANIFEST,
+  ...options
+}: ReaderOptions = {}) => {
+  const reader = gesturesEnhancer(createReader)(options)
+
+  reader.load({ manifest, getResource: () => NEVER })
+
+  return reader
+}
 
 /** A reader with every enhancer that adds a tool to the bottom bar. */
-const createReaderWithEveryTool = () =>
-  narrationEnhancer(
+const createReaderWithEveryTool = () => {
+  const reader = narrationEnhancer(
     refitEnhancer(
       galleryEnhancer(
         searchEnhancer(annotationsEnhancer(gesturesEnhancer(createReader))),
       ),
     ),
   )({
-    manifest: ONE_PAGE_MANIFEST,
-    getResource: () => NEVER,
     narration: { sources: [{ getNarrationOfSpineItem: () => NEVER }] },
   })
 
-const createReaderWithNarration = (manifest = ONE_PAGE_MANIFEST) =>
-  narrationEnhancer(gesturesEnhancer(createReader))({
-    manifest,
-    getResource: () => NEVER,
+  reader.load({ manifest: ONE_PAGE_MANIFEST, getResource: () => NEVER })
+
+  return reader
+}
+
+const createReaderWithNarration = (manifest = ONE_PAGE_MANIFEST) => {
+  const reader = narrationEnhancer(gesturesEnhancer(createReader))({
     // A first play waits for a settled pagination, which this environment
     // never gives: the narration stays loading. With one, this source would
     // keep it loading too.
     narration: { sources: [{ getNarrationOfSpineItem: () => NEVER }] },
   })
+
+  reader.load({ manifest, getResource: () => NEVER })
+
+  return reader
+}
 
 const createReaderOfComicWithNarration = () =>
   createReaderWithNarration(COMIC_MANIFEST)
@@ -151,7 +163,7 @@ describe(`BottomBar`, () => {
 
   it.each<{
     book: string
-    options: Partial<CreateReaderOptions>
+    options: ReaderOptions
     labelsOfChapterButtons: string[]
   }>([
     {

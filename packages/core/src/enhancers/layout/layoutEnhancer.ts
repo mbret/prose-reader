@@ -233,7 +233,7 @@ export const layoutEnhancer =
        * @todo
        * Consider creating a bug ticket on both chromium and gecko projects.
        */
-      for (const item of reader.book.spineItemsManager.items) {
+      for (const item of reader.book?.spineItemsManager.items ?? []) {
         const frame = item.renderer.getDocumentFrame()
 
         if (frame) {
@@ -356,7 +356,7 @@ export const layoutEnhancer =
             )
           : EMPTY,
       ),
-      filter(() => reader.book.spine.hasNewViewportSizeSinceLayout()),
+      filter(() => reader.book?.spine.hasNewViewportSizeSinceLayout() ?? false),
       tap(() => {
         reader.layout()
       }),
@@ -378,14 +378,18 @@ export const layoutEnhancer =
             ? observeScreenOrientationChange(window)
             : EMPTY
         }),
-        filter(
-          () =>
+        filter(() => {
+          const layoutInputs = reader.book?.spine.layoutInputs
+
+          return (
+            !!layoutInputs &&
             !isShallowEqual(
               measureSafeAreaInsetsOfScreen(),
-              pageMarginsByLayout.get(reader.book.spine.layoutInputs)
-                ?.safeAreaInsets ?? NO_SAFE_AREA_INSETS,
-            ),
-        ),
+              pageMarginsByLayout.get(layoutInputs)?.safeAreaInsets ??
+                NO_SAFE_AREA_INSETS,
+            )
+          )
+        }),
         tap(() => {
           reader.layout()
         }),

@@ -17,10 +17,13 @@ async function run() {
   const createReaderWithEnhancers = createReader
 
   const reader = createReaderWithEnhancers({
-    manifest,
     pageTurnAnimation: "none",
-    getResource: (item) => streamer.fetchResource({ resourcePath: item.href }),
     layoutLayerTransition: false,
+  })
+
+  reader.load({
+    manifest,
+    getResource: (item) => streamer.fetchResource({ resourcePath: item.href }),
   })
 
   // biome-ignore lint/style/noNonNullAssertion: TODO

@@ -16,7 +16,6 @@ async function run() {
   const createReaderWithEnhancers = gesturesEnhancer(pdfEnhancer(createReader))
 
   const reader = createReaderWithEnhancers({
-    manifest,
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
     pdf: {
@@ -26,6 +25,8 @@ async function run() {
       },
     },
   })
+
+  reader.load({ manifest })
 
   // biome-ignore lint/style/noNonNullAssertion: TODO
   reader.mount(document.getElementById(`app`)!)

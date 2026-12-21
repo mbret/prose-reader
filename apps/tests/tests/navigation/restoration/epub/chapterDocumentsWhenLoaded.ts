@@ -1,4 +1,5 @@
 import type { Reader } from "@prose-reader/core"
+import { switchMap } from "rxjs"
 
 /** What a chapter's document holds as the reader reports it loaded. */
 export type ChapterDocumentWhenLoaded = {
@@ -15,8 +16,11 @@ export type ChapterDocumentWhenLoaded = {
 export const recordChapterDocumentsWhenLoaded = (reader: Reader) => {
   const chapterDocuments: ChapterDocumentWhenLoaded[] = []
 
-  reader.book.spine.spineItemsObserver.itemLoadStatusChange$.subscribe(
-    ({ item, loadStatus }) => {
+  reader.book$
+    .pipe(
+      switchMap((book) => book.spine.spineItemsObserver.itemLoadStatusChange$),
+    )
+    .subscribe(({ item, loadStatus }) => {
       if (loadStatus !== "loaded") return
 
       const document = item.loadedDocument
@@ -39,8 +43,7 @@ export const recordChapterDocumentsWhenLoaded = (reader: Reader) => {
         ),
         fonts,
       })
-    },
-  )
+    })
 
   return chapterDocuments
 }

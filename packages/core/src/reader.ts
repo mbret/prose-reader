@@ -41,26 +41,28 @@ import { injectCSS, removeCSS, setAttributeIfChanged } from "./utils/dom.ts"
 import { isDefined } from "./utils/isDefined.ts"
 import { Viewport } from "./viewport/Viewport.ts"
 
-export type CreateReaderOptions = Partial<CoreInputSettings> &
-  Book & {
-    /**
-     * Where the reader opens, the start of the book when omitted. The reader
-     * goes there once its items are first laid out, so its reading position
-     * never passes through the start of the book on the way. A target naming
-     * nothing in the book, such as a saved position gone stale or corrupted,
-     * opens it at its start too.
-     */
-    target?: NavigationTarget
-    /**
-     * The document the reader creates all of its DOM in. Defaults to the ambient
-     * `globalThis.document`. Provide a foreign document (eg: an iframe's
-     * `contentDocument`) to render the reader inside it; the container passed to
-     * `mount` must belong to this document.
-     */
-    ownerDocument?: Document
-  }
+export type CreateReaderOptions = Partial<CoreInputSettings> & {
+  /**
+   * The document the reader creates all of its DOM in. Defaults to the ambient
+   * `globalThis.document`. Provide a foreign document (eg: an iframe's
+   * `contentDocument`) to render the reader inside it; the container passed to
+   * `mount` must belong to this document.
+   */
+  ownerDocument?: Document
+}
 
 export type CreateReaderParameters = CreateReaderOptions
+
+export type ReaderLoadOptions = {
+  /**
+   * Where the reader opens the book, its start when omitted. The reader goes
+   * there once its items are first laid out, so its reading position never
+   * passes through the start of the book on the way. A target naming nothing
+   * in the book, such as a saved position gone stale or corrupted, opens it
+   * at its start too.
+   */
+  target?: NavigationTarget
+}
 
 export type ContextSettings = Partial<CoreInputSettings>
 
@@ -71,9 +73,6 @@ type ReaderLayoutOptions = {
 }
 
 export const createReader = ({
-  manifest,
-  getResource,
-  target,
   ownerDocument = globalThis.document,
   ...inputSettings
 }: CreateReaderOptions) => {
@@ -87,20 +86,11 @@ export const createReader = ({
   const destroy$ = new ReplaySubject<void>(1)
   const hookManager = new HookManager()
   const context = new Context(ownerDocument)
-  const bookContext = new BookContext({ manifest, getResource })
-  const bookContext$ = new BehaviorSubject<BookContext | undefined>(bookContext)
+  const bookContext$ = new BehaviorSubject<BookContext | undefined>(undefined)
   const settingsManager = new ReaderSettingsManager(inputSettings, bookContext$)
   const features = new Features(bookContext$, settingsManager)
   const viewport = new Viewport(context)
-  const session = createBookSession({
-    context,
-    bookContext,
-    settings: settingsManager,
-    hookManager,
-    viewport,
-    target,
-  })
-  const session$ = new BehaviorSubject<BookSession | undefined>(session)
+  const session$ = new BehaviorSubject<BookSession | undefined>(undefined)
   /** The book of each session, as soon as you subscribe, then each new one. */
   const book$: Observable<ReaderBook> = session$.pipe(
     filter(isDefined),
@@ -120,17 +110,47 @@ export const createReader = ({
   }
 
   /**
-   * Attach the reader to the DOM and start rendering the book.
+   * Shows a book. The reader builds what it needs to show it, and lays it out
+   * at once when it is mounted. A reader shows one book: a second call
+   * throws. The reader never closes the book: whoever opened it closes it.
+   */
+  const load = (book: Book, { target }: ReaderLoadOptions = {}) => {
+    if (session$.value) {
+      throw new Error(
+        `This reader already shows a book. A reader shows a single book, destroy it and create a new reader instead.`,
+      )
+    }
+
+    const bookContext = new BookContext(book)
+
+    // The parts that outlive the book compute their values for it before the
+    // parts of the book are built and read them.
+    bookContext$.next(bookContext)
+    session$.next(
+      createBookSession({
+        context,
+        bookContext,
+        settings: settingsManager,
+        hookManager,
+        viewport,
+        target,
+      }),
+    )
+    layout({ immediate: true })
+  }
+
+  /**
+   * Attach the reader to the DOM. It renders the book once one is loaded,
+   * before or after the mount.
    *
-   * This is a one-shot operation, a reader renders a single book into a
-   * single container. Calling it a second time throws. If you need to open
-   * another book or move to another container, destroy the reader and
-   * create a new one.
+   * This is a one-shot operation, a reader renders into a single container.
+   * Calling it a second time throws. If you need to move to another
+   * container, destroy the reader and create a new one.
    */
   const mount = (containerElement: HTMLElement) => {
     if (context.value.rootElement) {
       throw new Error(
-        `This reader is already mounted. A reader renders a single book, destroy it and create a new reader instead.`,
+        `This reader is already mounted. A reader renders into a single container, destroy it and create a new reader instead.`,
       )
     }
 
@@ -181,11 +201,11 @@ export const createReader = ({
    * You should call this method if you leave the reader.
    *
    * It is not possible to use any of the reader features once it
-   * has been destroyed. If you need to open a new book, create a new
-   * reader.
+   * has been destroyed.
    */
   const destroy = () => {
     const containerElement = context.value.rootElement
+    const bookContext = bookContext$.value
 
     // The stylesheet is only injected at mount, so only remove it if mounted.
     if (containerElement) {
@@ -194,11 +214,11 @@ export const createReader = ({
     }
 
     subs.unsubscribe()
-    session.destroy()
+    session$.value?.destroy()
     session$.complete()
     settingsManager.destroy()
     bookContext$.complete()
-    bookContext.destroy()
+    bookContext?.destroy()
     context.destroy()
     features.destroy()
     destroy$.next()
@@ -240,13 +260,17 @@ export const createReader = ({
     /**
      * The book the reader shows: its manifest, what follows from it, its
      * spine and its items, its navigator and the cfis of its content.
+     * Undefined until `load()`.
      */
-    book: session.book,
+    get book(): ReaderBook | undefined {
+      return session$.value?.book
+    },
     /**
-     * The book the reader shows as soon as you subscribe, then each new one.
-     * Completes when the reader is destroyed.
+     * The book the reader shows, as soon as you subscribe once there is one,
+     * then each new one. Completes when the reader is destroyed.
      */
     book$,
+    load,
     viewport,
     viewportState$,
     viewportFree$: viewportState$.pipe(filter((state) => state === `free`)),

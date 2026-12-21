@@ -10,11 +10,12 @@ import {
   BehaviorSubject,
   distinctUntilChanged,
   map,
+  of,
   switchMap,
   tap,
 } from "rxjs"
 import { isSamePaginationResult } from "../../pagination/edges.ts"
-import type { PaginationEdge } from "../../pagination/types.ts"
+import type { PaginationEdge, PaginationInfo } from "../../pagination/types.ts"
 import { Report } from "../../report.ts"
 import { extendReader } from "../extendReader.ts"
 import type { LayoutEnhancerOutput } from "../layout/layoutEnhancer.ts"
@@ -59,6 +60,29 @@ const publishEnrichment = (
   }
 }
 
+const toUnenrichedEdge = (edge: PaginationEdge): EnhancerPaginationEdge => ({
+  ...edge,
+  chapterInfo: undefined,
+  spineItemReadingDirection: undefined,
+  absolutePageIndex: undefined,
+})
+
+/**
+ * A pagination of the core, without what the enhancer adds: none of it is
+ * known before the first enrichment of the book, which waits for a layout.
+ */
+const toUnenrichedPagination = (
+  pagination: PaginationInfo,
+): EnhancerPaginationInfo => ({
+  ...pagination,
+  isSettled: false,
+  begin: toUnenrichedEdge(pagination.begin),
+  end: toUnenrichedEdge(pagination.end),
+  isUsingSpread: false,
+  numberOfTotalPages: 0,
+  percentageEstimateOfBook: 0,
+})
+
 export const paginationEnhancer =
   <
     InheritOptions,
@@ -69,41 +93,26 @@ export const paginationEnhancer =
   ) =>
   (options: InheritOptions): PaginationOutput => {
     const reader = next(options)
-    /**
-     * Stands in until the first enrichment, which waits for a layout: none of
-     * what the enhancer adds is known before it.
-     */
-    const unenrichedEdge = (edge: PaginationEdge): EnhancerPaginationEdge => ({
-      ...edge,
-      chapterInfo: undefined,
-      spineItemReadingDirection: undefined,
-      absolutePageIndex: undefined,
-    })
-
-    const unenrichedPagination: EnhancerPaginationInfo = {
-      ...reader.pagination.state,
-      isSettled: false,
-      begin: unenrichedEdge(reader.pagination.state.begin),
-      end: unenrichedEdge(reader.pagination.state.end),
-      isUsingSpread: false,
-      numberOfTotalPages: 0,
-      percentageEstimateOfBook: 0,
-    }
 
     const enhancedPagination$ = trackPaginationEnrichment(reader).pipe(
       switchMap((enrichment) =>
-        /**
-         * Enrichment is throttled, so it can describe a core result the reader
-         * has since replaced. That is the only thing about the core the
-         * published value depends on, so it rebuilds only when that changes.
-         */
-        reader.pagination.state$.pipe(
-          map((current) => enrichment.source === current),
-          distinctUntilChanged(),
-          map((describesCurrentResult) =>
-            publishEnrichment(enrichment, describesCurrentResult),
-          ),
-        ),
+        enrichment
+          ? /**
+             * Enrichment is throttled, so it can describe a core result the
+             * reader has since replaced. That is the only thing about the
+             * core the published value depends on, so it rebuilds only when
+             * that changes.
+             */
+            reader.pagination.state$.pipe(
+              map((current) => enrichment.source === current),
+              distinctUntilChanged(),
+              map((describesCurrentResult) =>
+                publishEnrichment(enrichment, describesCurrentResult),
+              ),
+            )
+          : // Until the first enrichment of the book, the core's pagination
+            // as the book starts stands in.
+            of(toUnenrichedPagination(reader.pagination.state)),
       ),
       distinctUntilChanged(isSamePaginationResult),
       tap((paginationInfo) => Report.log(`Pagination`, paginationInfo)),
@@ -116,7 +125,7 @@ export const paginationEnhancer =
      * Nothing writes to it but the stream above.
      */
     const enhancedPagination = new BehaviorSubject<EnhancerPaginationInfo>(
-      unenrichedPagination,
+      toUnenrichedPagination(reader.pagination.state),
     )
     const paginationSub = enhancedPagination$.subscribe(enhancedPagination)
 

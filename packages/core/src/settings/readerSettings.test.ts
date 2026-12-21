@@ -6,7 +6,6 @@ import { extendReader } from "../enhancers/extendReader.ts"
 import { createReader } from "../reader.ts"
 import {
   createFullTestReader,
-  createPrePaginatedManifest,
   installReaderTestEnvironment,
   mountTestReader,
 } from "../tests/readerHarness.ts"
@@ -102,7 +101,6 @@ describe("the reader's settings", () => {
   it("add the defaults an enhancer declares to their defaults, not the values it was created with", () => {
     const withTooltipDelay = createEnhancerAddingSettings({ tooltipDelay: 500 })
     const reader = withTooltipDelay(createReaderWithEnhancers)({
-      manifest: createPrePaginatedManifest(),
       tooltipDelay: 300,
     })
 
@@ -117,10 +115,7 @@ describe("the reader's settings", () => {
   })
 
   it("hold no enhancer's setting in a reader without enhancers, whatever its options carry", () => {
-    const optionsWithAFontsSetting = {
-      manifest: createPrePaginatedManifest(),
-      fontScale: 2,
-    }
+    const optionsWithAFontsSetting = { ownerDocument: document, fontScale: 2 }
     const reader = createReader(optionsWithAFontsSetting)
 
     onTestFinished(() => reader.destroy())
@@ -154,7 +149,7 @@ describe("the reader's settings", () => {
     const withTooltipDelay = createEnhancerAddingSettings({ tooltipDelay: 500 })
     const reader = withTooltipDelay(
       withConfirmMessage(createReaderWithEnhancers),
-    )({ manifest: createPrePaginatedManifest(), tooltipDelay: 300 })
+    )({ tooltipDelay: 300 })
     const onValues = vi.fn()
 
     onTestFinished(() => reader.destroy())

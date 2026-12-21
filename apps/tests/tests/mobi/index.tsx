@@ -2,11 +2,14 @@ import { createReader } from "@prose-reader/core"
 import { openFixtureBook } from "../fixtureBook"
 
 async function run() {
+  const book = await openFixtureBook("synthetic.mobi")
+
   const reader = createReader({
-    ...(await openFixtureBook("synthetic.mobi")),
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
   })
+
+  reader.load(book)
 
   const container = document.getElementById(`app`)
 

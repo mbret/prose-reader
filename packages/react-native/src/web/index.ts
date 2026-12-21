@@ -1,10 +1,9 @@
-import type { Reader } from "@prose-reader/core"
+import type { GetResource, Reader } from "@prose-reader/core"
 import { linkBridge } from "@webview-bridge/web"
 import { map, merge, Subscription, switchMap } from "rxjs"
 import type {
   ProseBridgeStore,
   ProsePostMessageSchema,
-  ReaderLoadOptions,
   ReaderState,
 } from "../shared/index.ts"
 
@@ -31,15 +30,22 @@ export const createReaderBridge = () => {
 export const bridgeReader = ({
   bridge,
   createReader,
+  getResource,
   containerElement,
 }: {
   /**
-   * Factory invoked for every `load` event coming from the native side, with
-   * the options that event carries: the manifest, and where to open it.
-   * A reader renders a single book: a subsequent `load` destroys the
-   * previous reader and creates a fresh one from the new options.
+   * Factory invoked for every `load` event coming from the native side. The
+   * bridge loads the book of the event in the reader it returns: the
+   * manifest, and where to open it. A reader renders a single book: a
+   * subsequent `load` destroys the previous reader and creates a fresh one.
    */
-  createReader: (options: ReaderLoadOptions) => Reader
+  createReader: () => Reader
+  /**
+   * How the reader gets the resources of each book the native side sends,
+   * as the `getResource` of a book. Without it, the reader fetches the href
+   * of each item.
+   */
+  getResource?: GetResource
   bridge: ReturnType<typeof createReaderBridge>
   containerElement: HTMLElement
 }): ReaderBridgeController => {
@@ -53,7 +59,16 @@ export const bridgeReader = ({
     current?.reader.destroy()
     current = undefined
 
-    const reader = createReader({ manifest, target })
+    const reader = createReader()
+
+    try {
+      reader.load({ manifest, getResource }, { target })
+    } catch (error) {
+      reader.destroy()
+
+      throw error
+    }
+
     const subscription = new Subscription()
 
     current = { reader, subscription }

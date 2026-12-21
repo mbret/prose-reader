@@ -47,7 +47,7 @@ export const fixReflowable = (reader: Reader) => {
           setStylePropertyIfChanged(
             frameElement.style,
             `left`,
-            reader.book.isRTL ? `75%` : `25%`,
+            spineItem.bookContext.isRTL ? `75%` : `25%`,
           )
         }
       }

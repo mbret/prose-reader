@@ -4,8 +4,10 @@ import {
   combineLatest,
   distinctUntilChanged,
   map,
+  type Observable,
   of,
   shareReplay,
+  startWith,
   switchMap,
 } from "rxjs"
 import type { ReaderBook } from "../../book/createBookSession.ts"
@@ -184,11 +186,17 @@ export type PaginationEnrichment = ExtraPaginationInfo & {
 }
 
 /** The enrichment of the pagination of each book shown. */
+/**
+ * The enrichment of the pagination of the book shown: `undefined` as each
+ * book starts, until its first enrichment, which waits for a layout.
+ */
 export const trackPaginationEnrichment = (
   reader: Reader & LayoutEnhancerOutput,
-) =>
+): Observable<PaginationEnrichment | undefined> =>
   reader.book$.pipe(
-    switchMap((book) => trackPaginationEnrichmentOfBook(reader, book)),
+    switchMap((book) =>
+      trackPaginationEnrichmentOfBook(reader, book).pipe(startWith(undefined)),
+    ),
   )
 
 const trackPaginationEnrichmentOfBook = (

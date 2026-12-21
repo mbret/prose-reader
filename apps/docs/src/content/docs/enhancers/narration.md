@@ -33,12 +33,13 @@ import {
 const createAppReader = narrationEnhancer(createReader)
 
 const reader = createAppReader({
-  manifest,
   narration: {
     // Speaks the text of the book with the voices of the browser.
     sources: [speech({ engine: browserVoices() })],
   },
 })
+
+reader.load({ manifest })
 
 // From a click or a tap: some browsers let a page make sound only from one.
 playButton.addEventListener("click", () => {
@@ -164,12 +165,13 @@ The color is a yellow by default, `rgb(255 213 0)`. The highlight paints it [par
 
 ```typescript
 const reader = createAppReader({
-  manifest,
   narration: {
     sources: [speech({ engine: browserVoices() })],
     highlightColor: "rebeccapurple",
   },
 })
+
+reader.load({ manifest })
 ```
 
 The color can be a custom property of your style sheet, such as `var(--narration-color)`. The highlight then follows its value, for example one per theme.
@@ -323,6 +325,7 @@ A source is an object with one required method, `getNarrationOfSpineItem()`. The
 type NarrationSource = {
   getNarrationOfSpineItem: (params: {
     reader: Reader
+    book: ReaderBook
     spineItem: SpineItem
   }) => Observable<SpineItemNarration | undefined>
   onPlaybackRequest?: () => void

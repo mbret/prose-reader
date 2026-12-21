@@ -10,8 +10,6 @@ async function run() {
   const pageTurnMode = query.get("pageTurnMode")
 
   const reader = createReader({
-    ...book,
-    target: cfi ? { type: "cfi", value: cfi } : undefined,
     ...(preload !== null && {
       numberOfAdjacentSpineItemToPreLoad: Number(preload),
     }),
@@ -19,6 +17,8 @@ async function run() {
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
   })
+
+  reader.load(book, { target: cfi ? { type: "cfi", value: cfi } : undefined })
 
   // biome-ignore lint/style/noNonNullAssertion: TODO
   reader.mount(document.getElementById(`app`)!)

@@ -24,11 +24,12 @@ import { refitEnhancer } from "@prose-reader/enhancer-refit"
 const createAppReader = refitEnhancer(createReader)
 
 const reader = createAppReader({
-  manifest,
   refit: {
     viewportFit: "tablet"
-  }
+  },
 })
+
+reader.load({ manifest })
 ```
 
 <div class="figures"><figure><img src="/images/viewport-fit-32.webp" alt="The demo's viewport fit setting at a maximum width of 32%, with the comic narrowed behind it" width="750" height="1334"></figure> <figure><img src="/images/viewport-fit-76.webp" alt="The same setting at 76%, with the comic wider" width="750" height="1334"></figure></div>

@@ -14,13 +14,14 @@ async function run() {
   const preload = new URLSearchParams(window.location.search).get("preload")
 
   const reader = createReader({
-    ...book,
     ...(preload !== null && {
       numberOfAdjacentSpineItemToPreLoad: Number(preload),
     }),
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
   })
+
+  reader.load(book)
 
   /**
    * Finally we can mount the reader.

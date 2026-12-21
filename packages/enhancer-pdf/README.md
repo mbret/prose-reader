@@ -52,14 +52,17 @@ const run = async () => {
   )
 
   const reader = createAppReader({
-    // The generated manifest will have uri that matches the
-    // archive files. If you let it by default, the
-    // enhancer will be able to automatically retrieve the pages
-    manifest: await generateManifestFromArchive(archive),
     pdf: {
       pdfjsViewerInlineCss,
       getArchiveForItem: () => of(archive),
     },
+  })
+
+  reader.load({
+    // The generated manifest will have uri that matches the
+    // archive files. If you let it by default, the
+    // enhancer will be able to automatically retrieve the pages
+    manifest: await generateManifestFromArchive(archive),
   })
 
   const containerElement = document.getElementById(`reader`)

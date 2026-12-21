@@ -61,13 +61,13 @@ const renderReaderOfNovel = async ({
   pageMarginBottom: number
   enablePageHeaderAndFooter?: boolean
 }) => {
-  const createNovelReader = () =>
-    createAppReader({
-      manifest: REFLOWABLE_MANIFEST,
-      getResource: () => NEVER,
-      pageMarginTop,
-      pageMarginBottom,
-    })
+  const createNovelReader = () => {
+    const reader = createAppReader({ pageMarginTop, pageMarginBottom })
+
+    reader.load({ manifest: REFLOWABLE_MANIFEST, getResource: () => NEVER })
+
+    return reader
+  }
 
   await act(async () =>
     root.render(
