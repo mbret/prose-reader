@@ -184,14 +184,19 @@ export type NarrationEnhancerAPI = {
     state$: Observable<NarrationState>
     readonly state: NarrationState
     /**
-     * Whether no spine item of the book may contain text, as in a comic: the
-     * narration then has no unit to make heard. It does not change for a
-     * reader.
+     * Whether no spine item of the book shown may contain text, as in a
+     * comic: the narration then has no unit to make heard. `true` while the
+     * reader shows no book.
      *
      * While it is `false`, a playback can still end with `nothingToNarrate`:
      * a source learns what a spine item has when the narration reaches it.
      */
     readonly hasNothingToNarrate: boolean
+    /**
+     * `hasNothingToNarrate` as soon as you subscribe, then each time the
+     * book shown changes it.
+     */
+    hasNothingToNarrate$: Observable<boolean>
     /**
      * Starts the narration, or resumes it from the active unit. It does
      * nothing while the narration is `playing` or `loading`.

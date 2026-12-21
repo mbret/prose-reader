@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { concat, config, NEVER, Observable, of } from "rxjs"
+import { concat, config, firstValueFrom, NEVER, Observable, of } from "rxjs"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   cfiOfUnit,
@@ -719,12 +719,18 @@ describe("spine items whose renderer says that they have no text", () => {
 
     expect(getSpineItemIndexes(narrationRequests)).toEqual([1])
     expect(reader.narration.hasNothingToNarrate).toBe(false)
+    expect(await firstValueFrom(reader.narration.hasNothingToNarrate$)).toBe(
+      false,
+    )
   })
 
   it("make a book with nothing to narrate when each spine item is one, which is known without a playback", async () => {
     const { reader } = await mountReaderOfBookWithoutTextIn(() => true)
 
     expect(reader.narration.hasNothingToNarrate).toBe(true)
+    expect(await firstValueFrom(reader.narration.hasNothingToNarrate$)).toBe(
+      true,
+    )
   })
 })
 
