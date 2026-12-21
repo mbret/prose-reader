@@ -33,10 +33,13 @@ export class ManualNavigator {
 
   protected turnTo(side: PageTurnSide) {
     const { book } = this.reader
-    const navigation = this.reader.navigation.getNavigation()
-    const spineItem = book?.spineItemsManager.get(navigation.spineItem)
 
-    if (!book || !spineItem) return
+    if (!book) return
+
+    const navigation = this.reader.navigation.getNavigation()
+    const spineItem = book.spineItemsManager.get(navigation.spineItem)
+
+    if (!spineItem) return
 
     const position = getNavigationForPageTurn({
       side,

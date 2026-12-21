@@ -55,4 +55,26 @@ describe("Given a reader with every core enhancer, without a book", () => {
 
     reader.destroy()
   })
+
+  it("turns no page on a key pressed before a book, and turns one on a key pressed after", () => {
+    const reader = createReaderWithEnhancers({})
+    const pressArrowRight = () =>
+      document.dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowRight" }))
+
+    mountTestReader(reader)
+    pressArrowRight()
+    reader.load({ manifest: createPrePaginatedManifest() })
+
+    const { book } = reader
+
+    if (!book) throw new Error("The reader shows no book")
+
+    const navigate = vi.spyOn(book.navigator, "navigate")
+
+    pressArrowRight()
+
+    expect(navigate).toHaveBeenCalledOnce()
+
+    reader.destroy()
+  })
 })
