@@ -1,10 +1,8 @@
 import { bytesToBinaryString } from "../container/bytes.ts"
+import { findNextTag, type MarkupTag, readAttributes } from "../markup.ts"
 import {
-  findNextTag,
   isPageBreakTag,
-  type MarkupTag,
   mayHoldMobi7References,
-  readAttributes,
   readMobi7References,
 } from "./markup.ts"
 import type { Mobi7Part, Mobi7Parts } from "./parts.ts"

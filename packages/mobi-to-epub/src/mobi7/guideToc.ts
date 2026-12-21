@@ -1,6 +1,7 @@
 import { binaryStringToBytes } from "../container/bytes.ts"
 import type { NavEntry } from "../epub/epubFiles.ts"
-import { findTags, readAttributes, readMobi7References } from "./markup.ts"
+import { findTags, readAttributes } from "../markup.ts"
+import { readMobi7References } from "./markup.ts"
 
 const BASIC_ENTITIES: Record<string, string> = {
   amp: "&",
