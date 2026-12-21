@@ -13,7 +13,9 @@ import {
 
 installReaderTestEnvironment()
 
-const createReaderOfReflowableAndFilledPages = () =>
+const createReaderOfReflowableAndFilledPages = (
+  options: Parameters<typeof createTestReader>[0] = {},
+) =>
   createTestReader({
     getRenderer: renderTextDocuments,
     pageMarginTop: 40,
@@ -27,6 +29,7 @@ const createReaderOfReflowableAndFilledPages = () =>
         { renditionLayout: `reflowable`, mediaType: `image/jpeg` },
       ]),
     }),
+    ...options,
   })
 
 type TestReader = ReturnType<typeof createReaderOfReflowableAndFilledPages>
@@ -76,6 +79,21 @@ const getLaidOutBodyStyle = (reader: TestReader, itemIndex: number) => {
   }
 }
 
+const NO_SAFE_AREA_INSETS = { top: 0, right: 0, bottom: 0, left: 0 }
+
+const NO_PAGE_MARGINS = {
+  ...NO_SAFE_AREA_INSETS,
+  safeAreaInsets: NO_SAFE_AREA_INSETS,
+}
+
+/** Resolves once the layout that `act` asks for has completed. */
+const layOutAfter = async (reader: TestReader, act: () => void) => {
+  const nextLayout = firstValueFrom(reader.layout$.pipe(timeout(2000)))
+
+  act()
+  await nextLayout
+}
+
 const getReportedPageMargins = (reader: TestReader, itemIndex: number) => {
   const item = reader.spineItemsManager.get(itemIndex)
 
@@ -97,7 +115,13 @@ describe("getPageMargins", () => {
       prePaginated: getReportedPageMargins(reader, 1),
       image: getReportedPageMargins(reader, 2),
     }).toEqual({
-      reflowable: { top: 40, right: 30, bottom: 20, left: 10 },
+      reflowable: {
+        top: 40,
+        right: 30,
+        bottom: 20,
+        left: 10,
+        safeAreaInsets: NO_SAFE_AREA_INSETS,
+      },
       reflowableLaidOut: {
         margins: { top: `40px`, right: `30px`, bottom: `20px`, left: `10px` },
         // a page of 100 by 200: a column and the gap after it fill its width
@@ -108,8 +132,8 @@ describe("getPageMargins", () => {
           columnGap: `40px`,
         },
       },
-      prePaginated: { top: 0, right: 0, bottom: 0, left: 0 },
-      image: { top: 0, right: 0, bottom: 0, left: 0 },
+      prePaginated: NO_PAGE_MARGINS,
+      image: NO_PAGE_MARGINS,
     })
   })
 
@@ -128,8 +152,82 @@ describe("getPageMargins", () => {
       reported: getReportedPageMargins(reader, 0),
       laidOut: getLaidOutBodyStyle(reader, 0).margins,
     }).toEqual({
-      reported: { top: 40, right: 30, bottom: 56, left: 10 },
+      reported: {
+        top: 40,
+        right: 30,
+        bottom: 56,
+        left: 10,
+        safeAreaInsets: NO_SAFE_AREA_INSETS,
+      },
       laidOut: { top: `40px`, right: `30px`, bottom: `56px`, left: `10px` },
+    })
+  })
+})
+
+describe("getPageMargins with the safe area insets that the app gives", () => {
+  /** What a notch and the system bars cover, a different value on each side. */
+  const safeAreaInsets = { top: 44, right: 20, bottom: 30, left: 6 }
+
+  it("grows each margin of a reflowable page by the inset on its side, as the layout does", async () => {
+    const reader = createReaderOfReflowableAndFilledPages({ safeAreaInsets })
+
+    mountTestReader(reader)
+    await everyItemReady(reader)
+
+    expect({
+      reflowable: getReportedPageMargins(reader, 0),
+      laidOut: getLaidOutBodyStyle(reader, 0).margins,
+      prePaginated: getReportedPageMargins(reader, 1),
+    }).toEqual({
+      reflowable: { top: 84, right: 50, bottom: 50, left: 16, safeAreaInsets },
+      laidOut: { top: `84px`, right: `50px`, bottom: `50px`, left: `16px` },
+      prePaginated: NO_PAGE_MARGINS,
+    })
+  })
+
+  it("lays out again when the insets change, but not for equal ones, and false removes them", async () => {
+    const reader = createReaderOfReflowableAndFilledPages()
+
+    mountTestReader(reader)
+    await everyItemReady(reader)
+    await layOutAfter(reader, () => reader.settings.update({ safeAreaInsets }))
+
+    const laidOutWithInsets = getLaidOutBodyStyle(reader, 0).margins
+
+    reader.settings.update({ safeAreaInsets: { ...safeAreaInsets } })
+
+    const isLayoutCurrentAfterEqualInsets = reader.spine.isLayoutCurrent()
+
+    await layOutAfter(reader, () =>
+      reader.settings.update({ safeAreaInsets: false }),
+    )
+
+    expect({
+      laidOutWithInsets,
+      isLayoutCurrentAfterEqualInsets,
+      laidOutWithoutInsets: getLaidOutBodyStyle(reader, 0).margins,
+      reportedWithoutInsets: getReportedPageMargins(reader, 0),
+    }).toEqual({
+      laidOutWithInsets: {
+        top: `84px`,
+        right: `50px`,
+        bottom: `50px`,
+        left: `16px`,
+      },
+      isLayoutCurrentAfterEqualInsets: true,
+      laidOutWithoutInsets: {
+        top: `40px`,
+        right: `30px`,
+        bottom: `20px`,
+        left: `10px`,
+      },
+      reportedWithoutInsets: {
+        top: 40,
+        right: 30,
+        bottom: 20,
+        left: 10,
+        safeAreaInsets: NO_SAFE_AREA_INSETS,
+      },
     })
   })
 })

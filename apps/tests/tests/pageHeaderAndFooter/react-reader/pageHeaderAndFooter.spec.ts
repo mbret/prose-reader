@@ -124,4 +124,60 @@ test.describe("Given a reflowable book whose page margins can hold a line, in re
       })
       .toBe(centerBetweenMargins)
   })
+
+  test("with safe area insets, the lines sit in the part of each margin past them, and the text past the lines", async ({
+    page,
+  }) => {
+    const safeAreaInsets = { top: 60, right: 0, bottom: 40, left: 0 }
+
+    await page.setViewportSize(windowSize)
+    await page.goto(url)
+    await waitForSettled(page)
+
+    const { chapterIndex } = await goToLongChapter(page)
+
+    // The first page of a chapter has no header.
+    await navigateToPageOfSpineItem({
+      page,
+      spineItemIndex: chapterIndex,
+      pageIndex: 2,
+    })
+    await updateSettings({ page, settings: { safeAreaInsets } })
+
+    const footer = page.getByText(/^\d+ pages left in chapter · \d+% of book$/)
+    const chapterTitle = await (await getReader(page)).evaluate((reader) => {
+      let chapterInfo = reader.pagination.state.begin.chapterInfo
+
+      while (chapterInfo?.subChapter) chapterInfo = chapterInfo.subChapter
+
+      return chapterInfo?.title ?? ""
+    })
+    const header = page.getByText(chapterTitle, { exact: true })
+
+    await expect(header).toBeVisible()
+    await expect(footer).toBeVisible()
+    await expect
+      .poll(async () => {
+        const textBox = await readTextColumnOfPageShown(page)
+        const headerBox = await header.boundingBox()
+        const footerBox = await footer.boundingBox()
+
+        if (!headerBox || !footerBox) return "a line has no box"
+
+        return {
+          isHeaderBelowTopInset: headerBox.y >= safeAreaInsets.top,
+          isHeaderAboveText: headerBox.y + headerBox.height <= textBox.top,
+          isFooterBelowText: footerBox.y >= textBox.bottom,
+          isFooterAboveBottomInset:
+            footerBox.y + footerBox.height <=
+            windowSize.height - safeAreaInsets.bottom,
+        }
+      })
+      .toEqual({
+        isHeaderBelowTopInset: true,
+        isHeaderAboveText: true,
+        isFooterBelowText: true,
+        isFooterAboveBottomInset: true,
+      })
+  })
 })
