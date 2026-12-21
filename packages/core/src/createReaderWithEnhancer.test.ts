@@ -4,9 +4,12 @@ import {
   createFullTestReader,
   createPrePaginatedManifest,
   getTestContainer,
+  holdItem,
   installReaderTestEnvironment,
   mountTestReader,
+  TextDocumentRenderer,
 } from "./tests/readerHarness.ts"
+import { waitFor } from "./tests/utils.ts"
 
 installReaderTestEnvironment()
 
@@ -74,6 +77,65 @@ describe("Given a reader with every core enhancer, without a book", () => {
     pressArrowRight()
 
     expect(navigate).toHaveBeenCalledOnce()
+
+    reader.destroy()
+  })
+})
+
+describe("Given a mounted reader with every core enhancer, that shows a book", () => {
+  it("shows the next book it loads in reader.book, through every enhancer", () => {
+    const reader = createReaderWithEnhancers({})
+    const nextManifest = createPrePaginatedManifest({
+      pageSpreads: [undefined],
+    })
+
+    mountTestReader(reader)
+    reader.load({ manifest: createPrePaginatedManifest() })
+    reader.load({ manifest: nextManifest })
+
+    expect(reader.book?.manifest).toBe(nextManifest)
+
+    reader.destroy()
+  })
+
+  it("loads no document of the previous book once the next one is loaded", async () => {
+    // The first item of the previous book loads its document once released.
+    const heldItem = holdItem("/page_0.jpg", TextDocumentRenderer)
+    const reader = createReaderWithEnhancers({
+      getRenderer: heldItem.getRenderer,
+    })
+    const previousManifest = createPrePaginatedManifest()
+    const nextManifest = createPrePaginatedManifest()
+    const documentLoads: string[] = []
+
+    nextManifest.spineItems = nextManifest.spineItems.map((item) => ({
+      ...item,
+      id: `next-${item.id}`,
+      href: `/next${item.href}`,
+    }))
+    reader.hookManager.register("item.onDocumentLoad", async ({ itemId }) => {
+      documentLoads.push(itemId)
+    })
+    mountTestReader(reader)
+    reader.load({ manifest: previousManifest })
+
+    // longer than the spine items loader debounce: the held item is loading
+    await waitFor(200)
+
+    const loadsBeforeNextBook = documentLoads.length
+
+    reader.load({ manifest: nextManifest })
+    heldItem.release()
+
+    // longer than the spine items loader debounce
+    await waitFor(200)
+
+    expect({
+      loadsOfPreviousBook: documentLoads
+        .slice(loadsBeforeNextBook)
+        .filter((id) => !id.startsWith("next-")),
+      loadsOfNextBook: documentLoads.length > loadsBeforeNextBook,
+    }).toEqual({ loadsOfPreviousBook: [], loadsOfNextBook: true })
 
     reader.destroy()
   })

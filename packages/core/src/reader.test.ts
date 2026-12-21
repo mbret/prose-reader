@@ -326,11 +326,88 @@ describe("Given a reader without a book", () => {
   })
 })
 
-describe("Given a reader that loaded a book", () => {
-  it("throws when it loads another", () => {
+describe("Given a mounted reader that shows a book", () => {
+  const NEXT_MANIFEST = createTestManifest({
+    filename: "",
+    renditionLayout: "pre-paginated",
+    renditionSpread: "auto",
+    spineItems: [
+      {
+        href: "/next/page_1.jpg",
+        containerUri: "next/page_1.jpg",
+        id: "next-1",
+        pageSpreadLeft: true,
+        pageSpreadRight: true,
+        progressionWeight: 0,
+        renditionLayout: "pre-paginated",
+        index: 0,
+      },
+    ],
+    title: "",
+  })
+  const NEXT_BOOK = {
+    getResource: () => of(new Response("", { status: 200 })),
+    manifest: NEXT_MANIFEST,
+  }
+
+  it("shows the next book it loads, and destroys the parts of the previous one", () => {
     const reader = createTestReader()
 
-    expect(() => reader.load(BOOK)).toThrowError(/already shows a book/)
+    reader.mount(container)
+
+    const previousBook = bookOf(reader)
+    const destroySpies = [
+      vi.spyOn(previousBook.spine, "destroy"),
+      vi.spyOn(previousBook.spineItemsManager, "destroy"),
+    ]
+
+    reader.load(NEXT_BOOK)
+
+    expect({
+      manifest: bookOf(reader).manifest,
+      previousPartsDestroyed: destroySpies.map((spy) => spy.mock.calls.length),
+      spineElements: container.querySelectorAll(`.${HTML_PREFIX}-spine`).length,
+    }).toEqual({
+      manifest: NEXT_MANIFEST,
+      previousPartsDestroyed: [1, 1],
+      spineElements: 1,
+    })
+
+    reader.destroy()
+  })
+
+  it("emits the next book on book$, and never the previous one again", () => {
+    const reader = createTestReader()
+    const books: unknown[] = []
+
+    reader.mount(container)
+    reader.book$.subscribe((book) => books.push(book))
+
+    const previousBook = bookOf(reader)
+
+    reader.load(NEXT_BOOK)
+
+    expect(books).toEqual([previousBook, bookOf(reader)])
+
+    reader.destroy()
+  })
+
+  it("loads the items of the next book", async () => {
+    const reader = createTestReader()
+
+    reader.mount(container)
+    reader.load(NEXT_BOOK)
+
+    const loadSpy = vi.spyOn(
+      // biome-ignore lint/style/noNonNullAssertion: manifest has one item
+      bookOf(reader).spineItemsManager.items[0]!.renderer,
+      "load",
+    )
+
+    // longer than the spine items loader debounce
+    await waitFor(200)
+
+    expect(loadSpy).toHaveBeenCalled()
 
     reader.destroy()
   })

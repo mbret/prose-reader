@@ -194,14 +194,15 @@ type Options = {
 
 export class ResourcesLocator {
   /**
-   * One consolidation per cfi, shared by every resource located at that cfi.
-   * It outlives its last subscriber until the next microtask: a list located
-   * again synchronously, as a `switchMap` does when the list changes, keeps
-   * the consolidations of the cfis it still holds.
+   * One consolidation per cfi of a book, shared by every resource located at
+   * that cfi. It outlives its last subscriber until the next microtask: a list
+   * located again synchronously, as a `switchMap` does when the list changes,
+   * keeps the consolidations of the cfis it still holds. Two books can have
+   * the same cfi, so each book has its own.
    */
-  private consolidationsByCfi = new Map<
-    string,
-    Observable<ConsolidatedResource>
+  private consolidationsByBook = new WeakMap<
+    ReaderBook,
+    Map<string, Observable<ConsolidatedResource>>
   >()
 
   /**
@@ -239,12 +240,25 @@ export class ResourcesLocator {
     )
   }
 
+  private getConsolidationsOf(book: ReaderBook) {
+    const existingConsolidations = this.consolidationsByBook.get(book)
+
+    if (existingConsolidations) return existingConsolidations
+
+    const consolidations = new Map<string, Observable<ConsolidatedResource>>()
+
+    this.consolidationsByBook.set(book, consolidations)
+
+    return consolidations
+  }
+
   private getOrCreateConsolidation = (
     cfiToLocate: CfiToLocate,
     book: ReaderBook,
   ) => {
     const { cfi, spineItem } = cfiToLocate
-    const existingConsolidation$ = this.consolidationsByCfi.get(cfi)
+    const consolidationsByCfi = this.getConsolidationsOf(book)
+    const existingConsolidation$ = consolidationsByCfi.get(cfi)
 
     if (existingConsolidation$) return existingConsolidation$
 
@@ -274,26 +288,36 @@ export class ResourcesLocator {
       map(({ meta }) => meta),
       // A reading that stays emits nothing.
       distinctUntilChanged(),
-      finalize(() => this.consolidationsByCfi.delete(cfi)),
+      finalize(() => consolidationsByCfi.delete(cfi)),
       share({
         connector: () => new ReplaySubject(1),
         resetOnRefCountZero: () => timer(0, asapScheduler),
       }),
     )
 
-    this.consolidationsByCfi.set(cfi, consolidation$)
+    consolidationsByCfi.set(cfi, consolidation$)
 
     return consolidation$
   }
 
-  /** Locates a resource in the book the reader shows, once it shows one. */
+  /**
+   * Locates a resource in the book the reader shows, once it shows one, and
+   * completes when the reader shows another book: a resource belongs to one
+   * book.
+   */
   private locate = <T extends LocatableResource>(
     resource: T,
     options: Options,
   ): Observable<{ resource: T; meta: ConsolidatedResource }> =>
     this.reader.book$.pipe(
       take(1),
-      switchMap((book) => this.locateInBook(book, resource, options)),
+      switchMap((book) =>
+        this.locateInBook(book, resource, options).pipe(
+          takeUntil(
+            this.reader.book$.pipe(filter((nextBook) => nextBook !== book)),
+          ),
+        ),
+      ),
       takeUntil(this.reader.$.destroy$),
     )
 

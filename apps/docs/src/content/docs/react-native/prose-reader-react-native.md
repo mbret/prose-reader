@@ -53,8 +53,8 @@ const controller = bridgeReader({
   /**
    * Invoked for every `load` event coming from the native side. The bridge
    * loads the book that event sent in the reader: the manifest, and where to
-   * open it. A reader renders a single book: a subsequent `load` destroys
-   * the previous reader and creates a fresh one.
+   * open it. A subsequent `load` destroys the previous reader and creates a
+   * fresh one.
    */
   createReader: () =>
     createReader({

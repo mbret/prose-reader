@@ -142,9 +142,8 @@ async function run() {
     /**
      * A manifest provides a list of resources and their URIs.
      *
-     * A reader shows a single book: create a new reader if you need to
-     * open another book (after destroying the previous one with
-     * `reader.destroy()`).
+     * To open another book later, call `reader.load()` again: the reader
+     * replaces the book it shows.
      */
     manifest,
     /**

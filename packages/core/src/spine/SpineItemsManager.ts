@@ -8,9 +8,9 @@ import type { Viewport } from "../viewport/Viewport.ts"
 
 export class SpineItemsManager extends DestroyableClass {
   /**
-   * A reader is tied to a single book so the spine item list is immutable,
-   * derived from the manifest at construction. Items are attached to the DOM
-   * later, once the spine element exists (see SpineItem.attach).
+   * A spine items manager belongs to one book, so the spine item list is
+   * immutable, derived from the manifest at construction. Items are attached
+   * to the DOM later, once the spine element exists (see SpineItem.attach).
    */
   public readonly items: readonly SpineItem[]
 

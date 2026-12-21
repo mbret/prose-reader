@@ -15,7 +15,7 @@ const reader = createReader({})
 reader.load({ manifest, getResource })
 ```
 
-A reader shows one book: a second `load()` throws. The reader never closes the book: whoever opened it closes it, after the reader is destroyed. The reader can be mounted before or after the load. The second argument takes the `target` to open the book at, see [Opening the book somewhere](/learn/navigation#opening-the-book-somewhere).
+A second `load()` replaces the book: the reader destroys what it built for the book it showed, and fetches none of its resources again. The reader never closes a book: whoever opened it closes it, once the reader shows another book or is destroyed. The reader can be mounted before or after the load. The second argument takes the `target` to open the book at, see [Opening the book somewhere](/learn/navigation#opening-the-book-somewhere).
 
 ## What the reader knows about the book
 
@@ -52,7 +52,7 @@ const firstSpineItem = reader.book?.spineItemsManager.get(0)
 
 ## Following the book
 
-`reader.book$` gives the book to a subscriber once it is loaded, at once if it already is, and completes when the reader is destroyed. Code that runs at a given time, such as a command, reads `reader.book` then instead. An enhancer that watches the parts of the book, such as its spine items, reads them from the book it receives, so that its subscriptions end with that book:
+`reader.book$` gives the book to a subscriber once it is loaded, at once if it already is, then each book loaded after it, and completes when the reader is destroyed. Code that runs at a given time, such as a command, reads `reader.book` then instead. An enhancer that watches the parts of the book, such as its spine items, reads them from the book it receives, so that its subscriptions end with that book:
 
 ```typescript
 reader.book$

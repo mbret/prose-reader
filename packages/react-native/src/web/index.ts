@@ -36,8 +36,8 @@ export const bridgeReader = ({
   /**
    * Factory invoked for every `load` event coming from the native side. The
    * bridge loads the book of the event in the reader it returns: the
-   * manifest, and where to open it. A reader renders a single book: a
-   * subsequent `load` destroys the previous reader and creates a fresh one.
+   * manifest, and where to open it. A subsequent `load` destroys the
+   * previous reader and creates a fresh one.
    */
   createReader: () => Reader
   /**

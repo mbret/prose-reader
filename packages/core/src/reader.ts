@@ -111,21 +111,27 @@ export const createReader = ({
 
   /**
    * Shows a book. The reader builds what it needs to show it, and lays it out
-   * at once when it is mounted. A reader shows one book: a second call
-   * throws. The reader never closes the book: whoever opened it closes it.
+   * at once when it is mounted. A book shown before is replaced: the reader
+   * destroys what it built for it, and never fetches its resources again once
+   * this returns. The reader never closes a book: whoever opened it closes it.
    */
   const load = (book: Book, { target }: ReaderLoadOptions = {}) => {
-    if (session$.value) {
-      throw new Error(
-        `This reader already shows a book. A reader shows a single book, destroy it and create a new reader instead.`,
-      )
-    }
+    const previousSession = session$.value
+    const previousBookContext = bookContext$.value
+
+    // The previous book stays the one shown while its parts are destroyed, so
+    // that the hooks its items run as they unload still find them.
+    previousSession?.destroy()
+    // Shows no book until the next one is built: a layout that the settings
+    // of the next book start has nothing to lay out.
+    if (previousSession) session$.next(undefined)
 
     const bookContext = new BookContext(book)
 
     // The parts that outlive the book compute their values for it before the
     // parts of the book are built and read them.
     bookContext$.next(bookContext)
+    previousBookContext?.destroy()
     session$.next(
       createBookSession({
         context,

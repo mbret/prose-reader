@@ -53,6 +53,44 @@ describe("a resource located on a reader destroyed before it is consolidated", (
   })
 })
 
+describe("a resource located on a reader that then shows another book", () => {
+  it.each([
+    ["one resource", false],
+    ["a list of resources", true],
+  ])("completes as the next book is loaded, given %s", async (_, asList) => {
+    vi.useFakeTimers()
+
+    const reader = createEnhancedTestReader()
+
+    mountTestReader(reader)
+    await vi.runAllTimersAsync()
+
+    const item = reader.book.spineItemsManager.get(1)
+
+    if (!item) throw new Error("the book has no second item")
+
+    const onComplete = vi.fn()
+
+    if (asList) {
+      reader.locateResource([item]).subscribe({ complete: onComplete })
+    } else {
+      reader.locateResource(item).subscribe({ complete: onComplete })
+    }
+
+    await vi.runAllTimersAsync()
+
+    const completedBeforeNextBook = onComplete.mock.calls.length
+
+    // The same manifest: the next book has the same cfis.
+    reader.load({ manifest: reader.book.manifest })
+
+    expect({
+      completedBeforeNextBook,
+      completedAfterNextBook: onComplete.mock.calls.length,
+    }).toEqual({ completedBeforeNextBook: 0, completedAfterNextBook: 1 })
+  })
+})
+
 describe("a cfi that cannot be read", () => {
   it("is located nowhere, and the other resources of the list are located", async () => {
     vi.useFakeTimers()
