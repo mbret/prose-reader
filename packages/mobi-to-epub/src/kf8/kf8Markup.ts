@@ -1,0 +1,112 @@
+import type { Kf8Position } from "../container/ncx.ts"
+import { findAttributeSpan, findTags, readAttributes } from "../markup.ts"
+import { epubIdOfKf8Element } from "./kf8Anchors.ts"
+
+/**
+ * The markup of a KF8 book, as binary strings. KF8 documents are XHTML with
+ * an `aid` attribute on most elements, and links in `kindle:` URIs:
+ * - `kindle:pos:fid:XXXX:off:YYYYYYYYYY`: a position in a document, as a
+ *   fragment and an offset from where that fragment goes;
+ * - `kindle:embed:XXXX?mime=…`: a resource record, counted from 1;
+ * - `kindle:flow:XXXX?mime=…`: a flow, such as a stylesheet.
+ *
+ * The numbers are in base 32, with the digits 0-9 and A-V.
+ */
+
+const BASE_32_NUMBER = "[0-9A-Va-v]+"
+const KINDLE_POSITION_URI = new RegExp(
+  `kindle:pos:fid:(${BASE_32_NUMBER}):off:(${BASE_32_NUMBER})`,
+  "g",
+)
+const KINDLE_FLOW_URI = new RegExp(
+  `kindle:flow:(${BASE_32_NUMBER})(?:\\?mime=[^"'\\s)]*)?`,
+  "g",
+)
+
+const parseBase32 = (value: string) => Number.parseInt(value, 32)
+
+/**
+ * Takes the `aid` attribute out of each tag. An element without an `id`
+ * gets `aid-` and its `aid` as its id, so that links can land on it.
+ */
+const replaceAidAttributes = (source: string) => {
+  const pieces: string[] = []
+  let copiedUntil = 0
+
+  for (const tag of findTags(source)) {
+    if (tag.isEndTag || !/aid\s*=/i.test(tag.attributesSource)) continue
+
+    const aidSpan = findAttributeSpan(tag, "aid")
+
+    if (aidSpan === undefined) continue
+
+    const attributes = readAttributes(tag)
+    const idFromAid = attributes.has("id")
+      ? undefined
+      : epubIdOfKf8Element(attributes)
+    const { attributesSource } = tag
+    const attributesStart = tag.end - 1 - attributesSource.length
+
+    pieces.push(
+      source.slice(copiedUntil, attributesStart),
+      idFromAid === undefined
+        ? attributesSource.slice(0, aidSpan.start).trimEnd()
+        : `${attributesSource.slice(0, aidSpan.start)}id="${idFromAid}"`,
+      attributesSource.slice(aidSpan.end),
+      ">",
+    )
+    copiedUntil = tag.end
+  }
+
+  pieces.push(source.slice(copiedUntil))
+
+  return pieces.join("")
+}
+
+/**
+ * Rewrites the markup of a KF8 document, stylesheet or SVG image for the
+ * EPUB: each `kindle:pos` and `kindle:flow` URI becomes the href of its
+ * file, and each `aid` attribute goes, as {@link replaceAidAttributes} says.
+ * A URI whose flow is not in the EPUB stays as it is.
+ */
+export const renderKf8Markup = async (
+  source: string,
+  {
+    hrefOfKf8Position,
+    hrefOfFlow,
+  }: {
+    hrefOfKf8Position: (position: Kf8Position) => Promise<string>
+    hrefOfFlow: (flowIndex: number) => string | undefined
+  },
+) => {
+  const markup = replaceAidAttributes(source)
+  const positionUris = new Map<string, Kf8Position>()
+
+  for (const [uri, fragmentIndex = "", offset = ""] of markup.matchAll(
+    KINDLE_POSITION_URI,
+  )) {
+    positionUris.set(uri, {
+      fragmentIndex: parseBase32(fragmentIndex),
+      offset: parseBase32(offset),
+    })
+  }
+
+  const hrefByPositionUri = new Map(
+    await Promise.all(
+      Array.from(
+        positionUris,
+        async ([uri, position]): Promise<[string, string]> => [
+          uri,
+          await hrefOfKf8Position(position),
+        ],
+      ),
+    ),
+  )
+
+  return markup
+    .replace(KINDLE_POSITION_URI, (uri) => hrefByPositionUri.get(uri) ?? uri)
+    .replace(
+      KINDLE_FLOW_URI,
+      (uri, index) => hrefOfFlow(parseBase32(index)) ?? uri,
+    )
+}

@@ -339,13 +339,6 @@ describe("openMobi", () => {
     )
   })
 
-  it("rejects a file that holds only a KF8 book", async () => {
-    await expect(openFixture("synthetic.azw3")).rejects.toMatchObject({
-      name: "MobiError",
-      reason: "unsupported-format",
-    })
-  })
-
   it("rejects an encrypted book", async () => {
     const bytes = withRecord0Uint16(readFixture("synthetic.mobi"), 12, 1)
 

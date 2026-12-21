@@ -61,12 +61,14 @@ describe("openMobiContainer", () => {
       compression: 2,
       textLength: 18207,
       textRecordCount: 5,
+      textRecordSize: 4096,
       encryption: 0,
       version: 6,
       encoding: "utf-8",
       firstResourceRecord: 10,
       extraDataFlags: 0b11,
       ncxIndexRecord: 7,
+      kf8TableRecords: undefined,
     })
   })
 
@@ -122,7 +124,17 @@ describe("openMobiContainer", () => {
       mobi7HeaderRecord: undefined,
       kf8HeaderRecord: 0,
     })
-    expect((await openFirstEdition(bytes)).header.version).toBe(8)
+    expect((await openFirstEdition(bytes)).header).toMatchObject({
+      version: 8,
+      textLength: 20769,
+      textRecordCount: 6,
+      textRecordSize: 4096,
+      kf8TableRecords: {
+        flowTableRecord: 23,
+        fragmentIndexRecord: 8,
+        skeletonIndexRecord: 11,
+      },
+    })
   })
 
   it("decompresses HUFF/CDIC text with the records the header names", async () => {

@@ -1,0 +1,238 @@
+import { describe, expect, it } from "vitest"
+import type { MobiEpub } from "../epub/MobiEpub.ts"
+import { openMobi } from "../openMobi.ts"
+import {
+  bytesReader,
+  createRecordingReader,
+  type FixtureName,
+  readFixture,
+  recordOffset,
+  withRecord0Uint16,
+} from "../tests/fixtures.ts"
+
+const decoder = new TextDecoder()
+
+const openFixture = (name: FixtureName) =>
+  openMobi(bytesReader(readFixture(name)))
+
+const readText = async (epub: MobiEpub, path: string) =>
+  decoder.decode(await epub.getFile(path))
+
+const documentPaths = (epub: MobiEpub) =>
+  epub.paths.filter((path) => /\/part\d+\.x?html$/.test(path))
+
+/** The characters a reader sees, without markup or whitespace. */
+const visibleCharacters = (html: string) =>
+  html
+    .slice(html.indexOf("<body"))
+    .replace(/<[^>]*>/g, "")
+    .replace(/\s+/g, "")
+
+/** Where `text` first appears in `bytes`. */
+const indexOf = (bytes: Uint8Array, text: string) => {
+  const index = Buffer.from(bytes).indexOf(text)
+
+  if (index === -1) throw new Error(`The bytes do not hold ${text}`)
+
+  return index
+}
+
+/** Resolves an href written in the file at `path`, both in the EPUB. */
+const resolveHref = (path: string, href: string) => {
+  const segments = path.split("/").slice(0, -1)
+
+  for (const segment of href.split("/")) {
+    if (segment === "..") segments.pop()
+    else segments.push(segment)
+  }
+
+  return segments.join("/")
+}
+
+describe("openMobi, KF8", () => {
+  it("lists the files of a KF8 book in the order of an EPUB zip", async () => {
+    const epub = await openFixture("synthetic.azw3")
+
+    expect(epub.paths).toEqual([
+      "mimetype",
+      "META-INF/container.xml",
+      "OEBPS/content.opf",
+      "OEBPS/nav.xhtml",
+      "OEBPS/part0000.xhtml",
+      "OEBPS/part0001.xhtml",
+      "OEBPS/part0002.xhtml",
+      "OEBPS/part0003.xhtml",
+      "OEBPS/flows/0001.css",
+      "OEBPS/flows/0002.css",
+      "OEBPS/flows/0003.css",
+    ])
+  })
+
+  it("writes the package and navigation documents from the KF8 headers", async () => {
+    const epub = await openFixture("synthetic.azw3")
+
+    expect(await readText(epub, "OEBPS/content.opf")).toMatchSnapshot()
+    expect(await readText(epub, "OEBPS/nav.xhtml")).toMatchSnapshot()
+  })
+
+  it("puts each document together from its skeleton and fragments", async () => {
+    // Calibre made both files from the same EPUB.
+    const kf8 = await openFixture("synthetic.azw3")
+    const mobi7 = await openFixture("synthetic.mobi")
+    const visibleCharactersOfDocuments = async (epub: MobiEpub) =>
+      Promise.all(
+        documentPaths(epub).map(async (path) =>
+          visibleCharacters(await readText(epub, path)),
+        ),
+      )
+
+    expect(await visibleCharactersOfDocuments(kf8)).toEqual(
+      await visibleCharactersOfDocuments(mobi7),
+    )
+  })
+
+  it.each<[FixtureName, number]>([
+    // 7 stylesheet links, 5 links in the documents, 4 in the navigation
+    // document.
+    ["synthetic.azw3", 16],
+    // 2 stylesheet links, 1 SVG image, 2 links in the navigation document.
+    ["styles.azw3", 5],
+  ])(
+    "points every link of %s to a file of the EPUB and an id in it",
+    async (name, referenceCount) => {
+      const epub = await openFixture(name)
+      const markupPaths = epub.paths.filter((path) =>
+        /\.(xhtml|css|svg)$/.test(path),
+      )
+      const files = new Map<string, string>()
+
+      for (const path of markupPaths)
+        files.set(path, await readText(epub, path))
+
+      const references = [...files].flatMap(([path, source]) =>
+        [...source.matchAll(/(?:href|src)="([^"]+)"|url\(([^)]+)\)/g)]
+          .map(([, attributeValue, url]) => ({
+            path,
+            reference: attributeValue ?? url ?? "",
+          }))
+          // Images are not converted yet.
+          .filter(({ reference }) => !reference.startsWith("kindle:embed:")),
+      )
+
+      expect(references).toHaveLength(referenceCount)
+
+      for (const { path, reference } of references) {
+        const [href = "", id] = reference.split("#")
+        const target = resolveHref(path, href)
+
+        expect(epub.paths, `${reference} in ${path}`).toContain(target)
+        if (id !== undefined) {
+          expect(files.get(target), `${reference} in ${path}`).toContain(
+            `id="${id}"`,
+          )
+        }
+      }
+
+      for (const source of files.values()) {
+        expect(source).not.toMatch(/kindle:(pos|flow):/)
+        expect(source).not.toMatch(/\said=/)
+      }
+    },
+  )
+
+  it("lands each link on its target element", async () => {
+    const epub = await openFixture("synthetic.azw3")
+
+    expect(await readText(epub, "OEBPS/part0000.xhtml")).toContain(
+      '<a href="part0002.xhtml#arrivee" id="aid-3">l’arrivée</a>',
+    )
+    expect(await readText(epub, "OEBPS/part0002.xhtml")).toContain(
+      '<p id="arrivee" class="calibre2">L’arrivée au château',
+    )
+    expect(await readText(epub, "OEBPS/nav.xhtml")).toContain(
+      '<a href="part0001.xhtml#marche">Le marché</a>',
+    )
+  })
+
+  it("keeps a non-ASCII id in the table of contents", async () => {
+    const epub = await openFixture("styles.azw3")
+
+    expect(await readText(epub, "OEBPS/nav.xhtml")).toContain(
+      '<a href="part0000.xhtml#chapître">Suite</a>',
+    )
+    expect(await readText(epub, "OEBPS/part0000.xhtml")).toContain(
+      '<h2 id="chapître"',
+    )
+  })
+
+  it("moves stylesheets and SVG images to files of their own", async () => {
+    const epub = await openFixture("styles.azw3")
+
+    expect(epub.paths.slice(4)).toEqual([
+      "OEBPS/part0000.xhtml",
+      "OEBPS/flows/0001.css",
+      "OEBPS/flows/0002.css",
+      "OEBPS/flows/0003.svg",
+    ])
+    expect(await readText(epub, "OEBPS/content.opf")).toContain(
+      '<item id="resource2" href="flows/0003.svg" media-type="image/svg+xml"/>',
+    )
+    expect(await readText(epub, "OEBPS/part0000.xhtml")).toContain(
+      '<img src="flows/0003.svg"/>',
+    )
+    expect(await readText(epub, "OEBPS/flows/0003.svg")).toMatch(
+      /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"[^>]*><rect width="40" height="20" fill="green"\/><\/svg>$/,
+    )
+  })
+
+  it("tells a stylesheet that starts with a comment from an SVG image", async () => {
+    // styles.azw3 is not compressed: the text of its flows is in the file as
+    // is. The second flow, a stylesheet, starts with `.banner`.
+    const bytes = readFixture("styles.azw3")
+
+    bytes.set(new TextEncoder().encode("<!--"), indexOf(bytes, ".banner"))
+
+    expect((await openMobi(bytesReader(bytes))).paths).toContain(
+      "OEBPS/flows/0002.css",
+    )
+  })
+
+  it("opens without reading the documents, and reads a document from its own records", async () => {
+    const bytes = readFixture("synthetic.azw3")
+    const { reader, reads } = createRecordingReader(bytes)
+    const recordCount = new DataView(bytes.buffer).getUint16(76)
+    const recordsRead = () =>
+      reads.map(({ offset }) =>
+        Array.from({ length: recordCount }, (_, record) => record).findLast(
+          (record) => recordOffset(bytes, record) <= offset,
+        ),
+      )
+    const epub = await openMobi(reader)
+
+    // Records 1 to 6 hold the text, the documents in records 1 to 5. The
+    // last text record tells whether every record holds 4096 bytes. The
+    // stylesheets start in records 5 and 6: reading their first bytes tells
+    // a stylesheet from an SVG image.
+    expect(
+      new Set(
+        recordsRead().filter(
+          (record) => record !== undefined && record >= 1 && record <= 6,
+        ),
+      ),
+    ).toEqual(new Set([5, 6]))
+
+    reads.length = 0
+    // Chapter 3 is in the last 4096 bytes of the documents: in record 5.
+    await epub.getFile("OEBPS/part0002.xhtml")
+
+    expect(recordsRead()).toEqual([5])
+  })
+
+  it("rejects an encrypted KF8 book", async () => {
+    const bytes = withRecord0Uint16(readFixture("synthetic.azw3"), 12, 2)
+
+    await expect(openMobi(bytesReader(bytes))).rejects.toMatchObject({
+      reason: "drm",
+    })
+  })
+})

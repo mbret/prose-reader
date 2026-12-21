@@ -162,17 +162,42 @@ export function* findTags(source: string) {
 
 const ATTRIBUTE = /([^\s=/>"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]*)))?/g
 
-/** The attributes of a tag, by lower-case name, in source order. */
-export const readAttributes = (tag: MarkupTag) => {
-  const attributes = new Map<string, string>()
-
+/** Each attribute of a tag, in source order, with where it is in `attributesSource`. */
+function* readAttributeSpans(tag: MarkupTag) {
   for (const match of tag.attributesSource.matchAll(ATTRIBUTE)) {
     const name = match[1]?.toLowerCase()
 
-    if (name === undefined || attributes.has(name)) continue
+    if (name === undefined) continue
 
-    attributes.set(name, match[2] ?? match[3] ?? match[4] ?? "")
+    yield {
+      name,
+      value: match[2] ?? match[3] ?? match[4] ?? "",
+      start: match.index,
+      end: match.index + match[0].length,
+    }
+  }
+}
+
+/** The attributes of a tag, by lower-case name, in source order. The first of two with the same name counts. */
+export const readAttributes = (tag: MarkupTag) => {
+  const attributes = new Map<string, string>()
+
+  for (const { name, value } of readAttributeSpans(tag)) {
+    if (!attributes.has(name)) attributes.set(name, value)
   }
 
   return attributes
+}
+
+/**
+ * Where the attribute `name`, in lower case, is in `tag.attributesSource`,
+ * or `undefined` when the tag does not have it. The first of two with the
+ * same name counts, as in {@link readAttributes}.
+ */
+export const findAttributeSpan = (tag: MarkupTag, name: string) => {
+  for (const span of readAttributeSpans(tag)) {
+    if (span.name === name) return span
+  }
+
+  return undefined
 }
