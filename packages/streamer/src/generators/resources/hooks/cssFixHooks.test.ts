@@ -63,6 +63,15 @@ describe(`Given a style sheet with the prefixed properties of EPUB`, () => {
 
     expect(await serveText(`style.css`, css)).toBe(css)
   })
+
+  it.each([
+    `p::before { content: "; -epub-hyphens: none" }`,
+    `p::before { content: 'a "quote" \\' -epub-hyphens: none' }`,
+    `p::before { content: "text-transform: -epub-fullwidth" }`,
+    `/* ; -epub-hyphens: none */`,
+  ])(`should leave the strings and the comments of %s`, async (css) => {
+    expect(await serveText(`style.css`, css)).toBe(css)
+  })
 })
 
 describe(`Given a document with the prefixed properties of EPUB`, () => {
@@ -97,6 +106,29 @@ describe(`Given a document with the prefixed properties of EPUB`, () => {
         `<b style="-epub-text-combine: horizontal">12</b>`,
       ),
     ).toBe(`<b style="text-combine-upright: all">12</b>`)
+  })
+
+  it.each([
+    [
+      `another attribute`,
+      `<b title="Use style='-epub-hyphens: none'" class=' style="-epub-hyphens: none"'>a</b>`,
+    ],
+    [
+      `a CDATA section`,
+      `<b><![CDATA[<p style="-epub-hyphens: none"> <style>p { -epub-hyphens: none }</style>]]></b>`,
+    ],
+    [`a comment`, `<b><!-- <p style="-epub-hyphens: none"> --></b>`],
+  ])(`should leave what looks like a style in %s`, async (_, markup) => {
+    expect(await serveText(`page.xhtml`, markup)).toBe(markup)
+  })
+
+  it(`should serve the standard properties of a style element that wraps its rules in CDATA`, async () => {
+    expect(
+      await serveText(
+        `page.xhtml`,
+        `<b><style><![CDATA[p > b { -epub-hyphens: none }]]></style></b>`,
+      ),
+    ).toBe(`<b><style><![CDATA[p > b { hyphens: none }]]></style></b>`)
   })
 
   it(`should leave the text after an empty style element`, async () => {

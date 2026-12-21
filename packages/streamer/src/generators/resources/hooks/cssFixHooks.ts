@@ -1,27 +1,39 @@
 import { createTextResourceHook } from "./createTextResourceHook.ts"
 import { toStandardCss } from "./toStandardCss.ts"
 
-const STYLE_ELEMENT =
-  /(<((?:[\w-]+:)?style)(?=[\s>])(?:[^>]*[^/>])?>)([\s\S]*?)(?=<\/\2\s*>)/gi
-
 /**
- * `<` is always escaped in the text of a document, so what follows one, up to
- * the next `<` or `>`, is in a tag.
+ * A comment, a CDATA section, a `style` element up to its end tag, or the start
+ * tag of another element.
  */
-const STYLE_ATTRIBUTE = /(<[^<>]*\sstyle\s*=\s*(["']))([\s\S]*?)(?=\2)/gi
+const MARKUP_WITH_STYLES =
+  /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|(<((?:[\w-]+:)?style)(?=[\s>])(?:[^>]*[^/>])?>)([\s\S]*?)(?=<\/\2\s*>)|<[a-z](?:"[^"]*"|'[^']*'|[^"'>])*>/gi
+
+/** The value of an attribute, after the name when it is `style`. */
+const ATTRIBUTE_VALUE = /(\sstyle\s*=\s*)?("[^"]*"|'[^']*')/gi
+
+const withStandardStyleAttribute = (startTag: string) =>
+  startTag.replace(
+    ATTRIBUTE_VALUE,
+    (attribute, styleName: string | undefined, quotedValue: string) => {
+      if (styleName === undefined) return attribute
+
+      const quote = quotedValue.charAt(0)
+
+      return `${styleName}${quote}${toStandardCss(quotedValue.slice(1, -1))}${quote}`
+    },
+  )
 
 const withStandardStyles = (markup: string) =>
-  markup
-    .replace(
-      STYLE_ELEMENT,
-      (_, startTag: string, _name: string, css: string) =>
-        `${startTag}${toStandardCss(css)}`,
-    )
-    .replace(
-      STYLE_ATTRIBUTE,
-      (_, tagBeforeCss: string, _quote: string, css: string) =>
-        `${tagBeforeCss}${toStandardCss(css)}`,
-    )
+  markup.replace(
+    MARKUP_WITH_STYLES,
+    (match, styleStartTag: string | undefined, _name, css: string) => {
+      if (styleStartTag !== undefined) {
+        return `${styleStartTag}${toStandardCss(css)}`
+      }
+
+      return match.startsWith(`<!`) ? match : withStandardStyleAttribute(match)
+    },
+  )
 
 /**
  * Leaves the file as it is when there is nothing to fix. Its text was decoded
