@@ -38,6 +38,9 @@
     "build": "tsc && vite build && tsc -p tsconfig.build.json",
     "test": "vitest run --coverage"
   },
+  "dependencies": {
+    "@prose-reader/shared": "workspace:^"
+  },
   "devDependencies": {
     "pdfjs-dist": "^6.5.438"
   },
