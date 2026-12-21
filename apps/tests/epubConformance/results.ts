@@ -37,8 +37,6 @@ const FRAME_SCRIPT =
   "A script in a frame can change the document around the frame"
 const MEDIA_OVERLAYS = "prose does not play Media Overlays"
 const ORIGIN = "Every book runs on the origin of the app"
-const PREFIXED_CSS =
-  "The browser ignores a property with the `-epub-` prefix, and prose does not translate it"
 const READING_SYSTEM_OBJECT = "A document gets no `navigator.epubReadingSystem`"
 const REFLOWABLE_WITH_VIEWPORT =
   "A reflowable document that declares a viewport is shown as a fixed page"
@@ -236,16 +234,19 @@ export const results: W3cResults = {
  * drops the feature that they are about. Its reports leave them out.
  */
 export const resultsOfDeprecatedTests: W3cResults = {
-  "css-epub-hyphens": failsIn(["chromium", "firefox"], PREFIXED_CSS),
-  "css-epub-line-break": fails(PREFIXED_CSS),
-  "css-epub-text-align-last": fails(PREFIXED_CSS),
-  "css-epub-text-combine-horizontal": fails(PREFIXED_CSS),
-  "css-epub-text-emphasis": fails(PREFIXED_CSS),
-  "css-epub-text-orientation": failsIn(["firefox"], PREFIXED_CSS),
-  "css-epub-text-transform": fails(PREFIXED_CSS),
+  "css-epub-hyphens": "pass",
+  "css-epub-line-break": "pass",
+  "css-epub-text-align-last": "pass",
+  "css-epub-text-combine-horizontal": "pass",
+  "css-epub-text-emphasis": "pass",
+  "css-epub-text-orientation": "pass",
+  "css-epub-text-transform": failsIn(
+    ["chromium"],
+    "The browser does not support `text-transform: full-width`",
+  ),
   "css-epub-text-underline-position": "pass",
-  "css-epub-word-break": failsIn(["firefox"], PREFIXED_CSS),
-  "css-epub-writing-mode": failsIn(["firefox"], PREFIXED_CSS),
+  "css-epub-word-break": "pass",
+  "css-epub-writing-mode": "pass",
   "fxl-layout-duplication": notApplicable(EPUBCHECK),
   "fxl-page-spread-break": "pass",
   "fxl-page-spread-center": fails("`rendition:page-spread-center` is ignored"),

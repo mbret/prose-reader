@@ -22,7 +22,7 @@ const getBuggyCoverSvg = (doc: XmlDocument) => {
 }
 
 export const calibreFixHook = createTextResourceHook(
-  ".xhtml",
+  [".xhtml"],
   (bodyToParse) => {
     const opfXmlDoc = new XmlDocument(bodyToParse)
 

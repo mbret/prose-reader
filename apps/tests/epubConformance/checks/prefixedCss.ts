@@ -3,20 +3,24 @@ import { navigateToSpineItem } from "../../tests/utils"
 import { waitForSettled } from "../../tests/utils/pagination"
 import { getReader } from "../../tests/utils/reader"
 import { getDocumentOfSpineItem } from "../screen"
+import { readW3cBookTextFile } from "../w3cBooks"
 import type { Check, Checks } from "./check"
 
 /**
  * For each `-epub-` declaration of a document and each element it styles,
- * whether the browser applies it: the element has the style that the standard
+ * whether the reader applies it: the element has the style that the standard
  * declaration gives it.
  *
- * The CSSOM holds no declaration that the browser does not know, so this reads
- * them from the source of the document.
+ * The document that the reader shows can hold other declarations, so this
+ * reads them from the document of the book.
  */
-const readWhichEpubDeclarationsApply = (page: Page, spineItemIndex: number) =>
-  getDocumentOfSpineItem(page, spineItemIndex)
+const readWhichEpubDeclarationsApply = (
+  page: Page,
+  { index, documentOfBook }: { index: number; documentOfBook: string },
+) =>
+  getDocumentOfSpineItem(page, index)
     .locator("html")
-    .evaluate((html) => {
+    .evaluate((html, documentOfBook) => {
       const parseEpubDeclarations = (source: string) =>
         source
           .split(";")
@@ -52,38 +56,59 @@ const readWhichEpubDeclarationsApply = (page: Page, spineItemIndex: number) =>
         return isKnownToBrowser && readValue() === valueInBook
       }
 
-      const elements = [html, ...html.querySelectorAll("*")].filter(
-        (element) => element instanceof HTMLElement,
+      const getStyledElements = ({ documentElement, body }: Document) => [
+        documentElement,
+        body,
+        ...body.querySelectorAll<HTMLElement>("*"),
+      ]
+      const book = new DOMParser().parseFromString(
+        documentOfBook,
+        "application/xhtml+xml",
       )
-      const rulesOfSheets = elements
-        .filter((element) => element instanceof HTMLStyleElement)
+      const elementsOfBook = getStyledElements(book)
+      const elementsOnScreen = getStyledElements(html.ownerDocument)
+
+      if (elementsOfBook.length !== elementsOnScreen.length) {
+        throw new Error("the reader shows other elements than the book has")
+      }
+
+      const rulesOfBook = [...book.querySelectorAll("style")]
         .flatMap(({ textContent }) => [
           ...textContent.matchAll(/([^{}@]+)\{([^{}]*)\}/g),
         ])
         .map(([, selector = "", source = ""]) => ({ selector, source }))
 
-      return elements.flatMap((element) =>
-        [
-          element.getAttribute("style") ?? "",
-          ...rulesOfSheets
-            .filter(({ selector }) => element.matches(selector))
+      return elementsOnScreen.flatMap((elementOnScreen, position) => {
+        const elementOfBook = elementsOfBook[position]
+
+        return [
+          elementOfBook?.getAttribute("style") ?? "",
+          ...rulesOfBook
+            .filter(({ selector }) => elementOfBook?.matches(selector))
             .map(({ source }) => source),
         ]
           .flatMap(parseEpubDeclarations)
-          .map((declaration) => isApplied(element, declaration)),
-      )
-    })
+          .map((declaration) => isApplied(elementOnScreen, declaration))
+      })
+    }, documentOfBook)
 
-const areEpubDeclarationsApplied: Check = async ({ page }) => {
-  const numberOfSpineItems = await (await getReader(page)).evaluate(
-    (reader) => reader.context.manifest.spineItems.length,
+const areEpubDeclarationsApplied: Check = async ({ testId, page }) => {
+  const spineItems = await (await getReader(page)).evaluate(
+    (reader) => reader.context.manifest.spineItems,
   )
   const applications: boolean[] = []
 
-  for (let index = 0; index < numberOfSpineItems; index++) {
+  for (const { index, containerUri } of spineItems) {
+    const documentOfBook = await readW3cBookTextFile(testId, containerUri)
+
     await navigateToSpineItem({ page, index })
     await waitForSettled(page)
-    applications.push(...(await readWhichEpubDeclarationsApply(page, index)))
+    applications.push(
+      ...(await readWhichEpubDeclarationsApply(page, {
+        index,
+        documentOfBook,
+      })),
+    )
   }
 
   return applications.length > 0 && applications.every(Boolean)

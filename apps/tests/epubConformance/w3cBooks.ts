@@ -79,6 +79,10 @@ export const readW3cTests = async () => {
   )
 }
 
+/** A text file of the book of a W3C test, as the W3C wrote it. */
+export const readW3cBookTextFile = (testId: string, containerUri: string) =>
+  readFile(resolve(W3C_BOOKS_DIRECTORY, testId, containerUri), "utf8")
+
 const zipW3cBook = async (testId: string) => {
   const bookDirectory = resolve(W3C_BOOKS_DIRECTORY, testId)
   const bookZip = new JSZip()

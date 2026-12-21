@@ -10,7 +10,10 @@ import {
 import type { StreamerResourceHookFactory } from "../../hooks.ts"
 import { Report } from "../../report.ts"
 import { calibreFixHook } from "./hooks/calibreFixHook.ts"
-import { cssFixHook } from "./hooks/cssFixHook.ts"
+import {
+  documentStylesFixHook,
+  styleSheetFixHook,
+} from "./hooks/cssFixHooks.ts"
 import { defaultHook } from "./hooks/defaultHook.ts"
 import { selfClosingTagsFixHook } from "./hooks/selfClosingTagsFixHook.ts"
 import type { HookResource } from "./hooks/types.ts"
@@ -61,7 +64,8 @@ export const generateResourceFromArchive = async (
       ...hooks.map((hook) => hook({ archive, resourcePath })),
       defaultHook({ archive, archiveOpf, resourcePath }),
       selfClosingTagsFixHook({ archive, resourcePath }),
-      cssFixHook({ archive, resourcePath }),
+      styleSheetFixHook({ archive, resourcePath }),
+      documentStylesFixHook({ archive, resourcePath }),
       calibreFixHook({ archive, resourcePath }),
     ]
     const resource = await resourceHooks.reduce(async (manifest, gen) => {
