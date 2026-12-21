@@ -3,6 +3,26 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [53.0.0](https://github.com/mbret/prose-reader/compare/v52.0.0...v53.0.0) (2026-12-21)
+
+### ⚠ BREAKING CHANGES
+
+* **core:** mount() throws on a reader that an enhancer built
+  with a spread. An enhancer outside the repository must return
+  extendReader(reader, extension).
+* **core:** on a screen that reports safe area insets, the text of
+  reflowable pages moves away from the edges. A browser reports them only
+  to a page with `viewport-fit=cover`. Set `safeAreaInsets: false` to keep
+  the old margins.
+
+### Features
+
+* **core:** build each enhancer's reader with extendReader() ([c95fb21](https://github.com/mbret/prose-reader/commit/c95fb21dfe9dd498ac1323749488d7eaeae58d27))
+* **core:** follow the notch when the screen turns from one landscape to the other ([63b90b3](https://github.com/mbret/prose-reader/commit/63b90b38eb01916132208edabc3819fed2237d3f))
+* **core:** grow the page margins by the safe area insets the app gives ([c2f53dc](https://github.com/mbret/prose-reader/commit/c2f53dcff40c18031cc303825d32a9ca02bbbd38))
+* **core:** read the safe area insets of the screen by default ([185ee9c](https://github.com/mbret/prose-reader/commit/185ee9cc5e96a68a7ef8585752c5094908b30312))
+
+
 ## [52.0.0](https://github.com/mbret/prose-reader/compare/v51.0.0...v52.0.0) (2026-12-21)
 
 ### ⚠ BREAKING CHANGES

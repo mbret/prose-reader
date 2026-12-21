@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [53.0.0](https://github.com/mbret/prose-reader/compare/v52.0.0...v53.0.0) (2026-12-21)
+
+### Features
+
+* **core:** grow the page margins by the safe area insets the app gives ([c2f53dc](https://github.com/mbret/prose-reader/commit/c2f53dcff40c18031cc303825d32a9ca02bbbd38))
+
+
 ## [52.0.0](https://github.com/mbret/prose-reader/compare/v51.0.0...v52.0.0) (2026-12-21)
 
 ### ⚠ BREAKING CHANGES

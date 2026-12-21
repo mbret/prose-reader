@@ -3,6 +3,33 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [53.0.0](https://github.com/mbret/prose-reader/compare/v52.0.0...v53.0.0) (2026-12-21)
+
+### ⚠ BREAKING CHANGES
+
+* **archive-reader:** `createArchiveFromText` no longer gives its archive a
+  package document or the filename `content.txt`. Its mime type defaults to
+  `text/plain` whatever options are given.
+* **enhancer-pdf:** a PDF archive holds only its page records. Its
+  manifest takes the filename as title, has renditionSpread auto and no
+  renditionFlow, and lists no navigation document in its items.
+* **archive-reader:** a url archive holds no package document. Its manifest
+  has renditionSpread auto, no renditionFlow when it is pre-paginated,
+  and items without a media type.
+
+### Features
+
+* **archive-reader:** a list of urls gives its structure instead of a package document ([56384f7](https://github.com/mbret/prose-reader/commit/56384f7c1dadaeb33426f65fd00c99f1f537cb71))
+* **archive-reader:** let the creator of an archive give the structure of the book ([ed8861c](https://github.com/mbret/prose-reader/commit/ed8861cb2258bdbb95be838f7865773b7ad54bdf))
+* **archive-reader:** open Kindle .mobi books ([ff70792](https://github.com/mbret/prose-reader/commit/ff7079214b0e9413fb328890a43e7fdfadfb41cf))
+* **archive-reader:** weigh the chapters of a MOBI book by their size ([82f8303](https://github.com/mbret/prose-reader/commit/82f83031ffea978501f4e44fbb5e384bfced4bc9))
+* **enhancer-pdf:** a PDF archive gives its structure instead of a package document ([e7bd6d3](https://github.com/mbret/prose-reader/commit/e7bd6d3469207956d1d233122cb892184a3c6e7f))
+
+### Bug Fixes
+
+* **archive-reader:** keep what the records say when the structure leaves it out ([ac48a7c](https://github.com/mbret/prose-reader/commit/ac48a7c5f1b150b456abbd47c8925e1b58221555))
+
+
 ## [52.0.0](https://github.com/mbret/prose-reader/compare/v51.0.0...v52.0.0) (2026-12-21)
 
 **Note:** Version bump only for package @prose-reader/archive-reader

@@ -3,6 +3,61 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [53.0.0](https://github.com/mbret/prose-reader/compare/v52.0.0...v53.0.0) (2026-12-21)
+
+### ⚠ BREAKING CHANGES
+
+* **archive-reader:** `createArchiveFromText` no longer gives its archive a
+  package document or the filename `content.txt`. Its mime type defaults to
+  `text/plain` whatever options are given.
+* **mobi-to-epub:** `MobiEpub.paths` is replaced by `MobiEpub.files`. Read
+  the paths with `book.files.map(({ path }) => path)`.
+* **enhancer-pdf:** a PDF archive holds only its page records. Its
+  manifest takes the filename as title, has renditionSpread auto and no
+  renditionFlow, and lists no navigation document in its items.
+* **archive-reader:** a url archive holds no package document. Its manifest
+  has renditionSpread auto, no renditionFlow when it is pre-paginated,
+  and items without a media type.
+* **core:** mount() throws on a reader that an enhancer built
+  with a spread. An enhancer outside the repository must return
+  extendReader(reader, extension).
+* **core:** on a screen that reports safe area insets, the text of
+  reflowable pages moves away from the edges. A browser reports them only
+  to a page with `viewport-fit=cover`. Set `safeAreaInsets: false` to keep
+  the old margins.
+
+### Features
+
+* **archive-reader:** a list of urls gives its structure instead of a package document ([56384f7](https://github.com/mbret/prose-reader/commit/56384f7c1dadaeb33426f65fd00c99f1f537cb71))
+* **archive-reader:** let the creator of an archive give the structure of the book ([ed8861c](https://github.com/mbret/prose-reader/commit/ed8861cb2258bdbb95be838f7865773b7ad54bdf))
+* **archive-reader:** open Kindle .mobi books ([ff70792](https://github.com/mbret/prose-reader/commit/ff7079214b0e9413fb328890a43e7fdfadfb41cf))
+* **archive-reader:** weigh the chapters of a MOBI book by their size ([82f8303](https://github.com/mbret/prose-reader/commit/82f83031ffea978501f4e44fbb5e384bfced4bc9))
+* **core:** build each enhancer's reader with extendReader() ([c95fb21](https://github.com/mbret/prose-reader/commit/c95fb21dfe9dd498ac1323749488d7eaeae58d27))
+* **core:** follow the notch when the screen turns from one landscape to the other ([63b90b3](https://github.com/mbret/prose-reader/commit/63b90b38eb01916132208edabc3819fed2237d3f))
+* **core:** grow the page margins by the safe area insets the app gives ([c2f53dc](https://github.com/mbret/prose-reader/commit/c2f53dcff40c18031cc303825d32a9ca02bbbd38))
+* **core:** read the safe area insets of the screen by default ([185ee9c](https://github.com/mbret/prose-reader/commit/185ee9cc5e96a68a7ef8585752c5094908b30312))
+* **enhancer-pdf:** a PDF archive gives its structure instead of a package document ([e7bd6d3](https://github.com/mbret/prose-reader/commit/e7bd6d3469207956d1d233122cb892184a3c6e7f))
+* **front:** open .mobi books in the demo ([8a51f44](https://github.com/mbret/prose-reader/commit/8a51f440f94e1d889d51bd06ce913fc5fad2ee3a))
+* **front:** open AZW3, AZW and PRC Kindle books in the demo ([24ba047](https://github.com/mbret/prose-reader/commit/24ba047cf08894ce877118cb7d516783ccd90dcb))
+* **front:** put a Kindle MOBI book on the demo shelf ([6020c3b](https://github.com/mbret/prose-reader/commit/6020c3bcd7b1919bbc7e459b24a6fa83556aa6a2)), references [#11](https://github.com/mbret/prose-reader/issues/11)
+* **mobi-to-epub:** convert a MOBI 7 book to the files of an EPUB ([e2cb62d](https://github.com/mbret/prose-reader/commit/e2cb62dfd58e0b45f82465323277de0b90749890))
+* **mobi-to-epub:** convert the documents of KF8 (AZW3) books ([d1f1254](https://github.com/mbret/prose-reader/commit/d1f1254fa7030d27d9410748f42a89bcbbac98de))
+* **mobi-to-epub:** convert the images and fonts of KF8 books ([ddf44bf](https://github.com/mbret/prose-reader/commit/ddf44bf9bb0f08ae1760ebb188c0b3c7d1bf34ab))
+* **mobi-to-epub:** declare Calibre fixed-layout KF8 books pre-paginated ([dc41cc5](https://github.com/mbret/prose-reader/commit/dc41cc50294d7909911e9e6ce033f5e6a6aa5a95))
+* **mobi-to-epub:** declare fixed-layout KF8 books pre-paginated ([d8c1395](https://github.com/mbret/prose-reader/commit/d8c1395620b399ff25041a0f07ad7333fecfb52f))
+* **mobi-to-epub:** estimate the size of each chapter ([bb1f339](https://github.com/mbret/prose-reader/commit/bb1f339f9e19ca3c3ff0b8b2d38e92b08f5952f0))
+* **mobi-to-epub:** put the SVG images of KF8 books inside their documents ([f53ba0c](https://github.com/mbret/prose-reader/commit/f53ba0c383493a4cf899f48a37d6cd994d7c9f4a))
+* **mobi-to-epub:** read the records, headers and indexes of a .mobi file ([9bbfffc](https://github.com/mbret/prose-reader/commit/9bbfffc201cd6a04186caf05e41bcd28e3b66092))
+
+### Bug Fixes
+
+* **archive-reader:** keep what the records say when the structure leaves it out ([ac48a7c](https://github.com/mbret/prose-reader/commit/ac48a7c5f1b150b456abbd47c8925e1b58221555))
+* **mobi-to-epub:** read links, images and the guide in any case ([0268703](https://github.com/mbret/prose-reader/commit/0268703232b81b0cc873a5148618b1b4958710e4))
+* **mobi-to-epub:** read only ASCII whitespace as whitespace in Kindle markup ([f94d396](https://github.com/mbret/prose-reader/commit/f94d396aed6ea5cd4efb4145e8c6d9677d9ac0f9))
+* **mobi-to-epub:** reject a file that is not a MOBI book as not-mobi ([87a1943](https://github.com/mbret/prose-reader/commit/87a1943e1b10f287cd2d83cff4c3bab5cce37c0e))
+* **streamer:** keep a remote resource's url as given in the manifest ([01ed228](https://github.com/mbret/prose-reader/commit/01ed228de6df8f17cadce61d895c643c0f8a449c))
+
+
 ## [52.0.0](https://github.com/mbret/prose-reader/compare/v51.0.0...v52.0.0) (2026-12-21)
 
 ### ⚠ BREAKING CHANGES

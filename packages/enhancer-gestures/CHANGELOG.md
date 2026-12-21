@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [53.0.0](https://github.com/mbret/prose-reader/compare/v52.0.0...v53.0.0) (2026-12-21)
+
+### ⚠ BREAKING CHANGES
+
+* **core:** mount() throws on a reader that an enhancer built
+  with a spread. An enhancer outside the repository must return
+  extendReader(reader, extension).
+
+### Features
+
+* **core:** build each enhancer's reader with extendReader() ([c95fb21](https://github.com/mbret/prose-reader/commit/c95fb21dfe9dd498ac1323749488d7eaeae58d27))
+
+
 ## [52.0.0](https://github.com/mbret/prose-reader/compare/v51.0.0...v52.0.0) (2026-12-21)
 
 **Note:** Version bump only for package @prose-reader/enhancer-gestures

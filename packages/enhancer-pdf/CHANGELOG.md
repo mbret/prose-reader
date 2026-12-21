@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [53.0.0](https://github.com/mbret/prose-reader/compare/v52.0.0...v53.0.0) (2026-12-21)
+
+### ⚠ BREAKING CHANGES
+
+* **enhancer-pdf:** a PDF archive holds only its page records. Its
+  manifest takes the filename as title, has renditionSpread auto and no
+  renditionFlow, and lists no navigation document in its items.
+
+### Features
+
+* **enhancer-pdf:** a PDF archive gives its structure instead of a package document ([e7bd6d3](https://github.com/mbret/prose-reader/commit/e7bd6d3469207956d1d233122cb892184a3c6e7f))
+
+
 ## [52.0.0](https://github.com/mbret/prose-reader/compare/v51.0.0...v52.0.0) (2026-12-21)
 
 ### ⚠ BREAKING CHANGES
