@@ -257,9 +257,7 @@ export const resultsOfDeprecatedTests: W3cResults = {
   "fxl-page-spread-center": fails("`rendition:page-spread-center` is ignored"),
   "fxl-spine-overrides_behave-as-global": "pass",
   "fxl-spine-overrides_behave-as-global-bis": "pass",
-  "fxl-spine-overrides_duplicate": fails(
-    "When a spine item gives two layouts, the last one wins, not the first one",
-  ),
+  "fxl-spine-overrides_duplicate": "pass",
   "lay-fxl-layout-default": "pass",
   "lay-fxl-layout-pre-paginated": "pass",
   "lay-fxl-layout-pre-paginated-spreads": "pass",

@@ -12,7 +12,10 @@ import {
 } from "../../utils/xmlNamespaceScope.ts"
 import { opfIdentifierSchemeAttribute } from "./identifierScheme.ts"
 import { opfNamespacedAttribute, opfNamespacePrefixes } from "./opfNamespace.ts"
-import { layoutHintsFromItemrefProperties } from "./spineItemrefProperties.ts"
+import {
+  layoutHintsFromItemrefProperties,
+  type OpfItemrefLayoutHints,
+} from "./spineItemrefProperties.ts"
 
 export type OpfSpineManifestItem = {
   readonly id: string
@@ -47,15 +50,7 @@ export type OpfSpineRow = {
   readonly href: string
   readonly mediaType?: string
   readonly properties?: string
-  readonly renditionLayout?: `reflowable` | `pre-paginated`
-  readonly renditionFlow?:
-    | `scrolled-continuous`
-    | `scrolled-doc`
-    | `paginated`
-    | `auto`
-  readonly pageSpreadLeft?: true
-  readonly pageSpreadRight?: true
-}
+} & OpfItemrefLayoutHints
 
 export type OpfGuideReference = {
   readonly href: string
@@ -446,8 +441,6 @@ const spineRowsFromByIdAndSpine = (
     const manifestItem = byId.get(idref)
     if (manifestItem === undefined) continue
 
-    const hints = layoutHintsFromItemrefProperties(itemref.attr.properties)
-
     rows.push({
       idref,
       id: manifestItem.id,
@@ -458,18 +451,7 @@ const spineRowsFromByIdAndSpine = (
       ...(manifestItem.properties !== undefined
         ? { properties: manifestItem.properties }
         : {}),
-      ...(hints.renditionLayout !== undefined
-        ? { renditionLayout: hints.renditionLayout }
-        : {}),
-      ...(hints.renditionFlow !== undefined
-        ? { renditionFlow: hints.renditionFlow }
-        : {}),
-      ...(hints.pageSpreadLeft !== undefined
-        ? { pageSpreadLeft: hints.pageSpreadLeft }
-        : {}),
-      ...(hints.pageSpreadRight !== undefined
-        ? { pageSpreadRight: hints.pageSpreadRight }
-        : {}),
+      ...layoutHintsFromItemrefProperties(itemref.attr.properties),
     })
   }
 
