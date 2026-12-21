@@ -3,6 +3,24 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [52.0.0](https://github.com/mbret/prose-reader/compare/v51.0.0...v52.0.0) (2026-12-21)
+
+### ⚠ BREAKING CHANGES
+
+* **core:** the `pageVerticalMargin` and `pageHorizontalMargin`
+  settings give way to `pageMarginTop`, `pageMarginRight`,
+  `pageMarginBottom` and `pageMarginLeft`, each `24` by default. Replace
+  `pageVerticalMargin: n` with `pageMarginTop: n, pageMarginBottom: n`,
+  and `pageHorizontalMargin: n` with `pageMarginLeft: n, pageMarginRight: n`.
+  `reader.getPageMargins()` returns `{ top, right, bottom, left }` in place
+  of `{ vertical, horizontal }`: read `top` or `bottom` in place of
+  `vertical`, and `left` or `right` in place of `horizontal`.
+
+### Features
+
+* **core:** give each side of a page its own margin ([32092b3](https://github.com/mbret/prose-reader/commit/32092b38bfbada643a8e1ba8804b336157a26c3c))
+
+
 ## [51.0.0](https://github.com/mbret/prose-reader/compare/v50.1.0...v51.0.0) (2026-12-18)
 
 ### Features

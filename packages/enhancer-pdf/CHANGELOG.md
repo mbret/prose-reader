@@ -3,6 +3,26 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [52.0.0](https://github.com/mbret/prose-reader/compare/v51.0.0...v52.0.0) (2026-12-21)
+
+### ⚠ BREAKING CHANGES
+
+* **enhancer-pdf:** `createArchiveFromPdf` takes the loading task that `getDocument` from `pdfjs-dist` returns, in place of a `Blob`. Call `createArchiveFromPdf(getDocument({ data: new Uint8Array(await blob.arrayBuffer()), wasmUrl }), filename)`. Serve the files of `pdfjs-dist/wasm` from one folder and pass its URL as `wasmUrl`, or scanned PDFs show no page image.
+* **enhancer-pdf:** the archive of `createArchiveFromPdf` no longer carries
+  `proxyDocument`. The app starts the pdf.js loading task, so it reads the
+  document from `loadingTask.promise`.
+
+### Features
+
+* **enhancer-pdf:** turn the PDF outline into the table of contents ([384908d](https://github.com/mbret/prose-reader/commit/384908d037a681ad03944927a86f8335e7e7d45f))
+
+### Bug Fixes
+
+* **enhancer-pdf:** find the page of a record by its uri, not its position ([b3b6573](https://github.com/mbret/prose-reader/commit/b3b65735a663c6d4683f4727f1ca19dd9e907a31))
+* **enhancer-pdf:** give no table of contents entry an empty label ([69e5794](https://github.com/mbret/prose-reader/commit/69e579436cba02801a38322accd950dcadbcf00e))
+* **enhancer-pdf:** open the pdf.js loading task that the app starts ([dd077e4](https://github.com/mbret/prose-reader/commit/dd077e476db632382ecbbc4f850aca49d64d9a30))
+
+
 ## [51.0.0](https://github.com/mbret/prose-reader/compare/v50.1.0...v51.0.0) (2026-12-18)
 
 **Note:** Version bump only for package @prose-reader/enhancer-pdf

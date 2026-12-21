@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [52.0.0](https://github.com/mbret/prose-reader/compare/v51.0.0...v52.0.0) (2026-12-21)
+
+### ⚠ BREAKING CHANGES
+
+* **shared:** `@prose-reader/shared` no longer exports `urlJoin` and
+  `getParentPath`.
+
+### Code Refactoring
+
+* **shared:** remove urlJoin and getParentPath ([aa046a7](https://github.com/mbret/prose-reader/commit/aa046a725bbcfe7c60af65c7102c87451f865b31))
+
+
 ## [51.0.0](https://github.com/mbret/prose-reader/compare/v50.1.0...v51.0.0) (2026-12-18)
 
 **Note:** Version bump only for package @prose-reader/shared

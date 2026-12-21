@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [52.0.0](https://github.com/mbret/prose-reader/compare/v51.0.0...v52.0.0) (2026-12-21)
+
+### ⚠ BREAKING CHANGES
+
+* **streamer:** a manifest generated without a base url names its
+  resources under https://book.invalid/ instead of file://, and
+  Streamer.fetchResource strips https://book.invalid/ instead of file://. The
+  items of an archive without a package document get the base url, or
+  https://book.invalid/, as their spine items do. createManifestResourceHref
+  no longer escapes the base url, and an absolute http(s) resource path keeps
+  its url when a base url is given too.
+
+### Bug Fixes
+
+* **streamer:** give every manifest href one shape, under https://book.invalid/ without a base url ([df669dc](https://github.com/mbret/prose-reader/commit/df669dc9d6b7ad57151a5d98e871c25cffd6f35d))
+
+
 ## [51.0.0](https://github.com/mbret/prose-reader/compare/v50.1.0...v51.0.0) (2026-12-18)
 
 ### ⚠ BREAKING CHANGES

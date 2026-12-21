@@ -3,6 +3,31 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [52.0.0](https://github.com/mbret/prose-reader/compare/v51.0.0...v52.0.0) (2026-12-21)
+
+### ⚠ BREAKING CHANGES
+
+* **core:** core no longer reads a `file://` manifest href as a bare
+  path. A manifest that names its items with `file://` hrefs names them with
+  urls that resolve relative references, such as `https://book.invalid/`.
+* **core:** the `pageVerticalMargin` and `pageHorizontalMargin`
+  settings give way to `pageMarginTop`, `pageMarginRight`,
+  `pageMarginBottom` and `pageMarginLeft`, each `24` by default. Replace
+  `pageVerticalMargin: n` with `pageMarginTop: n, pageMarginBottom: n`,
+  and `pageHorizontalMargin: n` with `pageMarginLeft: n, pageMarginRight: n`.
+  `reader.getPageMargins()` returns `{ top, right, bottom, left }` in place
+  of `{ vertical, horizontal }`: read `top` or `bottom` in place of
+  `vertical`, and `left` or `right` in place of `horizontal`.
+
+### Features
+
+* **core:** give each side of a page its own margin ([32092b3](https://github.com/mbret/prose-reader/commit/32092b38bfbada643a8e1ba8804b336157a26c3c))
+
+### Bug Fixes
+
+* **core:** resolve the href of a manifest item as a url, with no file:// strip ([fe64219](https://github.com/mbret/prose-reader/commit/fe6421945a015e08f9b34938ae06464bcbf30093)), references [#1021](https://github.com/mbret/prose-reader/issues/1021)
+
+
 ## [51.0.0](https://github.com/mbret/prose-reader/compare/v50.1.0...v51.0.0) (2026-12-18)
 
 ### Features

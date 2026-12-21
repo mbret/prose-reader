@@ -3,6 +3,53 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [52.0.0](https://github.com/mbret/prose-reader/compare/v51.0.0...v52.0.0) (2026-12-21)
+
+### ⚠ BREAKING CHANGES
+
+* **shared:** `@prose-reader/shared` no longer exports `urlJoin` and
+  `getParentPath`.
+* **enhancer-pdf:** `createArchiveFromPdf` takes the loading task that `getDocument` from `pdfjs-dist` returns, in place of a `Blob`. Call `createArchiveFromPdf(getDocument({ data: new Uint8Array(await blob.arrayBuffer()), wasmUrl }), filename)`. Serve the files of `pdfjs-dist/wasm` from one folder and pass its URL as `wasmUrl`, or scanned PDFs show no page image.
+* **streamer:** a manifest generated without a base url names its
+  resources under https://book.invalid/ instead of file://, and
+  Streamer.fetchResource strips https://book.invalid/ instead of file://. The
+  items of an archive without a package document get the base url, or
+  https://book.invalid/, as their spine items do. createManifestResourceHref
+  no longer escapes the base url, and an absolute http(s) resource path keeps
+  its url when a base url is given too.
+* **core:** core no longer reads a `file://` manifest href as a bare
+  path. A manifest that names its items with `file://` hrefs names them with
+  urls that resolve relative references, such as `https://book.invalid/`.
+* **core:** the `pageVerticalMargin` and `pageHorizontalMargin`
+  settings give way to `pageMarginTop`, `pageMarginRight`,
+  `pageMarginBottom` and `pageMarginLeft`, each `24` by default. Replace
+  `pageVerticalMargin: n` with `pageMarginTop: n, pageMarginBottom: n`,
+  and `pageHorizontalMargin: n` with `pageMarginLeft: n, pageMarginRight: n`.
+  `reader.getPageMargins()` returns `{ top, right, bottom, left }` in place
+  of `{ vertical, horizontal }`: read `top` or `bottom` in place of
+  `vertical`, and `left` or `right` in place of `horizontal`.
+* **enhancer-pdf:** the archive of `createArchiveFromPdf` no longer carries
+  `proxyDocument`. The app starts the pdf.js loading task, so it reads the
+  document from `loadingTask.promise`.
+
+### Features
+
+* **core:** give each side of a page its own margin ([32092b3](https://github.com/mbret/prose-reader/commit/32092b38bfbada643a8e1ba8804b336157a26c3c))
+* **enhancer-pdf:** turn the PDF outline into the table of contents ([384908d](https://github.com/mbret/prose-reader/commit/384908d037a681ad03944927a86f8335e7e7d45f))
+
+### Bug Fixes
+
+* **core:** resolve the href of a manifest item as a url, with no file:// strip ([fe64219](https://github.com/mbret/prose-reader/commit/fe6421945a015e08f9b34938ae06464bcbf30093)), references [#1021](https://github.com/mbret/prose-reader/issues/1021)
+* **enhancer-pdf:** find the page of a record by its uri, not its position ([b3b6573](https://github.com/mbret/prose-reader/commit/b3b65735a663c6d4683f4727f1ca19dd9e907a31))
+* **enhancer-pdf:** give no table of contents entry an empty label ([69e5794](https://github.com/mbret/prose-reader/commit/69e579436cba02801a38322accd950dcadbcf00e))
+* **enhancer-pdf:** open the pdf.js loading task that the app starts ([dd077e4](https://github.com/mbret/prose-reader/commit/dd077e476db632382ecbbc4f850aca49d64d9a30))
+* **streamer:** give every manifest href one shape, under https://book.invalid/ without a base url ([df669dc](https://github.com/mbret/prose-reader/commit/df669dc9d6b7ad57151a5d98e871c25cffd6f35d))
+
+### Code Refactoring
+
+* **shared:** remove urlJoin and getParentPath ([aa046a7](https://github.com/mbret/prose-reader/commit/aa046a725bbcfe7c60af65c7102c87451f865b31))
+
+
 ## [51.0.0](https://github.com/mbret/prose-reader/compare/v50.1.0...v51.0.0) (2026-12-18)
 
 ### ⚠ BREAKING CHANGES
