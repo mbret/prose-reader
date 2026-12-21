@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto"
 import { describe, expect, it } from "vitest"
-import { MobiError } from "../MobiError.ts"
 import { buildMobi7 } from "../tests/buildMobi.ts"
 import {
   bytesReader,
@@ -178,13 +177,19 @@ describe("openMobiContainer", () => {
     })
   })
 
-  it("rejects a file that is not a MOBI book", async () => {
-    const zip = Uint8Array.of(0x50, 0x4b, 0x03, 0x04, ...new Uint8Array(200))
+  it.each([
+    [
+      "an EPUB",
+      "PK\u0003\u0004\u0014\u0000\u0000\u0000mimetypeapplication/epub+zip",
+    ],
+    ["a PDF", "%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"],
+  ])("rejects %s as a file that is not a MOBI book", async (_, start) => {
+    // Text fills the place of the record list with numbers that are not offsets.
+    const bytes = new Uint8Array(400).fill(" ".charCodeAt(0))
+    bytes.set(new TextEncoder().encode(start))
 
-    await expect(openMobiContainer(bytesReader(zip))).rejects.toBeInstanceOf(
-      MobiError,
-    )
-    await expect(openMobiContainer(bytesReader(zip))).rejects.toMatchObject({
+    await expect(openMobiContainer(bytesReader(bytes))).rejects.toMatchObject({
+      name: "MobiError",
       reason: "not-mobi",
     })
   })

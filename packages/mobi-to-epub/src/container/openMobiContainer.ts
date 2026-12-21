@@ -120,13 +120,6 @@ export const openMobiContainer = async (
 ): Promise<MobiContainer> => {
   const database = await openPalmDatabase(reader)
 
-  if (database.type !== "BOOK" || database.creator !== "MOBI") {
-    throw new MobiError(
-      "not-mobi",
-      `The file is not a MOBI book (type ${database.type}, creator ${database.creator})`,
-    )
-  }
-
   const firstHeader = readMobiHeader(await database.readRecord(0))
 
   // A DRM file is reported as such, also when its format is not supported.
