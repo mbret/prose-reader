@@ -7,6 +7,7 @@ import type { KoboMetadata } from "./metadata/kobo/parse.ts"
 import { resolveKobo } from "./metadata/kobo/resolve.ts"
 import type { OpfMetadata } from "./metadata/opf/parse.ts"
 import { resolveOpf } from "./metadata/opf/resolve.ts"
+import { readingDirectionOfLanguage } from "./metadata/readingDirectionOfLanguage.ts"
 import type { ResolvedMetadata } from "./types/resolvedMetadata.ts"
 import { omitUndefined } from "./utils/omitUndefined.ts"
 
@@ -29,7 +30,9 @@ export type ResolveMetadataSources = {
  * - `readingDirection`: **ComicInfo wins over OPF** (`Manga` beats
  *   `page-progression-direction`). Deliberate: this preserves the behavior
  *   the streamer has always had, and for actual comic archives there is no
- *   OPF anyway — see the merge tests for the recorded decision.
+ *   OPF anyway — see the merge tests for the recorded decision. When neither
+ *   states it, a book whose first language is written from right to left, such
+ *   as Arabic or Hebrew, is read from right to left.
  * - `renditionLayout`: **OPF explicit → Apple → Kobo**, first defined wins.
  *   Kobo ranks last on purpose: in the manifest pipeline it historically
  *   ran after the viewport-promotion optimizer, and since promotion only
@@ -58,6 +61,8 @@ export const resolveMetadata = (
   const kobo =
     sources.kobo !== undefined ? resolveKobo(sources.kobo) : undefined
 
+  const languages = opf?.languages ?? comicInfo?.languages
+  const [mainLanguage = ``] = languages ?? []
   const identifiers = [
     ...(opf?.identifiers ?? []),
     ...(comicInfo?.identifiers ?? []),
@@ -83,13 +88,14 @@ export const resolveMetadata = (
         ? { edition }
         : undefined,
     rights: opf?.rights,
-    languages: opf?.languages ?? comicInfo?.languages,
+    languages,
     subjects: opf?.subjects ?? comicInfo?.subjects,
     contributors: opf?.contributors ?? comicInfo?.contributors,
     readingDirection:
       structure?.readingDirection ??
       comicInfo?.readingDirection ??
-      opf?.readingDirection,
+      opf?.readingDirection ??
+      readingDirectionOfLanguage(mainLanguage),
     renditionLayout:
       structure?.renditionLayout ??
       opf?.renditionLayout ??

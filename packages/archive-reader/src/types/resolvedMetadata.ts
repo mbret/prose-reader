@@ -385,7 +385,8 @@ export type ResolvedMetadata = {
   readonly contributors?: ReadonlyArray<ResolvedContributor>
   /**
    * OPF spine `page-progression-direction`, ComicInfo `Manga`
-   * (`YesAndRightToLeft` → rtl). See `resolveMetadata` for precedence.
+   * (`YesAndRightToLeft` → rtl), else `rtl` when the first language is
+   * written from right to left. See `resolveMetadata` for precedence.
    */
   readonly readingDirection?: "ltr" | "rtl"
   /**
