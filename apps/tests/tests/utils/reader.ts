@@ -18,12 +18,12 @@ import type { Reader } from "@prose-reader/core"
  * ```
  */
 /**
- * The settings a spec can update from outside the page: all but the ones that
- * hold a function, which cannot be sent into the page.
+ * The settings a spec can update from outside the page: all but the one that
+ * holds a function, which cannot be sent into the page.
  */
 export type SettingsSentIntoPage = Omit<
   Parameters<Reader["settings"]["update"]>[0],
-  "getResource" | "getRenderer"
+  "getRenderer"
 >
 
 export const getReader = <ScenarioReader extends Reader = Reader>(

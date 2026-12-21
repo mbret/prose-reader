@@ -84,7 +84,7 @@ class NeverAttachingRenderer extends TestRenderer {
 
 const createHarness = (Renderer: typeof TestRenderer = TestRenderer) => {
   const context = new Context()
-  const bookContext = new BookContext(createTestManifest())
+  const bookContext = new BookContext({ manifest: createTestManifest() })
   const settings = new ReaderSettingsManager({}, bookContext)
   const viewport = new Viewport(context, bookContext, settings)
   const hookManager = new HookManager()
@@ -96,7 +96,7 @@ const createHarness = (Renderer: typeof TestRenderer = TestRenderer) => {
     containerUri: `item-1.xhtml`,
     mediaType: `application/xhtml+xml`,
   }
-  const resourcesHandler = new ResourceHandler(item, settings)
+  const resourcesHandler = new ResourceHandler(item, undefined)
 
   const renderer = new Renderer({
     context,

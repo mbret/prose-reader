@@ -42,14 +42,14 @@ const createContext = ({
   isUsingVerticalWriting?: boolean
 } = {}) => {
   const context = new Context()
-  const bookContext = new BookContext(
-    createTestManifest({
+  const bookContext = new BookContext({
+    manifest: createTestManifest({
       readingDirection,
       spineItems: createTestManifestSpineItems([
         { href: "item.xhtml", id: "item" },
       ]),
     }),
-  )
+  })
   const settings = new ReaderSettingsManager(
     {
       pageTurnMode,

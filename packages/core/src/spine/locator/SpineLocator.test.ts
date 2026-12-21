@@ -30,12 +30,12 @@ const createSpineLocatorOverLaidOutItems = async ({
   settings?: ConstructorParameters<typeof ReaderSettingsManager>[0]
 }) => {
   const context = new Context()
-  const bookContext = new BookContext(
-    createTestManifest({
+  const bookContext = new BookContext({
+    manifest: createTestManifest({
       readingDirection,
       spineItems: createTestManifestSpineItems(itemSizes.length),
     }),
-  )
+  })
   const readerSettings = new ReaderSettingsManager(settings, bookContext)
   const hookManager = new HookManager()
   const viewport = new Viewport(context, bookContext, readerSettings)

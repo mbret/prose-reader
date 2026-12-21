@@ -1,8 +1,18 @@
 import type { Manifest } from "@prose-reader/shared"
+import type { ObservableInput } from "rxjs"
 import { isFullyPrePaginated } from "../manifest/isFullyPrePaginated.ts"
 import { isSpreadAllowedByBook } from "../manifest/isSpreadAllowedByBook.ts"
 import { ReactiveEntity } from "../utils/ReactiveEntity.ts"
 import { BridgeEvent } from "./BridgeEvent.ts"
+
+/**
+ * Gives the resource of a manifest item: a `Response`, a `URL` to fetch, or
+ * nothing for the item's own href. The reader takes the last value of the
+ * Promise or Observable it returns.
+ */
+export type GetResource = (
+  item: Manifest["items"][number],
+) => ObservableInput<URL | Response | undefined> | undefined
 
 export type BookContextState = {
   /**
@@ -14,8 +24,9 @@ export type BookContextState = {
 
 /**
  * What the parts of a reader that belong to its book share about it: its
- * manifest, the facts that follow from the manifest, whether its documents
- * are written vertically, and the navigator's viewport state.
+ * manifest, how its resources are fetched, the facts that follow from the
+ * manifest, whether its documents are written vertically, and the
+ * navigator's viewport state.
  */
 export class BookContext extends ReactiveEntity<BookContextState> {
   public readonly bridgeEvent = new BridgeEvent()
@@ -37,8 +48,25 @@ export class BookContext extends ReactiveEntity<BookContextState> {
    */
   public readonly isSpreadAllowed: boolean
 
-  constructor(public readonly manifest: Manifest) {
+  public readonly manifest: Manifest
+
+  /**
+   * Gives the resource of a manifest item. Undefined when the book is served
+   * by the hrefs of its manifest.
+   */
+  public readonly getResource: GetResource | undefined
+
+  constructor({
+    manifest,
+    getResource,
+  }: {
+    manifest: Manifest
+    getResource?: GetResource
+  }) {
     super({})
+
+    this.manifest = manifest
+    this.getResource = getResource
 
     this.isRTL = manifest.readingDirection === `rtl`
     this.isFullyPrePaginated = isFullyPrePaginated(manifest)

@@ -33,12 +33,12 @@ const createTestSpineLayout = ({
   viewportSize?: { height: number; width: number }
 } = {}) => {
   const context = new Context()
-  const bookContext = new BookContext(
-    createTestManifest({
+  const bookContext = new BookContext({
+    manifest: createTestManifest({
       ...manifest,
       spineItems: createTestManifestSpineItems(items),
     }),
-  )
+  })
   const settings = new ReaderSettingsManager(initialSettings, bookContext)
   const hookManager = new HookManager()
   const viewport = new Viewport(context, bookContext, settings)

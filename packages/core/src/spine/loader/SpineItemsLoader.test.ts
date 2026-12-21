@@ -47,7 +47,7 @@ const createHarness = ({
   ) => ViewportSlicePosition
 }) => {
   const context = new Context()
-  const bookContext = new BookContext(createTestManifest())
+  const bookContext = new BookContext({ manifest: createTestManifest() })
 
   // the loader only runs once mounted
   context.update({ rootElement: document.createElement("div") })

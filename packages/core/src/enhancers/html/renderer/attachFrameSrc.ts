@@ -9,7 +9,6 @@ import {
   tap,
 } from "rxjs"
 import { Report } from "../../../report.ts"
-import type { ReaderSettingsManager } from "../../../settings/ReaderSettingsManager.ts"
 import type { ResourceHandler } from "../../../spineItem/resources/ResourceHandler.ts"
 import {
   createHtmlPageFromResource,
@@ -50,7 +49,6 @@ export const attachFrameSrc = ({
   item,
   resourcesHandler,
 }: {
-  settings: ReaderSettingsManager
   item: Manifest[`spineItems`][number]
   resourcesHandler: ResourceHandler
 }) => {

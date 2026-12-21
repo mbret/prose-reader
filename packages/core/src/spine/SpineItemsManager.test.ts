@@ -12,11 +12,11 @@ import { SpineItemsManager } from "./SpineItemsManager.ts"
 
 const createManager = (numberOfItems: number, ownerDocument?: Document) => {
   const context = new Context(ownerDocument)
-  const bookContext = new BookContext(
-    createTestManifest({
+  const bookContext = new BookContext({
+    manifest: createTestManifest({
       spineItems: createTestManifestSpineItems(numberOfItems),
     }),
-  )
+  })
   const settings = new ReaderSettingsManager({}, bookContext)
   const hookManager = new HookManager()
   const viewport = new Viewport(context, bookContext, settings)

@@ -89,7 +89,6 @@ export class ReaderSettingsManager
       snapAnimationDuration: 300,
       navigationSnapThreshold: { type: "pixels", value: 40 },
       numberOfAdjacentSpineItemToPreLoad: 3,
-      getResource: undefined,
       getRenderer: undefined,
     } satisfies CoreInputSettings
   }
