@@ -2,6 +2,7 @@ import { isShallowEqual } from "@prose-reader/shared"
 import type { ObservedValueOf } from "rxjs"
 import { describe, expect, expectTypeOf, it, onTestFinished, vi } from "vitest"
 import { createReaderWithEnhancers } from "../createReaderWithEnhancer.ts"
+import { extendReader } from "../enhancers/extendReader.ts"
 import { createReader } from "../reader.ts"
 import {
   createFullTestReader,
@@ -35,7 +36,7 @@ const createEnhancerAddingSettings =
     const inheritedSettings: InheritOutput["settings"] = reader.settings
     const settings = inheritedSettings.extend(defaults, options)
 
-    return { ...reader, settings }
+    return extendReader(reader, { settings })
   }
 
 const updatesAcrossEnhancers: FullTestReaderSettings[] = [
