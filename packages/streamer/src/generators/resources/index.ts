@@ -1,5 +1,11 @@
-import type { Archive } from "@prose-reader/archive-reader"
-import { getArchiveFileRecordByUri } from "@prose-reader/archive-reader"
+import {
+  type Archive,
+  type ArchiveOpfParsed,
+  getArchiveFileRecordByUri,
+  readArchiveOpf,
+  resolveManifestFallbacks,
+  toContainerUri,
+} from "@prose-reader/archive-reader"
 import type { StreamerResourceHookFactory } from "../../hooks.ts"
 import { Report } from "../../report.ts"
 import { calibreFixHook } from "./hooks/calibreFixHook.ts"
@@ -9,40 +15,54 @@ import { selfClosingTagsFixHook } from "./hooks/selfClosingTagsFixHook.ts"
 import type { HookResource } from "./hooks/types.ts"
 
 /**
+ * The file to serve for the one a document asks for: its fallback in the
+ * manifest when some browsers cannot show it, else itself.
+ */
+const getPathOfFileToServe = (
+  requestedPath: string,
+  archiveOpf: ArchiveOpfParsed | undefined,
+) => {
+  const fallback =
+    archiveOpf && resolveManifestFallbacks(archiveOpf).get(requestedPath)
+
+  return fallback
+    ? toContainerUri(fallback.href, archiveOpf.basePath)
+    : requestedPath
+}
+
+/**
  * Builds one streamed asset from `archive` (hot path: typically once per
  * fetched file in the reader).
  *
  * **OPF limitation:** Unlike manifest generation, this API does not take
- * `ArchiveOpfParsed`. `defaultHook` calls `readArchiveOpf(archive)` to resolve
- * `media-type` from the package document, so EPUBs repeat OPF I/O + parse per
- * resource. Usually fine (small OPF); if profiling shows regressions, address
+ * `ArchiveOpfParsed`. It reads and parses the package document for each
+ * resource, for the fallbacks and the media types of the manifest. Usually
+ * fine (small OPF); if profiling shows regressions, address
  * explicitly—e.g. optional `archiveOpf` (or equivalent) threaded from
  * `Streamer.fetchResource` / manifest, or an opt-in cache on `Archive` wired at
  * construction time—rather than hidden process-wide memoization.
  */
 export const generateResourceFromArchive = async (
   archive: Archive,
-  resourcePath: string,
+  requestedPath: string,
   { hooks = [] }: { hooks?: StreamerResourceHookFactory[] } = {},
 ) => {
   const defaultResource: HookResource = {
     params: {},
   }
-  const externalHooks = hooks.map((hook) => hook({ archive, resourcePath }))
-
-  /**
-   * EPUB: `defaultHook` calls `readArchiveOpf` → repeated OPF I/O + parse per
-   * resource until we thread `ArchiveOpfParsed` here (see export JSDoc).
-   */
-  const resourceHooks = [
-    ...externalHooks,
-    defaultHook({ archive, resourcePath }),
-    selfClosingTagsFixHook({ archive, resourcePath }),
-    cssFixHook({ archive, resourcePath }),
-    calibreFixHook({ archive, resourcePath }),
-  ]
 
   try {
+    // the manifest of a book lists its files when its package document is
+    // malformed, so they have to be served too
+    const archiveOpf = await readArchiveOpf(archive).catch(() => undefined)
+    const resourcePath = getPathOfFileToServe(requestedPath, archiveOpf)
+    const resourceHooks = [
+      ...hooks.map((hook) => hook({ archive, resourcePath })),
+      defaultHook({ archive, archiveOpf, resourcePath }),
+      selfClosingTagsFixHook({ archive, resourcePath }),
+      cssFixHook({ archive, resourcePath }),
+      calibreFixHook({ archive, resourcePath }),
+    ]
     const resource = await resourceHooks.reduce(async (manifest, gen) => {
       return await gen(await manifest)
     }, Promise.resolve(defaultResource))

@@ -3,10 +3,42 @@ import {
   type ArchiveOpfParsed,
   readArchiveOpf,
 } from "../metadata/opf/readArchiveOpf.ts"
+import { resolveManifestFallbacks } from "../metadata/opf/resolveManifestFallbacks.ts"
+import {
+  splitReferencePath,
+  toContainerHref,
+  toContainerUri,
+} from "../utils/toContainerUri.ts"
 import { buildTocFromFolders } from "./folders.ts"
 import { resolveTocFromNav } from "./nav.ts"
 import { resolveTocFromNcx } from "./ncx.ts"
 import type { ArchiveTocItem } from "./types.ts"
+
+/**
+ * Leads the links to a file that some browsers cannot show to its fallback,
+ * which is what the reading order holds.
+ */
+const leadToFallbacks = (
+  toc: ArchiveTocItem[],
+  archiveOpf: ArchiveOpfParsed,
+) => {
+  const fallbackByUri = resolveManifestFallbacks(archiveOpf)
+
+  const leadToFallback = (item: ArchiveTocItem): ArchiveTocItem => {
+    const { path, queryAndFragment } = splitReferencePath(item.containerHref)
+    const fallback = fallbackByUri.get(toContainerUri(path, ``))
+    const contents = item.contents.map(leadToFallback)
+
+    if (!fallback) return { ...item, contents }
+
+    const containerHref =
+      toContainerHref(fallback.href, archiveOpf.basePath) + queryAndFragment
+
+    return { ...item, path: containerHref, containerHref, contents }
+  }
+
+  return toc.map(leadToFallback)
+}
 
 /**
  * Resolve the table of contents of an archive into a generic, container
@@ -35,23 +67,15 @@ export const resolveArchiveToc = async (
   const archiveOpf = opf ?? (await readArchiveOpf(archive))
 
   if (archiveOpf) {
-    const tocFromNav = await resolveTocFromNav({
+    const source = {
       opf: archiveOpf.opf,
       opfBasePath: archiveOpf.basePath,
       archive,
-    })
+    }
+    const toc =
+      (await resolveTocFromNav(source)) ?? (await resolveTocFromNcx(source))
 
-    if (tocFromNav) return tocFromNav
-
-    const tocFromNcx = await resolveTocFromNcx({
-      opf: archiveOpf.opf,
-      opfBasePath: archiveOpf.basePath,
-      archive,
-    })
-
-    if (tocFromNcx) return tocFromNcx
-
-    return []
+    return leadToFallbacks(toc ?? [], archiveOpf)
   }
 
   const tocFromFolders = buildTocFromFolders(archive)

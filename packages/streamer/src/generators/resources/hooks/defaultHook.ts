@@ -1,38 +1,19 @@
 import {
   type Archive,
+  type ArchiveOpfParsed,
   getArchiveFileRecordByUri,
-  readArchiveOpf,
   toContainerUri,
 } from "@prose-reader/archive-reader"
 import type { HookResource } from "./types.ts"
 
-/**
- * Resolves `contentType` from the package OPF when possible, else from the URI.
- * Uses `readArchiveOpf` each time — see `generateResourceFromArchive` JSDoc for
- * why that can mean repeated OPF work on the resource path.
- */
-const getMetadata = async (archive: Archive, resourcePath: string) => {
-  const parsed = await readArchiveOpf(archive)
-
-  if (parsed) {
-    const { opf, basePath } = parsed
-
-    // the manifest item whose href names the requested record
-    const foundMediaType = opf.manifestItems.find(
-      (item) => toContainerUri(item.href, basePath) === resourcePath,
-    )?.mediaType
-
-    if (foundMediaType) {
-      return {
-        mediaType: foundMediaType,
-      }
-    }
-  }
-
-  return {
-    mediaType: getContentTypeFromExtension(resourcePath),
-  }
-}
+/** The media type that the package document gives the file. */
+const getMediaTypeFromManifest = (
+  { opf, basePath }: ArchiveOpfParsed,
+  resourcePath: string,
+) =>
+  opf.manifestItems.find(
+    (item) => toContainerUri(item.href, basePath) === resourcePath,
+  )?.mediaType
 
 const getContentTypeFromExtension = (uri: string) => {
   if (uri.endsWith(`.css`)) {
@@ -53,24 +34,30 @@ const getContentTypeFromExtension = (uri: string) => {
 }
 
 export const defaultHook =
-  ({ archive, resourcePath }: { archive: Archive; resourcePath: string }) =>
+  ({
+    archive,
+    archiveOpf,
+    resourcePath,
+  }: {
+    archive: Archive
+    archiveOpf: ArchiveOpfParsed | undefined
+    resourcePath: string
+  }) =>
   async (resource: HookResource): Promise<HookResource> => {
     const file = getArchiveFileRecordByUri(archive, resourcePath)
 
     if (!file) return resource
 
-    const metadata = await getMetadata(archive, resourcePath)
+    const contentType =
+      (archiveOpf && getMediaTypeFromManifest(archiveOpf, resourcePath)) ||
+      getContentTypeFromExtension(resourcePath) ||
+      file.encodingFormat
 
     return {
       ...resource,
       params: {
         ...resource.params,
-        ...(file?.encodingFormat && {
-          contentType: file.encodingFormat,
-        }),
-        ...(metadata.mediaType && {
-          contentType: metadata.mediaType,
-        }),
+        ...(contentType && { contentType }),
       },
     }
   }

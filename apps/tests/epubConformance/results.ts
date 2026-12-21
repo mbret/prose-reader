@@ -37,8 +37,6 @@ const FRAME_SCRIPT =
   "A script in a frame can change the document around the frame"
 const IMAGE_LINK =
   "A link of the table of contents that is an image does not get the text of its `alt`"
-const MANIFEST_FALLBACK =
-  "The manifest fallback of a file that a browser cannot show is not used"
 const MEDIA_OVERLAYS = "prose does not play Media Overlays"
 const ORIGIN = "Every book runs on the origin of the app"
 const PREFIXED_CSS =
@@ -207,10 +205,10 @@ export const results: W3cResults = {
   "pub-foreign_bad-fallback": fails(
     "A file that no browser can show, with no fallback that one can, never finishes to load",
   ),
-  "pub-foreign_image": fails(MANIFEST_FALLBACK),
-  "pub-foreign_json-spine": fails(MANIFEST_FALLBACK),
-  "pub-foreign_xml-spine": fails(MANIFEST_FALLBACK),
-  "pub-foreign_xml-suffix-spine": fails(MANIFEST_FALLBACK),
+  "pub-foreign_image": "pass",
+  "pub-foreign_json-spine": "pass",
+  "pub-foreign_xml-spine": "pass",
+  "pub-foreign_xml-suffix-spine": "pass",
   "pub-xml-external-id": "pass",
   "pub-xml-names": fails(
     "The browser accepts an XML name with two colons, and shows the page",

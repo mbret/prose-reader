@@ -3,6 +3,7 @@ import type { Archive } from "../archives/types.ts"
 import { getArchiveFileRecordByUri } from "../archives/types.ts"
 import type { ArchiveOpfParsed } from "../metadata/opf/readArchiveOpf.ts"
 import { readArchiveOpf } from "../metadata/opf/readArchiveOpf.ts"
+import { resolveManifestFallbacks } from "../metadata/opf/resolveManifestFallbacks.ts"
 import type { ArchiveReadingOrderItem } from "../readingOrder/resolveArchiveReadingOrder.ts"
 import { resolveArchiveReadingOrder } from "../readingOrder/resolveArchiveReadingOrder.ts"
 import type { ResolvedCover } from "../types/resolvedMetadata.ts"
@@ -53,7 +54,14 @@ export const resolveArchiveCover = async (
 
   // 1. an OPF-declared cover is authoritative.
   if (archiveOpf !== undefined && archiveOpf.opf.coverHref !== undefined) {
-    const uri = toContainerUri(archiveOpf.opf.coverHref, archiveOpf.basePath)
+    const declaredUri = toContainerUri(
+      archiveOpf.opf.coverHref,
+      archiveOpf.basePath,
+    )
+    const fallback = resolveManifestFallbacks(archiveOpf).get(declaredUri)
+    const uri = fallback
+      ? toContainerUri(fallback.href, archiveOpf.basePath)
+      : declaredUri
 
     return omitUndefined({
       uri,

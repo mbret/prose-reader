@@ -26,7 +26,7 @@ const isHttpUrl = (href: string) => /^https?:\/\//.test(href)
  * A reference's path, and its query and fragment, which a URL parser keeps out
  * of the path: a `/` or a dot in them separates no segment.
  */
-const splitReferencePath = (href: string) => {
+export const splitReferencePath = (href: string) => {
   const pathEnd = href.search(/[?#]/)
 
   return pathEnd < 0

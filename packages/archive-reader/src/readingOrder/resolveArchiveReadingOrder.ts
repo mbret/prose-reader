@@ -14,6 +14,7 @@ import { COMIC_INFO_FILENAME } from "../metadata/comicInfo/parse.ts"
 import { KOBO_DISPLAY_OPTIONS_FILENAME } from "../metadata/kobo/parse.ts"
 import type { ArchiveOpfParsed } from "../metadata/opf/readArchiveOpf.ts"
 import { readArchiveOpf } from "../metadata/opf/readArchiveOpf.ts"
+import { resolveManifestFallbacks } from "../metadata/opf/resolveManifestFallbacks.ts"
 import { omitUndefined } from "../utils/omitUndefined.ts"
 import { toContainerHref, toContainerUri } from "../utils/toContainerUri.ts"
 
@@ -33,7 +34,11 @@ export type ArchiveReadingOrderItem = {
    * document, where the record's `uri` is all there is.
    */
   readonly containerHref?: string
-  /** OPF manifest item id, when the container has a package document. */
+  /**
+   * OPF manifest item id, when the container has a package document. The id
+   * of its fallback for an item that some browsers cannot show (see
+   * `resolveManifestFallbacks`).
+   */
   readonly id?: string
   readonly mediaType?: string
   /** The `size` of the archive record, when known. */
@@ -71,15 +76,19 @@ const validatedPackageLayout = (
 
 const readingOrderFromOpf = (
   archive: Archive,
-  { opf, basePath }: ArchiveOpfParsed,
+  archiveOpf: ArchiveOpfParsed,
 ): ArchiveReadingOrderItem[] => {
+  const { opf, basePath } = archiveOpf
   const packageLayout = validatedPackageLayout(opf.renditionLayoutMeta)
+  const fallbackByUri = resolveManifestFallbacks(archiveOpf)
 
   const rows = opf.spineRows.map((row) => {
-    const uri = toContainerUri(row.href, basePath)
+    const manifestItem =
+      fallbackByUri.get(toContainerUri(row.href, basePath)) ?? row
+    const uri = toContainerUri(manifestItem.href, basePath)
     const record = getArchiveFileRecordByUri(archive, uri)
 
-    return { row, uri, record }
+    return { row, manifestItem, uri, record }
   })
 
   const totalSize = rows.reduce(
@@ -87,12 +96,12 @@ const readingOrderFromOpf = (
     0,
   )
 
-  return rows.map(({ row, uri, record }) =>
+  return rows.map(({ row, manifestItem, uri, record }) =>
     omitUndefined({
       uri,
-      containerHref: toContainerHref(row.href, basePath),
-      id: row.id,
-      mediaType: row.mediaType ?? record?.encodingFormat,
+      containerHref: toContainerHref(manifestItem.href, basePath),
+      id: manifestItem.id,
+      mediaType: manifestItem.mediaType ?? record?.encodingFormat,
       size: record?.size,
       renditionLayout: row.renditionLayout ?? packageLayout,
       renditionFlow: row.renditionFlow,
