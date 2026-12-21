@@ -521,6 +521,9 @@ importers:
 
   packages/archive-reader:
     dependencies:
+      '@prose-reader/mobi-to-epub':
+        specifier: workspace:^
+        version: link:../mobi-to-epub
       '@prose-reader/shared':
         specifier: workspace:^
         version: link:../shared

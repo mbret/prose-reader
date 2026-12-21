@@ -2,7 +2,7 @@
 
 # @prose-reader/archive-reader
 
-Read EPUB, CBZ, CBR and text files as archives, and resolve their metadata, cover, reading order and table of contents.
+Read EPUB, CBZ, CBR, MOBI and text files as archives, and resolve their metadata, cover, reading order and table of contents.
 
 ## Installation
 

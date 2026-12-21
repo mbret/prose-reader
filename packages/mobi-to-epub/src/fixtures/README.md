@@ -15,6 +15,8 @@ cover.
 | `synthetic.azw3` | none | A KF8-only file: the nested KF8 NCX, and the `unsupported-format` error |
 
 All fixtures are built in this repository and are MIT, like the package.
+The browser suite reads a copy of `synthetic.mobi`, in
+`apps/tests/public/epubs`.
 
 The expected values in the tests (text length, record numbers, NCX offsets,
 the hash of the decompressed text) come from Calibre's dump of each file:
@@ -41,4 +43,5 @@ python3 tools/build_fixtures.py /opt/calibre/ebook-convert src/fixtures
 
 Calibre writes a random UID and the current time in each file, so the output
 is not identical from one run to the next. After you regenerate a fixture,
-update the expected values in the tests from Calibre's dump.
+update the expected values in the tests from Calibre's dump, and copy
+`synthetic.mobi` to `apps/tests/public/epubs`.
