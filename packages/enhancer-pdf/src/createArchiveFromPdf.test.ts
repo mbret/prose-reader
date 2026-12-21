@@ -126,6 +126,27 @@ describe(`createArchiveFromPdf`, () => {
     ])
   })
 
+  it(`gives each untitled outline entry's place to its children, as EPUB requires a label on each entry`, async () => {
+    const archive = await openPdfArchive(
+      createPdfDocument({
+        outline: async () => [
+          outlineEntry(
+            ``,
+            [pageReference(0)],
+            [outlineEntry(`Lesson 1`, [pageReference(1)])],
+          ),
+          outlineEntry(` \n\u0001 `, [pageReference(3)]),
+          outlineEntry(`  Lesson\n  2 `, [pageReference(4)]),
+        ],
+      }),
+    )
+
+    expect(await resolveArchiveToc(archive)).toEqual([
+      tocItem(`Lesson 1`, `1.pdf`),
+      tocItem(`Lesson 2`, `4.pdf`),
+    ])
+  })
+
   it(`gives a PDF without an outline no table of contents entry`, async () => {
     const archive = await openPdfArchive(
       createPdfDocument({ outline: async () => null }),

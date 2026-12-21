@@ -14,7 +14,7 @@ type PdfOutlineEntry = {
 type PdfPageReference = Parameters<PDFDocumentProxy["getPageIndex"]>[0]
 
 type TocEntry = {
-  title: string
+  label: string
   pageIndex: number | undefined
   children: TocEntry[]
 }
@@ -58,33 +58,6 @@ const resolveOutlineEntryPageIndex = async (
 }
 
 /**
- * The outline as table of contents entries. An entry that leads to no page
- * stays as the heading of its children, and goes when it has none.
- */
-const resolveTocEntries = async (
-  pdfDocument: PDFDocumentProxy,
-  outlineEntries: PdfOutlineEntry[],
-): Promise<TocEntry[]> => {
-  const tocEntries = await Promise.all(
-    outlineEntries.map(
-      async (outlineEntry): Promise<TocEntry> => ({
-        title: outlineEntry.title,
-        pageIndex: await resolveOutlineEntryPageIndex(
-          pdfDocument,
-          outlineEntry.dest,
-        ),
-        children: await resolveTocEntries(pdfDocument, outlineEntry.items),
-      }),
-    ),
-  )
-
-  return tocEntries.filter(
-    (tocEntry) =>
-      tocEntry.pageIndex !== undefined || tocEntry.children.length > 0,
-  )
-}
-
-/**
  * XML 1.0 allows no control character but tab and line breaks, and a PDF
  * outline title can hold any. One of them would make the nav document
  * invalid XML, which a strict parser rejects.
@@ -93,15 +66,55 @@ const removeCharactersXmlCannotHold = (text: string) =>
   // biome-ignore lint/suspicious/noControlCharactersInRegex: these are the characters to remove
   text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, ``)
 
+/**
+ * The label of an outline entry in the nav document, with its white space
+ * normalized, which is how EPUB reads a label.
+ */
+const toTocLabel = (outlineTitle: string) =>
+  removeCharactersXmlCannotHold(outlineTitle).replace(/\s+/g, ` `).trim()
+
+/**
+ * The outline as table of contents entries. An entry that leads to no page
+ * stays as the heading of its children, and goes when it has none. EPUB
+ * requires a label on each entry, so an untitled entry gives its place to its
+ * children.
+ *
+ * @see https://www.w3.org/TR/epub-33/#sec-nav-def-model
+ */
+const resolveTocEntries = async (
+  pdfDocument: PDFDocumentProxy,
+  outlineEntries: PdfOutlineEntry[],
+): Promise<TocEntry[]> => {
+  const tocEntriesOfOutlineEntries = await Promise.all(
+    outlineEntries.map(async (outlineEntry): Promise<TocEntry[]> => {
+      const label = toTocLabel(outlineEntry.title)
+      const children = await resolveTocEntries(pdfDocument, outlineEntry.items)
+
+      if (label === ``) return children
+
+      const pageIndex = await resolveOutlineEntryPageIndex(
+        pdfDocument,
+        outlineEntry.dest,
+      )
+
+      if (pageIndex === undefined && children.length === 0) return []
+
+      return [{ label, pageIndex, children }]
+    }),
+  )
+
+  return tocEntriesOfOutlineEntries.flat()
+}
+
 const renderTocListItem = (
   tocEntry: TocEntry,
   getPageHref: (pageIndex: number) => string,
 ): string => {
-  const label = escapeXmlText(removeCharactersXmlCannotHold(tocEntry.title))
+  const escapedLabel = escapeXmlText(tocEntry.label)
   const heading =
     tocEntry.pageIndex === undefined
-      ? `<span>${label}</span>`
-      : `<a href="${escapeXmlAttributeValue(getPageHref(tocEntry.pageIndex))}">${label}</a>`
+      ? `<span>${escapedLabel}</span>`
+      : `<a href="${escapeXmlAttributeValue(getPageHref(tocEntry.pageIndex))}">${escapedLabel}</a>`
   const childList =
     tocEntry.children.length > 0
       ? `<ol>${tocEntry.children.map((child) => renderTocListItem(child, getPageHref)).join(``)}</ol>`
