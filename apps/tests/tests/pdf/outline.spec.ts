@@ -26,11 +26,11 @@ test("the table of contents is the outline of the PDF, and an entry goes to its 
   const reader = await getReader(page)
 
   const toc = await reader.evaluate((reader) => {
-    type Toc = NonNullable<typeof reader.context.manifest.nav>["toc"]
+    type Toc = NonNullable<typeof reader.book.manifest.nav>["toc"]
     const toTitles = (entries: Toc): unknown[] =>
       entries.map(({ title, contents }) => [title, toTitles(contents)])
 
-    return toTitles(reader.context.manifest.nav?.toc ?? [])
+    return toTitles(reader.book.manifest.nav?.toc ?? [])
   })
 
   expect(toc).toEqual([
@@ -51,7 +51,7 @@ test("the table of contents is the outline of the PDF, and an entry goes to its 
   ])
 
   await reader.evaluate((reader) => {
-    const chapter4 = reader.context.manifest.nav?.toc[1]?.contents[1]
+    const chapter4 = reader.book.manifest.nav?.toc[1]?.contents[1]
 
     if (!chapter4) throw new Error(`The table of contents has no Chapter 4`)
 

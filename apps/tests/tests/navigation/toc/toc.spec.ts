@@ -28,12 +28,12 @@ test("an entry of the table of contents goes to its chapter", async ({
 
   expect(
     await reader.evaluate((reader) =>
-      reader.context.manifest.nav?.toc.map(({ title }) => title),
+      reader.book.manifest.nav?.toc.map(({ title }) => title),
     ),
   ).toEqual(["Chapter 1", "Chapter 2", "Chapter 3"])
 
   await reader.evaluate((reader) => {
-    const chapter3 = reader.context.manifest.nav?.toc[2]
+    const chapter3 = reader.book.manifest.nav?.toc[2]
 
     if (!chapter3) throw new Error(`The table of contents has no Chapter 3`)
 
