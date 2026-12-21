@@ -9,6 +9,8 @@ sidebar:
 
 It converts MOBI 7 books, the format of older Kindles. A file that also holds a KF8 (AZW3) edition, as KindleGen writes them, is converted from its MOBI 7 edition.
 
+To read a `.mobi` book in prose, open it with [`createArchiveFromMobi`](/archive-reader#from-a-kindle-mobi-book) of `@prose-reader/archive-reader`, which uses this package.
+
 ## Installation
 
 <!-- npm-readme: @prose-reader/mobi-to-epub install -->

@@ -6,6 +6,7 @@
     "src/archives/createArchiveFromLibArchive.ts",
     "src/archives/createArchiveFromUnzipper.ts",
     "src/archives/createArchiveFromNodeUnrarJs.ts",
-    "src/archives/createArchiveFromZipJs.ts"
+    "src/archives/createArchiveFromZipJs.ts",
+    "src/archives/createArchiveFromMobi.ts"
   ]
 }
