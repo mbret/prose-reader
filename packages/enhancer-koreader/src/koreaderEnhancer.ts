@@ -189,7 +189,7 @@ export const koreaderEnhancer =
         return reader.navigation.navigate({ ...to, target })
 
       const navigationTarget = koreaderProgressToNavigationTarget(
-        reader.context.manifest,
+        reader.book.manifest,
         target.value,
       )
 
@@ -226,7 +226,7 @@ export const koreaderEnhancer =
     }
 
     const cfiToProgress = (cfi: string) => {
-      const manifest = reader.context.manifest
+      const manifest = reader.book.manifest
 
       switch (getKoreaderProgressKind(manifest.mediaType)) {
         case "xpointer":

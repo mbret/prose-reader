@@ -1,6 +1,7 @@
 import type { Manifest } from "@prose-reader/shared"
 import { EMPTY, firstValueFrom, of, Subject } from "rxjs"
 import { describe, expect, it, vi } from "vitest"
+import { BookContext } from "../book/BookContext.ts"
 import { Context } from "../context/Context.ts"
 import { HookManager } from "../hooks/HookManager.ts"
 import { ReaderSettingsManager } from "../settings/ReaderSettingsManager.ts"
@@ -31,17 +32,19 @@ const createTestSpineLayout = ({
   initialSettings?: ConstructorParameters<typeof ReaderSettingsManager>[0]
   viewportSize?: { height: number; width: number }
 } = {}) => {
-  const context = new Context(
+  const context = new Context()
+  const bookContext = new BookContext(
     createTestManifest({
       ...manifest,
       spineItems: createTestManifestSpineItems(items),
     }),
   )
-  const settings = new ReaderSettingsManager(initialSettings, context)
+  const settings = new ReaderSettingsManager(initialSettings, bookContext)
   const hookManager = new HookManager()
-  const viewport = new Viewport(context, settings)
+  const viewport = new Viewport(context, bookContext, settings)
   const spineItemsManager = new SpineItemsManager(
     context,
+    bookContext,
     settings,
     hookManager,
     viewport,
@@ -50,7 +53,7 @@ const createTestSpineLayout = ({
   const spineLayout = new SpineLayout(
     spineItemsManager,
     spineItemsObserver,
-    context,
+    bookContext,
     settings,
     viewport,
   )
@@ -68,11 +71,13 @@ const createTestSpineLayout = ({
     spineItemsManager.destroy()
     viewport.destroy()
     settings.destroy()
+    bookContext.destroy()
     context.destroy()
   }
 
   return {
     context,
+    bookContext,
     destroy,
     hookManager,
     spineItemsManager,
@@ -138,7 +143,7 @@ type ItemSize = { height: number; width: number }
  */
 const createDeferredSpineLayout = (numberOfItems: number) => {
   const {
-    context,
+    bookContext,
     destroy,
     hookManager,
     spineItemsManager,
@@ -235,7 +240,7 @@ const createDeferredSpineLayout = (numberOfItems: number) => {
     completeItemLayout,
     completePendingItemLayouts,
     containerLefts,
-    context,
+    bookContext,
     destroy,
     dirtyFlags,
     failItemLayout,
@@ -677,7 +682,7 @@ describe("SpineLayout", () => {
   describe("Given a layout that only the load of an item asks for", () => {
     it("starts its pass once the viewport has stayed free for the delay of its request", async () => {
       vi.useFakeTimers()
-      const { context, destroy, items, layOutSpine, spineLayout } =
+      const { bookContext, destroy, items, layOutSpine, spineLayout } =
         createDeferredSpineLayout(2)
 
       try {
@@ -691,7 +696,7 @@ describe("SpineLayout", () => {
         expect(stages, "the stages once the load ended").toEqual(["requested"])
 
         // The viewport becomes busy during the delay, as when the user scrolls.
-        context.bridgeEvent.viewportStateSubject.next("busy")
+        bookContext.bridgeEvent.viewportStateSubject.next("busy")
         await vi.advanceTimersByTimeAsync(1000)
 
         expect(stages, "the stages while the viewport is busy").toEqual([
@@ -699,9 +704,9 @@ describe("SpineLayout", () => {
         ])
 
         // Free for less than the delay, then busy: the delay starts again.
-        context.bridgeEvent.viewportStateSubject.next("free")
+        bookContext.bridgeEvent.viewportStateSubject.next("free")
         await vi.advanceTimersByTimeAsync(49)
-        context.bridgeEvent.viewportStateSubject.next("busy")
+        bookContext.bridgeEvent.viewportStateSubject.next("busy")
         await vi.advanceTimersByTimeAsync(1000)
 
         expect(
@@ -709,7 +714,7 @@ describe("SpineLayout", () => {
           "the stages once the viewport is busy a second time",
         ).toEqual(["requested"])
 
-        context.bridgeEvent.viewportStateSubject.next("free")
+        bookContext.bridgeEvent.viewportStateSubject.next("free")
         await vi.advanceTimersByTimeAsync(49)
 
         expect(stages, "the stages before the delay is over").toEqual([
@@ -730,7 +735,7 @@ describe("SpineLayout", () => {
 
     it("keeps waiting for a free viewport when the load of another item ends before its pass starts", async () => {
       vi.useFakeTimers()
-      const { context, destroy, items, layOutSpine, spineLayout } =
+      const { bookContext, destroy, items, layOutSpine, spineLayout } =
         createDeferredSpineLayout(3)
 
       try {
@@ -744,7 +749,7 @@ describe("SpineLayout", () => {
         await vi.advanceTimersByTimeAsync(10)
         items[2]?.load()
         await vi.advanceTimersByTimeAsync(0)
-        context.bridgeEvent.viewportStateSubject.next("busy")
+        bookContext.bridgeEvent.viewportStateSubject.next("busy")
         await vi.advanceTimersByTimeAsync(1000)
 
         expect(stages, "the stages while the viewport is busy").toEqual([
@@ -752,7 +757,7 @@ describe("SpineLayout", () => {
           "requested",
         ])
 
-        context.bridgeEvent.viewportStateSubject.next("free")
+        bookContext.bridgeEvent.viewportStateSubject.next("free")
         await vi.advanceTimersByTimeAsync(50)
 
         expect(stages, "the stages once the delay is over").toEqual([
@@ -772,7 +777,7 @@ describe("SpineLayout", () => {
       vi.useFakeTimers()
       const {
         completeItemLayout,
-        context,
+        bookContext,
         destroy,
         items,
         layOutSpine,
@@ -800,7 +805,7 @@ describe("SpineLayout", () => {
         // The load of the third item cancels it, then the viewport is busy.
         items[2]?.load()
         await vi.advanceTimersByTimeAsync(0)
-        context.bridgeEvent.viewportStateSubject.next("busy")
+        bookContext.bridgeEvent.viewportStateSubject.next("busy")
         await vi.advanceTimersByTimeAsync(50)
 
         expect(stages, "the stages once the delay is over").toEqual([
@@ -819,7 +824,7 @@ describe("SpineLayout", () => {
       vi.useFakeTimers()
       const unhandledErrors = recordUnhandledErrors()
       const failure = new Error("the pass failed")
-      const { context, destroy, spineItemsManager, spineLayout } =
+      const { bookContext, destroy, spineItemsManager, spineLayout } =
         createTestSpineLayout({ items: 3 })
       const [, secondItem, thirdItem] = spineItemsManager.items
 
@@ -845,7 +850,7 @@ describe("SpineLayout", () => {
 
         thirdItem.load()
         await vi.advanceTimersByTimeAsync(0)
-        context.bridgeEvent.viewportStateSubject.next("busy")
+        bookContext.bridgeEvent.viewportStateSubject.next("busy")
         await vi.advanceTimersByTimeAsync(50)
 
         expect(stages, "the stages once the delay is over").toEqual([
@@ -867,7 +872,7 @@ describe("SpineLayout", () => {
   describe("Given a layout of the reader", () => {
     it("does not wait for a free viewport", async () => {
       vi.useFakeTimers()
-      const { context, destroy, layOutSpine, spineLayout } =
+      const { bookContext, destroy, layOutSpine, spineLayout } =
         createDeferredSpineLayout(2)
 
       try {
@@ -875,7 +880,7 @@ describe("SpineLayout", () => {
 
         const stages = recordLayoutStages(spineLayout)
 
-        context.bridgeEvent.viewportStateSubject.next("busy")
+        bookContext.bridgeEvent.viewportStateSubject.next("busy")
         spineLayout.layout()
         await vi.advanceTimersByTimeAsync(50)
 
@@ -891,7 +896,7 @@ describe("SpineLayout", () => {
 
     it("does not wait for a free viewport when the load of an item ends before its pass starts", async () => {
       vi.useFakeTimers()
-      const { context, destroy, items, layOutSpine, spineLayout } =
+      const { bookContext, destroy, items, layOutSpine, spineLayout } =
         createDeferredSpineLayout(2)
 
       try {
@@ -908,7 +913,7 @@ describe("SpineLayout", () => {
           "requested",
         ])
 
-        context.bridgeEvent.viewportStateSubject.next("busy")
+        bookContext.bridgeEvent.viewportStateSubject.next("busy")
         await vi.advanceTimersByTimeAsync(50)
 
         expect(stages, "the stages once the delay is over").toEqual([

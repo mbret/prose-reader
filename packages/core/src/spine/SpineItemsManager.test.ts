@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { BookContext } from "../book/BookContext.ts"
 import { Context } from "../context/Context.ts"
 import { HookManager } from "../hooks/HookManager.ts"
 import { ReaderSettingsManager } from "../settings/ReaderSettingsManager.ts"
@@ -10,17 +11,18 @@ import { Viewport } from "../viewport/Viewport.ts"
 import { SpineItemsManager } from "./SpineItemsManager.ts"
 
 const createManager = (numberOfItems: number, ownerDocument?: Document) => {
-  const context = new Context(
+  const context = new Context(ownerDocument)
+  const bookContext = new BookContext(
     createTestManifest({
       spineItems: createTestManifestSpineItems(numberOfItems),
     }),
-    ownerDocument,
   )
-  const settings = new ReaderSettingsManager({}, context)
+  const settings = new ReaderSettingsManager({}, bookContext)
   const hookManager = new HookManager()
-  const viewport = new Viewport(context, settings)
+  const viewport = new Viewport(context, bookContext, settings)
   const spineItemsManager = new SpineItemsManager(
     context,
+    bookContext,
     settings,
     hookManager,
     viewport,

@@ -9,7 +9,7 @@ import {
 
 const noReaderState: ReaderState = {
   pagination: null,
-  context: null,
+  book: null,
   readingPosition: null,
 }
 

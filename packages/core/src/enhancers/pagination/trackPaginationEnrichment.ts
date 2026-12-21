@@ -189,7 +189,7 @@ export const trackPaginationEnrichment = (
 ) => {
   const pagination$ = reader.pagination.state$
   const pagesState$ = reader.spine.pages.layout$
-  const chapterLookups = createChapterLookups(reader.context.manifest)
+  const chapterLookups = createChapterLookups(reader.book.manifest)
   const chapterPaginationInfo$ = pagination$.pipe(
     map(mapChapterPaginationInfo),
     distinctUntilChanged(isSamePaginationResult),
@@ -256,7 +256,7 @@ export const trackPaginationEnrichment = (
           reader,
           paginationInfo: source,
           navigationPosition,
-          manifest: reader.context.manifest,
+          manifest: reader.book.manifest,
         }).pipe(
           map(
             (percentageEstimateOfBook): PaginationEnrichment => ({

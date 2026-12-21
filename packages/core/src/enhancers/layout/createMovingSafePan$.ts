@@ -1,6 +1,7 @@
 import {
   animationFrameScheduler,
   distinctUntilChanged,
+  filter,
   map,
   merge,
   NEVER,
@@ -66,7 +67,8 @@ export const createMovingSafePan$ = (reader: Reader) => {
       }),
     )
 
-  const lockAfterViewportBusy$ = reader.context.bridgeEvent.viewportBusy$.pipe(
+  const lockAfterViewportBusy$ = reader.viewportState$.pipe(
+    filter((state) => state === "busy"),
     tap(() => {
       if (iframeOverlayForAnimationsElement) {
         setStylePropertyIfChanged(

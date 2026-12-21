@@ -1,5 +1,6 @@
 import { firstValueFrom, lastValueFrom, of } from "rxjs"
 import { describe, expect, it, vi } from "vitest"
+import { BookContext } from "../../book/BookContext.ts"
 import { CfiManager } from "../../cfi/index.ts"
 import { Context } from "../../context/Context.ts"
 import { HookManager } from "../../hooks/HookManager.ts"
@@ -33,25 +34,33 @@ const createLaidOutTwoPageItems = async ({
 }: {
   isFirstItemReady?: boolean
 } = {}) => {
-  const context = new Context(
+  const context = new Context()
+  const bookContext = new BookContext(
     createTestManifest({
       spineItems: createTestManifestSpineItems(2),
     }),
   )
-  const settings = new ReaderSettingsManager({}, context)
+  const settings = new ReaderSettingsManager({}, bookContext)
   const hooksManager = new HookManager()
-  const viewport = new Viewport(context, settings)
+  const viewport = new Viewport(context, bookContext, settings)
   const spineItemsManager = new SpineItemsManager(
     context,
+    bookContext,
     settings,
     hooksManager,
     viewport,
   )
   const cfiManager = new CfiManager(hooksManager, spineItemsManager)
-  const spine = new Spine(context, spineItemsManager, settings, viewport)
+  const spine = new Spine(
+    context,
+    bookContext,
+    spineItemsManager,
+    settings,
+    viewport,
+  )
   const navigationResolver = createNavigationResolver({
     cfi: cfiManager,
-    context,
+    bookContext,
     locator: spine.locator,
     settings,
     spineItemsManager,

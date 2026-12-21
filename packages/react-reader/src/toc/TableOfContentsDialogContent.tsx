@@ -1,7 +1,6 @@
 import { Link, List, Stack, Text } from "@chakra-ui/react"
 import React, { memo } from "react"
 import { LuCircleCheck } from "react-icons/lu"
-import { useObserve } from "reactjrx"
 import { useReader } from "../context/useReader.ts"
 import { getDeepestChapterInfo } from "../pagination/getDeepestChapterInfo.ts"
 import { usePagination } from "../pagination/usePagination.ts"
@@ -9,9 +8,7 @@ import { usePagination } from "../pagination/usePagination.ts"
 export const TableOfContentsDialogContent = memo(
   ({ onNavigate }: { onNavigate: () => void }) => {
     const reader = useReader()
-    const { data: { manifest } = {} } =
-      useObserve(() => reader?.context, [reader]) ?? {}
-    const { nav } = manifest ?? {}
+    const nav = reader?.book.manifest.nav
     const pagination = usePagination()
     const toc = nav?.toc || []
     const absolutePageIndex = pagination?.begin.absolutePageIndex

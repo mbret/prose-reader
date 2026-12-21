@@ -39,7 +39,7 @@ export class ManualNavigator {
 
     const position = getNavigationForPageTurn({
       side,
-      context: this.reader.context,
+      isRTL: this.reader.book.isRTL,
       navigationResolver: this.reader.navigation.navigationResolver,
       position: navigation.position,
       spineItem,
@@ -121,7 +121,7 @@ export class ManualNavigator {
       return
     }
 
-    if (this.reader.context.isRTL()) {
+    if (this.reader.book.isRTL) {
       return this.goToPreviousSpineItem()
     }
 
@@ -153,7 +153,7 @@ export class ManualNavigator {
       return
     }
 
-    if (this.reader.context.isRTL()) {
+    if (this.reader.book.isRTL) {
       return this.goToNextSpineItem()
     }
 

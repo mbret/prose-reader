@@ -27,7 +27,7 @@ export const createTestReader = ({
   })
 
   return {
-    context: { value: { isFullyPrePaginated } },
+    book: { isFullyPrePaginated },
     settings: {
       defaults: READER_DEFAULT_SETTINGS,
       values$,

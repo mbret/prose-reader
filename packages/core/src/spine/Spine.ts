@@ -1,4 +1,5 @@
 import { filter, map, merge, scan, skip, takeUntil, tap } from "rxjs"
+import type { BookContext } from "../book/BookContext.ts"
 import { HTML_PREFIX } from "../constants.ts"
 import type { Context } from "../context/Context.ts"
 import type { ReaderSettingsManager } from "../settings/ReaderSettingsManager.ts"
@@ -54,6 +55,7 @@ export class Spine extends ReactiveEntity<SpineState> {
 
   constructor(
     protected context: Context,
+    protected bookContext: BookContext,
     public spineItemsManager: SpineItemsManager,
     protected settings: ReaderSettingsManager,
     protected viewport: Viewport,
@@ -69,7 +71,7 @@ export class Spine extends ReactiveEntity<SpineState> {
     this.spineLayout = new SpineLayout(
       spineItemsManager,
       this.spineItemsObserver,
-      context,
+      bookContext,
       settings,
       viewport,
     )

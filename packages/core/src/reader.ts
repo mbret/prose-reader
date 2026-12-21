@@ -12,6 +12,7 @@ import {
   takeUntil,
   tap,
 } from "rxjs"
+import { BookContext } from "./book/BookContext.ts"
 import { createReaderBook } from "./book/createReaderBook.ts"
 import {
   HTML_ATTRIBUTE_DATA_READER_ID,
@@ -80,12 +81,14 @@ export const createReader = ({
   const layoutSubject = new Subject<ReaderLayoutOptions>()
   const destroy$ = new ReplaySubject<void>(1)
   const hookManager = new HookManager()
-  const context = new Context(manifest, ownerDocument)
-  const settingsManager = new ReaderSettingsManager(inputSettings, context)
-  const features = new Features(context, settingsManager)
-  const viewport = new Viewport(context, settingsManager)
+  const context = new Context(ownerDocument)
+  const bookContext = new BookContext(manifest)
+  const settingsManager = new ReaderSettingsManager(inputSettings, bookContext)
+  const features = new Features(bookContext, settingsManager)
+  const viewport = new Viewport(context, bookContext, settingsManager)
   const book = createReaderBook({
     context,
+    bookContext,
     settings: settingsManager,
     hookManager,
     viewport,
@@ -174,6 +177,7 @@ export const createReader = ({
     subs.unsubscribe()
     book.destroy()
     settingsManager.destroy()
+    bookContext.destroy()
     context.destroy()
     features.destroy()
     destroy$.next()
@@ -213,9 +217,34 @@ export const createReader = ({
     },
     keepSpineItemLoaded: (spineItem: SpineItemReference) =>
       book.spineItemsLoader.keepLoaded(spineItem),
+    /**
+     * The book the reader shows: its manifest, and what follows from it.
+     */
+    book: {
+      manifest: bookContext.manifest,
+      /**
+       * Whether the manifest's `readingDirection` is right to left. It only
+       * matters when the pages go horizontally.
+       */
+      isRTL: bookContext.isRTL,
+      /** Whether every spine item of the book is pre-paginated. */
+      isFullyPrePaginated: bookContext.isFullyPrePaginated,
+      /**
+       * Whether the book can be shown in a spread at all. It cannot when its
+       * `rendition:spread` is `none` or its `rendition:flow` is
+       * `scrolled-continuous`, and the `spreadMode` setting then changes
+       * nothing. Whether a spread is shown is the viewport's `isSpread`.
+       */
+      isSpreadAllowed: bookContext.isSpreadAllowed,
+      /**
+       * Whether the document the reader loaded last is written vertically.
+       * Emits undefined until a document loads, then on each change.
+       */
+      hasVerticalWriting$: bookContext.watch("hasVerticalWriting"),
+    },
     viewport,
-    viewportState$: context.bridgeEvent.viewportState$,
-    viewportFree$: context.bridgeEvent.viewportFree$,
+    viewportState$: bookContext.bridgeEvent.viewportState$,
+    viewportFree$: bookContext.bridgeEvent.viewportFree$,
     /**
      * Emits false until the reader is mounted, then true.
      *

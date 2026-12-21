@@ -38,12 +38,12 @@ const createBridge = () =>
   createProseBridge(async () => ({ data: "", headers: {} }))
 
 const readerState = ({ appBridge }: ReturnType<typeof createBridge>) => {
-  const { pagination, context, readingPosition } = appBridge.getState()
+  const { pagination, book, readingPosition } = appBridge.getState()
 
-  return { pagination, context, readingPosition }
+  return { pagination, book, readingPosition }
 }
 
-const noReaderState = { pagination: null, context: null, readingPosition: null }
+const noReaderState = { pagination: null, book: null, readingPosition: null }
 
 const firstChapter: ReadingPosition = {
   cfi: "epubcfi(/6/2[1]!)",

@@ -3,7 +3,7 @@ import { StyleSheet, Text } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
 export const TopMenu = () => {
-  const manifest = useReaderState((state) => state.context?.manifest)
+  const manifest = useReaderState((state) => state.book?.manifest)
 
   return (
     <SafeAreaView style={styles.container}>

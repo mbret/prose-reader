@@ -62,10 +62,9 @@ export const searchEnhancer =
           return of([])
         }
 
-        const searches$ =
-          reader.context.manifest?.spineItems.map((_, index) =>
-            searchForItem(index, text),
-          ) || []
+        const searches$ = reader.book.manifest.spineItems.map((_, index) =>
+          searchForItem(index, text),
+        )
 
         return forkJoin([...searches$, of([])])
       }).pipe(

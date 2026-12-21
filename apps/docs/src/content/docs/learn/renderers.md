@@ -43,7 +43,7 @@ A renderer extends `DocumentRenderer`, which runs the lifecycle of its document:
 | `onRenderHeadless()` | Emits the item's document, built without displaying it, for [renderHeadless()](/core-api/reader/renderheadless), or `undefined` when the item has none. |
 | `getDocumentFrame()` | The frame the document is in, when there is one. The `item.onDocumentLoad` hooks set the document up through it. Once the spine item is loaded, the document is its `loadedDocument`, which is where to read the book's content. |
 
-It can also override the `renditionLayout`, `writingMode` and `readingDirection` getters when it knows them from its document. The spine item is `this.item`, its resource is fetched with `this.resourcesHandler`, and the reader's `this.context`, `this.settings` and `this.viewport` are at hand.
+It can also override the `renditionLayout`, `writingMode` and `readingDirection` getters when it knows them from its document. The spine item is `this.item`, its resource is fetched with `this.resourcesHandler`, and the reader's `this.context`, `this.settings` and `this.viewport` are at hand. `this.bookContext` holds what the reader knows about the book, such as its `manifest`.
 
 A renderer that knows from its item, without a load, that what it displays has no text overrides the `mayContainText` getter to say `false`. A feature that only reads the text of the book, such as the [narration](/enhancers/narration#how-it-works), then does not load the item. The html renderer says it for an image, except an SVG one, and the audio renderer for a track.
 

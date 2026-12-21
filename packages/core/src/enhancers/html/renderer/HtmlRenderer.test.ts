@@ -15,6 +15,7 @@ import {
   onTestFinished,
   vi,
 } from "vitest"
+import { BookContext } from "../../../book/BookContext.ts"
 import { Context } from "../../../context/Context.ts"
 import { HookManager } from "../../../hooks/HookManager.ts"
 import { ReaderSettingsManager } from "../../../settings/ReaderSettingsManager.ts"
@@ -218,7 +219,8 @@ const createHarness = ({
   }
   /** The href of each resource the reader asked `getResource` for. */
   const requestedResourceHrefs: string[] = []
-  const context = new Context(
+  const context = new Context()
+  const bookContext = new BookContext(
     createTestManifest({
       spineItems: [item],
       items: [
@@ -255,9 +257,9 @@ const createHarness = ({
         )
       },
     },
-    context,
+    bookContext,
   )
-  const viewport = new Viewport(context, settings)
+  const viewport = new Viewport(context, bookContext, settings)
   // happy-dom lays nothing out: the size a shown container gives the viewport
   let viewportSize = { width: 100, height: 100 }
 
@@ -365,6 +367,7 @@ const createHarness = ({
 
   const renderer = new HtmlRenderer({
     context,
+    bookContext,
     settings,
     hookManager,
     item,
@@ -442,7 +445,7 @@ const createHarness = ({
       vi.waitFor(() => expect(renderer.value.loadStatus).toBe(`loaded`)),
     /** A release of the document waits for the viewport to be free. */
     setViewportState: (state: `free` | `busy`) => {
-      context.bridgeEvent.viewportStateSubject.next(state)
+      bookContext.bridgeEvent.viewportStateSubject.next(state)
     },
     /** Resizes the viewport, and reports it as a browser does once laid out. */
     resizeViewport: (size: { width: number; height: number }) => {

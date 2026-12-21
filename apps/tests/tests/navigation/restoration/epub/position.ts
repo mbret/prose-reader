@@ -32,7 +32,7 @@ export const readPosition = async (page: Page) => {
        * share of the chapter's weight the pages before it hold. Every chapter
        * of this book has a weight, so they only need scaling to their total.
        */
-      const { spineItems } = reader.context.manifest
+      const { spineItems } = reader.book.manifest
       const totalWeight = spineItems.reduce(
         (total, { progressionWeight }) =>
           total + (progressionWeight ?? Number.NaN),

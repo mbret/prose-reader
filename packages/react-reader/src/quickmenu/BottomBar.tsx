@@ -49,7 +49,7 @@ export const BottomBar = memo(
     const isVerticalDirection =
       settings?.computedPageTurnDirection === "vertical"
     const isPreviousChapterOnLeftOrTop =
-      isVerticalDirection || !reader?.context.isRTL()
+      isVerticalDirection || !reader?.book.isRTL
     const hasAudioControls = useHasVisibleAudioTracks()
     const [areNarrationControlsToggledOn, setAreNarrationControlsToggledOn] =
       useState(false)

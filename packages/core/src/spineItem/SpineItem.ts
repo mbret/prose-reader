@@ -1,5 +1,6 @@
 import type { Manifest } from "@prose-reader/shared"
 import { defer, merge, type Observable, share, takeUntil, tap } from "rxjs"
+import type { BookContext } from "../book/BookContext.ts"
 import { HTML_PREFIX_SPINE_ITEM } from "../constants.ts"
 import type { Context } from "../context/Context.ts"
 import type { HookManager } from "../hooks/HookManager.ts"
@@ -63,6 +64,7 @@ export class SpineItem extends ReactiveEntity<SpineItemState> {
   constructor(
     public item: Manifest[`spineItems`][number],
     public context: Context,
+    public bookContext: BookContext,
     public settings: ReaderSettingsManager,
     public hookManager: HookManager,
     public readonly index: number,
@@ -85,6 +87,7 @@ export class SpineItem extends ReactiveEntity<SpineItemState> {
 
     const rendererParams = {
       context,
+      bookContext,
       settings,
       hookManager,
       item,
@@ -100,7 +103,7 @@ export class SpineItem extends ReactiveEntity<SpineItemState> {
     this._layout = new SpineItemLayout(
       item,
       this.containerElement,
-      context,
+      bookContext,
       hookManager,
       this.renderer,
       this.settings,
@@ -251,7 +254,7 @@ export class SpineItem extends ReactiveEntity<SpineItemState> {
     return createSpineItemPageGeometry({
       itemSize: this.layoutInfo,
       isUsingVerticalWriting: () => this.isUsingVerticalWriting(),
-      context: this.context,
+      bookContext: this.bookContext,
       settings: this.settings,
       viewport: this.viewport,
     })

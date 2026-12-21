@@ -1,4 +1,3 @@
-import type { Context } from "../../../context/Context.ts"
 import type { NavigationResolver } from "../../../navigation/resolvers/NavigationResolver.ts"
 import type { SettingsInterface } from "../../../settings/SettingsInterface.ts"
 import type {
@@ -100,7 +99,7 @@ export const getNavigationForPageTurn = ({
   side,
   position,
   spineItem,
-  context,
+  isRTL,
   navigationResolver,
   spineItemsManager,
   spineLocator,
@@ -110,7 +109,8 @@ export const getNavigationForPageTurn = ({
   side: PageTurnSide
   position: SpinePosition | UnboundSpinePosition
   spineItem: SpineItem
-  context: Context
+  /** Whether the book reads from right to left. */
+  isRTL: boolean
   spineItemsManager: SpineItemsManager
   navigationResolver: NavigationResolver
   spineLocator: SpineLocator
@@ -157,7 +157,7 @@ export const getNavigationForPageTurn = ({
     // using a single page turn again would keep x as it is and wrongly move y
     // for the next item in case it's also a vertical content
     if (spineItem.isUsingVerticalWriting() && position.x !== navigation.x) {
-      const spreadSideSign = context.isRTL() ? -sideSign : sideSign
+      const spreadSideSign = isRTL ? -sideSign : sideSign
 
       return navigationResolver.getAdjustedPositionForSpread(
         new UnboundSpinePosition({

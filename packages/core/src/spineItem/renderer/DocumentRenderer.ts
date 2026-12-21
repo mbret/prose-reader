@@ -17,6 +17,7 @@ import {
   switchMap,
   takeUntil,
 } from "rxjs"
+import type { BookContext } from "../../book/BookContext.ts"
 import type { Context } from "../../context/Context.ts"
 import type { HookManager } from "../../hooks/HookManager.ts"
 import { Report, reportRecoveredError } from "../../report.ts"
@@ -29,6 +30,7 @@ import type { ResourceHandler } from "../resources/ResourceHandler.ts"
 
 export type DocumentRendererParams = {
   context: Context
+  bookContext: BookContext
   settings: ReaderSettingsManager
   hookManager: HookManager
   item: Manifest[`spineItems`][number]
@@ -80,6 +82,7 @@ export abstract class DocumentRenderer extends ReactiveEntity<DocumentRendererSt
 
   protected viewport: Viewport
   protected context: Context
+  protected bookContext: BookContext
   protected settings: ReaderSettingsManager
   protected hookManager: HookManager
   protected item: Manifest[`spineItems`][number]
@@ -94,6 +97,7 @@ export abstract class DocumentRenderer extends ReactiveEntity<DocumentRendererSt
     })
 
     this.context = params.context
+    this.bookContext = params.bookContext
     this.settings = params.settings
     this.hookManager = params.hookManager
     this.item = params.item
@@ -121,7 +125,7 @@ export abstract class DocumentRenderer extends ReactiveEntity<DocumentRendererSt
         const loadDocument$ = this.onLoadDocument().pipe(endWith(null), first())
 
         return loadDocument$.pipe(
-          waitForSwitch(this.context.bridgeEvent.viewportFree$),
+          waitForSwitch(this.bookContext.bridgeEvent.viewportFree$),
           switchMap(() =>
             this.hookManager.fromExecuteAsync(
               `item.onDocumentLoad`,
@@ -165,7 +169,7 @@ export abstract class DocumentRenderer extends ReactiveEntity<DocumentRendererSt
 
       this.setLoad({ loadStatus: `unloading`, loadError: undefined })
 
-      return this.context.bridgeEvent.viewportFree$.pipe(
+      return this.bookContext.bridgeEvent.viewportFree$.pipe(
         first(),
         map(() => {
           this.releaseDocument()
@@ -450,6 +454,6 @@ export abstract class DocumentRenderer extends ReactiveEntity<DocumentRendererSt
       if (hasViewport) return "pre-paginated"
     }
 
-    return this.context.manifest.renditionLayout ?? "reflowable"
+    return this.bookContext.manifest.renditionLayout ?? "reflowable"
   }
 }

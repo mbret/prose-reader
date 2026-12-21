@@ -10,6 +10,7 @@ import { SpineItemsLoader } from "../spine/loader/SpineItemsLoader.ts"
 import { Spine } from "../spine/Spine.ts"
 import { SpineItemsManager } from "../spine/SpineItemsManager.ts"
 import type { Viewport } from "../viewport/Viewport.ts"
+import type { BookContext } from "./BookContext.ts"
 
 /**
  * Builds the parts of a reader that belong to the book it shows: its spine
@@ -21,12 +22,14 @@ import type { Viewport } from "../viewport/Viewport.ts"
  */
 export const createReaderBook = ({
   context,
+  bookContext,
   settings,
   hookManager,
   viewport,
   target,
 }: {
   context: Context
+  bookContext: BookContext
   settings: ReaderSettingsManager
   hookManager: HookManager
   viewport: Viewport
@@ -35,16 +38,24 @@ export const createReaderBook = ({
 }) => {
   const spineItemsManager = new SpineItemsManager(
     context,
+    bookContext,
     settings,
     hookManager,
     viewport,
   )
   const cfi = new CfiManager(hookManager, spineItemsManager)
-  const pagination = new Pagination(context, spineItemsManager)
-  const spine = new Spine(context, spineItemsManager, settings, viewport)
+  const pagination = new Pagination()
+  const spine = new Spine(
+    context,
+    bookContext,
+    spineItemsManager,
+    settings,
+    viewport,
+  )
   const navigator = createNavigator({
     cfi,
     context,
+    bookContext,
     spineItemsManager,
     hookManager,
     spine,
@@ -54,6 +65,7 @@ export const createReaderBook = ({
   })
   const spineItemsLoader = new SpineItemsLoader(
     context,
+    bookContext,
     spineItemsManager,
     spine,
     settings,
@@ -61,7 +73,7 @@ export const createReaderBook = ({
     navigator.navigationAgainstCurrentLayout$,
   )
   const paginationController = new PaginationController(
-    context,
+    bookContext,
     pagination,
     spine,
     navigator.navigationAgainstCurrentLayout$,
@@ -71,7 +83,7 @@ export const createReaderBook = ({
 
   // The spine items, built before the navigator, wait on its viewport state.
   const viewportStateRelay = navigator.navigationState$.subscribe(
-    context.bridgeEvent.viewportStateSubject,
+    bookContext.bridgeEvent.viewportStateSubject,
   )
 
   const destroy = () => {

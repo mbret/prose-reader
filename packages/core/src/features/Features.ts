@@ -1,6 +1,6 @@
 import { isShallowEqual } from "@prose-reader/shared"
 import { combineLatest, distinctUntilChanged, map, takeUntil } from "rxjs"
-import type { Context } from "../context/Context.ts"
+import type { BookContext } from "../book/BookContext.ts"
 import type { ReaderSettingsManager } from "../settings/ReaderSettingsManager.ts"
 import type { CoreInputSettings } from "../settings/types.ts"
 import { ReactiveEntity } from "../utils/ReactiveEntity.ts"
@@ -21,7 +21,10 @@ type State = {
 }
 
 export class Features extends ReactiveEntity<State> {
-  constructor(context: Context, settingsManager: ReaderSettingsManager) {
+  constructor(
+    bookContext: BookContext,
+    settingsManager: ReaderSettingsManager,
+  ) {
     super({
       supportedPageTurnAnimation: [`fade`, `none`, `slide`],
       supportedPageTurnMode: [`controlled`, `scrollable`],
@@ -30,14 +33,14 @@ export class Features extends ReactiveEntity<State> {
     })
 
     combineLatest([
-      context.watch(["hasVerticalWriting"]),
+      bookContext.watch(["hasVerticalWriting"]),
       settingsManager.watch([`computedPageTurnMode`]),
     ])
       .pipe(
         map(([{ hasVerticalWriting }, { computedPageTurnMode }]) => ({
           hasVerticalWriting,
-          renditionFlow: context.manifest.renditionFlow,
-          renditionLayout: context.manifest.renditionLayout,
+          renditionFlow: bookContext.manifest.renditionFlow,
+          renditionLayout: bookContext.manifest.renditionLayout,
           computedPageTurnMode,
         })),
         distinctUntilChanged(isShallowEqual),

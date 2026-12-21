@@ -2,7 +2,7 @@ import { Fieldset, Stack } from "@chakra-ui/react"
 import type { CoreInputSettings } from "@prose-reader/core"
 import { memo } from "react"
 import { useObserve } from "reactjrx"
-import { combineLatest, map, NEVER } from "rxjs"
+import { map, NEVER } from "rxjs"
 import { useReader } from "../context/useReader.ts"
 import { SettingRadioGroup } from "../settings/SettingRadioGroup.tsx"
 import { SettingScopes } from "../settings/SettingScopes.tsx"
@@ -20,13 +20,10 @@ export const SpreadSection = memo(() => {
   const { data: spreadState } = useObserve(
     () =>
       reader
-        ? combineLatest([
-            reader.viewport.watch("isSpread"),
-            reader.context.watch("isSpreadAllowed"),
-          ]).pipe(
-            map(([isSpread, isSpreadAllowed]) => ({
+        ? reader.viewport.watch("isSpread").pipe(
+            map((isSpread) => ({
               isSpread,
-              isSpreadAllowed,
+              isSpreadAllowed: reader.book.isSpreadAllowed,
             })),
           )
         : NEVER,

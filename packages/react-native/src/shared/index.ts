@@ -1,14 +1,23 @@
 import type {
-  ContextState,
   createReader,
   EnhancerPaginationInfo,
   NavigationTarget,
+  Reader,
   ReadingPosition,
 } from "@prose-reader/core"
 import type { Bridge, BridgeStore } from "@webview-bridge/react-native"
 
 type ReaderOptions = Parameters<typeof createReader>[0]
-type RnContextState = Omit<ContextState, "rootElement">
+/**
+ * What the web side reports of `reader.book`: its values, and the latest value
+ * of its vertical writing.
+ */
+export type ReaderBookState = Pick<
+  Reader["book"],
+  "manifest" | "isRTL" | "isFullyPrePaginated" | "isSpreadAllowed"
+> & {
+  hasVerticalWriting?: boolean
+}
 
 /**
  * What the native side decides about the reader a `load` creates: the book,
@@ -28,7 +37,7 @@ export type ReaderLoadOptions = Pick<ReaderOptions, "manifest"> & {
  */
 export type ReaderState = {
   pagination: EnhancerPaginationInfo | null
-  context: RnContextState | null
+  book: ReaderBookState | null
   readingPosition: ReadingPosition | null
 }
 

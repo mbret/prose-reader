@@ -49,10 +49,10 @@ const createReaderShowing = ({
   // its pagination, and the context holds a whole reader.
   return {
     pagination: { state$: of(pagination as unknown as PaginationState) },
-    context: of({
+    book: {
       manifest: { spineItems: [{ mediaType: `application/xhtml+xml` }] },
       isFullyPrePaginated: !hasChapters,
-    }),
+    },
   } as unknown as ReactReaderReader
 }
 

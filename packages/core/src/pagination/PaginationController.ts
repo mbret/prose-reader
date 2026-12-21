@@ -13,8 +13,8 @@ import {
   take,
   takeUntil,
 } from "rxjs"
+import type { BookContext } from "../book/BookContext.ts"
 import type { CfiManager } from "../cfi/index.ts"
-import type { Context } from "../context/Context.ts"
 import type { NavigationAgainstCurrentLayout } from "../navigation/types.ts"
 import type {
   SpineItemPage,
@@ -45,7 +45,7 @@ const isSpineItemSettled = ({ isReady, loadStatus }: SpineItemState) =>
 
 export class PaginationController extends DestroyableClass {
   constructor(
-    protected context: Context,
+    protected bookContext: BookContext,
     protected pagination: Pagination,
     protected spine: Spine,
     /** See `InternalNavigator.navigationAgainstCurrentLayout$`. */
@@ -148,7 +148,7 @@ export class PaginationController extends DestroyableClass {
            * @todo add more optimization, comparing item before, after with
            * position, etc
            */
-          this.context.bridgeEvent.viewportFree$.pipe(
+          this.bookContext.bridgeEvent.viewportFree$.pipe(
             first(),
             switchMap(() =>
               this.resolvePositions({

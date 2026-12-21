@@ -5,7 +5,7 @@ import {
   type SpreadPosition,
 } from "@prose-reader/shared"
 import { catchError, defer, map, type Observable, of, Subject, tap } from "rxjs"
-import type { Context } from "../context/Context.ts"
+import type { BookContext } from "../book/BookContext.ts"
 import type { HookManager } from "../hooks/HookManager.ts"
 import { reportRecoveredError } from "../report.ts"
 import type { ReaderSettingsManager } from "../settings/ReaderSettingsManager.ts"
@@ -58,7 +58,7 @@ export class SpineItemLayout extends DestroyableClass {
   constructor(
     public item: Manifest[`spineItems`][number],
     public containerElement: HTMLElement,
-    public context: Context,
+    public bookContext: BookContext,
     public hookManager: HookManager,
     public renderer: DocumentRenderer,
     public settings: ReaderSettingsManager,
@@ -98,7 +98,7 @@ export class SpineItemLayout extends DestroyableClass {
     const isScreenStartItem =
       horizontalOffset % this.viewport.absoluteViewport.width === 0
     if (this.viewport.value.isSpread) {
-      const isGloballyPrePaginated = this.context.value.isFullyPrePaginated
+      const isGloballyPrePaginated = this.bookContext.isFullyPrePaginated
 
       /**
        * for now every reflowable content that has reflow siblings takes the entire screen by default
@@ -147,7 +147,7 @@ export class SpineItemLayout extends DestroyableClass {
         blankPagePosition = `before`
         minimumWidth = this.viewport.value.pageSize.width * 2
       } else if (lastItemStartOnNewScreenInAPrepaginatedBook) {
-        if (this.context.isRTL()) {
+        if (this.bookContext.isRTL) {
           blankPagePosition = `before`
         } else {
           blankPagePosition = `after`
@@ -268,7 +268,7 @@ export class SpineItemLayout extends DestroyableClass {
           // For simplification we use an edge offset, which means for LTR it will be x from left and for RTL
           // it will be x from right
           this.adjustPositionOfElement(
-            this.context.isRTL()
+            this.bookContext.isRTL
               ? { right: edgeX, top: 0 }
               : { left: edgeX, top: 0 },
           )

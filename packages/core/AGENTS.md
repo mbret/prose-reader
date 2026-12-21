@@ -2,9 +2,9 @@
 
 ## Manifest lifecycle
 
-A new `context.manifest$` emission means a different book has been loaded. There is no partial or incremental manifest update — each emission is a complete replacement.
+The manifest is `reader.book.manifest`. There is no partial or incremental manifest update: a different manifest means a different book, and it replaces the previous one completely.
 
-When writing code that reacts to `context.manifest$`, do not diff previous and next manifest contents or attempt to reconcile individual items across emissions. If downstream state depends on the manifest (e.g. a track list derived from spine items), a full reset of that state is the correct response to a new emission.
+When state depends on the manifest (e.g. a track list derived from spine items), derive it from the whole manifest. Do not diff two manifests or try to reconcile their items. When the book changes, a full reset of that state is the correct response.
 
 ## Tests
 

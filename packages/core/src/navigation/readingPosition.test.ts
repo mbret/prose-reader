@@ -569,7 +569,7 @@ describe("reading position and settled pagination", () => {
         placesNamedInOrder.push({
           stream: "settledPagination",
           pageStartProgression: getPageStartProgression({
-            manifest: reader.context.manifest,
+            manifest: reader.book.manifest,
             spineItemIndex: begin.spineItemIndex ?? 0,
             pageIndex: begin.pageIndexInSpineItem ?? 0,
             numberOfPages:
@@ -755,7 +755,7 @@ describe("reading position and settled pagination", () => {
     expectSettledPaginationToFollowTheReadingPosition(placesNamedInOrder, {
       from: 0,
       to: getPageStartProgression({
-        manifest: reader.context.manifest,
+        manifest: reader.book.manifest,
         spineItemIndex: 0,
         pageIndex: 2,
         numberOfPages: 3,

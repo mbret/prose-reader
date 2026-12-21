@@ -14,6 +14,7 @@ import {
   takeUntil,
   withLatestFrom,
 } from "rxjs"
+import type { BookContext } from "../../book/BookContext.ts"
 import type { Context } from "../../context/Context.ts"
 import type { NavigationAgainstCurrentLayout } from "../../navigation/types.ts"
 import type { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
@@ -34,6 +35,7 @@ export class SpineItemsLoader extends DestroyableClass {
 
   constructor(
     protected context: Context,
+    protected bookContext: BookContext,
     protected spineItemsManager: SpineItemsManager,
     protected spine: Spine,
     protected settings: ReaderSettingsManager,
@@ -61,7 +63,7 @@ export class SpineItemsLoader extends DestroyableClass {
      * layout: a navigation's position and the items' places only agree then.
      */
     const navigationToMeasureFrom$ = combineLatest([
-      this.context.bridgeEvent.viewportState$,
+      this.bookContext.bridgeEvent.viewportState$,
       navigationAgainstCurrentLayout$,
     ]).pipe(
       map(([viewportState, { navigation, holdsOnCurrentLayout }]) =>

@@ -22,6 +22,7 @@ export type CreateReaderOptions = Parameters<typeof createReader>[0]
 export { createReader }
 export type Reader = ReturnType<typeof createReader>
 
+export * from "./book/BookContext.ts"
 export * from "./cfi/index.ts"
 export * from "./constants.ts"
 export * from "./context/Context.ts"

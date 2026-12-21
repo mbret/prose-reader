@@ -1,5 +1,6 @@
 import { firstValueFrom } from "rxjs"
 import { describe, expect, it, vi } from "vitest"
+import { BookContext } from "../../book/BookContext.ts"
 import { Context } from "../../context/Context.ts"
 import { HookManager } from "../../hooks/HookManager.ts"
 import { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
@@ -28,17 +29,19 @@ const createSpineLocatorOverLaidOutItems = async ({
   readingDirection?: "ltr" | "rtl"
   settings?: ConstructorParameters<typeof ReaderSettingsManager>[0]
 }) => {
-  const context = new Context(
+  const context = new Context()
+  const bookContext = new BookContext(
     createTestManifest({
       readingDirection,
       spineItems: createTestManifestSpineItems(itemSizes.length),
     }),
   )
-  const readerSettings = new ReaderSettingsManager(settings, context)
+  const readerSettings = new ReaderSettingsManager(settings, bookContext)
   const hookManager = new HookManager()
-  const viewport = new Viewport(context, readerSettings)
+  const viewport = new Viewport(context, bookContext, readerSettings)
   const spineItemsManager = new SpineItemsManager(
     context,
+    bookContext,
     readerSettings,
     hookManager,
     viewport,
@@ -46,7 +49,7 @@ const createSpineLocatorOverLaidOutItems = async ({
   const spineLayout = new SpineLayout(
     spineItemsManager,
     new SpineItemsObserver(spineItemsManager),
-    context,
+    bookContext,
     readerSettings,
     viewport,
   )

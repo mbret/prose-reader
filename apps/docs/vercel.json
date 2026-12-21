@@ -17,6 +17,11 @@
       "permanent": true
     },
     {
+      "source": "/learn/context",
+      "destination": "/learn/book",
+      "permanent": true
+    },
+    {
       "source": "/get-started/alternatives",
       "destination": "https://prose-reader.com/alternatives",
       "permanent": true

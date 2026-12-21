@@ -80,7 +80,7 @@ export const navigationEnhancer =
       if (target.type !== "url")
         return reader.navigation.navigate({ ...to, target })
 
-      const selector = toSelector(target, reader.context.manifest)
+      const selector = toSelector(target, reader.book.manifest)
 
       if (selector) reader.navigation.navigate({ ...to, target: selector })
     }

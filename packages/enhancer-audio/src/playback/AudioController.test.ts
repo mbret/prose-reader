@@ -129,7 +129,7 @@ const createReader = ({
   }
 
   const reader = {
-    context: {
+    book: {
       manifest: createManifest(spineItems),
     },
     pagination: {

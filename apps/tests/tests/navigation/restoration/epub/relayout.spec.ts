@@ -70,7 +70,7 @@ const ways = [
           const { node, offset } = reader.cfi.resolveCfi(
             reader.cfi.parseCfi(cfi),
           )
-          const href = reader.context.manifest.spineItems[chapterIndex]?.href
+          const href = reader.book.manifest.spineItems[chapterIndex]?.href
 
           if (!node?.ownerDocument || !href)
             throw new Error("the reading position names nothing")

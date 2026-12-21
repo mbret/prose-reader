@@ -8,6 +8,7 @@ import {
   startWith,
   takeUntil,
 } from "rxjs"
+import type { BookContext } from "../book/BookContext.ts"
 import {
   CSS_VAR_ABSOLUTE_VIEWPORT_HEIGHT,
   CSS_VAR_ABSOLUTE_VIEWPORT_WIDTH,
@@ -75,6 +76,7 @@ export class Viewport extends ReactiveEntity<State> {
 
   constructor(
     protected context: Context,
+    protected bookContext: BookContext,
     protected settingsManager: ReaderSettingsManager,
   ) {
     const element = context.document.createElement("div")
@@ -212,7 +214,7 @@ export class Viewport extends ReactiveEntity<State> {
   public wouldSpreadAt(size: { width: number; height: number }) {
     return shouldUseSpreadModeForViewport({
       spreadMode: this.settingsManager.values.spreadMode,
-      manifest: this.context.manifest,
+      manifest: this.bookContext.manifest,
       viewport: size,
     })
   }

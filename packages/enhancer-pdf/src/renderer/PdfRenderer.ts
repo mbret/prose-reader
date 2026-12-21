@@ -170,7 +170,7 @@ export class PdfRenderer extends DocumentRenderer {
         if (!frameElement || !pageProxy) return EMPTY
 
         return of(frameElement).pipe(
-          waitForSwitch(this.context.bridgeEvent.viewportFree$),
+          waitForSwitch(this.bookContext.bridgeEvent.viewportFree$),
           tap(() => {
             this.attach()
           }),

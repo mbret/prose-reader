@@ -1,6 +1,6 @@
 import { of } from "rxjs"
 import { describe, expect, it } from "vitest"
-import { Context } from "../../context/Context.ts"
+import { BookContext } from "../../book/BookContext.ts"
 import { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
 import type { CoreInputSettings } from "../../settings/types.ts"
 import { createTestManifest } from "../../tests/utils.ts"
@@ -15,11 +15,11 @@ const item = {
 const createResourceHandler = (
   getResource: CoreInputSettings["getResource"],
 ) => {
-  const context = new Context(createTestManifest({ items: [item] }))
+  const bookContext = new BookContext(createTestManifest({ items: [item] }))
 
   return new ResourceHandler(
     item,
-    new ReaderSettingsManager({ getResource }, context),
+    new ReaderSettingsManager({ getResource }, bookContext),
   )
 }
 

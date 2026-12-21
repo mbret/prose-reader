@@ -75,7 +75,7 @@ export class AudioController extends ReactiveEntity<AudioEnhancerState> {
   ) {
     super({
       ...initialState,
-      tracks: getManifestAudioTracks(reader.context.manifest),
+      tracks: getManifestAudioTracks(reader.book.manifest),
     })
 
     this.reader = reader

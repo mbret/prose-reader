@@ -1,14 +1,9 @@
-import type { Context } from "../context/Context.ts"
-import type { SpineItemsManager } from "../spine/SpineItemsManager.ts"
 import { ReactiveEntity } from "../utils/ReactiveEntity.ts"
 import { createEmptyPaginationEdge, isSamePaginationResult } from "./edges.ts"
 import type { PaginationInfo } from "./types.ts"
 
 export class Pagination extends ReactiveEntity<PaginationInfo> {
-  constructor(
-    protected context: Context,
-    protected spineItemsManager: SpineItemsManager,
-  ) {
+  constructor() {
     super({
       isSettled: false,
       begin: createEmptyPaginationEdge(),

@@ -17,7 +17,7 @@ test.describe("Given a chapter linking pronunciation lexicons", () => {
     await waitForSettled(page)
 
     const chapterIndex = await (await getReader(page)).evaluate((reader) =>
-      reader.context.manifest.spineItems.findIndex((item) =>
+      reader.book.manifest.spineItems.findIndex((item) =>
         item.href.endsWith("ch03s03.xhtml"),
       ),
     )

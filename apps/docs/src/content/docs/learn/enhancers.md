@@ -124,7 +124,7 @@ const getExternalUrl = (reader: Reader, event: MouseEvent) => {
   if (!href || !URL.canParse(href)) return undefined
 
   const url = new URL(href)
-  const isInBook = reader.context.manifest?.spineItems.some(
+  const isInBook = reader.book.manifest.spineItems.some(
     (item) =>
       URL.canParse(item.href) &&
       withoutFragment(new URL(item.href)) === withoutFragment(url),

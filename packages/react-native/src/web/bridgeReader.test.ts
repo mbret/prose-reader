@@ -250,16 +250,15 @@ describe("Given a bridged webview", () => {
       expect(container.children.length).toBeGreaterThan(0)
     })
 
-    it("reports the reader's context to the native side, without its root element", () => {
+    it("reports the reader's book to the native side", () => {
       const { load, reported } = setup()
 
       load()
 
-      expect(reported("context")).not.toHaveLength(0)
+      expect(reported("book")).not.toHaveLength(0)
 
-      for (const [, context] of reported("context")) {
-        expect(context).toMatchObject({ manifest })
-        expect(context).not.toHaveProperty("rootElement")
+      for (const [, book] of reported("book")) {
+        expect(book).toMatchObject({ manifest, isRTL: false })
       }
     })
 
@@ -377,13 +376,13 @@ describe("Given a bridged webview", () => {
     it("stops listening to the previous reader, even if its state never completes", () => {
       const { bridge, load, reported } = linkNativeSide()
       const pagination = new Subject<Record<string, unknown>>()
-      const context = new Subject<Record<string, unknown>>()
+      const hasVerticalWriting = new Subject<boolean | undefined>()
       const readingPosition = new Subject<ReadingPosition>()
       // Only the members bridgeReader touches. A destroyed core reader does
       // not complete its pagination stream, and none of these streams
       // completes here, so only unsubscribing can release them.
       const previous = {
-        context,
+        book: { hasVerticalWriting$: hasVerticalWriting },
         destroy: () => {},
         mount: () => {},
         navigation: {
@@ -405,13 +404,13 @@ describe("Given a bridged webview", () => {
       load()
 
       expect(pagination.observed).toBe(true)
-      expect(context.observed).toBe(true)
+      expect(hasVerticalWriting.observed).toBe(true)
       expect(readingPosition.observed).toBe(true)
 
       load()
 
       expect(pagination.observed).toBe(false)
-      expect(context.observed).toBe(false)
+      expect(hasVerticalWriting.observed).toBe(false)
       expect(readingPosition.observed).toBe(false)
 
       readingPosition.next({

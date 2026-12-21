@@ -20,8 +20,8 @@ import {
   tap,
   withLatestFrom,
 } from "rxjs"
+import type { BookContext } from "../book/BookContext.ts"
 import type { CfiManager } from "../cfi/index.ts"
-import type { Context } from "../context/Context.ts"
 import { Report } from "../report.ts"
 import type { ReaderSettingsManager } from "../settings/ReaderSettingsManager.ts"
 import { Spine, type SpineState } from "../spine/Spine.ts"
@@ -188,7 +188,7 @@ export class InternalNavigator extends DestroyableClass {
 
   constructor(
     protected settings: ReaderSettingsManager,
-    protected context: Context,
+    protected bookContext: BookContext,
     protected userNavigation$: Observable<UserNavigationEntry>,
     protected getActiveNavigationModeController: () => NavigationModeController,
     /**
@@ -304,7 +304,7 @@ export class InternalNavigator extends DestroyableClass {
       settings,
       spineItemsManager: spine.spineItemsManager,
       spineLocator: spine.locator,
-      context,
+      bookContext,
       getNavigationVisibleArea,
     })
 
@@ -447,7 +447,7 @@ export class InternalNavigator extends DestroyableClass {
           settings,
           navigationResolver,
         }),
-        withAnchor({ spine, cfi: cfiManager, context }),
+        withAnchor({ spine, cfi: cfiManager, bookContext }),
         map(({ navigation, awaitsLockRelease }) => ({
           navigation,
           awaitsLockRelease,
@@ -617,7 +617,7 @@ export class InternalNavigator extends DestroyableClass {
         settings,
         navigationResolver,
       }),
-      withAnchor({ spine, cfi: cfiManager, context }),
+      withAnchor({ spine, cfi: cfiManager, bookContext }),
       map(({ navigation }) => navigation),
       share(),
     )

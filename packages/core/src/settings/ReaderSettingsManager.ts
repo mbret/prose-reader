@@ -1,5 +1,5 @@
 import { takeUntil, tap } from "rxjs"
-import type { Context } from "../context/Context.ts"
+import type { BookContext } from "../book/BookContext.ts"
 import { Report } from "../report.ts"
 import type { SettingsInterface } from "./SettingsInterface.ts"
 import { SettingsManager } from "./SettingsManager.ts"
@@ -19,11 +19,11 @@ export class ReaderSettingsManager
 {
   constructor(
     initialSettings: Partial<CoreInputSettings>,
-    protected context: Context,
+    protected bookContext: BookContext,
   ) {
     super(initialSettings)
 
-    context
+    bookContext
       .watch(["hasVerticalWriting"])
       .pipe(
         tap(() => this.recompute()),
@@ -35,8 +35,9 @@ export class ReaderSettingsManager
   protected getComputedSettings(
     settings: CoreInputSettings,
   ): ComputedCoreSettings {
-    const manifest = this.context.manifest
-    const hasVerticalWriting = this.context.value.hasVerticalWriting ?? false
+    const manifest = this.bookContext.manifest
+    const hasVerticalWriting =
+      this.bookContext.value.hasVerticalWriting ?? false
     const computedSettings: ComputedCoreSettings = {
       computedPageTurnDirection: settings.pageTurnDirection,
       computedPageTurnAnimation: settings.pageTurnAnimation,

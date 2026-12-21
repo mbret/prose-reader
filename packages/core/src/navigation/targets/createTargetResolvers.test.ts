@@ -1,9 +1,9 @@
 import { serialize } from "@prose-reader/cfi"
 import { describe, expect, it } from "vitest"
+import type { BookContext } from "../../book/BookContext.ts"
 import { generateCfiForSpineItemPage } from "../../cfi/generate.ts"
 import type { CfiManager } from "../../cfi/index.ts"
 import { type ProseParsedCfi, parseCfi } from "../../cfi/parse.ts"
-import type { Context } from "../../context/Context.ts"
 import type { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
 import type { SpineLocator } from "../../spine/locator/SpineLocator.ts"
 import type { SpineItemsManager } from "../../spine/SpineItemsManager.ts"
@@ -98,7 +98,7 @@ const createResolvers = ({
     spineItemsManager: spineItemsManager as unknown as SpineItemsManager,
     // Only read in a book that scrolls, which this one is not.
     spineLocator: {} as unknown as SpineLocator,
-    context: { manifest: createTestManifest() } as unknown as Context,
+    bookContext: { manifest: createTestManifest() } as unknown as BookContext,
     getNavigationVisibleArea: () => ({ width: 100, height: 100 }),
   })
 }

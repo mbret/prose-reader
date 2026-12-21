@@ -16,7 +16,7 @@ export const TopBar = memo(
     onItemClick: (item: "more" | "back") => void
   }) => {
     const reader = useReader()
-    const manifest = reader?.context.manifest
+    const manifest = reader?.book.manifest
     const { isFullscreen, isFullscreenSupported, onToggleFullscreenClick } =
       useFullscreen()
 
