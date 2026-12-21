@@ -65,10 +65,12 @@ the moment a navigation happens, and refined as the reader finds out:
   a fragment, and for a cfi whose path leads to nothing in its chapter, such as
   a saved position from before the book changed, which takes the reader to the
   chapter's start. In [scrollable mode](/learn/page-turn-mode#scrollable-mode),
-  it is the first line on screen rather than on a page. A place that isn't
-  rendered, such as a page-break marker the book's CSS hides, is where the
-  content after it is: the reader goes to the page that content starts on, or
-  to the chapter's last page when nothing rendered follows.
+  it is the first line on screen rather than on a page. In an image taller than
+  the screen, such as a page of a webtoon, it is the point of the image at the
+  top of the screen. A place that isn't rendered, such as a page-break marker
+  the book's CSS hides, is where the content after it is: the reader goes to
+  the page that content starts on, or to the chapter's last page when nothing
+  rendered follows.
 - **Once the page holding it is laid out**: `success`, and it stays for the
   rest of the navigation. In a chapter already laid out, such as when turning
   pages, that is at once, even while a chapter after it loads: the book laid

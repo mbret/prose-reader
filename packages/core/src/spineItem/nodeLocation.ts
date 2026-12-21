@@ -95,16 +95,35 @@ const getRenderedRectAfterNode = (node: Node) => {
   return undefined
 }
 
+/** The part of an image or a video that is below a place in it. */
+const getRectBelowSpatialOffset = (
+  { x, y, width, height }: DOMRect,
+  [, percentAbove]: NonNullable<NodePosition["spatial"]>,
+) => {
+  const heightAbove = (height * percentAbove) / 100
+
+  return new DOMRect(x, y + heightAbove, width, height - heightAbove)
+}
+
 /**
- * The first box rendered for a node, from `offset` on.
+ * The first box rendered from a place on.
  *
  * A node that isn't rendered, `display: none` or inside it, is where the
  * content after it is: a hidden page-break marker is on the page it breaks
  * to. `undefined` with nothing rendered after it: the node is past everything
  * shown.
  */
-const getRenderedRectAtNode = (node: Node, offset: number) =>
-  getRenderedRectOfNode(node, offset) ?? getRenderedRectAfterNode(node)
+const getRenderedRectAtPosition = ({
+  node,
+  offset = 0,
+  spatial,
+}: NodePosition) => {
+  const rectOfNode = getRenderedRectOfNode(node, offset)
+
+  if (!rectOfNode) return getRenderedRectAfterNode(node)
+
+  return spatial ? getRectBelowSpatialOffset(rectOfNode, spatial) : rectOfNode
+}
 
 /** The first box that the contents of a document lay out. */
 const getRenderedRectOfFirstContent = ({ loadedDocument }: SpineItem) =>
@@ -124,16 +143,12 @@ const measureFramePlacement = (spineItem: SpineItem) =>
     frameElement: spineItem.renderer.getDocumentFrame(),
   })
 
-/**
- * The page of its item a node starts on, from `offset` on: the last one for a
- * node past everything shown.
- */
+/** The page of its item a place is on: the last one past everything shown. */
 export const getSpineItemPageIndexFromNode = (
-  node: Node,
-  offset: number,
+  position: NodePosition,
   spineItem: SpineItem,
 ) => {
-  const renderedBox = getRenderedRectAtNode(node, offset)
+  const renderedBox = getRenderedRectAtPosition(position)
 
   if (!renderedBox) return spineItem.pageGeometry.numberOfPages - 1
 
@@ -162,23 +177,34 @@ export const getBoxesInSpineItemFromRange = (
   const renderedBoxes =
     boxesWithContent.length > 0
       ? boxesWithContent
-      : [getRenderedRectAtNode(range.startContainer, range.startOffset)].filter(
-          isDefined,
-        )
+      : [
+          getRenderedRectAtPosition({
+            node: range.startContainer,
+            offset: range.startOffset,
+          }),
+        ].filter(isDefined)
   const framePlacement = measureFramePlacement(spineItem)
 
   return renderedBoxes.map((box) => framePlacement.toSpineItemBox(box))
 }
 
-/** Where the page a node starts on, from `offset` on, starts in its item. */
+/** Where the page a place is on starts in its item. */
 export const getPagePositionInSpineItemFromNode = (
-  node: Node,
-  offset: number,
+  position: NodePosition,
   spineItem: SpineItem,
 ) =>
   spineItem.pageGeometry.getPositionFromPageIndex(
-    getSpineItemPageIndexFromNode(node, offset, spineItem),
+    getSpineItemPageIndexFromNode(position, spineItem),
   )
+
+/**
+ * Whether an item is a page of fixed layout that is on screen as a whole, as
+ * it is laid out now. In a book that scrolls, one can be taller than the
+ * screen.
+ */
+export const isFixedPageThatFitsOnScreen = (spineItem: SpineItem) =>
+  spineItem.renditionLayout === `pre-paginated` &&
+  spineItem.pageGeometry.numberOfPages === 1
 
 /**
  * Whether the reader scrolls to the lines of an item, as it is laid out now.
@@ -186,21 +212,14 @@ export const getPagePositionInSpineItemFromNode = (
  * document of a book that scrolls. The lines of vertical writing run down its
  * pages. A page of fixed layout that fits on screen is shown whole.
  */
-export const isScrolledByLine = (spineItem: SpineItem) => {
-  const isFixedPageThatFitsOnScreen =
-    spineItem.renditionLayout === `pre-paginated` &&
-    spineItem.pageGeometry.numberOfPages === 1
-
-  return (
-    spineItem.layoutInputs?.settings.computedPageTurnMode === `scrollable` &&
-    !isFixedPageThatFitsOnScreen &&
-    !spineItem.isUsingVerticalWriting()
-  )
-}
+export const isScrolledByLine = (spineItem: SpineItem) =>
+  spineItem.layoutInputs?.settings.computedPageTurnMode === `scrollable` &&
+  !isFixedPageThatFitsOnScreen(spineItem) &&
+  !spineItem.isUsingVerticalWriting()
 
 /**
- * How far down its item to scroll to a node, from `offset` on: to its line,
- * less the margin that the document has before its first line. The line then
+ * How far down its item to scroll to a place: to its line, or its point of an
+ * image, less the margin that the document has before its first line. It then
  * has that margin above it on screen, clear of what the margin makes room
  * for.
  *
@@ -211,14 +230,13 @@ export const isScrolledByLine = (spineItem: SpineItem) => {
  * It is for an item that {@link isScrolledByLine}.
  */
 export const getScrollPositionInSpineItemFromNode = (
-  node: Node,
-  offset: number,
+  position: NodePosition,
   spineItem: SpineItem,
 ) => {
-  const renderedBox = getRenderedRectAtNode(node, offset)
+  const renderedBox = getRenderedRectAtPosition(position)
 
   if (!renderedBox)
-    return getPagePositionInSpineItemFromNode(node, offset, spineItem)
+    return getPagePositionInSpineItemFromNode(position, spineItem)
 
   const boxOfFirstContent = getRenderedRectOfFirstContent(spineItem)
   const isOnFirstLineOfDocument =

@@ -182,6 +182,31 @@ const getOffsetOfFirstCharacterInBox = (text: Text, box: Box, range: Range) => {
 }
 
 /**
+ * The next thousandth, never the value itself, so that a place just below a
+ * limit stays below it once its percent is turned back into pixels. It is at
+ * most a fifth of a pixel lower in an image of 20,000 pixels.
+ */
+const getNextThousandth = (value: number) => Math.floor(value * 1000 + 1) / 1000
+
+/**
+ * The place in an image or a video that is at the top of a box, for one that
+ * starts above it. `undefined` for one that starts in the box, to the pixel,
+ * and for any other element: the place is then the element itself.
+ */
+const getSpatialOffsetAtTopOfBox = (
+  element: Element,
+  rect: DOMRect,
+  box: Box,
+): NodePosition["spatial"] => {
+  const heightAboveBox = box.top - rect.top
+
+  if (heightAboveBox < 1 || !element.matches("img, video, image"))
+    return undefined
+
+  return [0, getNextThousandth((heightAboveBox / rect.height) * 100)]
+}
+
+/**
  * The first node, in document order, with a box in `box`, and the offset in
  * it of the first character there. `box` is in the coordinates of the
  * document's own viewport, as `getClientRects()` measures them.
@@ -191,7 +216,9 @@ const getOffsetOfFirstCharacterInBox = (text: Text, box: Box, range: Range) => {
  *
  * A text has the offset of its first character in `box`, in the order of the
  * text, whatever the direction it is written in. An element has no offset:
- * the place is the element itself.
+ * the place is the element itself. An image or a video that starts above the
+ * box, as one taller than a page does, has the place in it that is at the top
+ * of the box.
  *
  * @todo optimize
  */
@@ -248,7 +275,11 @@ export const getFirstNodeInBox = (
       if (offset !== undefined) return { node: childNode, offset }
     }
 
-    return isElementInBox ? { node: element } : undefined
+    if (!isElementInBox) return undefined
+
+    const spatial = getSpatialOffsetAtTopOfBox(element, elementRect, box)
+
+    return spatial ? { node: element, spatial } : { node: element }
   }
 
   return getFirstNodeInBoxOfElement(documentToSearch.body)

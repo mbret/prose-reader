@@ -283,8 +283,7 @@ test.describe("Given a layout that changes nothing", () => {
           isElement: node?.nodeType === Node.ELEMENT_NODE,
           startPageIndex: node
             ? reader.book.spine.locator.getSpineItemPageIndexFromNode(
-                node,
-                0,
+                { node },
                 chapterIndex,
               )
             : undefined,

@@ -51,10 +51,15 @@ export type NavigationTargetValues = {
  * text, the offset is the number of characters before the place. In an
  * element, it is the index of the child the place is before. Without an
  * offset, the place is the node itself.
+ *
+ * In an image or a video, `spatial` is the place in the picture, as a CFI
+ * gives it (EPUB CFI 3.1.6): `[x, y]`, in percent of its width and its height,
+ * from its top left corner.
  */
 export type NodePosition = {
   node: Node
   offset?: number
+  spatial?: [x: number, y: number]
 }
 
 export type NavigationTargetType = keyof NavigationTargetValues

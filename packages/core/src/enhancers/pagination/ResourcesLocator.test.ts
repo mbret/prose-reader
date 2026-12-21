@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
 import { asapScheduler, BehaviorSubject, first, switchMap } from "rxjs"
 import { describe, expect, it, vi } from "vitest"
+import type { DocumentRendererParams } from "../../spineItem/renderer/DocumentRenderer.ts"
 import {
   createEnhancedTestReader,
+  createRendererOfOneColumn,
+  defaultTestViewport,
   holdItemLayout,
   installReaderTestEnvironment,
   mountTestReader,
   renderTextDocuments,
   renderTextDocumentsWithParagraphOnSetPage,
+  stubElementScrolling,
   TextDocumentRenderer,
 } from "../../tests/readerHarness.ts"
 import {
@@ -593,6 +597,41 @@ describe("a resource located without loading its item", () => {
       }).toEqual({ loadStatus: "idle", itemPageIndex: 0, absolutePageIndex: 2 })
     },
   )
+})
+
+describe("a cfi of a page of fixed layout that is taller than the screen, in a book that scrolls", () => {
+  it("is located on the screen of the page that holds its place", async () => {
+    vi.useFakeTimers()
+    stubElementScrolling()
+
+    const { height: screenHeight } = defaultTestViewport
+    const TallPageRenderer = createRendererOfOneColumn(() => ({
+      height: 5 * screenHeight,
+      topMargin: 0,
+      topsOfLines: [0, 2.5 * screenHeight],
+    }))
+    const reader = createEnhancedTestReader({
+      manifest: createTestManifest({
+        renditionLayout: "pre-paginated",
+        spineItems: createTestManifestSpineItems(1),
+      }),
+      getRenderer: () => (props: DocumentRendererParams) =>
+        new TallPageRenderer(props),
+      pageTurnMode: "scrollable",
+    })
+
+    mountTestReader(reader)
+    await vi.runAllTimersAsync()
+
+    const onLocated = vi.fn()
+
+    reader
+      .locateResource({ cfi: "epubcfi(/6/2!/4/4/1:0)" })
+      .subscribe(onLocated)
+    await vi.runAllTimersAsync()
+
+    expect(onLocated.mock.lastCall?.[0].meta.itemPageIndex).toBe(2)
+  })
 })
 
 describe("a cfi located again on each layout", () => {

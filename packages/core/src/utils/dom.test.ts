@@ -427,3 +427,42 @@ describe("getFirstNodeInBox, the offset in the first node", () => {
     )
   })
 })
+
+describe("getFirstNodeInBox, an image that is taller than the box", () => {
+  /** A quarter of it is above the box. */
+  const rectOfTallImage = new DOMRect(0, -800, 600, 3200)
+
+  it.each([
+    ["an image", `<img id="picture" />`],
+    ["an image of a drawing", `<svg><image id="picture" /></svg>`],
+    ["a video", `<video id="picture"></video>`],
+  ])("finds the place that is at the top of the box in %s", (_, html) => {
+    layOutBody(html, () => rectOfTallImage)
+
+    expect(getFirstNodeInBox(document, box)).toEqual({
+      node: document.querySelector("#picture"),
+      // Below the top of the box, so that the box is the one that holds it.
+      spatial: [0, 25.001],
+    })
+  })
+
+  it.each([
+    ["an image that starts in the box", `<img id="node" />`, rectInBox],
+    [
+      "an image that starts less than a pixel above the box",
+      `<img id="node" />`,
+      new DOMRect(0, -0.4, 600, 3200),
+    ],
+    [
+      "another element that starts above the box",
+      `<hr id="node" />`,
+      rectOfTallImage,
+    ],
+  ])("finds the element itself, given %s", (_, html, rect) => {
+    layOutBody(html, () => rect)
+
+    expect(getFirstNodeInBox(document, box)).toEqual({
+      node: document.querySelector("#node"),
+    })
+  })
+})

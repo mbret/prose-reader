@@ -120,7 +120,7 @@ One edge of the core result.
 
 | Field | Meaning |
 | --- | --- |
-| `cfi` | The first visible character of the edge's page, or the start of its spine item when the page has no text to point to. On `end` too it is where the page starts, not the last character visible. Until the result settles it may not describe the page shown: it can still be the previous result's, or the start of the spine item |
+| `cfi` | The first visible character of the edge's page, or the point of an image that the page starts at when the image is taller than a page, or the start of its spine item when the page has no text to point to. On `end` too it is where the page starts, not the last character visible. Until the result settles it may not describe the page shown: it can still be the previous result's, or the start of the spine item |
 | `spineItemIndex` | The index in the spine of the item the page belongs to |
 | `pageIndexInSpineItem` | The index of the page in that item, from `0` |
 | `numberOfPagesInSpineItem` | How many pages that item is laid out on |

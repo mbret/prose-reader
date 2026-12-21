@@ -13,7 +13,7 @@ import {
 } from "../../spineItem/nodeLocation.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import { SpineItemPosition } from "../../spineItem/types.ts"
-import type { NavigationVisibleArea } from "../types.ts"
+import type { NavigationVisibleArea, NodePosition } from "../types.ts"
 import {
   clampRectInSpine,
   getBoundaryForRectInSpine,
@@ -48,24 +48,24 @@ export const createNavigationResolver = ({
   ) => a.x !== b.x || a.y !== b.y
 
   /**
-   * Where the reader goes to show a node of a spine item, from `offset` on
-   * when it is text: the page holding it, or its line in a book that scrolls.
-   * Without a node, the start of the item.
+   * Where the reader goes to show a place in a spine item: the page holding
+   * it, or its line in a book that scrolls. Without a node, the start of the
+   * item.
    */
   const getNavigationForNode = ({
     spineItem,
     node,
-    offset = 0,
+    offset,
+    spatial,
   }: {
     spineItem: SpineItem
     node: Node | null
-    offset?: number
-  }): SpinePosition => {
+  } & Omit<NodePosition, "node">): SpinePosition => {
     const getPositionInSpineItemFromNode = isScrolledByLine(spineItem)
       ? getScrollPositionInSpineItemFromNode
       : getPagePositionInSpineItemFromNode
     const spineItemNavigation = node
-      ? getPositionInSpineItemFromNode(node, offset, spineItem)
+      ? getPositionInSpineItemFromNode({ node, offset, spatial }, spineItem)
       : new SpineItemPosition({ x: 0, y: 0 })
     const readingPosition = locator.getSpinePositionFromSpineItemPosition({
       spineItemPosition: spineItemNavigation,
@@ -86,7 +86,8 @@ export const createNavigationResolver = ({
   const getNavigationForCfi = (
     parsedCfi: ProseParsedCfi,
   ): SpinePosition | undefined => {
-    const { node, offset, spineItem } = cfiManager.resolveCfi(parsedCfi)
+    const { node, offset, spatial, spineItem } =
+      cfiManager.resolveCfi(parsedCfi)
 
     if (!spineItem) {
       Report.warn(
@@ -97,7 +98,7 @@ export const createNavigationResolver = ({
       return undefined
     }
 
-    return getNavigationForNode({ spineItem, node, offset })
+    return getNavigationForNode({ spineItem, node, offset, spatial })
   }
 
   const getNavigationForLastPage = (spineItem: SpineItem): SpinePosition =>

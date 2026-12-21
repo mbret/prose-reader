@@ -199,8 +199,7 @@ export const readPageOfActiveUnit = async (page: Page) =>
     }
 
     return reader.book.spine.locator.getSpineItemPageIndexFromNode(
-      range.startContainer,
-      range.startOffset,
+      { node: range.startContainer, offset: range.startOffset },
       spineItem,
     )
   })

@@ -64,6 +64,11 @@ describe("the CFI of a pointer", () => {
       pointer: `${prefix}/div[1]/img`,
     },
     {
+      name: "a place inside an image",
+      cfi: "epubcfi(/6/2[item1]!/4/4[d]/2@0:40)",
+      pointer: `${prefix}/div[1]/img`,
+    },
+    {
       name: "a character offset on an element with children",
       cfi: "epubcfi(/6/2[item1]!/4/2[p]:5)",
       pointer: `${prefix}/p`,
