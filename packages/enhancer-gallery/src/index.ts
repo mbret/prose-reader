@@ -1,4 +1,4 @@
-import { injectCSS, type Reader } from "@prose-reader/core"
+import { extendReader, injectCSS, type Reader } from "@prose-reader/core"
 import { Snapshot } from "./Snapshot.ts"
 import styles from "./style.css?inline"
 import type { GalleryEnhancerAPI } from "./types.ts"
@@ -18,12 +18,11 @@ export const galleryEnhancer =
       injectCSS(document, STYLE_ID, styles)
     }
 
-    return {
-      ...reader,
+    return extendReader(reader, {
       __PROSE_READER_ENHANCER_GALLERY: true,
       gallery: {
         snapshot: (spineItem, parent, options) =>
           new Snapshot(reader, spineItem, parent, options),
       },
-    }
+    } satisfies GalleryEnhancerAPI)
   }
