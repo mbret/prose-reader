@@ -15,7 +15,9 @@ test.describe(`Given a comic of ${LONG_COMIC_NUMBER_OF_PAGES} pages, one spine i
     const lastIndex = LONG_COMIC_NUMBER_OF_PAGES - 1
 
     expect(
-      await reader.evaluate((reader) => reader.spineItemsManager.items.length),
+      await reader.evaluate(
+        (reader) => reader.book.spineItemsManager.items.length,
+      ),
     ).toBe(LONG_COMIC_NUMBER_OF_PAGES)
 
     await expect
@@ -45,7 +47,7 @@ test.describe(`Given a comic of ${LONG_COMIC_NUMBER_OF_PAGES} pages, one spine i
     await page.waitForFunction(
       (reader) =>
         reader.spine.isLayoutCurrent() &&
-        reader.spineItemsManager.items.every(
+        reader.book.spineItemsManager.items.every(
           ({ value }) => value.loadStatus !== "loading",
         ),
       reader,

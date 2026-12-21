@@ -26,7 +26,7 @@ const createHighlightWithNoText = (
   reader: TextDocumentReader,
   id: string,
 ): RuntimeAnnotation => {
-  const spineItem = reader.spineItemsManager.get(0)
+  const spineItem = reader.book.spineItemsManager.get(0)
   const paragraphText = spineItem?.renderer
     .getDocumentFrame()
     ?.contentDocument?.querySelector("p")?.firstChild

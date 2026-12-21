@@ -99,7 +99,7 @@ test.describe("Given a page bookmarked in the middle of a chapter", () => {
     expect(
       await (await getReader(page)).evaluate(
         (reader, chapterIndex) =>
-          reader.spineItemsManager.get(chapterIndex)?.value.loadStatus,
+          reader.book.spineItemsManager.get(chapterIndex)?.value.loadStatus,
         chapterIndex,
       ),
     ).toBe("idle")

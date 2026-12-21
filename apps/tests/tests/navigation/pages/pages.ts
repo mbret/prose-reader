@@ -41,7 +41,9 @@ export const goToLongChapterOfTextDirectionBook = async (
     (reader, chapterIndex) => ({
       isRTL: reader.book.isRTL,
       isUsingVerticalWriting: Boolean(
-        reader.spineItemsManager.get(chapterIndex)?.isUsingVerticalWriting(),
+        reader.book.spineItemsManager
+          .get(chapterIndex)
+          ?.isUsingVerticalWriting(),
       ),
     }),
     chapterIndex,
@@ -185,7 +187,7 @@ export const goToPageOfChapter = async (
 
 const getDocumentOfShownChapter = async (page: Page) =>
   (await getReader(page)).evaluateHandle((reader) => {
-    const chapterDocument = reader.spineItemsManager.get(
+    const chapterDocument = reader.book.spineItemsManager.get(
       reader.pagination.state.begin.spineItemIndex,
     )?.loadedDocument
 
@@ -347,7 +349,7 @@ export const readPagesOfRangeInShownChapter = async (
   range: { start: PointInText; end: PointInText },
 ) =>
   (await getReader(page)).evaluate((reader, { start, end }) => {
-    const spineItem = reader.spineItemsManager.get(
+    const spineItem = reader.book.spineItemsManager.get(
       reader.pagination.state.begin.spineItemIndex,
     )
     const range = start.textNode.ownerDocument?.createRange()

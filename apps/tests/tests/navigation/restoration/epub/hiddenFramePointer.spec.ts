@@ -40,7 +40,7 @@ test.describe("Given the pointer over a chapter's frame", () => {
       const reader = await getReader(page)
 
       await reader.evaluate((reader, spineItemIndex) => {
-        const frameDocument = reader.spineItemsManager
+        const frameDocument = reader.book.spineItemsManager
           .get(spineItemIndex)
           ?.renderer.getDocumentFrame()?.contentDocument
 
@@ -81,7 +81,7 @@ test.describe("Given the pointer over a chapter's frame", () => {
       const leaves = await reader.evaluate(async (reader, spineItemIndex) => {
         const container = document.getElementById("app")
         const { rootElement } = reader.context.value
-        const frameDocument = reader.spineItemsManager
+        const frameDocument = reader.book.spineItemsManager
           .get(spineItemIndex)
           ?.renderer.getDocumentFrame()?.contentDocument
 

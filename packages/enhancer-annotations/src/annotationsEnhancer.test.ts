@@ -114,7 +114,7 @@ const getHighlightElements = (container: Element, annotationId?: string) =>
   )
 
 const getHighlightedAnnotationIdsBySpineItem = (reader: AnnotationsReader) =>
-  reader.spineItemsManager.items.map((spineItem) =>
+  reader.book.spineItemsManager.items.map((spineItem) =>
     getHighlightElements(spineItem.containerElement)
       .map((highlightElement) => highlightElement.dataset.highlightContainer)
       .sort(),
@@ -133,7 +133,7 @@ const mountReaderWithAnnotationsSubject = async ({
   }
 
   expect(
-    reader.spineItemsManager.items.map(
+    reader.book.spineItemsManager.items.map(
       (spineItem) => spineItem.value.loadStatus,
     ),
     "the load status of each spine item",
@@ -438,7 +438,7 @@ describe.each([{ appObservesTaps: false }, { appObservesTaps: true }])(
       ])
 
       // The reader removes its spine items from the page as it is destroyed.
-      const spineItemContainers = reader.spineItemsManager.items.map(
+      const spineItemContainers = reader.book.spineItemsManager.items.map(
         (spineItem) => spineItem.containerElement,
       )
 
@@ -871,7 +871,7 @@ const selectTextAndRelease = async (
   reader: Awaited<ReturnType<typeof mountAnnotationsReader>>,
   itemIndex: number,
 ) => {
-  const frameDocument = reader.spineItemsManager
+  const frameDocument = reader.book.spineItemsManager
     .get(itemIndex)
     ?.renderer.getDocumentFrame()?.contentDocument
   const frameWindow = frameDocument?.defaultView

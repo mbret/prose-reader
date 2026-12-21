@@ -64,7 +64,7 @@ const readTabStop = async (page: Page) => {
   })
   const tabStop = await (await getReader(page)).evaluate(
     (reader, focusedElement): TabStop | undefined => {
-      const focusedSpineItem = reader.spineItemsManager.items.find(
+      const focusedSpineItem = reader.book.spineItemsManager.items.find(
         (spineItem) => {
           const frame = spineItem.renderer.getDocumentFrame()
 
@@ -224,7 +224,7 @@ test.describe("tab order", () => {
         async () =>
           (await getReader(page)).evaluate(
             (reader, index) =>
-              reader.spineItemsManager.get(index)?.value.loadStatus,
+              reader.book.spineItemsManager.get(index)?.value.loadStatus,
             spineItemBeforeIndex,
           ),
         {
@@ -280,7 +280,7 @@ test.describe("tab order", () => {
     expect(
       await (await getReader(page)).evaluate(
         (reader, index) =>
-          reader.spineItemsManager
+          reader.book.spineItemsManager
             .get(index)
             ?.renderer.getDocumentFrame()
             ?.getBoundingClientRect().left,

@@ -170,7 +170,7 @@ export const mountReader = async ({
 }
 
 export const getSpineItem = (reader: Reader, spineItemIndex: number) => {
-  const spineItem = reader.spineItemsManager.get(spineItemIndex)
+  const spineItem = reader.book.spineItemsManager.get(spineItemIndex)
 
   if (!spineItem) throw new Error(`no spine item ${spineItemIndex}`)
 
@@ -183,7 +183,9 @@ export const goToSpineItem = async (reader: Reader, indexOrId: number) => {
 }
 
 export const getLoadStatusOfEachSpineItem = (reader: Reader) =>
-  reader.spineItemsManager.items.map((spineItem) => spineItem.value.loadStatus)
+  reader.book.spineItemsManager.items.map(
+    (spineItem) => spineItem.value.loadStatus,
+  )
 
 /**
  * The parsed cfi of the characters from `start` to `end` of the paragraph of

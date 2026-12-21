@@ -48,7 +48,7 @@ describe("the first item awaiting layout", () => {
 
   it("keeps the items a completed pass laid out awaiting layout until their pages are published, whatever a later request asks for", async () => {
     const reader = createThreeItemsTestReader()
-    const thirdItem = reader.spineItemsManager.get(2)
+    const thirdItem = reader.book.spineItemsManager.get(2)
 
     if (!thirdItem) throw new Error("item 2 is missing")
 
@@ -56,7 +56,9 @@ describe("the first item awaiting layout", () => {
     await settledOn(reader, 0)
     await vi.waitFor(() => {
       expect(
-        reader.spineItemsManager.items.map(({ value }) => value.loadStatus),
+        reader.book.spineItemsManager.items.map(
+          ({ value }) => value.loadStatus,
+        ),
       ).toEqual(["loaded", "loaded", "loaded"])
       expect(reader.spine.value.firstItemIndexAwaitingLayout).toBeUndefined()
     })

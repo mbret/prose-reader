@@ -12,7 +12,7 @@ export const fixIframeScrollbar = (reader: Reader) => {
    * to just disable it the old way even if this is deprecated.
    */
   reader.hookManager.register(`item.onDocumentLoad`, async ({ itemId }) => {
-    const spineItem = reader.spineItemsManager.get(itemId)
+    const spineItem = reader.book.spineItemsManager.get(itemId)
     const element = spineItem?.renderer.getDocumentFrame()
 
     if (element) {

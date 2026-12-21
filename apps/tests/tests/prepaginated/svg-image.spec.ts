@@ -86,7 +86,7 @@ test.describe("Given a prepaginated book with a page drawn as an SVG image", () 
           pictureAlpha: number | string
         }>((resolve) => {
           const loadStatusBeforeNavigation =
-            reader.spineItemsManager.get(index)?.value.loadStatus
+            reader.book.spineItemsManager.get(index)?.value.loadStatus
 
           reader.spineItemsObserver.itemLoadStatusChange$.subscribe(
             ({ item, loadStatus }) => {

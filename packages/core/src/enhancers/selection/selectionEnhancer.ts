@@ -63,9 +63,9 @@ export const selectionEnhancer =
     let lasSelection: SelectionValue
 
     const trackedSelection$ = merge(
-      ...reader.spineItemsManager.items.map((spineItem) => {
+      ...reader.book.spineItemsManager.items.map((spineItem) => {
         const itemIndex =
-          reader.spineItemsManager.getSpineItemIndex(spineItem) ?? 0
+          reader.book.spineItemsManager.getSpineItemIndex(spineItem) ?? 0
 
         return trackSpineItemSelection(spineItem).pipe(
           map((entry) => {

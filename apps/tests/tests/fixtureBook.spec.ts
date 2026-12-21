@@ -33,7 +33,7 @@ test.describe("Given a scenario opening its book with openFixtureBook", () => {
     await waitForSettled(page)
 
     const documentProtocols = await (await getReader(page)).evaluate((reader) =>
-      reader.spineItemsManager.items.flatMap(({ loadedDocument }) =>
+      reader.book.spineItemsManager.items.flatMap(({ loadedDocument }) =>
         loadedDocument ? [new URL(loadedDocument.URL).protocol] : [],
       ),
     )

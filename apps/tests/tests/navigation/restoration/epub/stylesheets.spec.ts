@@ -29,7 +29,7 @@ test.describe("Given chapters linking the same stylesheet, loading at once", () 
       .poll(() =>
         reader.evaluate(
           (reader, lastIndex) =>
-            reader.spineItemsManager.items
+            reader.book.spineItemsManager.items
               .slice(0, lastIndex + 1)
               .map(({ value }) => value.loadStatus),
           tableOfContentsSpineItemIndex,

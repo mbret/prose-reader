@@ -30,7 +30,8 @@ const goToStartOfBookWithChapterReleased = async (
   await navigateToSpineItem({ page, index: 0 })
   await page.waitForFunction(
     ({ reader, chapterIndex }) =>
-      reader.spineItemsManager.get(chapterIndex)?.value.loadStatus === "idle",
+      reader.book.spineItemsManager.get(chapterIndex)?.value.loadStatus ===
+      "idle",
     { reader, chapterIndex },
   )
   await waitForSettledOnCurrentLayout(page)
@@ -55,12 +56,12 @@ test.describe("Given a book that scrolls, and a scroll of the user's that is not
       await navigateToSpineItem({ page, index: chapterIndex })
       await page.waitForFunction(
         ({ reader, chapterIndex }) =>
-          reader.spineItemsManager.get(chapterIndex)?.value.isReady,
+          reader.book.spineItemsManager.get(chapterIndex)?.value.isReady,
         { reader, chapterIndex },
       )
 
       const cfi = await reader.evaluate((reader, chapterIndex) => {
-        const spineItem = reader.spineItemsManager.get(chapterIndex)
+        const spineItem = reader.book.spineItemsManager.get(chapterIndex)
         const chapterDocument =
           spineItem?.renderer.getDocumentFrame()?.contentDocument
         const textOfThirdParagraph =

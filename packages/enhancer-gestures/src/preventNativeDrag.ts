@@ -19,7 +19,7 @@ export const preventNativeDrag = (reader: Reader) => {
   }
 
   const documentOf = (itemId: string) =>
-    reader.spineItemsManager.get(itemId)?.renderer.getDocumentFrame()
+    reader.book.spineItemsManager.get(itemId)?.renderer.getDocumentFrame()
       ?.contentDocument
 
   reader.hookManager.register(`item.onDocumentLoad`, async ({ itemId }) => {

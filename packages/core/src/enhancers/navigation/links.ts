@@ -27,7 +27,7 @@ export const handleLinksNavigation = (
       if (!isHtmlTagElement(link, "a") || event.type !== "click") return
 
       const href = link.getAttribute("href")
-      const spineItem = reader.spineItemsManager.items.find(
+      const spineItem = reader.book.spineItemsManager.items.find(
         (item) => item.loadedDocument === link.ownerDocument,
       )
 

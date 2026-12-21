@@ -80,7 +80,7 @@ const navigateAndReadAtOnce = async (
       const target =
         "spineItem" in navigation ? navigation.spineItem : navigation.into
       const wasReady =
-        reader.spineItemsManager.get(target)?.value.isReady ?? false
+        reader.book.spineItemsManager.get(target)?.value.isReady ?? false
 
       if ("spineItem" in navigation) {
         reader.navigation.goToSpineItem({ indexOrId: navigation.spineItem })
@@ -285,7 +285,7 @@ test.describe("Given a page reached by turning pages", () => {
     // Wrapped in an object, so that the handle comes back with the grab still
     // pending, along with the way to let go.
     const grab = await reader.evaluateHandle((reader, indexOrId) => {
-      const item = reader.spineItemsManager.get(indexOrId)
+      const item = reader.book.spineItemsManager.get(indexOrId)
 
       if (!item || item.value.isReady) throw new Error("chapter already ready")
 
@@ -1114,7 +1114,7 @@ test.describe("Given pages without a horizontal margin", () => {
 
         const pageIndexes = {
           lastPage:
-            (reader.spineItemsManager.get(chapterIndex)?.pageGeometry
+            (reader.book.spineItemsManager.get(chapterIndex)?.pageGeometry
               .numberOfPages ?? 0) - 1,
           title: titlePageIndex,
           hiddenText: getPageIndex(hiddenText),
@@ -1154,7 +1154,7 @@ const hideMarkerBeforeParagraphPastFirstPage = async (
   chapterIndex: number,
 ) =>
   (await getReader(page)).evaluate((reader, chapterIndex) => {
-    const spineItem = reader.spineItemsManager.get(chapterIndex)
+    const spineItem = reader.book.spineItemsManager.get(chapterIndex)
     const document = spineItem?.loadedDocument
 
     if (!spineItem || !document) throw new Error("the chapter is not loaded")
@@ -1268,7 +1268,7 @@ test.describe("Given a cfi naming a place that isn't rendered", () => {
 const appendVideoAndGallery = async (page: Page, chapterIndex: number) => {
   const reader = await getReader(page)
   const numberOfPagesBefore = await reader.evaluate((reader, chapterIndex) => {
-    const spineItem = reader.spineItemsManager.get(chapterIndex)
+    const spineItem = reader.book.spineItemsManager.get(chapterIndex)
     const document = spineItem?.loadedDocument
 
     if (!spineItem || !document) throw new Error("the chapter is not loaded")
@@ -1334,7 +1334,7 @@ test.describe("Given an element without text holding content over several pages"
 
     const reader = await getReader(page)
     const pageIndexes = await reader.evaluate((reader, chapterIndex) => {
-      const spineItem = reader.spineItemsManager.get(chapterIndex)
+      const spineItem = reader.book.spineItemsManager.get(chapterIndex)
       const document = spineItem?.loadedDocument
       const video = document?.getElementById("video")
       const gallery = document?.getElementById("gallery")

@@ -73,7 +73,7 @@ export const mediaEnhancer =
       cleanupByItemId.get(itemId)?.()
       cleanupByItemId.delete(itemId)
 
-      const frame = reader.spineItemsManager
+      const frame = reader.book.spineItemsManager
         .get(itemId)
         ?.renderer.getDocumentFrame()
 

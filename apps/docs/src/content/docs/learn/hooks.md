@@ -21,7 +21,7 @@ I want to increase the font size of the document loaded. Changing the font size 
 
 ```typescript
 reader.hookManager.register(`item.onDocumentLoad`, ({ itemId }) => {
-  const item = reader.spineItemsManager.get(itemId)
+  const item = reader.book.spineItemsManager.get(itemId)
   const frame = item?.renderer.getDocumentFrame()
   /**
    * Manually injecting your own css during the load process

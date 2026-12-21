@@ -30,7 +30,7 @@ async function run() {
 
   const isFirstItemLayoutReleased = new BehaviorSubject(false)
   const firstItemRenderer: DocumentRenderer | undefined =
-    reader.spineItemsManager.get(0)?.renderer
+    reader.book.spineItemsManager.get(0)?.renderer
 
   if (!firstItemRenderer) throw new Error("the book has no first item")
 

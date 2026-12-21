@@ -85,7 +85,7 @@ describe("onAnnotationCreate", () => {
    * ended it, which is what the Annotate button reads.
    */
   const selectTextAndRelease = async () => {
-    const frameDocument = reader.spineItemsManager
+    const frameDocument = reader.book.spineItemsManager
       .get(0)
       ?.renderer.getDocumentFrame()?.contentDocument
     const frameWindow = frameDocument?.defaultView

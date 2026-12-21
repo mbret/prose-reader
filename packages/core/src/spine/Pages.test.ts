@@ -68,7 +68,7 @@ const countFramesToPublishFirstPages = async (numberOfItems: number) => {
   }
 
   expect(
-    reader.spineItemsManager.items.filter(
+    reader.book.spineItemsManager.items.filter(
       ({ value }) => value.loadStatus === "loaded",
     ),
     "the items with a document",

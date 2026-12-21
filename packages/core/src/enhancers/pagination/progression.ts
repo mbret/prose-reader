@@ -60,7 +60,7 @@ export const getPercentageEstimate = (
       const { start: estimateBeforeThisItem, weight: currentItemWeight } =
         getSpineItemProgression(manifest, currentSpineIndex)
       const itemIndexNumber =
-        reader.spineItemsManager.getSpineItemIndex(currentItem) ?? 0
+        reader.book.spineItemsManager.getSpineItemIndex(currentItem) ?? 0
 
       const spineItemNumberOfPages =
         layout.pages.filter((page) => page.itemIndex === itemIndexNumber)

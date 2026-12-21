@@ -311,7 +311,9 @@ export const paintHighlight = (
     )
 
     return latestHighlight$.pipe(
-      map(({ parsedCfi }) => reader.spineItemsManager.get(parsedCfi.itemIndex)),
+      map(({ parsedCfi }) =>
+        reader.book.spineItemsManager.get(parsedCfi.itemIndex),
+      ),
       distinctUntilChanged(),
       switchMap((spineItem) =>
         spineItem

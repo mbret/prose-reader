@@ -21,7 +21,7 @@ function keepSpineItemLoaded(spineItem: SpineItemReference): () => void
 
 ### Parameters
 
-* `spineItem`: the spine item to keep loaded, by its index, by its id or as a `SpineItem`, as `reader.spineItemsManager.get()` takes it. An index or an id the book does not have is ignored.
+* `spineItem`: the spine item to keep loaded, by its index, by its id or as a `SpineItem`, as `reader.book.spineItemsManager.get()` takes it. An index or an id the book does not have is ignored.
 
 ### Returns
 
@@ -44,7 +44,7 @@ Wait for the item before you use what only its loaded document gives: its `isRea
 ```typescript
 import { filter, finalize, take } from "rxjs"
 
-const item = reader.spineItemsManager.get(3)
+const item = reader.book.spineItemsManager.get(3)
 
 if (item) {
   const release = reader.keepSpineItemLoaded(item)

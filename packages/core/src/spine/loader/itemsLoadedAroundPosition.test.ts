@@ -65,6 +65,8 @@ describe("the items loaded around the position", () => {
       isSettled: true,
       begin: { spineItemIndex: 2 },
     })
-    expect(reader.spineItemsManager.get(2)?.value.loadStatus).toBe("loaded")
+    expect(reader.book.spineItemsManager.get(2)?.value.loadStatus).toBe(
+      "loaded",
+    )
   })
 })

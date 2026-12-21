@@ -43,7 +43,7 @@ const expectSecondItemStartThenCfi = async (
 ) => {
   await vi.waitFor(() => expect(positions.at(-1)?.cfi).toBe(cfi))
 
-  const item = reader.spineItemsManager.get(1)
+  const item = reader.book.spineItemsManager.get(1)
 
   if (!item) throw new Error("item 1 is missing")
 

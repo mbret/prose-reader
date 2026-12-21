@@ -52,7 +52,7 @@ export const hotkeysEnhancer =
       .subscribe()
 
     merge(
-      ...reader.spineItemsManager.items.map((item) =>
+      ...reader.book.spineItemsManager.items.map((item) =>
         item.watch("loadStatus").pipe(
           switchMap(() => {
             const loadedDocument = item.loadedDocument

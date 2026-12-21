@@ -24,7 +24,7 @@ test.describe("Given a book that scrolls, laid out while a spine item loads with
       }[] = []
 
       reader.hookManager.register("item.onAfterLayout", ({ item }) => {
-        const spineItem = reader.spineItemsManager.get(item.index)
+        const spineItem = reader.book.spineItemsManager.get(item.index)
 
         if (
           spineItem?.value.loadStatus === "loading" &&

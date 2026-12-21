@@ -85,7 +85,7 @@ const createTestReader = ({
   // Cast: only the fields read by `outOfSpineBoundary` are wired up.
   const reader = {
     navigation: navigator,
-    spineItemsManager,
+    book: { spineItemsManager },
     spine,
     context,
     settings,
@@ -507,7 +507,7 @@ describe("outOfSpineBoundary", () => {
       const { lastItemLeft } = setupRTLLayout(
         spine,
         items,
-        reader.spineItemsManager,
+        reader.book.spineItemsManager,
         100,
       )
 
@@ -539,7 +539,7 @@ describe("outOfSpineBoundary", () => {
       const { lastItemLeft } = setupRTLLayout(
         spine,
         items,
-        reader.spineItemsManager,
+        reader.book.spineItemsManager,
         100,
       )
 
@@ -563,7 +563,7 @@ describe("outOfSpineBoundary", () => {
       const { reader, navigator, spine, items } = createTestReader({
         readingDirection: "rtl",
       })
-      setupRTLLayout(spine, items, reader.spineItemsManager, 100)
+      setupRTLLayout(spine, items, reader.book.spineItemsManager, 100)
 
       const { events, unsubscribe } = collectBoundaries(reader)
 
@@ -605,7 +605,7 @@ describe("outOfSpineBoundary", () => {
       const { reader, navigator, spine, items } = createTestReader({
         readingDirection: "rtl",
       })
-      setupRTLLayout(spine, items, reader.spineItemsManager, 100)
+      setupRTLLayout(spine, items, reader.book.spineItemsManager, 100)
 
       const priorSubscription = observeSettledNavigation(
         reader.navigation,

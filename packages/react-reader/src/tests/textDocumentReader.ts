@@ -126,7 +126,7 @@ export const mountTextDocumentReader =
     reader.mount(readerElement)
 
     await vi.waitFor(() =>
-      expect(reader.spineItemsManager.get(0)?.value.isReady).toBe(true),
+      expect(reader.book.spineItemsManager.get(0)?.value.isReady).toBe(true),
     )
 
     return reader

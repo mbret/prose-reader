@@ -54,7 +54,7 @@ const createAnnotationOverText = async (
 ) =>
   (await getReader<HighlightsReader>(page)).evaluate(
     (reader, { spineItemIndex, start, end, id }): Annotation => {
-      const spineItem = reader.spineItemsManager.get(spineItemIndex)
+      const spineItem = reader.book.spineItemsManager.get(spineItemIndex)
       const loadedDocument = spineItem?.loadedDocument
 
       if (!spineItem || !loadedDocument) {
@@ -191,7 +191,7 @@ const readTextOfParagraphInWindow = async (
   (await getReader<HighlightsReader>(page)).evaluate(
     (reader, { spineItemIndex, paragraphIndex }) => {
       const loadedDocument =
-        reader.spineItemsManager.get(spineItemIndex)?.loadedDocument
+        reader.book.spineItemsManager.get(spineItemIndex)?.loadedDocument
       const paragraph = loadedDocument?.querySelectorAll("p")[paragraphIndex]
       const frame = loadedDocument?.defaultView?.frameElement
       const text = paragraph?.firstChild
@@ -315,7 +315,7 @@ test("draws the highlight of an annotation with nothing observing taps, draws it
   }
   const annotationAtRootOfChapter = await reader.evaluate(
     (reader, { spineItemIndex, id }): Annotation => {
-      const spineItem = reader.spineItemsManager.get(spineItemIndex)
+      const spineItem = reader.book.spineItemsManager.get(spineItemIndex)
 
       if (!spineItem) throw new Error(`no spine item ${spineItemIndex}`)
 
@@ -335,7 +335,7 @@ test("draws the highlight of an annotation with nothing observing taps, draws it
 
   const chapterDocument = await reader.evaluateHandle(
     (reader, spineItemIndex) =>
-      reader.spineItemsManager.get(spineItemIndex)?.loadedDocument,
+      reader.book.spineItemsManager.get(spineItemIndex)?.loadedDocument,
     chapterIndex,
   )
   const firstRectOfHighlight = locateFirstRectOfHighlight(page, annotation.id)
@@ -375,7 +375,7 @@ test("draws the highlight of an annotation with nothing observing taps, draws it
   expect(
     await reader.evaluate(
       (reader, { spineItemIndex, chapterDocument }) =>
-        reader.spineItemsManager.get(spineItemIndex)?.loadedDocument ===
+        reader.book.spineItemsManager.get(spineItemIndex)?.loadedDocument ===
         chapterDocument,
       { spineItemIndex: chapterIndex, chapterDocument },
     ),
@@ -568,7 +568,7 @@ test("paints no box across the gap between two pages of a highlight over several
   const reader = await getReader<HighlightsReader>(page)
   const lastParagraphIndex = await reader.evaluate(
     (reader, spineItemIndex) =>
-      (reader.spineItemsManager
+      (reader.book.spineItemsManager
         .get(spineItemIndex)
         ?.loadedDocument?.querySelectorAll("p").length ?? 0) - 1,
     chapterIndex,
@@ -595,7 +595,7 @@ test("paints no box across the gap between two pages of a highlight over several
     (reader, spineItemIndex) => ({
       pageWidth: reader.viewport.value.pageSize.width,
       leftOfSpineItem:
-        reader.spineItemsManager
+        reader.book.spineItemsManager
           .get(spineItemIndex)
           ?.containerElement.getBoundingClientRect().left ?? 0,
     }),
@@ -627,7 +627,7 @@ test("paints an image that a highlight covers whole with the boxes of the image"
     reader.evaluate(
       async (reader, { spineItemIndex, cfi }) => {
         const loadedDocument =
-          reader.spineItemsManager.get(spineItemIndex)?.loadedDocument
+          reader.book.spineItemsManager.get(spineItemIndex)?.loadedDocument
         const image = loadedDocument
           ?.querySelector("figure")
           ?.querySelector("img")
@@ -698,7 +698,7 @@ test("gives a new annotation of a selection the text of the range its cfi resolv
   const { firstParagraphEnd, secondParagraphStart, ...texts } =
     await reader.evaluate((reader, spineItemIndex) => {
       const loadedDocument =
-        reader.spineItemsManager.get(spineItemIndex)?.loadedDocument
+        reader.book.spineItemsManager.get(spineItemIndex)?.loadedDocument
       const [firstText, secondText] = [
         ...(loadedDocument?.querySelectorAll("p") ?? []),
       ].map((paragraph) => paragraph.firstChild)
@@ -770,8 +770,8 @@ const resolveGeneratedCfiOfRange = async (
   (await getReader<HighlightsReader>(page)).evaluate(
     (reader, { spineItemIndex, start, end }) => {
       const loadedDocument =
-        reader.spineItemsManager.get(spineItemIndex)?.loadedDocument
-      const spineItem = reader.spineItemsManager.get(spineItemIndex)
+        reader.book.spineItemsManager.get(spineItemIndex)?.loadedDocument
+      const spineItem = reader.book.spineItemsManager.get(spineItemIndex)
 
       if (!loadedDocument || !spineItem) {
         throw new Error(`spine item ${spineItemIndex} has no document`)

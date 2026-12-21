@@ -1,6 +1,6 @@
 ---
 title: "Book"
-description: "What reader.book says about the book the reader shows, such as its manifest, its reading direction and whether a spread is allowed, its CFIs, and the state in reader.context."
+description: "What reader.book says about the book the reader shows, such as its manifest, its reading direction, whether a spread is allowed, its spine items and its CFIs, and the state in reader.context."
 sidebar:
   label: "Book"
 ---
@@ -22,6 +22,12 @@ When `isSpreadAllowed` is false, the `spreadMode` setting changes nothing for th
 reader.book.hasVerticalWriting$.subscribe((hasVerticalWriting) => {
   console.log(hasVerticalWriting)
 })
+```
+
+`reader.book.spineItemsManager` holds the spine items of the book, one for each item of the manifest's spine. `items` lists them in spine order, and `get()` gives one by its index or its id:
+
+```typescript
+const firstSpineItem = reader.book.spineItemsManager.get(0)
 ```
 
 `reader.book.cfi` parses, generates and resolves the CFIs of the book. See [reader.book.cfi](/core-api/cfi).

@@ -111,7 +111,7 @@ export const annotationsEnhancer =
     }: AnnotateSelectionParams):
       | Pick<Annotation, "cfi" | "highlightedText">
       | undefined => {
-      const spineItem = reader.spineItemsManager.get(itemIndex)
+      const spineItem = reader.book.spineItemsManager.get(itemIndex)
 
       if (!spineItem) return undefined
 
@@ -136,7 +136,7 @@ export const annotationsEnhancer =
 
       if (!pageEntry) return undefined
 
-      const spineItem = reader.spineItemsManager.get(pageEntry.itemIndex)
+      const spineItem = reader.book.spineItemsManager.get(pageEntry.itemIndex)
 
       return spineItem
         ? { cfi: reader.book.cfi.generateCfiForPage(spineItem.item, pageEntry) }
@@ -159,7 +159,7 @@ export const annotationsEnhancer =
     const candidates$ = reader.layoutInfo$.pipe(
       map(({ pages }) =>
         pages.map((page) => {
-          const item = reader.spineItemsManager.get(page.itemIndex)
+          const item = reader.book.spineItemsManager.get(page.itemIndex)
 
           if (!item) return false
 

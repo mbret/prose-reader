@@ -20,7 +20,7 @@ test.describe("Given a text file", () => {
 
     const phraseInBothDocuments = await (await getReader(page)).evaluate(
       async (reader, phrase) => {
-        const spineItem = reader.spineItemsManager.get(0)
+        const spineItem = reader.book.spineItemsManager.get(0)
 
         if (!spineItem) throw new Error("the book has no spine item")
 

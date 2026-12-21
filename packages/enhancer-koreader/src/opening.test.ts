@@ -220,8 +220,9 @@ type OpenedReader = ReturnType<typeof openReader>
 const getSpineItemIndexes = ({ reader, positions }: OpenedReader) =>
   positions.map(
     ({ cfi }) =>
-      reader.spineItemsManager.get(reader.book.cfi.parseCfi(cfi)?.itemIndex)
-        ?.index,
+      reader.book.spineItemsManager.get(
+        reader.book.cfi.parseCfi(cfi)?.itemIndex,
+      )?.index,
   )
 
 /**
@@ -232,7 +233,7 @@ const standingInAtSpineItemStart = (
   { reader }: OpenedReader,
   spineItemIndex: number,
 ): ReadingPosition => {
-  const item = reader.spineItemsManager.get(spineItemIndex)
+  const item = reader.book.spineItemsManager.get(spineItemIndex)
 
   if (!item) throw new Error(`no spine item ${spineItemIndex}`)
 

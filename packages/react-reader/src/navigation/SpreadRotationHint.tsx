@@ -70,7 +70,7 @@ const observeBeginSpineItem = ({
     map(({ beginSpineItemIndex }) =>
       beginSpineItemIndex === undefined
         ? undefined
-        : reader.spineItemsManager.items[beginSpineItemIndex],
+        : reader.book.spineItemsManager.items[beginSpineItemIndex],
     ),
     distinctUntilChanged(),
     switchMap((spineItem) =>

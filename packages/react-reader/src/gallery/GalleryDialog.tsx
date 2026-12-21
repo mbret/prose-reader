@@ -66,7 +66,7 @@ const GalleryItem = memo(
 export const GalleryDialog = memo(
   ({ open, setOpen }: { open: boolean; setOpen: (open: boolean) => void }) => {
     const reader = useReader()
-    const items = reader?.spineItemsManager.items
+    const items = reader?.book.spineItemsManager.items
 
     return (
       <AppDialog

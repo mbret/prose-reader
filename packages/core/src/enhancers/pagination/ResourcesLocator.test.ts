@@ -29,7 +29,7 @@ describe("a resource located on a reader destroyed before it is consolidated", (
     mountTestReader(reader)
     await vi.runAllTimersAsync()
 
-    const item = reader.spineItemsManager.get(1)
+    const item = reader.book.spineItemsManager.get(1)
 
     if (!item) throw new Error("the book has no second item")
 
@@ -62,7 +62,7 @@ describe("a cfi that cannot be read", () => {
     mountTestReader(reader)
     await vi.runAllTimersAsync()
 
-    const item = reader.spineItemsManager.get(1)
+    const item = reader.book.spineItemsManager.get(1)
 
     if (!item) throw new Error("the book has no second item")
 
@@ -97,7 +97,7 @@ describe("a reflowable item located away from the reading position", () => {
     mountTestReader(reader)
     await vi.runAllTimersAsync()
 
-    const locatedItem = reader.spineItemsManager.get(2)
+    const locatedItem = reader.book.spineItemsManager.get(2)
 
     if (!locatedItem) throw new Error("the book has no third item")
 
@@ -145,7 +145,7 @@ describe("a cfi of a reflowable item that is not loaded, located without loading
     mountTestReader(reader)
     await vi.runAllTimersAsync()
 
-    const locatedItem = reader.spineItemsManager.get(2)
+    const locatedItem = reader.book.spineItemsManager.get(2)
 
     if (!locatedItem) throw new Error("the book has no third item")
 
@@ -217,7 +217,7 @@ describe("a cfi located in a reflowable item that unloads while no layout can co
     mountTestReader(reader)
     await vi.runAllTimersAsync()
 
-    const locatedItem = reader.spineItemsManager.get(2)
+    const locatedItem = reader.book.spineItemsManager.get(2)
 
     if (!locatedItem) throw new Error("the book has no third item")
 
@@ -273,8 +273,8 @@ const mountReaderWithParagraphOnSetPage = async () => {
   mountTestReader(reader)
   await vi.runAllTimersAsync()
 
-  const firstItem = reader.spineItemsManager.get(0)
-  const secondItem = reader.spineItemsManager.get(1)
+  const firstItem = reader.book.spineItemsManager.get(0)
+  const secondItem = reader.book.spineItemsManager.get(1)
 
   if (!firstItem || !secondItem) throw new Error("the book has no two items")
 
@@ -515,7 +515,7 @@ describe("a resource located without loading its item", () => {
     [
       "a reflowable spine item",
       (reader: ReturnType<typeof createEnhancedTestReader>) =>
-        reader.spineItemsManager.get(2),
+        reader.book.spineItemsManager.get(2),
       "reflowable",
     ],
     [
@@ -549,7 +549,7 @@ describe("a resource located without loading its item", () => {
       await vi.runAllTimersAsync()
 
       expect({
-        loadStatus: reader.spineItemsManager.get(2)?.value.loadStatus,
+        loadStatus: reader.book.spineItemsManager.get(2)?.value.loadStatus,
         itemPageIndex: onLocated.mock.lastCall?.[0].meta.itemPageIndex,
         absolutePageIndex: onLocated.mock.lastCall?.[0].meta.absolutePageIndex,
       }).toEqual({ loadStatus: "idle", itemPageIndex: 0, absolutePageIndex: 2 })

@@ -129,7 +129,7 @@ export const goToLongChapter = async (page: Page) => {
 export const getNumberOfPagesOfSpineItem = async (page: Page, index: number) =>
   (await getReader(page)).evaluate(
     (reader, index) =>
-      reader.spineItemsManager.get(index)?.pageGeometry.numberOfPages,
+      reader.book.spineItemsManager.get(index)?.pageGeometry.numberOfPages,
     index,
   )
 

@@ -76,7 +76,7 @@ The generated XHTML references the original image and crops it with CSS. This ke
 The enhancer exposes `reader.cbz.isPanoramaSpineItem` which tells whether a spine item is one of the two virtual pages produced by page spread splitting. This is useful to adapt your UI when the current page is half of a panorama (for example, suggesting a device rotation so the full spread becomes visible):
 
 ```ts
-const spineItem = reader.spineItemsManager.get(0)
+const spineItem = reader.book.spineItemsManager.get(0)
 
 if (spineItem && reader.cbz.isPanoramaSpineItem(spineItem)) {
   // the page is one of the two halves of a split panorama

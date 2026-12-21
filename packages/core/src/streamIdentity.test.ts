@@ -94,10 +94,12 @@ describe("Given a reader with every core enhancer and its spine items", () => {
     const { checkedStreamPaths, recreatedStreamPaths } =
       walkStreamsBreadthFirst(reader)
 
+    // The walk reaches a spine item through the first object that holds
+    // the spine items manager, so the path to it is not fixed.
     expect(checkedStreamPaths).toEqual(
       expect.arrayContaining([
         "reader.pagination.state$",
-        "reader.spineItemsManager.items.0.isReady$",
+        expect.stringMatching(/\.spineItemsManager\.items\.0\.isReady\$$/),
       ]),
     )
     expect(recreatedStreamPaths).toEqual([])

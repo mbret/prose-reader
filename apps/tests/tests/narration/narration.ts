@@ -47,7 +47,7 @@ export const isNumberedSentenceOnScreen = async (
 ) =>
   (await getReader(page)).evaluate(
     (reader, { sentence, id }) => {
-      const chapterDocument = reader.spineItemsManager.get(
+      const chapterDocument = reader.book.spineItemsManager.get(
         reader.pagination.state.begin.spineItemIndex,
       )?.loadedDocument
       const text = chapterDocument?.getElementById(id)?.firstChild
@@ -236,7 +236,7 @@ export const playFromLastTextOfSpineItem = async (
   const reader = await getReader<NarrationReader>(page)
 
   await reader.evaluate((reader, spineItemIndex) => {
-    const spineItem = reader.spineItemsManager.get(spineItemIndex)
+    const spineItem = reader.book.spineItemsManager.get(spineItemIndex)
     const spineItemDocument = spineItem?.loadedDocument
 
     if (!spineItem || !spineItemDocument) {

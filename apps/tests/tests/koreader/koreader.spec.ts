@@ -59,7 +59,7 @@ const getElementXPointer = async (
     (reader, { spineItemIndex, id }) => {
       // The page's window is untyped: this scenario's index.tsx sets these.
       const { koreader } = window as unknown as ScenarioHelpers
-      const element = reader.spineItemsManager
+      const element = reader.book.spineItemsManager
         .get(spineItemIndex)
         ?.loadedDocument?.getElementById(id)
 
@@ -95,7 +95,7 @@ const getXPointerCfi = async (page: Page, xpointer: string) =>
     const { koreader } = window as unknown as ScenarioHelpers
 
     return koreader.xPointerToCfi(xpointer, (spineItemIndex) => {
-      const spineItem = reader.spineItemsManager.get(spineItemIndex)
+      const spineItem = reader.book.spineItemsManager.get(spineItemIndex)
       const document = spineItem?.loadedDocument
 
       return spineItem && document
@@ -141,7 +141,7 @@ const goToXPointerInUnloadedChapter = async (page: Page) => {
   const before = (await readReportedPositions(page)).length
   const isChapterReady = await (await getReader(page)).evaluate(
     (reader, chapterIndex) =>
-      reader.spineItemsManager.get(chapterIndex)?.value.isReady,
+      reader.book.spineItemsManager.get(chapterIndex)?.value.isReady,
     chapterIndex,
   )
 
@@ -338,7 +338,7 @@ test.describe("Given an xpointer into a chapter where its place cannot be found"
       .poll(async () =>
         (await getReader(page)).evaluate(
           (reader, chapterIndex) =>
-            reader.spineItemsManager.get(chapterIndex)?.value.loadStatus,
+            reader.book.spineItemsManager.get(chapterIndex)?.value.loadStatus,
           chapterIndex,
         ),
       )

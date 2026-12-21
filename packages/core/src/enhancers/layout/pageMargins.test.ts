@@ -34,7 +34,7 @@ type TestReader = ReturnType<typeof createReaderOfReflowableAndFilledPages>
 const everyItemReady = (reader: TestReader) =>
   firstValueFrom(
     combineLatest(
-      reader.spineItemsManager.items.map((item) => item.isReady$),
+      reader.book.spineItemsManager.items.map((item) => item.isReady$),
     ).pipe(
       filter((readiness) => readiness.every(Boolean)),
       timeout(2000),
@@ -46,7 +46,7 @@ const everyItemReady = (reader: TestReader) =>
  * and the columns it flows in, one per page.
  */
 const getLaidOutBodyStyle = (reader: TestReader, itemIndex: number) => {
-  const frame = reader.spineItemsManager
+  const frame = reader.book.spineItemsManager
     .get(itemIndex)
     ?.renderer.getDocumentFrame()
   const body = frame?.contentDocument?.body
@@ -77,7 +77,7 @@ const getLaidOutBodyStyle = (reader: TestReader, itemIndex: number) => {
 }
 
 const getReportedPageMargins = (reader: TestReader, itemIndex: number) => {
-  const item = reader.spineItemsManager.get(itemIndex)
+  const item = reader.book.spineItemsManager.get(itemIndex)
 
   if (!item) throw new Error(`the reader has no item ${itemIndex}`)
 

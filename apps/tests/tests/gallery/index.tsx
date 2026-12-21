@@ -37,7 +37,7 @@ async function run() {
     cleanupGallery()
     galleryElement.hidden = false
 
-    reader.spineItemsManager.items.slice(0, 6).forEach((item) => {
+    reader.book.spineItemsManager.items.slice(0, 6).forEach((item) => {
       const cellElement = document.createElement(`div`)
 
       cellElement.dataset.galleryCell = item.item.id

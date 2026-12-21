@@ -9,6 +9,13 @@ import type { Observable } from "rxjs"
 export type AudioControllerReader = {
   book: {
     manifest: Manifest
+    spineItemsManager: {
+      get: (
+        index: number,
+      ) =>
+        | { resourcesHandler: Pick<ResourceHandler, "getResource"> }
+        | undefined
+    }
   }
   pagination: {
     state$: Observable<PaginationInfo>
@@ -17,9 +24,4 @@ export type AudioControllerReader = {
     Reader["navigation"],
     "navigate" | "goToRightOrBottomSpineItem"
   >
-  spineItemsManager: {
-    get: (
-      index: number,
-    ) => { resourcesHandler: Pick<ResourceHandler, "getResource"> } | undefined
-  }
 }

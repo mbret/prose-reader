@@ -43,7 +43,7 @@ const keyups = (target: Document) =>
 
 merge(
   keyups(document),
-  ...reader.spineItemsManager.items.map((item) =>
+  ...reader.book.spineItemsManager.items.map((item) =>
     item
       .watch("loadStatus")
       .pipe(

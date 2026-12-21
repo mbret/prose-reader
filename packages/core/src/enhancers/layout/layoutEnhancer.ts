@@ -132,7 +132,7 @@ export const layoutEnhancer =
        * @todo
        * Consider creating a bug ticket on both chromium and gecko projects.
        */
-      for (const item of reader.spineItemsManager.items) {
+      for (const item of reader.book.spineItemsManager.items) {
         const frame = item.renderer.getDocumentFrame()
 
         if (frame) {
@@ -146,7 +146,7 @@ export const layoutEnhancer =
      * @todo move to theming
      */
     reader.hookManager.register(`item.onBeforeLayout`, ({ item }) => {
-      const spineItem = reader.spineItemsManager.get(item.id)
+      const spineItem = reader.book.spineItemsManager.get(item.id)
 
       if (!spineItem || !isLaidOutInColumns(spineItem)) return
 

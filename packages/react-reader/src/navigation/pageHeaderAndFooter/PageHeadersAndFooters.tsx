@@ -39,7 +39,7 @@ const observePageHeadersAndFooters = (reader: ReactReaderReader) =>
           const spineItem =
             spineItemIndex === undefined
               ? undefined
-              : reader.spineItemsManager.get(spineItemIndex)
+              : reader.book.spineItemsManager.get(spineItemIndex)
 
           return spineItem ? reader.getPageMargins(spineItem) : undefined
         },

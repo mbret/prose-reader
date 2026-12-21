@@ -203,7 +203,7 @@ export const koreaderEnhancer =
     }
 
     const getLoadedSpineItemDocument = (spineItemIndex: number) => {
-      const spineItem = reader.spineItemsManager.get(spineItemIndex)
+      const spineItem = reader.book.spineItemsManager.get(spineItemIndex)
       const document = spineItem?.loadedDocument
 
       return spineItem && document
@@ -214,7 +214,7 @@ export const koreaderEnhancer =
     const cfiToPageProgress = (manifest: Manifest, cfi: string) => {
       // Through the reader, so the cfi hooks apply: the cbz enhancer's cfis
       // name a panorama's record rather than the half shown.
-      const spineItem = reader.spineItemsManager.get(
+      const spineItem = reader.book.spineItemsManager.get(
         reader.book.cfi.parseCfi(cfi)?.itemIndex,
       )
 

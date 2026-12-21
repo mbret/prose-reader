@@ -27,7 +27,7 @@ import { cfiToXPointer, xPointerToCfi } from "@prose-reader/koreader"
 // hand out that item's document, parsed as XHTML the way prose renders it,
 // once it is loaded: not one still loading, nor one being released.
 const getSpineItem = (spineItemIndex: number) => {
-  const item = reader.spineItemsManager.get(spineItemIndex)
+  const item = reader.book.spineItemsManager.get(spineItemIndex)
   const document = item?.loadedDocument
 
   return item && document ? { document, id: item.item.id } : undefined

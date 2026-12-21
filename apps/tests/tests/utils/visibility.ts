@@ -35,7 +35,7 @@ const readSpineItemBoxes = async (
 
     return {
       isLayoutCurrent: reader.spine.isLayoutCurrent(),
-      spineItems: reader.spineItemsManager.items.map((spineItem) => {
+      spineItems: reader.book.spineItemsManager.items.map((spineItem) => {
         const { top, right, bottom, left } =
           spineItem.containerElement.getBoundingClientRect()
 
@@ -300,7 +300,7 @@ export const isElementStartOnScreen = async (
 ) =>
   (await getReader(page)).evaluate(
     (reader, { spineItemIndex, id }) => {
-      const spineItem = reader.spineItemsManager.get(spineItemIndex)
+      const spineItem = reader.book.spineItemsManager.get(spineItemIndex)
       const element = spineItem?.loadedDocument?.getElementById(id)
       const frame = spineItem?.renderer.getDocumentFrame()
 
@@ -328,7 +328,7 @@ export const isElementStartOnScreen = async (
  */
 export const readTextColumnOfPageShown = async (page: Page) =>
   (await getReader(page)).evaluate((reader) => {
-    const spineItem = reader.spineItemsManager.get(
+    const spineItem = reader.book.spineItemsManager.get(
       reader.pagination.state.begin.spineItemIndex,
     )
     const frame = spineItem?.renderer.getDocumentFrame()

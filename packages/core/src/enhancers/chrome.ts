@@ -38,7 +38,7 @@ export const chromeEnhancer =
       .subscribe()
 
     reader.hookManager.register(`item.onDocumentLoad`, async ({ itemId }) => {
-      const item = reader.spineItemsManager.get(itemId)
+      const item = reader.book.spineItemsManager.get(itemId)
       const frame = item?.renderer.getDocumentFrame()
 
       if (!frame) return

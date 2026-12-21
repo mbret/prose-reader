@@ -27,7 +27,7 @@ const openBookWithTallFirstItem = async () => {
     getRenderer,
   })
 
-  for (const item of reader.spineItemsManager.items) {
+  for (const item of reader.book.spineItemsManager.items) {
     vi.spyOn(item, "isUsingVerticalWriting").mockReturnValue(true)
   }
 
@@ -42,7 +42,9 @@ describe("Given a spine item taller than the last one, whose pages go down", () 
     const reader = await openBookWithTallFirstItem()
     const { height: pageHeight } = defaultTestViewport
 
-    expect(reader.spineItemsManager.get(0)?.pageGeometry.numberOfPages).toBe(3)
+    expect(
+      reader.book.spineItemsManager.get(0)?.pageGeometry.numberOfPages,
+    ).toBe(3)
 
     reader.navigation.goToPageOfSpineItem({
       pageIndex: 2,

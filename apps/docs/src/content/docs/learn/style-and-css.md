@@ -53,7 +53,7 @@ Each side is the side of the page on screen, whatever the direction of the text:
 `reader.getPageMargins(spineItem)` gives the margins of the pages of a spine item, as `{ top, right, bottom, left }`, and `0` on every side when the item fills its pages. Use it to fit an interface in the margins, such as a running head above the text:
 
 ```typescript
-const spineItem = reader.spineItemsManager.get(0)
+const spineItem = reader.book.spineItemsManager.get(0)
 
 if (spineItem) {
   const { top } = reader.getPageMargins(spineItem)

@@ -100,16 +100,18 @@ const createReader = (items: SpineItem[]) => {
       register: registerCfiHook,
     },
     destroy: vi.fn(),
-    spineItemsManager: {
-      get: (indexOrId: number | string | undefined) => {
-        if (typeof indexOrId === "number") return runtimeItems[indexOrId]
-        if (typeof indexOrId === "string") {
-          return runtimeItems.find(({ item }) => item.id === indexOrId)
-        }
+    book: {
+      spineItemsManager: {
+        get: (indexOrId: number | string | undefined) => {
+          if (typeof indexOrId === "number") return runtimeItems[indexOrId]
+          if (typeof indexOrId === "string") {
+            return runtimeItems.find(({ item }) => item.id === indexOrId)
+          }
 
-        return undefined
+          return undefined
+        },
+        items: runtimeItems,
       },
-      items: runtimeItems,
     },
   }
 

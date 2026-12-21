@@ -45,7 +45,7 @@ export const observeBookBoundaryReached = (
     switchMap((event) => {
       if (event.boundary === "start") return of(event)
 
-      const items = reader.spineItemsManager.items
+      const items = reader.book.spineItemsManager.items
       const lastItem = items[items.length - 1]
       if (!lastItem) return EMPTY
 

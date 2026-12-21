@@ -91,7 +91,7 @@ describe("Given a reader which is not mounted", () => {
   it("does not load any spine item", async () => {
     const reader = createTestReader()
 
-    const loadSpies = reader.spineItemsManager.items.map((item) =>
+    const loadSpies = reader.book.spineItemsManager.items.map((item) =>
       vi.spyOn(item.renderer, "load"),
     )
 
@@ -110,7 +110,7 @@ describe("Given a mounted reader", () => {
 
     const loadSpy = vi.spyOn(
       // biome-ignore lint/style/noNonNullAssertion: manifest has one item
-      reader.spineItemsManager.items[0]!.renderer,
+      reader.book.spineItemsManager.items[0]!.renderer,
       "load",
     )
 
@@ -194,7 +194,7 @@ describe("Given a reader mounted into a foreign document", () => {
     expect(scrollNavigator?.ownerDocument).toBe(foreignDocument)
     expect(reader.viewport.value.element.ownerDocument).toBe(foreignDocument)
     expect(reader.spine.value.element?.ownerDocument).toBe(foreignDocument)
-    expect(reader.spineItemsManager.items[0]?.element.ownerDocument).toBe(
+    expect(reader.book.spineItemsManager.items[0]?.element.ownerDocument).toBe(
       foreignDocument,
     )
 

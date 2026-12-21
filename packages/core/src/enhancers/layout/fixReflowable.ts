@@ -28,7 +28,7 @@ export const fixReflowable = (reader: Reader) => {
   reader.hookManager.register(
     `item.onAfterLayout`,
     ({ item, blankPagePosition, minimumWidth }) => {
-      const spineItem = reader.spineItemsManager.get(item.id)
+      const spineItem = reader.book.spineItemsManager.get(item.id)
       const element = spineItem?.renderer.getDocumentFrame()
 
       if (
