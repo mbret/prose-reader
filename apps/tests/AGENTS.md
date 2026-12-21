@@ -97,7 +97,8 @@ in react-reader, apart from the rest of the suite. Each test is a book that says
 on its pages what a reader has to show.
 
 - `results.ts` is the table of the results. Each test passes, fails or does not
-  apply, with the reason.
+  apply, with the reason. The docs show the table on their page *EPUB
+  conformance*, so write a reason for a person who builds an app with prose.
 - `checks/` holds one check per test that applies. It judges the opened book as
   a person who follows the W3C's instructions does.
 - `w3cBooks.ts` holds the commit of the W3C's repository that the table is

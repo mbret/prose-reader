@@ -2,8 +2,13 @@ import { expect } from "@playwright/test"
 import { test } from "../tests/utils/test"
 import { checks, testsPassedByRefusal } from "./checks"
 import { openW3cBook } from "./openedBook"
-import { isTestNotApplicable, isTestPassedIn, results } from "./results"
-import { readW3cTestIds } from "./w3cBooks"
+import {
+  isTestNotApplicable,
+  isTestPassedIn,
+  results,
+  resultsOfDeprecatedTests,
+} from "./results"
+import { readW3cTests } from "./w3cBooks"
 
 /**
  * The error that the script of a book throws by itself, by test id. The page
@@ -14,11 +19,16 @@ const ERROR_OF_BOOK_BY_TEST_ID = new Map([
 ])
 
 test("the table has the result of each W3C test, and a check judges each one that applies", async () => {
-  const testIds = await readW3cTestIds()
+  const tests = await readW3cTests()
+  const getTestIds = (isDeprecated: boolean) =>
+    tests
+      .filter((test) => test.isDeprecated === isDeprecated)
+      .map(({ id }) => id)
 
-  expect(Object.keys(results).sort()).toEqual(testIds)
+  expect(Object.keys(results).sort()).toEqual(getTestIds(false))
+  expect(Object.keys(resultsOfDeprecatedTests).sort()).toEqual(getTestIds(true))
   expect(Object.keys(checks).sort()).toEqual(
-    testIds.filter((testId) => !isTestNotApplicable(testId)),
+    tests.map(({ id }) => id).filter((testId) => !isTestNotApplicable(testId)),
   )
 })
 
