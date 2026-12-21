@@ -1,4 +1,9 @@
-import { HookManager, isDefined, type Reader } from "@prose-reader/core"
+import {
+  extendReader,
+  HookManager,
+  isDefined,
+  type Reader,
+} from "@prose-reader/core"
 import {
   type FailWith,
   PanRecognizer,
@@ -161,8 +166,7 @@ export const gesturesEnhancer =
 
     gestures$.subscribe()
 
-    return {
-      ...reader,
+    return extendReader(reader, {
       destroy: () => {
         removeStylesheet()
         reader.destroy()
@@ -173,5 +177,5 @@ export const gesturesEnhancer =
         gestures$,
         hooks: hookManager,
       },
-    }
+    })
   }

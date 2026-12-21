@@ -1,4 +1,5 @@
 import { injectCSS, isHtmlElement } from "../utils/dom.ts"
+import { extendReader } from "./extendReader.ts"
 import type { EnhancerOutput, RootEnhancer } from "./types/enhancer.ts"
 
 export const utilsEnhancer =
@@ -42,11 +43,10 @@ export const utilsEnhancer =
       )
     }
 
-    return {
-      ...reader,
+    return extendReader(reader, {
       utils: {
         isOrIsWithinValidLink,
         injectScopedCSS,
       },
-    }
+    })
   }

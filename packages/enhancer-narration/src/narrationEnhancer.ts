@@ -1,4 +1,4 @@
-import type { Reader } from "@prose-reader/core"
+import { extendReader, type Reader } from "@prose-reader/core"
 import { followActiveUnitOfNarration } from "./follow/followActiveUnit.ts"
 import { paintActiveUnitOfNarration } from "./highlight/paintActiveUnit.ts"
 import { NarrationController } from "./playback/NarrationController.ts"
@@ -35,8 +35,7 @@ export const narrationEnhancer =
       reader.destroy()
     }
 
-    return {
-      ...reader,
+    return extendReader(reader, {
       __PROSE_READER_ENHANCER_NARRATION: true,
       destroy,
       narration: {
@@ -50,5 +49,5 @@ export const narrationEnhancer =
         pause: () => controller.pause(),
         stop: () => controller.stop(),
       },
-    }
+    } satisfies NarrationEnhancerAPI & Pick<InheritOutput, "destroy">)
   }

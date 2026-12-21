@@ -71,7 +71,7 @@ createManifestResourceHref(params: {
 }): string
 ```
 
-Builds the `href` that a generated manifest gives the archive record at `resourcePath`: the path, URL-escaped, under `baseUrl` (a trailing `/` is added when missing), or under `https://book.invalid/` without a `baseUrl`. `#` and `?` in the path are escaped too (`%23`/`%3F`): in an archive filename they are data, not fragment or query delimiters. An absolute `http(s)://` `resourcePath` keeps its URL.
+Builds the `href` that a generated manifest gives the archive record at `resourcePath`: the path, URL-escaped, under `baseUrl` (a trailing `/` is added when missing), or under `https://book.invalid/` without a `baseUrl`. `#` and `?` in the path are escaped too (`%23`/`%3F`): in an archive filename they are data, not fragment or query delimiters. An absolute `http(s)://` `resourcePath` keeps its URL as given: it is already escaped, so a signed query keeps its escapes.
 
 ```typescript
 import { createManifestResourceHref } from "@prose-reader/streamer"

@@ -1,4 +1,5 @@
 import {
+  extendReader,
   HTML_ATTRIBUTE_DATA_READER_ID,
   HTML_PREFIX_VIEWPORT,
   ReactiveEntity,
@@ -97,13 +98,12 @@ export const refitEnhancer =
       reader.destroy()
     }
 
-    return {
-      ...reader,
+    return extendReader(reader, {
       __PROSE_READER_ENHANCER_REFIT: true,
       destroy,
       refit: {
         update: settings.update.bind(settings),
         settings$: settings,
       },
-    }
+    })
   }
