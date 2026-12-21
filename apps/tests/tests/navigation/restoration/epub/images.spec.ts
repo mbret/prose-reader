@@ -26,8 +26,8 @@ const goToChapterRecordingImages = async (page: Page, href: string) =>
         loadStatusBeforeNavigation: string | undefined
         imagesWhenLoaded: ChapterImagesWhenLoaded[]
       }>((resolve) => {
-        const chapterIndex = reader.context.manifest.spineItems.findIndex(
-          (item) => item.href.endsWith(href),
+        const chapterIndex = reader.book.manifest.spineItems.findIndex((item) =>
+          item.href.endsWith(href),
         )
         const loadStatusBeforeNavigation =
           reader.spineItemsManager.get(chapterIndex)?.value.loadStatus

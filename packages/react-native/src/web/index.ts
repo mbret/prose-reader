@@ -64,10 +64,16 @@ export const bridgeReader = ({
       reader.pagination.state$.pipe(
         map((pagination): Partial<ReaderState> => ({ pagination })),
       ),
-      reader.context.pipe(
+      reader.book.hasVerticalWriting$.pipe(
         map(
-          ({ rootElement, ...context }): Partial<ReaderState> => ({
-            context,
+          (hasVerticalWriting): Partial<ReaderState> => ({
+            book: {
+              manifest: reader.book.manifest,
+              isRTL: reader.book.isRTL,
+              isFullyPrePaginated: reader.book.isFullyPrePaginated,
+              isSpreadAllowed: reader.book.isSpreadAllowed,
+              hasVerticalWriting,
+            },
           }),
         ),
       ),

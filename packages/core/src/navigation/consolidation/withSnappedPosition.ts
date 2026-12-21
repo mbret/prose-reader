@@ -40,7 +40,7 @@ export const getSnappedPosition = ({
       },
       isUsingVerticalWriting: () =>
         !!navigation.spineItemIsUsingVerticalWriting,
-      context: spineItem.context,
+      bookContext: spineItem.bookContext,
       settings: spineItem.settings,
       viewport: spineItem.viewport,
     })

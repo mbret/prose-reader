@@ -7,7 +7,7 @@ import type { Manifest } from "@prose-reader/shared"
 import type { Observable } from "rxjs"
 
 export type AudioControllerReader = {
-  context: {
+  book: {
     manifest: Manifest
   }
   pagination: {

@@ -98,7 +98,7 @@ export default defineConfig({
             "learn/renderers",
             "learn/pagination",
             "learn/settings",
-            "learn/context",
+            "learn/book",
             "learn/navigation",
             "learn/selection",
             "learn/links",

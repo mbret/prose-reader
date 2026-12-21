@@ -1,3 +1,4 @@
+import type { BookContext } from "../book/BookContext.ts"
 import type { Context } from "../context/Context.ts"
 import type { HookManager } from "../hooks/HookManager.ts"
 import type { ReaderSettingsManager } from "../settings/ReaderSettingsManager.ts"
@@ -15,15 +16,24 @@ export class SpineItemsManager extends DestroyableClass {
 
   constructor(
     protected context: Context,
+    protected bookContext: BookContext,
     protected settings: ReaderSettingsManager,
     protected hookManager: HookManager,
     protected viewport: Viewport,
   ) {
     super()
 
-    this.items = context.manifest.spineItems.map(
+    this.items = bookContext.manifest.spineItems.map(
       (item, index) =>
-        new SpineItem(item, context, settings, hookManager, index, viewport),
+        new SpineItem(
+          item,
+          context,
+          bookContext,
+          settings,
+          hookManager,
+          index,
+          viewport,
+        ),
     )
   }
 

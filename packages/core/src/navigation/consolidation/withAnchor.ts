@@ -1,7 +1,7 @@
 import { map, type Observable } from "rxjs"
+import type { BookContext } from "../../book/BookContext.ts"
 import type { CfiManager } from "../../cfi/index.ts"
 import type { ProseParsedCfi } from "../../cfi/parse.ts"
-import type { Context } from "../../context/Context.ts"
 import {
   getPageStartProgression,
   getSpineItemProgression,
@@ -75,11 +75,11 @@ export const withAnchor =
   ({
     spine,
     cfi,
-    context,
+    bookContext,
   }: {
     spine: Spine
     cfi: CfiManager
-    context: Context
+    bookContext: BookContext
   }) =>
   <N extends Navigation>(stream: Observable<N>): Observable<N> => {
     const getPageAtNavigationPosition = ({ position }: N["navigation"]) => {
@@ -153,7 +153,7 @@ export const withAnchor =
       pageIndex,
     }: SpineItemPage) =>
       getPageStartProgression({
-        manifest: context.manifest,
+        manifest: bookContext.manifest,
         spineItemIndex: spineItem.index,
         pageIndex,
         numberOfPages: spineItem.pageGeometry.numberOfPages,
@@ -173,7 +173,7 @@ export const withAnchor =
       return {
         cfi: cfi.generateRootCfi(spineItem.item),
         percentageEstimateOfBook: getSpineItemProgression(
-          context.manifest,
+          bookContext.manifest,
           spineItem.index,
         ).start,
         state: "standIn",

@@ -8,6 +8,7 @@ import {
   shareReplay,
   tap,
 } from "rxjs"
+import type { BookContext } from "../book/BookContext.ts"
 import type { CfiManager } from "../cfi/index.ts"
 import type { Context } from "../context/Context.ts"
 import type { HookManager } from "../hooks/HookManager.ts"
@@ -30,6 +31,7 @@ import type {
 export const createNavigator = ({
   spineItemsManager,
   context,
+  bookContext,
   hookManager,
   spine,
   settings,
@@ -40,6 +42,7 @@ export const createNavigator = ({
   cfi: CfiManager
   spineItemsManager: SpineItemsManager
   context: Context
+  bookContext: BookContext
   hookManager: HookManager
   spine: Spine
   settings: ReaderSettingsManager
@@ -53,7 +56,7 @@ export const createNavigator = ({
   const cfiManager = cfi
   const navigationResolver = createNavigationResolver({
     cfi: cfiManager,
-    context,
+    bookContext,
     settings,
     spineItemsManager,
     locator: spine.locator,
@@ -111,7 +114,7 @@ export const createNavigator = ({
 
   const internalNavigator = new InternalNavigator(
     settings,
-    context,
+    bookContext,
     userNavigation$,
     getActiveNavigationModeController,
     navigationModeRenderingLayerSwitch$,

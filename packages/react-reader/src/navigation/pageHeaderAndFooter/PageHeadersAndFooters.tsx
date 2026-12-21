@@ -35,8 +35,8 @@ const observePageHeadersAndFooters = (reader: ReactReaderReader) =>
 
       const pages = getPageHeadersAndFooters({
         pagination,
-        bookTitle: reader.context.manifest.title,
-        isRightToLeft: reader.context.isRTL(),
+        bookTitle: reader.book.manifest.title,
+        isRightToLeft: reader.book.isRTL,
         getPageMarginsOfEdge: ({ spineItemIndex }) => {
           const spineItem =
             spineItemIndex === undefined

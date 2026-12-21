@@ -41,7 +41,7 @@ const readVisibleRange = async (page: Page) => {
 
       // Where each item starts in the book. Every item of this book has a
       // weight, so they only need scaling to their total.
-      const weights = reader.context.manifest.spineItems.map(
+      const weights = reader.book.manifest.spineItems.map(
         ({ progressionWeight }) => progressionWeight ?? Number.NaN,
       )
       const totalWeight = weights.reduce((total, weight) => total + weight, 0)

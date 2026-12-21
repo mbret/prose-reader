@@ -1,5 +1,5 @@
+import type { BookContext } from "../../book/BookContext.ts"
 import type { CfiManager, ProseParsedCfi } from "../../cfi/index.ts"
-import type { Context } from "../../context/Context.ts"
 import { Report } from "../../report.ts"
 import type { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
 import type { SpineLocator } from "../../spine/locator/SpineLocator.ts"
@@ -25,7 +25,7 @@ export const NAMESPACE = `spineNavigator`
 export type NavigationResolver = ReturnType<typeof createNavigationResolver>
 
 export const createNavigationResolver = ({
-  context,
+  bookContext,
   spineItemsManager,
   locator,
   settings,
@@ -34,7 +34,7 @@ export const createNavigationResolver = ({
   cfi: cfiManager,
 }: {
   cfi: CfiManager
-  context: Context
+  bookContext: BookContext
   spineItemsManager: SpineItemsManager
   locator: SpineLocator
   settings: ReaderSettingsManager
@@ -220,7 +220,7 @@ export const createNavigationResolver = ({
       getBoundaryForRectInSpine({
         position,
         size,
-        isRTL: context.isRTL(),
+        isRTL: bookContext.isRTL,
         spine,
       }),
     isNavigationGoingForwardFrom,

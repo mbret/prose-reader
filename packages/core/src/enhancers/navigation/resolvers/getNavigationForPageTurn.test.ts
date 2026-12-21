@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
+import { BookContext } from "../../../book/BookContext.ts"
 import { CfiManager } from "../../../cfi/index.ts"
 import { Context } from "../../../context/Context.ts"
 import { HookManager } from "../../../hooks/HookManager.ts"
@@ -40,7 +41,8 @@ const createContext = ({
   itemSize?: { width: number; height: number }
   isUsingVerticalWriting?: boolean
 } = {}) => {
-  const context = new Context(
+  const context = new Context()
+  const bookContext = new BookContext(
     createTestManifest({
       readingDirection,
       spineItems: createTestManifestSpineItems([
@@ -54,18 +56,25 @@ const createContext = ({
       spreadMode,
       pageTurnAnimation: "none",
     },
-    context,
+    bookContext,
   )
   const hookManager = new HookManager()
-  const viewport = new Viewport(context, settings)
+  const viewport = new Viewport(context, bookContext, settings)
   const spineItemsManager = new SpineItemsManager(
     context,
+    bookContext,
     settings,
     hookManager,
     viewport,
   )
   const cfi = new CfiManager(hookManager, spineItemsManager)
-  const spine = new Spine(context, spineItemsManager, settings, viewport)
+  const spine = new Spine(
+    context,
+    bookContext,
+    spineItemsManager,
+    settings,
+    viewport,
+  )
   const spineItem = spineItemsManager.items[0]
 
   if (!spineItem) throw new Error("Expected one spine item from the manifest")
@@ -95,7 +104,7 @@ const createContext = ({
 
   const navigationResolver = createNavigationResolver({
     cfi,
-    context,
+    bookContext,
     locator: spine.locator,
     settings,
     spine,
@@ -104,7 +113,7 @@ const createContext = ({
   })
 
   return {
-    context,
+    bookContext,
     navigationResolver,
     settings,
     spine,
@@ -117,7 +126,7 @@ const createContext = ({
 describe("getNavigationForPageTurn to the right or bottom", () => {
   it("keeps vertical scrollable turns continuous so the bottom clamps in place", () => {
     const {
-      context,
+      bookContext,
       navigationResolver,
       settings,
       spine,
@@ -129,7 +138,7 @@ describe("getNavigationForPageTurn to the right or bottom", () => {
 
     const target = getNavigationForPageTurn({
       side: "rightOrBottom",
-      context,
+      isRTL: bookContext.isRTL,
       navigationResolver,
       position: currentBottomPosition,
       settings,
@@ -152,7 +161,7 @@ describe("getNavigationForPageTurn to the right or bottom", () => {
 describe("getNavigationForPageTurn to the left or top", () => {
   it("keeps vertical scrollable turns continuous so the top clamps in place", () => {
     const {
-      context,
+      bookContext,
       navigationResolver,
       settings,
       spine,
@@ -164,7 +173,7 @@ describe("getNavigationForPageTurn to the left or top", () => {
 
     const target = getNavigationForPageTurn({
       side: "leftOrTop",
-      context,
+      isRTL: bookContext.isRTL,
       navigationResolver,
       position: currentTopPosition,
       settings,
@@ -194,7 +203,7 @@ const turn = (
   options: Parameters<typeof createContext>[0],
 ) => {
   const {
-    context,
+    bookContext,
     navigationResolver,
     settings,
     spine,
@@ -205,7 +214,7 @@ const turn = (
 
   const { x, y } = getNavigationForPageTurn({
     side,
-    context,
+    isRTL: bookContext.isRTL,
     navigationResolver,
     position: new UnboundSpinePosition(from),
     settings,

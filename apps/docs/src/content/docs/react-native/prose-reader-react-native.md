@@ -74,8 +74,8 @@ const controller = bridgeReader({
 })
 ```
 
-From there the bridge relays navigation commands in, and pagination, context and
-the reading position out, so the native side drives the reader without touching
+From there the bridge relays navigation commands in, and pagination, the book
+and the reading position out, so the native side drives the reader without touching
 prose directly.
 
 `bridgeReader` returns a `ReaderBridgeController`, which is the escape hatch for
@@ -162,7 +162,7 @@ const BottomMenu = () => {
 * `useReader()` — commands sent to the reader in the webview: `turnLeft`,
   `turnRight`
 * `useReaderState(selector)` — the state the web side pushes back, selected the
-  same way as any bridge store: `pagination`, `context` and `readingPosition`
+  same way as any bridge store: `pagination`, `book` and `readingPosition`
   of the book last loaded, each `null` until its reader reports it. `load`
   clears them: from the moment it is called they are `null` again, and nothing
   the previous book's reader reports afterwards lands

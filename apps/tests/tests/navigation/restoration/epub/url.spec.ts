@@ -21,7 +21,7 @@ const narrowSize = { width: 375, height: 667 }
 
 const getItem = async (page: Page, href: string) =>
   (await getReader(page)).evaluate((reader, href) => {
-    const item = reader.context.manifest.spineItems.find((item) =>
+    const item = reader.book.manifest.spineItems.find((item) =>
       item.href.endsWith(href),
     )
 

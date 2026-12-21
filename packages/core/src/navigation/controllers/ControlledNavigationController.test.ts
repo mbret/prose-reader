@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { BookContext } from "../../book/BookContext.ts"
 import { Context } from "../../context/Context.ts"
 import { HookManager } from "../../hooks/HookManager.ts"
 import { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
@@ -10,17 +11,25 @@ import { Viewport } from "../../viewport/Viewport.ts"
 import { ControlledNavigationController } from "./ControlledNavigationController.ts"
 
 const createTestController = () => {
-  const context = new Context(createTestManifest())
-  const settings = new ReaderSettingsManager({}, context)
+  const context = new Context()
+  const bookContext = new BookContext(createTestManifest())
+  const settings = new ReaderSettingsManager({}, bookContext)
   const hookManager = new HookManager()
-  const viewport = new Viewport(context, settings)
+  const viewport = new Viewport(context, bookContext, settings)
   const spineItemsManager = new SpineItemsManager(
     context,
+    bookContext,
     settings,
     hookManager,
     viewport,
   )
-  const spine = new Spine(context, spineItemsManager, settings, viewport)
+  const spine = new Spine(
+    context,
+    bookContext,
+    spineItemsManager,
+    settings,
+    viewport,
+  )
 
   const controller = new ControlledNavigationController(
     settings,

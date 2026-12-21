@@ -32,7 +32,7 @@ test("an entry of the table of contents goes to the chapter of its anchor", asyn
   const reader = await getReader(page)
 
   await reader.evaluate((reader) => {
-    const market = reader.context.manifest.nav?.toc[2]
+    const market = reader.book.manifest.nav?.toc[2]
 
     if (
       market?.title !== "Le marché" ||

@@ -1,6 +1,7 @@
 import type { Manifest } from "@prose-reader/shared"
 import { EMPTY, of, Subject } from "rxjs"
 import { describe, expect, it } from "vitest"
+import { BookContext } from "../../book/BookContext.ts"
 import { Context } from "../../context/Context.ts"
 import { HookManager } from "../../hooks/HookManager.ts"
 import { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
@@ -82,9 +83,10 @@ class NeverAttachingRenderer extends TestRenderer {
 }
 
 const createHarness = (Renderer: typeof TestRenderer = TestRenderer) => {
-  const context = new Context(createTestManifest())
-  const settings = new ReaderSettingsManager({}, context)
-  const viewport = new Viewport(context, settings)
+  const context = new Context()
+  const bookContext = new BookContext(createTestManifest())
+  const settings = new ReaderSettingsManager({}, bookContext)
+  const viewport = new Viewport(context, bookContext, settings)
   const hookManager = new HookManager()
   const containerElement = document.createElement("div")
   const item: Manifest[`spineItems`][number] = {
@@ -98,6 +100,7 @@ const createHarness = (Renderer: typeof TestRenderer = TestRenderer) => {
 
   const renderer = new Renderer({
     context,
+    bookContext,
     settings,
     hookManager,
     item,
@@ -122,7 +125,7 @@ const createHarness = (Renderer: typeof TestRenderer = TestRenderer) => {
     item,
     containerElement,
     setViewportState: (state: `free` | `busy`) => {
-      context.bridgeEvent.viewportStateSubject.next(state)
+      bookContext.bridgeEvent.viewportStateSubject.next(state)
     },
     /**
      * Every document the renderer created was released exactly once, by the

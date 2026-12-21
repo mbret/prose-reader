@@ -548,7 +548,7 @@ test.describe("Given a page reached by turning pages", () => {
  */
 const holdChapterLoad = async (page: Page, chapterIndex: number) =>
   (await getReader(page)).evaluateHandle((reader, chapterIndex) => {
-    const chapterId = reader.context.manifest.spineItems[chapterIndex]?.id
+    const chapterId = reader.book.manifest.spineItems[chapterIndex]?.id
 
     if (!chapterId) throw new Error(`no chapter at ${chapterIndex}`)
 
@@ -751,7 +751,7 @@ const openChapterAtRootCfi = async (page: Page) => {
   const chapterIndex = await getChapterIndex(page, "ch03.xhtml")
   const reader = await getReader(page)
   const { cfi, chapterStart } = await reader.evaluate((reader, index) => {
-    const item = reader.context.manifest.spineItems[index]
+    const item = reader.book.manifest.spineItems[index]
 
     if (!item) throw new Error("no chapter")
 

@@ -19,7 +19,6 @@ import {
   throwError,
   timeout,
 } from "rxjs"
-import type { Context } from "../../../context/Context.ts"
 import { Report } from "../../../report.ts"
 import type { ReaderSettingsManager } from "../../../settings/ReaderSettingsManager.ts"
 import { ResourceHandler } from "../../../spineItem/resources/ResourceHandler.ts"
@@ -383,11 +382,11 @@ export const loadAssets =
   ({
     settings,
     item,
-    context,
+    manifest,
   }: {
     settings: ReaderSettingsManager
     item: Manifest["items"][number]
-    context: Context
+    manifest: Manifest
   }) =>
   (stream: Observable<HTMLIFrameElement>) =>
     stream.pipe(
@@ -398,7 +397,7 @@ export const loadAssets =
 
         if (!document || !view || !documentUrl) return of(frameElement)
 
-        const fetchAsset = createAssetFetcher(context.manifest, settings)
+        const fetchAsset = createAssetFetcher(manifest, settings)
 
         const assetLoads = Array.from(
           document.querySelectorAll(ELEMENTS_WITH_ASSET_SELECTOR),

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { BookContext } from "../book/BookContext.ts"
 import { Context } from "../context/Context.ts"
 import { ReaderSettingsManager } from "../settings/ReaderSettingsManager.ts"
 import { SpinePosition } from "../spine/types.ts"
@@ -7,8 +8,13 @@ import { Viewport } from "./Viewport.ts"
 
 /** A viewport laid out at 100 px, whose element sizes the test controls. */
 const laidOutViewport = () => {
-  const context = new Context(createTestManifest())
-  const viewport = new Viewport(context, new ReaderSettingsManager({}, context))
+  const context = new Context()
+  const bookContext = new BookContext(createTestManifest())
+  const viewport = new Viewport(
+    context,
+    bookContext,
+    new ReaderSettingsManager({}, bookContext),
+  )
   const { element } = viewport.value
   const clientWidth = vi
     .spyOn(element, "clientWidth", "get")
@@ -58,10 +64,11 @@ describe("Given a viewport asked what a size would show", () => {
   const portrait = { width: 400, height: 800 }
 
   const createViewport = (manifest = createTestManifest()) => {
-    const context = new Context(manifest)
-    const settings = new ReaderSettingsManager({}, context)
+    const context = new Context()
+    const bookContext = new BookContext(manifest)
+    const settings = new ReaderSettingsManager({}, bookContext)
 
-    return { viewport: new Viewport(context, settings), settings }
+    return { viewport: new Viewport(context, bookContext, settings), settings }
   }
 
   it("answers for the book and the current spreadMode setting", () => {
@@ -259,10 +266,12 @@ describe("Given a viewport whose element is hidden, then shown", () => {
 
   it("reports whether it has a size at once, then each change a resize brings", () => {
     const { reportResize } = stubResizeObserver()
-    const context = new Context(createTestManifest())
+    const context = new Context()
+    const bookContext = new BookContext(createTestManifest())
     const viewport = new Viewport(
       context,
-      new ReaderSettingsManager({}, context),
+      bookContext,
+      new ReaderSettingsManager({}, bookContext),
     )
     const { element } = viewport.value
     let size = { width: 100, height: 100 }
@@ -297,10 +306,12 @@ describe("Given a viewport whose element is hidden, then shown", () => {
 
   it("stops observing the element when the reader is destroyed", () => {
     const { observing } = stubResizeObserver()
-    const context = new Context(createTestManifest())
+    const context = new Context()
+    const bookContext = new BookContext(createTestManifest())
     const viewport = new Viewport(
       context,
-      new ReaderSettingsManager({}, context),
+      bookContext,
+      new ReaderSettingsManager({}, bookContext),
     )
     const { runAnimationFrame } = holdAnimationFrames(window)
     let isComplete = false

@@ -20,7 +20,7 @@ test.describe("Given a prepaginated book with a page drawn as an SVG image", () 
     await waitForSettled(page)
 
     const pageHref = await (await getReader(page)).evaluate(
-      (reader, index) => reader.context.manifest.spineItems[index]?.href,
+      (reader, index) => reader.book.manifest.spineItems[index]?.href,
       SVG_IMAGE_PAGE_SPINE_ITEM_INDEX,
     )
 

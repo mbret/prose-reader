@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
+import { BookContext } from "../../book/BookContext.ts"
 import { Context } from "../../context/Context.ts"
 import { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
 import { createTestManifest } from "../../tests/utils.ts"
@@ -7,9 +8,10 @@ import { Viewport } from "../../viewport/Viewport.ts"
 import { SpinePosition } from "../types.ts"
 import { getItemVisibilityForPosition } from "./getItemVisibilityForPosition.ts"
 
-const context = new Context(createTestManifest())
-const settingsManager = new ReaderSettingsManager({}, context)
-const viewport = new Viewport(context, settingsManager)
+const context = new Context()
+const bookContext = new BookContext(createTestManifest())
+const settingsManager = new ReaderSettingsManager({}, bookContext)
+const viewport = new Viewport(context, bookContext, settingsManager)
 
 vi.spyOn(viewport.value.element, "clientWidth", "get").mockReturnValue(505)
 vi.spyOn(viewport.value.element, "clientHeight", "get").mockReturnValue(384)

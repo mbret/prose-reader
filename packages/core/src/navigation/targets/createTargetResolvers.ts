@@ -1,6 +1,6 @@
 import type { Manifest } from "@prose-reader/shared"
+import type { BookContext } from "../../book/BookContext.ts"
 import type { CfiManager } from "../../cfi/index.ts"
-import type { Context } from "../../context/Context.ts"
 import { getSpineItemProgression } from "../../pagination/progression.ts"
 import { Report } from "../../report.ts"
 import type { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
@@ -51,8 +51,7 @@ export const createTargetResolvers = ({
   settings,
   spineItemsManager,
   spineLocator,
-  // The resolvers' own `context` is the navigation's.
-  context: readerContext,
+  bookContext,
   getNavigationVisibleArea,
 }: {
   navigationResolver: NavigationResolver
@@ -60,7 +59,7 @@ export const createTargetResolvers = ({
   settings: ReaderSettingsManager
   spineItemsManager: SpineItemsManager
   spineLocator: SpineLocator
-  context: Context
+  bookContext: BookContext
   getNavigationVisibleArea: () => NavigationVisibleArea
 }): NavigationTargetResolvers => {
   const resolvers: NavigationTargetResolvers = {
@@ -130,7 +129,7 @@ export const createTargetResolvers = ({
           ? {
               cfi: value,
               percentageEstimateOfBook: getSpineItemProgression(
-                readerContext.manifest,
+                bookContext.manifest,
                 spineItem.index,
               ).start,
               state: "targetPlace",

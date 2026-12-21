@@ -1,5 +1,6 @@
 import { BehaviorSubject } from "rxjs"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { BookContext } from "../../book/BookContext.ts"
 import { Context } from "../../context/Context.ts"
 import type {
   Navigation,
@@ -45,16 +46,17 @@ const createHarness = ({
     position: SpinePositionType | UnboundSpinePosition,
   ) => ViewportSlicePosition
 }) => {
-  const context = new Context(createTestManifest())
+  const context = new Context()
+  const bookContext = new BookContext(createTestManifest())
 
   // the loader only runs once mounted
   context.update({ rootElement: document.createElement("div") })
 
   const settings = new ReaderSettingsManager(
     { numberOfAdjacentSpineItemToPreLoad: 0 },
-    context,
+    bookContext,
   )
-  const viewport = new Viewport(context, settings)
+  const viewport = new Viewport(context, bookContext, settings)
 
   vi.spyOn(viewport.value.element, "clientWidth", "get").mockReturnValue(100)
   vi.spyOn(viewport.value.element, "clientHeight", "get").mockReturnValue(100)
@@ -123,6 +125,7 @@ const createHarness = ({
 
   const loader = new SpineItemsLoader(
     context,
+    bookContext,
     spineItemsManager,
     spine,
     settings,

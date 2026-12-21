@@ -1,0 +1,40 @@
+---
+title: "Book"
+description: "What reader.book says about the book the reader shows, such as its manifest, its reading direction and whether a spread is allowed, and the state in reader.context."
+sidebar:
+  label: "Book"
+---
+
+`reader.book` holds what the reader knows about the book it shows. Each value except `hasVerticalWriting$` comes from the manifest and stays the same for the lifetime of the reader.
+
+```typescript
+reader.book.manifest // the manifest given to createReader()
+reader.book.isRTL // the manifest's readingDirection is `rtl`
+reader.book.isFullyPrePaginated // every spine item is pre-paginated, as in a comic or a manga
+reader.book.isSpreadAllowed // false for a `none` spread or a `scrolled-continuous` flow
+```
+
+When `isSpreadAllowed` is false, the `spreadMode` setting changes nothing for the book. Whether two pages show side by side now is not part of the book: the viewport decides it with its size, within what `isSpreadAllowed` permits. See [Spread mode](/learn/viewport#spread-mode).
+
+`hasVerticalWriting$` tells whether the document the reader loaded last is written vertically. It emits `undefined` until a document loads, then each new value:
+
+```typescript
+reader.book.hasVerticalWriting$.subscribe((hasVerticalWriting) => {
+  console.log(hasVerticalWriting)
+})
+```
+
+## Reader context
+
+`reader.context` holds the state of the reader itself, apart from its book:
+
+```typescript
+type ContextState = {
+  /**
+   * The container the reader is mounted into. Undefined until `mount()`.
+   */
+  rootElement?: HTMLElement
+}
+```
+
+Read it with `reader.context.value`, or follow a field with `reader.context.watch(key)`, which emits the current value as soon as you subscribe and again whenever it changes.

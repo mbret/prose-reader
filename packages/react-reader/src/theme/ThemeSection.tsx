@@ -16,7 +16,7 @@ const THEME_LABELS: Record<Theme, string> = {
 export const ThemeSection = memo(function ThemeSection() {
   const reader = useReader()
   const theme = useManagedSetting("theme")
-  const isFullyPrePaginated = reader?.context.value.isFullyPrePaginated
+  const isFullyPrePaginated = reader?.book.isFullyPrePaginated
 
   return (
     <Fieldset.Root>

@@ -21,7 +21,7 @@ import {
   tap,
   timer,
 } from "rxjs"
-import type { Context } from "../context/Context.ts"
+import type { BookContext } from "../book/BookContext.ts"
 import { reportRecoveredError } from "../report.ts"
 import type { ReaderSettingsManager } from "../settings/ReaderSettingsManager.ts"
 import type { DocumentLoadStatus } from "../spineItem/renderer/DocumentRenderer.ts"
@@ -210,7 +210,7 @@ export class SpineLayout extends DestroyableClass {
   constructor(
     protected spineItemsManager: SpineItemsManager,
     protected spineItemsObserver: SpineItemsObserver,
-    protected context: Context,
+    protected bookContext: BookContext,
     protected settings: ReaderSettingsManager,
     protected viewport: Viewport,
   ) {
@@ -338,7 +338,7 @@ export class SpineLayout extends DestroyableClass {
      * the task that frees the viewport.
      */
     const viewportStaysFreeForDelayOfRequest$: Observable<unknown> =
-      this.context.bridgeEvent.viewportState$.pipe(
+      this.bookContext.bridgeEvent.viewportState$.pipe(
         switchMap((viewportState) =>
           viewportState === "free" ? delayOfRequest$ : NEVER,
         ),
@@ -473,7 +473,7 @@ export class SpineLayout extends DestroyableClass {
       .pipe(
         filter(({ loadStatus }) => loadStatus === "loaded"),
         tap(({ item }) => {
-          this.context.update({
+          this.bookContext.update({
             hasVerticalWriting: item.isUsingVerticalWriting(),
           })
         }),
@@ -588,7 +588,7 @@ export class SpineLayout extends DestroyableClass {
     const isLastItem = item.index === this.spineItemsManager.items.length - 1
     const isVertical =
       this.settings.values.computedPageTurnDirection === `vertical`
-    const isRTL = this.context.isRTL()
+    const isRTL = this.bookContext.isRTL
 
     const spreadPosition = this.getSpreadPosition(isScreenStartItem, isRTL)
     const { edgeX, edgeY } = this.getStartEdges(

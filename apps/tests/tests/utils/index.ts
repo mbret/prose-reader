@@ -93,7 +93,7 @@ export const turnLeft = async ({ page }: { page: Page }) => {
 /** The index of the spine item whose href ends with `href`. */
 export const getChapterIndex = async (page: Page, href: string) =>
   (await getReader(page)).evaluate((reader, href) => {
-    const index = reader.context.manifest.spineItems.findIndex((item) =>
+    const index = reader.book.manifest.spineItems.findIndex((item) =>
       item.href.endsWith(href),
     )
 

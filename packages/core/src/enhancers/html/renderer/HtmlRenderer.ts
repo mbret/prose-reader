@@ -50,7 +50,7 @@ export class HtmlRenderer extends DocumentRenderer {
        * Preload iframes only when the viewport is stable to avoid competing with
        * navigation/transition work on the main thread.
        */
-      waitForSwitch(this.context.bridgeEvent.viewportFree$),
+      waitForSwitch(this.bookContext.bridgeEvent.viewportFree$),
       tap((frameElement) => {
         /**
          * Attach hidden so parsing/layout/asset work can start off-screen.
@@ -76,7 +76,7 @@ export class HtmlRenderer extends DocumentRenderer {
         }
       }),
       loadAssets({
-        context: this.context,
+        manifest: this.bookContext.manifest,
         item: this.item,
         settings: this.settings,
       }),
@@ -143,7 +143,7 @@ export class HtmlRenderer extends DocumentRenderer {
       const dims = renderPrePaginated({
         blankPagePosition,
         frameElement,
-        isRTL: this.context.isRTL(),
+        isRTL: this.bookContext.isRTL,
         minPageSpread,
         pageHeight,
         pageWidth,
@@ -160,12 +160,12 @@ export class HtmlRenderer extends DocumentRenderer {
       pageHeight,
       pageWidth,
       frameElement,
-      manifest: this.context.manifest,
+      manifest: this.bookContext.manifest,
       renditionFlow:
-        this.item.renditionFlow ?? this.context.manifest.renditionFlow,
+        this.item.renditionFlow ?? this.bookContext.manifest.renditionFlow,
       blankPagePosition,
       isUsingVerticalWriting,
-      isRTL: this.context.isRTL(),
+      isRTL: this.bookContext.isRTL,
       minPageSpread,
       isImageType,
       enableTouch: isTouchEnabled,
@@ -227,7 +227,7 @@ export class HtmlRenderer extends DocumentRenderer {
     return (
       this.item.renditionLayout === `pre-paginated` ||
       (!this.item.renditionLayout &&
-        this.context.manifest.renditionLayout === `pre-paginated`)
+        this.bookContext.manifest.renditionLayout === `pre-paginated`)
     )
   }
 

@@ -1,8 +1,8 @@
 import { firstValueFrom, of } from "rxjs"
 import { describe, expect, it, vi } from "vitest"
+import type { BookContext } from "../../book/BookContext.ts"
 import type { CfiManager } from "../../cfi/index.ts"
 import { type ProseParsedCfi, parseCfi } from "../../cfi/parse.ts"
-import type { Context } from "../../context/Context.ts"
 import type { Spine } from "../../spine/Spine.ts"
 import type { DocumentLoadStatus } from "../../spineItem/renderer/DocumentRenderer.ts"
 import {
@@ -103,10 +103,10 @@ const createSpine = ({
 
   return {
     // The step only reads the members above, so a partial spine, cfi manager
-    // and context stand in for the real ones.
+    // and book context stand in for the real ones.
     spine: spine as unknown as Spine,
     cfi: cfi as unknown as CfiManager,
-    context: { manifest } as unknown as Context,
+    bookContext: { manifest } as unknown as BookContext,
     readsOfCfi: cfi.parseCfi,
     resolutionsOfCfi: cfi.resolveCfi,
   }

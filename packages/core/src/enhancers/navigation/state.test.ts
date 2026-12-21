@@ -1,19 +1,16 @@
 import type { Manifest } from "@prose-reader/shared"
 import { firstValueFrom } from "rxjs"
 import { describe, expect, it } from "vitest"
-import { Context } from "../../context/Context.ts"
-import { HookManager } from "../../hooks/HookManager.ts"
+import { BookContext } from "../../book/BookContext.ts"
 import { createEmptyPaginationEdge } from "../../pagination/edges.ts"
 import { Pagination } from "../../pagination/Pagination.ts"
 import type { Reader } from "../../reader.ts"
 import { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
 import type { CoreInputSettings } from "../../settings/types.ts"
-import { SpineItemsManager } from "../../spine/SpineItemsManager.ts"
 import {
   createTestManifest,
   createTestManifestSpineItems,
 } from "../../tests/utils.ts"
-import { Viewport } from "../../viewport/Viewport.ts"
 import { observeState } from "./state.ts"
 
 type TestBook = {
@@ -25,7 +22,7 @@ const createTestReader = ({
   readingDirection,
   pageTurnDirection,
 }: TestBook) => {
-  const context = new Context(
+  const bookContext = new BookContext(
     createTestManifest({
       readingDirection,
       spineItems: createTestManifestSpineItems(3),
@@ -33,23 +30,15 @@ const createTestReader = ({
   )
   const settings = new ReaderSettingsManager(
     pageTurnDirection ? { pageTurnDirection } : {},
-    context,
+    bookContext,
   )
-  const hookManager = new HookManager()
-  const viewport = new Viewport(context, settings)
-  const spineItemsManager = new SpineItemsManager(
-    context,
-    settings,
-    hookManager,
-    viewport,
-  )
-  const pagination = new Pagination(context, spineItemsManager)
+  const pagination = new Pagination()
 
   // Cast: only the fields read by `observeState` are wired up.
   const reader = {
     pagination: { state$: pagination },
     settings,
-    context,
+    book: { manifest: bookContext.manifest, isRTL: bookContext.isRTL },
   } as unknown as Reader
 
   return { reader, pagination }

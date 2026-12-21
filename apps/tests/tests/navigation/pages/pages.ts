@@ -39,7 +39,7 @@ export const goToLongChapterOfTextDirectionBook = async (
 
   const bookAsRead = await (await getReader(page)).evaluate(
     (reader, chapterIndex) => ({
-      isRTL: reader.context.isRTL(),
+      isRTL: reader.book.isRTL,
       isUsingVerticalWriting: Boolean(
         reader.spineItemsManager.get(chapterIndex)?.isUsingVerticalWriting(),
       ),

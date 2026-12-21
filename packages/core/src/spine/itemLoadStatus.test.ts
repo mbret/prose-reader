@@ -157,8 +157,7 @@ describe("the spine", () => {
     if (!item) throw new Error("no first item")
 
     const verticalWritingFlags: boolean[] = []
-    reader.context
-      .watch("hasVerticalWriting")
+    reader.book.hasVerticalWriting$
       .pipe(filter(isDefined))
       .subscribe((hasVerticalWriting) => {
         verticalWritingFlags.push(hasVerticalWriting)
