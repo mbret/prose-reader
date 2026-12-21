@@ -1,5 +1,5 @@
 import { useObserve } from "reactjrx"
-import { EMPTY, map, of } from "rxjs"
+import { EMPTY, map, of, switchMap } from "rxjs"
 import { useReader } from "../context/useReader.ts"
 
 export const useSpineItem = ({
@@ -14,19 +14,19 @@ export const useSpineItem = ({
   return useObserve(() => {
     if (!reader) return EMPTY
 
-    if (itemIndex !== undefined)
-      return of(reader.book.spine.spineItemsManager.get(itemIndex))
+    return reader.book$.pipe(
+      switchMap(({ spine }) => {
+        if (itemIndex !== undefined)
+          return of(spine.spineItemsManager.get(itemIndex))
 
-    if (absolutePageIndex !== undefined) {
-      return reader.book.spine.pages
-        .observeFromAbsolutePageIndex(absolutePageIndex)
-        .pipe(
-          map((page) =>
-            reader.book.spine.spineItemsManager.get(page?.itemIndex),
-          ),
-        )
-    }
+        if (absolutePageIndex !== undefined) {
+          return spine.pages
+            .observeFromAbsolutePageIndex(absolutePageIndex)
+            .pipe(map((page) => spine.spineItemsManager.get(page?.itemIndex)))
+        }
 
-    return EMPTY
+        return EMPTY
+      }),
+    )
   }, [itemIndex, absolutePageIndex, reader])
 }

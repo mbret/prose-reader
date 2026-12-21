@@ -2,7 +2,7 @@ import { Fieldset, Stack } from "@chakra-ui/react"
 import type { CoreInputSettings } from "@prose-reader/core"
 import { memo } from "react"
 import { useObserve } from "reactjrx"
-import { map, NEVER } from "rxjs"
+import { map, NEVER, switchMap } from "rxjs"
 import { useReader } from "../context/useReader.ts"
 import { SettingRadioGroup } from "../settings/SettingRadioGroup.tsx"
 import { SettingScopes } from "../settings/SettingScopes.tsx"
@@ -20,11 +20,12 @@ export const SpreadSection = memo(() => {
   const { data: spreadState } = useObserve(
     () =>
       reader
-        ? reader.viewport.watch("isSpread").pipe(
-            map((isSpread) => ({
-              isSpread,
-              isSpreadAllowed: reader.book.isSpreadAllowed,
-            })),
+        ? reader.book$.pipe(
+            switchMap(({ isSpreadAllowed }) =>
+              reader.viewport
+                .watch("isSpread")
+                .pipe(map((isSpread) => ({ isSpread, isSpreadAllowed }))),
+            ),
           )
         : NEVER,
     [reader],

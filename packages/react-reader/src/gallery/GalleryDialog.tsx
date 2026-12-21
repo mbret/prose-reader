@@ -4,6 +4,7 @@ import { memo } from "react"
 import { useObserve } from "reactjrx"
 import { useMeasure } from "../common/useMeasure.ts"
 import { AppDialog } from "../components/AppDialog.tsx"
+import { useBook } from "../context/useBook.ts"
 import { useReader } from "../context/useReader.ts"
 import { useAttachSnapshot } from "./useAttachSnapshot.ts"
 
@@ -65,8 +66,7 @@ const GalleryItem = memo(
 
 export const GalleryDialog = memo(
   ({ open, setOpen }: { open: boolean; setOpen: (open: boolean) => void }) => {
-    const reader = useReader()
-    const items = reader?.book.spineItemsManager.items
+    const items = useBook()?.spineItemsManager.items
 
     return (
       <AppDialog

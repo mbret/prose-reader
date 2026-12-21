@@ -3,7 +3,7 @@
 import { ChakraProvider, defaultSystem } from "@chakra-ui/react"
 import { act } from "react"
 import { createRoot } from "react-dom/client"
-import { BehaviorSubject } from "rxjs"
+import { BehaviorSubject, of } from "rxjs"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const { useReaderMock } = vi.hoisted(() => ({ useReaderMock: vi.fn() }))
@@ -100,7 +100,7 @@ const createFakeReader = ({ withCbzEnhancer = true } = {}) => {
     settings: {
       watch: () => settings$,
     },
-    book: { spineItemsManager: { items: spineItems } },
+    book$: of({ spineItemsManager: { items: spineItems } }),
     ...(withCbzEnhancer
       ? {
           __PROSE_READER_ENHANCER_CBZ: true,

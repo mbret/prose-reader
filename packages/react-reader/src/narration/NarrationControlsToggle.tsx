@@ -14,14 +14,17 @@ const hasNarrationToControl = (narrationState: NarrationState) =>
 /**
  * The button of the bottom bar that shows and hides the controls of the
  * narration. While the controls are hidden, a mark on the button tells of a
- * narration that plays or is paused.
+ * narration that plays or is paused. The bar disables it while the book has
+ * nothing to narrate.
  */
 export const NarrationControlsToggle = ({
   narration,
+  disabled,
   areControlsShown,
   onAreControlsShownChange,
 }: {
   narration: NarrationEnhancerAPI["narration"]
+  disabled: boolean
   areControlsShown: boolean
   onAreControlsShownChange: (areControlsShown: boolean) => void
 }) => {
@@ -39,7 +42,7 @@ export const NarrationControlsToggle = ({
       variant={areControlsShown ? "solid" : "ghost"}
       aria-expanded={areControlsShown}
       onClick={() => onAreControlsShownChange(!areControlsShown)}
-      disabled={narration.hasNothingToNarrate}
+      disabled={disabled}
     >
       <LuSpeech />
       {hasNarration && !areControlsShown && (

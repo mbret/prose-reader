@@ -1,7 +1,7 @@
 import { Fieldset, Stack } from "@chakra-ui/react"
 import type { Theme } from "@prose-reader/core"
 import { memo } from "react"
-import { useReader } from "../context/useReader.ts"
+import { useBook } from "../context/useBook.ts"
 import { SettingRadioGroup } from "../settings/SettingRadioGroup.tsx"
 import { SettingScopes } from "../settings/SettingScopes.tsx"
 import { useManagedSetting } from "../settings/useManagedSetting.ts"
@@ -14,9 +14,8 @@ const THEME_LABELS: Record<Theme, string> = {
 }
 
 export const ThemeSection = memo(function ThemeSection() {
-  const reader = useReader()
   const theme = useManagedSetting("theme")
-  const isFullyPrePaginated = reader?.book.isFullyPrePaginated
+  const isFullyPrePaginated = useBook()?.isFullyPrePaginated
 
   return (
     <Fieldset.Root>

@@ -1,16 +1,16 @@
 import { memo } from "react"
 import { createPortal } from "react-dom"
 import { useObserve } from "reactjrx"
-import { useReader } from "../context/useReader.ts"
+import { useBook } from "../context/useBook.ts"
 import { SpineItem } from "./SpineItem.tsx"
 
 export const Spine = memo(({ children }: { children: React.ReactNode }) => {
-  const reader = useReader()
+  const book = useBook()
   const { data: spineElement } = useObserve(
-    () => reader?.book.spine.watch("element"),
-    [reader],
+    () => book?.spine.watch("element"),
+    [book],
   )
-  const spineItems = reader?.book.spineItemsManager.items
+  const spineItems = book?.spineItemsManager.items
 
   if (!spineElement) return null
 

@@ -4,7 +4,7 @@ import { IoIosArrowBack, IoMdMore } from "react-icons/io"
 import { MdFullscreen, MdFullscreenExit } from "react-icons/md"
 import { useFullscreen } from "../common/useFullscreen.ts"
 import { LabelledIconButton } from "../components/LabelledIconButton.tsx"
-import { useReader } from "../context/useReader.ts"
+import { useBook } from "../context/useBook.ts"
 import { QuickBar } from "./QuickBar.tsx"
 
 export const TopBar = memo(
@@ -15,8 +15,7 @@ export const TopBar = memo(
     open: boolean
     onItemClick: (item: "more" | "back") => void
   }) => {
-    const reader = useReader()
-    const manifest = reader?.book.manifest
+    const manifest = useBook()?.manifest
     const { isFullscreen, isFullscreenSupported, onToggleFullscreenClick } =
       useFullscreen()
 
