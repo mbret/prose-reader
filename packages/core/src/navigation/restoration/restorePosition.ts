@@ -30,6 +30,30 @@ const restoreNavigationForScrollingPageTurnMode = ({
 
   if (!foundSpineItem) return new SpinePosition({ x: 0, y: 0 })
 
+  /**
+   * The pages of a chapter are side by side where they turn, and one below
+   * the other where they scroll. A position in one of the two layouts is
+   * another place of the text in the other, or none, so only the anchor says
+   * where the reader is.
+   *
+   * The rendering layer changes, and restores the navigation, before the
+   * layout for the new mode. The navigation still fits the layout then.
+   */
+  const isPositionOfAnotherPageTurnMode =
+    navigation.layoutInputs !== undefined &&
+    navigation.layoutInputs.settings.computedPageTurnMode !==
+      spine.layoutInputs.settings.computedPageTurnMode
+
+  if (isPositionOfAnotherPageTurnMode) {
+    const parsedAnchorCfi = navigation.anchor?.place?.parsedCfi
+
+    return (
+      (parsedAnchorCfi &&
+        navigationResolver.getNavigationForCfi(parsedAnchorCfi)) ??
+      navigationResolver.getNavigationForSpineIndexOrId(foundSpineItem)
+    )
+  }
+
   const spineItemLayout = spine.getSpineItemSpineLayoutInfo(foundSpineItem)
   const { height, top } = spineItemLayout
 
