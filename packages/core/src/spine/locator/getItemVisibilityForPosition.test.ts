@@ -1,3 +1,4 @@
+import { BehaviorSubject } from "rxjs"
 import { describe, expect, it, vi } from "vitest"
 import { BookContext } from "../../book/BookContext.ts"
 import { Context } from "../../context/Context.ts"
@@ -10,8 +11,9 @@ import { getItemVisibilityForPosition } from "./getItemVisibilityForPosition.ts"
 
 const context = new Context()
 const bookContext = new BookContext({ manifest: createTestManifest() })
-const settingsManager = new ReaderSettingsManager({}, bookContext)
-const viewport = new Viewport(context, bookContext, settingsManager)
+const bookContext$ = new BehaviorSubject(bookContext)
+const settingsManager = new ReaderSettingsManager({}, bookContext$)
+const viewport = new Viewport(context, bookContext$, settingsManager)
 
 vi.spyOn(viewport.value.element, "clientWidth", "get").mockReturnValue(505)
 vi.spyOn(viewport.value.element, "clientHeight", "get").mockReturnValue(384)

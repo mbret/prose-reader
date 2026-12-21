@@ -1,5 +1,5 @@
 import type { Manifest } from "@prose-reader/shared"
-import { firstValueFrom } from "rxjs"
+import { BehaviorSubject, firstValueFrom } from "rxjs"
 import { describe, expect, it } from "vitest"
 import { BookContext } from "../../book/BookContext.ts"
 import { createEmptyPaginationEdge } from "../../pagination/edges.ts"
@@ -28,9 +28,10 @@ const createTestReader = ({
       spineItems: createTestManifestSpineItems(3),
     }),
   })
+  const bookContext$ = new BehaviorSubject(bookContext)
   const settings = new ReaderSettingsManager(
     pageTurnDirection ? { pageTurnDirection } : {},
-    bookContext,
+    bookContext$,
   )
   const pagination = new Pagination()
 

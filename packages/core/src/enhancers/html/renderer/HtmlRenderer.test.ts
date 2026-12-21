@@ -4,7 +4,7 @@ import {
   Document as HappyDOMDocument,
   type Window as HappyDOMWindow,
 } from "happy-dom"
-import { firstValueFrom, of } from "rxjs"
+import { BehaviorSubject, firstValueFrom, of } from "rxjs"
 import {
   afterAll,
   afterEach,
@@ -255,8 +255,9 @@ const createHarness = ({
     }),
     getResource,
   })
-  const settings = new ReaderSettingsManager({}, bookContext)
-  const viewport = new Viewport(context, bookContext, settings)
+  const bookContext$ = new BehaviorSubject(bookContext)
+  const settings = new ReaderSettingsManager({}, bookContext$)
+  const viewport = new Viewport(context, bookContext$, settings)
   // happy-dom lays nothing out: the size a shown container gives the viewport
   let viewportSize = { width: 100, height: 100 }
 

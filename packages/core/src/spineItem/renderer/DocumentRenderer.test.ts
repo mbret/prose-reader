@@ -1,5 +1,5 @@
 import type { Manifest } from "@prose-reader/shared"
-import { EMPTY, of, Subject } from "rxjs"
+import { BehaviorSubject, EMPTY, of, Subject } from "rxjs"
 import { describe, expect, it } from "vitest"
 import { BookContext } from "../../book/BookContext.ts"
 import { Context } from "../../context/Context.ts"
@@ -85,8 +85,9 @@ class NeverAttachingRenderer extends TestRenderer {
 const createHarness = (Renderer: typeof TestRenderer = TestRenderer) => {
   const context = new Context()
   const bookContext = new BookContext({ manifest: createTestManifest() })
-  const settings = new ReaderSettingsManager({}, bookContext)
-  const viewport = new Viewport(context, bookContext, settings)
+  const bookContext$ = new BehaviorSubject(bookContext)
+  const settings = new ReaderSettingsManager({}, bookContext$)
+  const viewport = new Viewport(context, bookContext$, settings)
   const hookManager = new HookManager()
   const containerElement = document.createElement("div")
   const item: Manifest[`spineItems`][number] = {

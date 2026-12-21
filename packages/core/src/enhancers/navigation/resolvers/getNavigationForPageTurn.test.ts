@@ -1,3 +1,4 @@
+import { BehaviorSubject } from "rxjs"
 import { describe, expect, it, vi } from "vitest"
 import { BookContext } from "../../../book/BookContext.ts"
 import { CfiManager } from "../../../cfi/index.ts"
@@ -50,16 +51,17 @@ const createContext = ({
       ]),
     }),
   })
+  const bookContext$ = new BehaviorSubject(bookContext)
   const settings = new ReaderSettingsManager(
     {
       pageTurnMode,
       spreadMode,
       pageTurnAnimation: "none",
     },
-    bookContext,
+    bookContext$,
   )
   const hookManager = new HookManager()
-  const viewport = new Viewport(context, bookContext, settings)
+  const viewport = new Viewport(context, bookContext$, settings)
   const spineItemsManager = new SpineItemsManager(
     context,
     bookContext,

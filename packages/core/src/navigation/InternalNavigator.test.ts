@@ -1,4 +1,4 @@
-import { firstValueFrom, skip } from "rxjs"
+import { BehaviorSubject, firstValueFrom, skip } from "rxjs"
 import { describe, expect, it, vi } from "vitest"
 import { BookContext } from "../book/BookContext.ts"
 import { CfiManager } from "../cfi/index.ts"
@@ -25,9 +25,10 @@ const createNavigatorContext = (numberOfItems = 0) => {
       spineItems: createTestManifestSpineItems(numberOfItems),
     }),
   })
-  const settings = new ReaderSettingsManager({}, bookContext)
+  const bookContext$ = new BehaviorSubject(bookContext)
+  const settings = new ReaderSettingsManager({}, bookContext$)
   const hookManager = new HookManager()
-  const viewport = new Viewport(context, bookContext, settings)
+  const viewport = new Viewport(context, bookContext$, settings)
   const spineItemsManager = new SpineItemsManager(
     context,
     bookContext,

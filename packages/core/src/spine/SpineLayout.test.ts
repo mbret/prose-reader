@@ -1,5 +1,5 @@
 import type { Manifest } from "@prose-reader/shared"
-import { EMPTY, firstValueFrom, of, Subject } from "rxjs"
+import { BehaviorSubject, EMPTY, firstValueFrom, of, Subject } from "rxjs"
 import { describe, expect, it, vi } from "vitest"
 import { BookContext } from "../book/BookContext.ts"
 import { Context } from "../context/Context.ts"
@@ -39,9 +39,10 @@ const createTestSpineLayout = ({
       spineItems: createTestManifestSpineItems(items),
     }),
   })
-  const settings = new ReaderSettingsManager(initialSettings, bookContext)
+  const bookContext$ = new BehaviorSubject(bookContext)
+  const settings = new ReaderSettingsManager(initialSettings, bookContext$)
   const hookManager = new HookManager()
-  const viewport = new Viewport(context, bookContext, settings)
+  const viewport = new Viewport(context, bookContext$, settings)
   const spineItemsManager = new SpineItemsManager(
     context,
     bookContext,

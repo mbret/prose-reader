@@ -1,5 +1,5 @@
 import type { Manifest } from "@prose-reader/shared"
-import type { ObservableInput } from "rxjs"
+import type { Observable, ObservableInput } from "rxjs"
 import { isFullyPrePaginated } from "../manifest/isFullyPrePaginated.ts"
 import { isSpreadAllowedByBook } from "../manifest/isSpreadAllowedByBook.ts"
 import { ReactiveEntity } from "../utils/ReactiveEntity.ts"
@@ -76,4 +76,14 @@ export class BookContext extends ReactiveEntity<BookContextState> {
   public update(newState: Partial<BookContextState>) {
     this.mergeCompare(newState)
   }
+}
+
+/**
+ * The book context of the book the reader shows, undefined while it shows
+ * none. It emits the current one as soon as you subscribe, then each new one.
+ * The parts of the reader that outlive a book, such as its settings and its
+ * viewport, read the book through it.
+ */
+export type CurrentBookContext = Observable<BookContext | undefined> & {
+  readonly value: BookContext | undefined
 }

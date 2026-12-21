@@ -8,7 +8,7 @@ import {
   startWith,
   takeUntil,
 } from "rxjs"
-import type { BookContext } from "../book/BookContext.ts"
+import type { CurrentBookContext } from "../book/BookContext.ts"
 import {
   CSS_VAR_ABSOLUTE_VIEWPORT_HEIGHT,
   CSS_VAR_ABSOLUTE_VIEWPORT_WIDTH,
@@ -76,7 +76,7 @@ export class Viewport extends ReactiveEntity<State> {
 
   constructor(
     protected context: Context,
-    protected bookContext: BookContext,
+    protected bookContext$: CurrentBookContext,
     protected settingsManager: ReaderSettingsManager,
   ) {
     const element = context.document.createElement("div")
@@ -210,11 +210,16 @@ export class Viewport extends ReactiveEntity<State> {
    * this book and the current `spreadMode` setting. It is the rule every
    * layout applies to the viewport's own size, so it tells what a rotation or
    * a resize would show before it happens. `isSpread` is what is shown now.
+   * Without a book, it shows no spread.
    */
   public wouldSpreadAt(size: { width: number; height: number }) {
+    const manifest = this.bookContext$.value?.manifest
+
+    if (!manifest) return false
+
     return shouldUseSpreadModeForViewport({
       spreadMode: this.settingsManager.values.spreadMode,
-      manifest: this.bookContext.manifest,
+      manifest,
       viewport: size,
     })
   }

@@ -1,4 +1,4 @@
-import { firstValueFrom } from "rxjs"
+import { BehaviorSubject, firstValueFrom } from "rxjs"
 import { describe, expect, it, vi } from "vitest"
 import { BookContext } from "../../book/BookContext.ts"
 import { Context } from "../../context/Context.ts"
@@ -36,9 +36,10 @@ const createSpineLocatorOverLaidOutItems = async ({
       spineItems: createTestManifestSpineItems(itemSizes.length),
     }),
   })
-  const readerSettings = new ReaderSettingsManager(settings, bookContext)
+  const bookContext$ = new BehaviorSubject(bookContext)
+  const readerSettings = new ReaderSettingsManager(settings, bookContext$)
   const hookManager = new HookManager()
-  const viewport = new Viewport(context, bookContext, readerSettings)
+  const viewport = new Viewport(context, bookContext$, readerSettings)
   const spineItemsManager = new SpineItemsManager(
     context,
     bookContext,
