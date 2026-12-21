@@ -1,5 +1,6 @@
 import {
   type ArchiveTocItem,
+  resolveArchive,
   resolveArchiveToc,
 } from "@prose-reader/archive-reader"
 import { getDocument } from "pdfjs-dist"
@@ -76,6 +77,27 @@ const tocItem = (
 ): ArchiveTocItem => ({ title, path: containerHref, containerHref, contents })
 
 describe(`createArchiveFromPdf`, () => {
+  it(`gives the book its pages in order, pre-paginated, each with an id that stays the same`, async () => {
+    const { readingOrder, metadata } = await resolveArchive(
+      await openPdfArchive(createPdfDocument({ outline: async () => null })),
+    )
+
+    expect(
+      readingOrder.map(({ uri, id, renditionLayout }) => ({
+        uri,
+        id,
+        renditionLayout,
+      })),
+    ).toEqual(
+      Array.from({ length: 12 }, (_, pageIndex) => ({
+        uri: `${pageIndex}.pdf`,
+        id: `page-${pageIndex}`,
+        renditionLayout: `pre-paginated`,
+      })),
+    )
+    expect(metadata.renditionLayout).toBe(`pre-paginated`)
+  })
+
   it(`gives the book the outline of the PDF as its table of contents`, async () => {
     const archive = await openPdfArchive(
       createPdfDocument({
@@ -165,7 +187,7 @@ describe(`createArchiveFromPdf`, () => {
     expect(await resolveArchiveToc(archive)).toEqual([])
   })
 
-  it(`gives each page record its own page of the PDF, and no page to the other records`, async () => {
+  it(`gives each page record its own page of the PDF, and no page to another uri`, async () => {
     const archive = await openPdfArchive({
       ...createPdfDocument({
         outline: async () => [outlineEntry(`Lesson 1`, [pageReference(0)])],
@@ -177,19 +199,20 @@ describe(`createArchiveFromPdf`, () => {
 
     const pageNumberByRecordUri = Object.fromEntries(
       await Promise.all(
-        archive.records.map(async ({ uri }) => [
-          uri,
-          await archive.getPageByRecordUri(uri).then(
-            ({ pageNumber }) => pageNumber,
-            () => undefined,
-          ),
-        ]),
+        [...archive.records.map(({ uri }) => uri), `12.pdf`].map(
+          async (uri) => [
+            uri,
+            await archive.getPageByRecordUri(uri).then(
+              ({ pageNumber }) => pageNumber,
+              () => undefined,
+            ),
+          ],
+        ),
       ),
     )
 
     expect(pageNumberByRecordUri).toStrictEqual({
-      "content.opf": undefined,
-      "nav.xhtml": undefined,
+      "12.pdf": undefined,
       ...Object.fromEntries(
         Array.from({ length: 12 }, (_, pageIndex) => [
           `${pageIndex}.pdf`,

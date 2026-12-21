@@ -148,8 +148,8 @@ describe(`getArchiveOpfRecord`, () => {
 
   it.each([
     [
-      `without a container file, as the archive prose makes of a PDF`,
-      [textRecord(`content.opf`), textRecord(`0.pdf`)],
+      `without a container file`,
+      [textRecord(`content.opf`), textRecord(`0.xhtml`)],
       `content.opf`,
     ],
     [
