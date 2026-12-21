@@ -23,11 +23,11 @@ describe(`Given a list of urls archive`, () => {
       filename: ``,
       // a list of urls declared as nothing is data of an unknown type
       mediaType: `application/octet-stream`,
+      // without a package document, only spine items carry a media type
       items: [
         {
           href: imageUrl,
           id: imageId,
-          mediaType: `image/jpg`,
         },
       ],
       nav: {
@@ -35,7 +35,6 @@ describe(`Given a list of urls archive`, () => {
       },
       readingDirection: "ltr",
       renditionLayout: "pre-paginated",
-      renditionFlow: `auto`,
       spineItems: [
         {
           href: imageUrl,
@@ -50,7 +49,7 @@ describe(`Given a list of urls archive`, () => {
         },
       ],
       title: "",
-      renditionSpread: undefined,
+      renditionSpread: `auto`,
     } satisfies Manifest)
   })
 })
@@ -73,7 +72,6 @@ describe(`Given a list of urls with rendition flow archive`, () => {
         {
           href: imageUrl,
           id: imageId,
-          mediaType: `image/jpg`,
         },
       ],
       nav: {
@@ -89,6 +87,7 @@ describe(`Given a list of urls with rendition flow archive`, () => {
           id: imageId,
           progressionWeight: 1,
           renditionLayout: "reflowable",
+          renditionFlow: `scrolled-continuous`,
           mediaType: `image/jpg`,
           pageSpreadLeft: undefined,
           pageSpreadRight: undefined,
@@ -96,7 +95,7 @@ describe(`Given a list of urls with rendition flow archive`, () => {
         },
       ],
       title: "",
-      renditionSpread: undefined,
+      renditionSpread: `auto`,
     } satisfies Manifest)
   })
 })

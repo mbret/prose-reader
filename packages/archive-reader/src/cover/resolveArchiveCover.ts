@@ -67,9 +67,9 @@ export const resolveArchiveCover = async (
   // EPUB has a text spine with no image items, so it stays undefined rather
   // than promoting an interior illustration (a manifest resource, not a spine
   // item); only image-content publications resolve a cover here — comics,
-  // image archives, and synthetic image-spine OPFs (e.g. createArchiveFromUrls
-  // lists, whose generated OPF carries no cover marker). Audio/video are
-  // pre-paginated discrete media but not images, so they are skipped too.
+  // image archives, URL lists and image-spine OPFs without a cover marker.
+  // Audio/video are pre-paginated discrete media but not images, so they are
+  // skipped too.
   const order =
     readingOrder ??
     (await resolveArchiveReadingOrder(archive, { opf: archiveOpf }))

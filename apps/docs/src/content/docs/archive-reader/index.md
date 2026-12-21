@@ -199,7 +199,7 @@ Everything is **container-relative** (reading-order `uri`s, toc `containerHref`s
 
 `toContainerUri(href, basePath)` and `toContainerHref(href, basePath)` resolve any other reference the book makes the same way, from the folder of the document making it: to the `uri` of the record it names, and to its `containerHref`. Given the `basePath` that `readArchiveOpf` returns, they resolve the `href` of any item of the package document's manifest, as `generateManifestFromArchive` does for the manifest's `items`.
 
-`mediaType` is the media type of the file the book was opened from: the archive's `encodingFormat` as declared (in lower case, parameters dropped, so an alias such as `application/x-cbz` stays one), else what its `filename`'s extension registers (`.epub`, `.pdf`, `.cbz`, `.cbr`, `.cbt`, `.cb7`, `.zip`, `.rar`, `.tar`, `.txt`), read after the name's last dot, so `Batman #12.cbz` is a CBZ, else `application/epub+zip` for a container holding `META-INF/container.xml`, which every EPUB has, else `application/octet-stream`, the type of data of an unknown type. A package document alone does not make an EPUB: the archives prose synthesizes for a PDF or a list of URLs hold one. Give the archive its `filename` or `encodingFormat` when you create it, so that it tells.
+`mediaType` is the media type of the file the book was opened from: the archive's `encodingFormat` as declared (in lower case, parameters dropped, so an alias such as `application/x-cbz` stays one), else what its `filename`'s extension registers (`.epub`, `.pdf`, `.cbz`, `.cbr`, `.cbt`, `.cb7`, `.zip`, `.rar`, `.tar`, `.txt`), read after the name's last dot, so `Batman #12.cbz` is a CBZ, else `application/epub+zip` for a container holding `META-INF/container.xml`, which every EPUB has, else `application/octet-stream`, the type of data of an unknown type. A package document alone does not make an EPUB: the archive prose synthesizes for a PDF holds one. Give the archive its `filename` or `encodingFormat` when you create it, so that it tells.
 
 A declared type that names no book format gives way to the extension and the container: `application/octet-stream` or `binary/octet-stream`, which a server declares for a file it has no type for (GitHub serves every binary file that way), and a bare archive format such as `application/zip` or `application/vnd.rar`, which an EPUB or a comic also is. So a `Blob` fetched from such a server can pass its `type` as the `encodingFormat`. A declared archive format still stands when neither the extension nor the container tells.
 
@@ -283,7 +283,7 @@ import {
 const comicInfo = await readArchiveComicInfo(archive)
 ```
 
-The package document is the one `META-INF/container.xml` lists first: an EPUB lists one per rendition, and the first is the default rendition (EPUB 3.3, "Container file"). A listed one the archive does not hold is passed over. An archive without a container file, as prose synthesizes for a PDF or a list of URLs, or one whose container file lists nothing it holds, reads its first `.opf` record instead. `readArchiveOpf` returns it parsed, with `basePath`, the folder its hrefs are relative to.
+The package document is the one `META-INF/container.xml` lists first: an EPUB lists one per rendition, and the first is the default rendition (EPUB 3.3, "Container file"). A listed one the archive does not hold is passed over. An archive without a container file, as prose synthesizes for a PDF, or one whose container file lists nothing it holds, reads its first `.opf` record instead. `readArchiveOpf` returns it parsed, with `basePath`, the folder its hrefs are relative to.
 
 The parsed objects mirror their source document (`ComicInfo.Writer`, `OpfMetadata.spineRows`, …) and carry a `kind` discriminator. `resolveArchiveMetadata` normalizes a single one of them into the [`ResolvedMetadata`](/archive-reader/resolved-metadata) vocabulary, and `resolveMetadata` merges several with the documented precedence:
 
@@ -308,7 +308,7 @@ Malformed documents throw from the single-file readers (`readArchiveComicInfo`, 
 
 ## Resolving the cover
 
-`resolveArchiveCover(archive, options?)` is the standalone building block behind `metadata.cover`: the OPF-declared cover image rebased to a container-relative `uri` (`confidence: "derived"`), else the first image of the reading order for image-content containers — comics, image archives, synthetic image-spine OPFs such as `createArchiveFromUrls` lists (`confidence: "assumed"`). It returns `undefined` when no cover is derivable: an authored reflowable EPUB (text spine, so an interior illustration is never promoted) or an audiobook/video archive has none.
+`resolveArchiveCover(archive, options?)` is the standalone building block behind `metadata.cover`: the OPF-declared cover image rebased to a container-relative `uri` (`confidence: "derived"`), else the first image of the reading order for image-content containers — comics, image archives, `createArchiveFromUrls` lists (`confidence: "assumed"`). It returns `undefined` when no cover is derivable: an authored reflowable EPUB (text spine, so an interior illustration is never promoted) or an audiobook/video archive has none.
 
 ```typescript
 import { resolveArchiveCover } from "@prose-reader/archive-reader"
