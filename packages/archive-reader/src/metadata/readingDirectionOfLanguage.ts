@@ -67,7 +67,11 @@ export const readingDirectionOfLanguage = (
     .trim()
     .toLowerCase()
     .split(/[-_]/)
-  const script = subtags.find((subtag) => /^[a-z]{4}$/.test(subtag))
+  // a script comes before anything but the extended languages, of three letters
+  const subtagInPlaceOfScript = subtags.find(
+    (subtag) => !/^[a-z]{3}$/.test(subtag),
+  )
+  const script = subtagInPlaceOfScript?.match(/^[a-z]{4}$/)?.[0]
   const isWrittenRightToLeft =
     script === undefined
       ? LANGUAGES_WRITTEN_RIGHT_TO_LEFT.has(language)
