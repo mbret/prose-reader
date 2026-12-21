@@ -91,6 +91,42 @@ describe("resolveMetadata", () => {
     expect(resolved.readingDirection).toBe("rtl")
   })
 
+  it.each([
+    ["the package document", `<dc:language>ar</dc:language>`, ``],
+    ["ComicInfo", ``, `<LanguageISO>ar</LanguageISO>`],
+  ])(
+    "reads a book in a right-to-left language of %s from right to left",
+    (_, opfLanguage, comicInfoLanguage) => {
+      expect(
+        resolveMetadata({
+          opf: opfWith(opfLanguage),
+          comicInfo: comicInfoWith(comicInfoLanguage),
+        }).readingDirection,
+      ).toBe("rtl")
+    },
+  )
+
+  it("gives the direction that a source states over the one of the language", () => {
+    expect(
+      resolveMetadata({
+        opf: opfWith(
+          `<dc:language>ar</dc:language>`,
+          `page-progression-direction="ltr"`,
+        ),
+      }).readingDirection,
+    ).toBe("ltr")
+  })
+
+  it("reads the direction of the first language, which is the main one", () => {
+    expect(
+      resolveMetadata({
+        opf: opfWith(
+          `<dc:language>en</dc:language><dc:language>ar</dc:language>`,
+        ),
+      }).readingDirection,
+    ).toBeUndefined()
+  })
+
   it("ranks renditionLayout OPF > apple > kobo", () => {
     const apple = {
       kind: "apple" as const,

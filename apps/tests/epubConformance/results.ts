@@ -170,9 +170,7 @@ export const results: W3cResults = {
   "pkg-spine-nonlinear-activation": "pass",
   "pkg-spine-order": "pass",
   "pkg-spine-order-svg": fails(SVG_IN_SPINE),
-  "pkg-spine-progression-default": fails(
-    "A book in a right-to-left language that gives no page progression turns its pages left to right",
-  ),
+  "pkg-spine-progression-default": "pass",
   "pkg-spine-progression-pre-paginated": "pass",
   "pkg-spine-progression_ltr": "pass",
   "pkg-spine-progression_rtl": "pass",
