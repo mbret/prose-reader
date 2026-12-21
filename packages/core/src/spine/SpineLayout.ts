@@ -144,9 +144,11 @@ type SpineLayoutState =
       stage: "requested"
       /**
        * The last of the items whose loads ask for the next pass: the pass
-       * waits until that item is free to change size. An item can wait there
-       * for the end of the user's scrolling, and the ones after it do not wait
-       * with it. `undefined` when the pass does not wait: a layout of the
+       * waits until that item is free to change size. While the user scrolls,
+       * the pass can then also resize an earlier item, whose load ended just
+       * before they scrolled past it. The reader keeps what they read in
+       * place, and no chapter they come to stays blank for the rest of the
+       * scroll. `undefined` when the pass does not wait: a layout of the
        * reader is pending, or a pass has started since the last completed one.
        */
       itemIndexThatNextPassWaitsFor: number | undefined

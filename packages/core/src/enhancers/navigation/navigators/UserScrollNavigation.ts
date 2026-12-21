@@ -56,7 +56,7 @@ const observeNavigationsOfUserScroll = (
       skipUntil(spine.itemsLayout$),
       exhaustMap((scrollPositionOfFirstMove) =>
         defer(() => {
-          const unlock = reader.navigation.lock()
+          const unlock = book.navigator.lockForUserScroll()
 
           const scrollPositionOfEachMove$ = merge(
             of(scrollPositionOfFirstMove),

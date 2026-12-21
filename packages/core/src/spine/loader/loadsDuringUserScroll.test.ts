@@ -330,6 +330,11 @@ describe("Given a book that scrolls, with the chapters around the one on screen 
         },
       },
       {
+        latestNavigation: "a scroll of the user that ends under the lock",
+        navigate: ({ scrollWithoutPause }: Book) =>
+          scrollWithoutPause({ distancePerMove: 5, numberOfMoves: 1 }),
+      },
+      {
         latestNavigation: "one that the app makes under the lock",
         navigateUnderLock: ({ reader }: Book) => {
           reader.navigation.goToSpineItem({ indexOrId: 5 })
