@@ -213,7 +213,7 @@ const resolved = await resolveArchive(archive)
 // {
 //   version: 5,
 //   mediaType: "application/vnd.comicbook+zip",
-//   metadata: { title, cover?, numberOfPages?, contributors, renditionLayout, belongsTo, … },
+//   metadata: { titles?, cover?, numberOfPages?, contributors, renditionLayout, belongsTo, … },
 //   readingOrder: [{ uri, containerHref?, id?, mediaType?, size?, renditionLayout?, progressionWeight, … }],
 //   toc: [{ title, path, containerHref, contents }],
 //   unreadableSources: [],
@@ -316,7 +316,7 @@ The parsed objects mirror their source document (`ComicInfo.Writer`, `OpfMetadat
 import { resolveArchiveMetadata } from "@prose-reader/archive-reader"
 
 if (comicInfo) {
-  const { title, contributors, readingDirection } =
+  const { titles, contributors, readingDirection } =
     resolveArchiveMetadata(comicInfo)
 }
 ```

@@ -21,6 +21,11 @@ export type Manifest = {
     toc: TocItem[]
   }
   title: string
+  /**
+   * The direction that the book gives its title. When it is absent, show the
+   * title with `dir="auto"`, so the text decides.
+   */
+  titleDirection?: "ltr" | "rtl"
   renditionLayout: `reflowable` | `pre-paginated` | undefined
   renditionFlow?: `scrolled-continuous` | `scrolled-doc` | `paginated` | `auto`
   renditionSpread:

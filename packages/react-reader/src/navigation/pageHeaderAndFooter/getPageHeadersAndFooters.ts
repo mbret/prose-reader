@@ -16,6 +16,12 @@ type PaginationEdge = Pagination["begin"]
  */
 export const MIN_PAGE_MARGIN_FOR_HEADER_AND_FOOTER = 32
 
+/** A title of the book or of a chapter, and the direction to show it in. */
+export type PageHeaderTitle = {
+  text: string
+  direction: "ltr" | "rtl" | "auto"
+}
+
 /** The header and the footer of one page the view shows. */
 export type PageHeaderAndFooter = {
   /**
@@ -24,7 +30,7 @@ export type PageHeaderAndFooter = {
    * right ones.
    */
   margins: PageMargins
-  header: string | undefined
+  header: PageHeaderTitle | undefined
   footer: string | undefined
 }
 
@@ -42,11 +48,16 @@ export type PageHeadersAndFooters = (PageHeaderAndFooter | undefined)[]
 
 /**
  * The title of the deepest entry of the table of contents a page belongs to:
- * the most specific title the reader can show for where they are.
+ * the most specific title the reader can show for where they are. The table
+ * of contents gives no direction, so the text decides.
  */
 const getMostSpecificChapterTitle = (
   chapterInfo: PaginationEdge["chapterInfo"],
-): string | undefined => getDeepestChapterInfo(chapterInfo)?.title || undefined
+): PageHeaderTitle | undefined => {
+  const chapterTitle = getDeepestChapterInfo(chapterInfo)?.title
+
+  return chapterTitle ? { text: chapterTitle, direction: `auto` } : undefined
+}
 
 /**
  * How many pages of its chapter follow the page an edge shows. A chapter is a
@@ -86,7 +97,7 @@ export const getPageHeadersAndFooters = ({
   getPageMarginsOfEdge,
 }: {
   pagination: Pagination
-  bookTitle: string | undefined
+  bookTitle: PageHeaderTitle
   isRightToLeft: boolean
   getPageMarginsOfEdge: (edge: PaginationEdge) => PageMargins | undefined
 }): PageHeadersAndFooters => {

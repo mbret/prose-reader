@@ -130,7 +130,7 @@ describe("createOpenLibraryProvider", () => {
       "Irina: The Vampire Cosmonaut Vol. 1 Keisuke Makino",
     )
     expect(fallback.searchParams.get("title")).toBeNull()
-    expect(mainTitle(candidates[0]?.metadata)).toBe("Irina")
+    expect(mainTitle(candidates[0]?.metadata)?.value).toBe("Irina")
     expect(candidates[0]?.metadata.titles).toEqual([
       { value: "Irina" },
       {

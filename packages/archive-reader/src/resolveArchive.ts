@@ -242,7 +242,7 @@ const RESOLVED_ARCHIVE_VERSION = 5
  *
  * // library-shelf scan: metadata (incl. cover) only, skip the toc read
  * const { metadata } = await resolveArchive(archive, { include: ["metadata"] })
- * renderShelfItem({ title: mainTitle(metadata), cover: metadata.cover?.uri })
+ * renderShelfItem({ title: mainTitle(metadata)?.value, cover: metadata.cover?.uri })
  *
  * // your own per-source precedence via the raw sources escape hatch
  * // (resolveArchiveMetadata normalizes a single source at a time)

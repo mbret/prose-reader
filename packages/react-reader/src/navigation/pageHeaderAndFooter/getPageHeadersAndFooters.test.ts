@@ -76,7 +76,7 @@ const getLines = (
 ) =>
   getPageHeadersAndFooters({
     pagination,
-    bookTitle: `Pride and Prejudice`,
+    bookTitle: { text: `Pride and Prejudice`, direction: `ltr` },
     isRightToLeft,
     getPageMarginsOfEdge,
   }).map((page) => page && { header: page.header, footer: page.footer })
@@ -93,7 +93,10 @@ describe(`getPageHeadersAndFooters`, () => {
     })
 
     expect(getLines(pagination)).toEqual([
-      { header: `Chapter IV`, footer: `7 pages left in chapter · 18% of book` },
+      {
+        header: { text: `Chapter IV`, direction: `auto` },
+        footer: `7 pages left in chapter · 18% of book`,
+      },
     ])
   })
 
@@ -130,8 +133,14 @@ describe(`getPageHeadersAndFooters`, () => {
     })
 
     expect(getLines(pagination)).toEqual([
-      { header: `Pride and Prejudice`, footer: `6 pages left in chapter` },
-      { header: `Chapter IV`, footer: `18% of book` },
+      {
+        header: { text: `Pride and Prejudice`, direction: `ltr` },
+        footer: `6 pages left in chapter`,
+      },
+      {
+        header: { text: `Chapter IV`, direction: `auto` },
+        footer: `18% of book`,
+      },
     ])
   })
 
@@ -153,8 +162,14 @@ describe(`getPageHeadersAndFooters`, () => {
     })
 
     expect(getLines(pagination, { isRightToLeft: true })).toEqual([
-      { header: `Chapter IV`, footer: `18% of book` },
-      { header: `Pride and Prejudice`, footer: `6 pages left in chapter` },
+      {
+        header: { text: `Chapter IV`, direction: `auto` },
+        footer: `18% of book`,
+      },
+      {
+        header: { text: `Pride and Prejudice`, direction: `ltr` },
+        footer: `6 pages left in chapter`,
+      },
     ])
   })
 
@@ -176,7 +191,10 @@ describe(`getPageHeadersAndFooters`, () => {
     })
 
     expect(getLines(pagination)).toEqual([
-      { header: `Pride and Prejudice`, footer: `Last page in chapter` },
+      {
+        header: { text: `Pride and Prejudice`, direction: `ltr` },
+        footer: `Last page in chapter`,
+      },
       { header: undefined, footer: `18% of book` },
     ])
   })
@@ -201,7 +219,13 @@ describe(`getPageHeadersAndFooters`, () => {
         getPageMarginsOfEdge: (edge) =>
           edge === begin ? NO_MARGINS : MARGINS_WITH_ROOM,
       }),
-    ).toEqual([undefined, { header: `Chapter I`, footer: `18% of book` }])
+    ).toEqual([
+      undefined,
+      {
+        header: { text: `Chapter I`, direction: `auto` },
+        footer: `18% of book`,
+      },
+    ])
   })
 
   it(`leaves out the lines of a page whose top or bottom margin cannot hold one, whatever the other`, () => {
@@ -256,7 +280,7 @@ describe(`getPageHeadersAndFooters`, () => {
       roomOverInsetsOnly: [undefined],
       roomPastInsets: [
         {
-          header: `Chapter IV`,
+          header: { text: `Chapter IV`, direction: `auto` },
           footer: `7 pages left in chapter · 18% of book`,
         },
       ],

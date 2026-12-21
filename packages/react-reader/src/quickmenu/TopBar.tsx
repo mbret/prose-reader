@@ -45,7 +45,11 @@ export const TopBar = memo(
           overflow="auto"
           px={4}
         >
-          <Text truncate maxWidth="100%">
+          <Text
+            truncate
+            maxWidth="100%"
+            dir={manifest?.titleDirection ?? "auto"}
+          >
             {manifest?.title}
           </Text>
         </Stack>

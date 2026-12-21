@@ -196,6 +196,41 @@ describe("parseOpf", () => {
     ])
   })
 
+  it("reads the direction of a title from its own dir, else from the package's", () => {
+    const titlesOf = (packageAttributes: string, titleAttributes: string) =>
+      parseOpf(
+        `<package xmlns="http://www.idpf.org/2007/opf" version="3.0"${packageAttributes}>` +
+          `<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">` +
+          `<dc:title${titleAttributes}>Dune</dc:title>` +
+          `</metadata>` +
+          `</package>`,
+      ).titles
+
+    const rightToLeft = [{ value: "Dune", direction: "rtl" }]
+    const leftToRight = [{ value: "Dune", direction: "ltr" }]
+    const undecided = [{ value: "Dune" }]
+
+    expect({
+      titleOnly: titlesOf(``, ` dir="rtl"`),
+      titleOverPackage: titlesOf(` dir="ltr"`, ` dir="rtl"`),
+      packageOnly: titlesOf(` dir="rtl"`, ``),
+      packageLeftToRight: titlesOf(` dir="ltr"`, ``),
+      autoOverPackage: titlesOf(` dir="rtl"`, ` dir="auto"`),
+      packageAuto: titlesOf(` dir="auto"`, ``),
+      unknownOverPackage: titlesOf(` dir="rtl"`, ` dir="sideways"`),
+      neither: titlesOf(``, ``),
+    }).toEqual({
+      titleOnly: rightToLeft,
+      titleOverPackage: rightToLeft,
+      packageOnly: rightToLeft,
+      packageLeftToRight: leftToRight,
+      autoOverPackage: undecided,
+      packageAuto: undecided,
+      unknownOverPackage: rightToLeft,
+      neither: undecided,
+    })
+  })
+
   it("keeps every identifier and marks the package unique identifier", () => {
     const xml = opfWrap(
       `<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">` +

@@ -294,9 +294,9 @@ describe("metadata-fetcher-api", () => {
     })
 
     expect(response.status).toBe(200)
-    expect(mainTitle((await readFetched(response)).matches[0]?.metadata)).toBe(
-      "Dune",
-    )
+    expect(
+      mainTitle((await readFetched(response)).matches[0]?.metadata)?.value,
+    ).toBe("Dune")
   })
 
   it("sanitizes a body whose fields are the wrong type", async () => {
@@ -598,7 +598,7 @@ describe("metadata-fetcher-api failures", () => {
       const fetched = await readFetched(response)
 
       expect(response.status).toBe(200)
-      expect(mainTitle(fetched.matches[0]?.metadata)).toBe("Dune")
+      expect(mainTitle(fetched.matches[0]?.metadata)?.value).toBe("Dune")
     } finally {
       await api.close()
     }
