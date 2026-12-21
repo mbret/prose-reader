@@ -412,3 +412,24 @@ describe("Given a mounted reader that shows a book", () => {
     reader.destroy()
   })
 })
+
+describe("Given a mounted reader that showed a book before the one it shows", () => {
+  it("resolves no item from a spine item of the previous book", () => {
+    const reader = createTestReader()
+
+    reader.mount(container)
+
+    // biome-ignore lint/style/noNonNullAssertion: manifest has one item
+    const itemOfPreviousBook = bookOf(reader).spineItemsManager.items[0]!
+
+    reader.load(BOOK)
+
+    expect({
+      resolved: bookOf(reader).spineItemsManager.get(itemOfPreviousBook),
+      index:
+        bookOf(reader).spineItemsManager.getSpineItemIndex(itemOfPreviousBook),
+    }).toEqual({ resolved: undefined, index: undefined })
+
+    reader.destroy()
+  })
+})
