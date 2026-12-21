@@ -33,7 +33,7 @@ export const BuiltWithProse = () => (
       >
         oboku is a free, open-source ebook and comic reader that syncs your
         library from the cloud drive or server you already use. Its reader is
-        built on prose, EPUB, comics and PDF included.
+        built on prose, EPUB, comics, PDF and Kindle books included.
       </Text>
       <ArrowLink href={links.oboku} mt="4">
         Visit oboku
