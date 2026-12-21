@@ -1,4 +1,4 @@
-import { detectMimeTypeFromName, parseContentType } from "@prose-reader/shared"
+import { detectFileRecordMediaType } from "../archives/detectFileRecordMediaType.ts"
 import type { Archive } from "../archives/types.ts"
 import { getArchiveFileRecordByUri } from "../archives/types.ts"
 import type { ArchiveOpfParsed } from "../metadata/opf/readArchiveOpf.ts"
@@ -12,12 +12,7 @@ import { toContainerUri } from "../utils/toContainerUri.ts"
 const mediaTypeForUri = (archive: Archive, uri: string): string | undefined => {
   const record = getArchiveFileRecordByUri(archive, uri)
 
-  if (record === undefined) return undefined
-
-  return (
-    parseContentType(record.encodingFormat ?? "") ||
-    detectMimeTypeFromName(record.basename)
-  )
+  return record && detectFileRecordMediaType(record)
 }
 
 /**

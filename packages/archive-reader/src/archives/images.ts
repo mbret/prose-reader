@@ -1,15 +1,6 @@
-import { detectMimeTypeFromName, parseContentType } from "@prose-reader/shared"
+import { detectFileRecordMediaType } from "./detectFileRecordMediaType.ts"
 import type { Archive, ArchiveRecord, FileRecord } from "./types.ts"
 import { isFileRecord } from "./types.ts"
-
-/**
- * Best-effort media type of a file record: the archive's own encoding format
- * when known, else detected from the filename. Same derivation the reading
- * order and cover use.
- */
-const mediaTypeForRecord = (record: FileRecord): string | undefined =>
-  parseContentType(record.encodingFormat ?? "") ||
-  detectMimeTypeFromName(record.basename)
 
 /**
  * Whether a record is an image resource — an `image/*` media type by encoding
@@ -18,7 +9,7 @@ const mediaTypeForRecord = (record: FileRecord): string | undefined =>
  */
 export const isImageRecord = (record: ArchiveRecord): boolean =>
   isFileRecord(record) &&
-  mediaTypeForRecord(record)?.startsWith("image/") === true
+  detectFileRecordMediaType(record)?.startsWith("image/") === true
 
 /**
  * Every image file record of the archive, in record order. The page listing
