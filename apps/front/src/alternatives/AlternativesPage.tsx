@@ -23,7 +23,7 @@ import { alternatives, comparedOn } from "./alternatives"
 const choices: { library: string; when: string }[] = [
   {
     library: "prose",
-    when: "to read EPUB, comics and PDF with one engine, entirely in the browser if you want, under the MIT license.",
+    when: "to read EPUB, comics, Kindle books and PDF with one engine, entirely in the browser if you want, under the MIT license.",
   },
   {
     library: "foliate-js",
