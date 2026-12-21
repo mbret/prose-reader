@@ -3,6 +3,7 @@ import {
   DocumentRenderer,
   type Manifest,
   type Reader,
+  type ReaderBook,
 } from "@prose-reader/core"
 import {
   type AnnotationsEnhancerAPI,
@@ -107,7 +108,7 @@ export const installJsdomLayout = () => {
 
 export type TextDocumentReader = Reader &
   AnnotationsEnhancerAPI &
-  GesturesEnhancerAPI
+  GesturesEnhancerAPI & { readonly book: ReaderBook }
 
 /**
  * Mounts a reader of the two text pages, and resolves once it shows the
@@ -116,8 +117,11 @@ export type TextDocumentReader = Reader &
 export const mountTextDocumentReader =
   async (): Promise<TextDocumentReader> => {
     const reader = gesturesEnhancer(annotationsEnhancer(createReader))({
-      manifest,
       getRenderer: () => (props) => new TextDocumentRenderer(props),
+    })
+
+    reader.load({
+      manifest,
       getResource: () => of(new Response("", { status: 200 })),
     })
 
@@ -126,8 +130,9 @@ export const mountTextDocumentReader =
     reader.mount(readerElement)
 
     await vi.waitFor(() =>
-      expect(reader.book.spineItemsManager.get(0)?.value.isReady).toBe(true),
+      expect(reader.book?.spineItemsManager.get(0)?.value.isReady).toBe(true),
     )
 
-    return reader
+    // Cast: the reader has loaded its book, and it never drops it.
+    return reader as TextDocumentReader
   }

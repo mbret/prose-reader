@@ -17,11 +17,12 @@ async function run() {
   const book = await openFixtureBook("sample.cbz")
   const createReaderWithEnhancers = galleryEnhancer(createReader)
   const reader = createReaderWithEnhancers({
-    ...book,
     numberOfAdjacentSpineItemToPreLoad: 0,
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
   })
+
+  reader.load(book)
   const galleryElement = getElementById(`gallery`)
   const galleryGridElement = getElementById(`gallery-grid`)
   const gallerySubscriptions: Subscription[] = []
@@ -37,7 +38,7 @@ async function run() {
     cleanupGallery()
     galleryElement.hidden = false
 
-    reader.book.spineItemsManager.items.slice(0, 6).forEach((item) => {
+    reader.book?.spineItemsManager.items.slice(0, 6).forEach((item) => {
       const cellElement = document.createElement(`div`)
 
       cellElement.dataset.galleryCell = item.item.id

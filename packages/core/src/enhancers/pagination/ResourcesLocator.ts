@@ -14,9 +14,11 @@ import {
   scan,
   share,
   switchMap,
+  take,
   takeUntil,
   timer,
 } from "rxjs"
+import type { ReaderBook } from "../../book/createBookSession.ts"
 import type { ProseParsedCfi } from "../../cfi/index.ts"
 import type { Reader } from "../../reader.ts"
 import type { PagesState } from "../../spine/Pages.ts"
@@ -76,18 +78,18 @@ export type ConsolidatedResource = LocatedCfiResource | UnreadableCfiResource
 
 /** A spine item is located at its start. */
 const getLocatableResourceCfi = (
-  reader: Reader,
+  book: ReaderBook,
   resource: LocatableResource,
 ) => {
   if ("cfi" in resource) return resource.cfi
 
-  const item = reader.book.spineItemsManager.get(resource)
+  const item = book.spineItemsManager.get(resource)
 
   if (!item) {
     throw new Error(`Spine item not found`)
   }
 
-  return reader.book.cfi.generateRootCfi(item.item)
+  return book.cfi.generateRootCfi(item.item)
 }
 
 type CfiToLocate = {
@@ -104,13 +106,13 @@ type CfiToLocate = {
  * describe the item as its latest layout lays it out.
  */
 const getItemPageIndex = ({
-  reader,
+  book,
   spineItem,
   isRootCfi,
   node,
   startOffset,
 }: {
-  reader: Reader
+  book: ReaderBook
   spineItem: SpineItem
   isRootCfi: boolean
   node: Node | null
@@ -120,10 +122,9 @@ const getItemPageIndex = ({
     return 0
   }
 
-  if (!node || !reader.book.spine.isLayoutCurrentFor(spineItem))
-    return undefined
+  if (!node || !book.spine.isLayoutCurrentFor(spineItem)) return undefined
 
-  return reader.book.spine.locator.getSpineItemPageIndexFromNode(
+  return book.spine.locator.getSpineItemPageIndexFromNode(
     node,
     startOffset ?? 0,
     spineItem,
@@ -132,7 +133,7 @@ const getItemPageIndex = ({
 
 const readCfi = (
   { cfi, parsedCfi, spineItem }: CfiToLocate,
-  reader: Reader,
+  book: ReaderBook,
 ): ConsolidatedResource => {
   if (!parsedCfi) return { cfi, node: null }
 
@@ -144,9 +145,9 @@ const readCfi = (
     node = null,
     offset: startOffset,
     range,
-  } = spineItem.value.isReady ? reader.book.cfi.resolveCfi(parsedCfi) : {}
+  } = spineItem.value.isReady ? book.cfi.resolveCfi(parsedCfi) : {}
   const itemPageIndex = getItemPageIndex({
-    reader,
+    book,
     spineItem,
     isRootCfi: parsedCfi.isRootCfi,
     node,
@@ -164,10 +165,8 @@ const readCfi = (
     absolutePageIndex:
       itemPageIndex === undefined
         ? undefined
-        : reader.book.spine.pages.fromSpineItemPageIndex(
-            spineItem,
-            itemPageIndex,
-          )?.absolutePageIndex,
+        : book.spine.pages.fromSpineItemPageIndex(spineItem, itemPageIndex)
+            ?.absolutePageIndex,
   }
 }
 
@@ -195,14 +194,15 @@ type Options = {
 
 export class ResourcesLocator {
   /**
-   * One consolidation per cfi, shared by every resource located at that cfi.
-   * It outlives its last subscriber until the next microtask: a list located
-   * again synchronously, as a `switchMap` does when the list changes, keeps
-   * the consolidations of the cfis it still holds.
+   * One consolidation per cfi of a book, shared by every resource located at
+   * that cfi. It outlives its last subscriber until the next microtask: a list
+   * located again synchronously, as a `switchMap` does when the list changes,
+   * keeps the consolidations of the cfis it still holds. Two books can have
+   * the same cfi, so each book has its own.
    */
-  private consolidationsByCfi = new Map<
-    string,
-    Observable<ConsolidatedResource>
+  private consolidationsByBook = new WeakMap<
+    ReaderBook,
+    Map<string, Observable<ConsolidatedResource>>
   >()
 
   /**
@@ -240,9 +240,25 @@ export class ResourcesLocator {
     )
   }
 
-  private getOrCreateConsolidation = (cfiToLocate: CfiToLocate) => {
+  private getConsolidationsOf(book: ReaderBook) {
+    const existingConsolidations = this.consolidationsByBook.get(book)
+
+    if (existingConsolidations) return existingConsolidations
+
+    const consolidations = new Map<string, Observable<ConsolidatedResource>>()
+
+    this.consolidationsByBook.set(book, consolidations)
+
+    return consolidations
+  }
+
+  private getOrCreateConsolidation = (
+    cfiToLocate: CfiToLocate,
+    book: ReaderBook,
+  ) => {
     const { cfi, spineItem } = cfiToLocate
-    const existingConsolidation$ = this.consolidationsByCfi.get(cfi)
+    const consolidationsByCfi = this.getConsolidationsOf(book)
+    const existingConsolidation$ = consolidationsByCfi.get(cfi)
 
     if (existingConsolidation$) return existingConsolidation$
 
@@ -253,7 +269,7 @@ export class ResourcesLocator {
      */
     const consolidation$ = merge(this.nextIdle$, this.relocation$).pipe(
       scan<unknown, CfiReading, undefined>((previous) => {
-        const publishedPages = this.reader.book.spine.pages.value
+        const publishedPages = book.spine.pages.value
         const document = getReadableDocument(spineItem)
 
         if (
@@ -264,7 +280,7 @@ export class ResourcesLocator {
         }
 
         return {
-          meta: readCfi(cfiToLocate, this.reader),
+          meta: readCfi(cfiToLocate, book),
           publishedPages,
           document,
         }
@@ -272,25 +288,47 @@ export class ResourcesLocator {
       map(({ meta }) => meta),
       // A reading that stays emits nothing.
       distinctUntilChanged(),
-      finalize(() => this.consolidationsByCfi.delete(cfi)),
+      finalize(() => consolidationsByCfi.delete(cfi)),
       share({
         connector: () => new ReplaySubject(1),
         resetOnRefCountZero: () => timer(0, asapScheduler),
       }),
     )
 
-    this.consolidationsByCfi.set(cfi, consolidation$)
+    consolidationsByCfi.set(cfi, consolidation$)
 
     return consolidation$
   }
 
+  /**
+   * Locates a resource in the book the reader shows, once it shows one, and
+   * completes when the reader shows another book: a resource belongs to one
+   * book.
+   */
   private locate = <T extends LocatableResource>(
     resource: T,
     options: Options,
+  ): Observable<{ resource: T; meta: ConsolidatedResource }> =>
+    this.reader.book$.pipe(
+      take(1),
+      switchMap((book) =>
+        this.locateInBook(book, resource, options).pipe(
+          takeUntil(
+            this.reader.book$.pipe(filter((nextBook) => nextBook !== book)),
+          ),
+        ),
+      ),
+      takeUntil(this.reader.$.destroy$),
+    )
+
+  private locateInBook = <T extends LocatableResource>(
+    book: ReaderBook,
+    resource: T,
+    options: Options,
   ): Observable<{ resource: T; meta: ConsolidatedResource }> => {
-    const cfi = getLocatableResourceCfi(this.reader, resource)
-    const parsedCfi = this.reader.book.cfi.parseCfi(cfi)
-    const item = this.reader.book.spineItemsManager.get(parsedCfi?.itemIndex)
+    const cfi = getLocatableResourceCfi(book, resource)
+    const parsedCfi = book.cfi.parseCfi(cfi)
+    const item = book.spineItemsManager.get(parsedCfi?.itemIndex)
     const cfiToLocate: CfiToLocate = { cfi, parsedCfi, spineItem: item }
 
     return defer(() => {
@@ -305,7 +343,7 @@ export class ResourcesLocator {
           ? () => {}
           : this.reader.keepSpineItemLoaded(item)
 
-      return this.getOrCreateConsolidation(cfiToLocate).pipe(
+      return this.getOrCreateConsolidation(cfiToLocate, book).pipe(
         map((meta) => ({ resource, meta })),
         finalize(() => {
           /**
@@ -318,7 +356,7 @@ export class ResourcesLocator {
           }, 1000)
         }),
       )
-    }).pipe(takeUntil(this.reader.$.destroy$))
+    })
   }
 
   locateResource<T extends LocatableResource>(

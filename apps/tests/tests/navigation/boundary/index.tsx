@@ -8,10 +8,11 @@ async function run() {
   const createReaderWithEnhancers = gesturesEnhancer(createReader)
 
   const reader = createReaderWithEnhancers({
-    ...book,
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
   })
+
+  reader.load(book)
 
   // Hidden marker the spec asserts against. `data-count` is the total
   // number of boundary events; `data-last` is the most recent boundary

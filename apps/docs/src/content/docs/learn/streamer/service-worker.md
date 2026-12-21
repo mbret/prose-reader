@@ -118,7 +118,9 @@ const openBook = async (bookId: string, container: HTMLElement) => {
   }
 
   const manifest: Manifest = await response.json()
-  const reader = createReader({ manifest })
+  const reader = createReader({})
+
+  reader.load({ manifest })
 
   reader.mount(container)
 
@@ -130,7 +132,7 @@ Leave `getResource` out. The manifest's `href`s point at the worker, and the rea
 
 A `getResource` that returns a `Response` makes the reader build the page itself and load it from a blob URL, where relative references no longer reach the worker. Once the page is in, the reader loads the images and SVG images it references, the `src` of its `<video>` and `<audio>` elements, its linked stylesheets and the fonts they declare, and points its other `<link>` elements at their content, only for the items `getResource` also returns a `Response` for. A chapter's load waits until these stylesheets, images and SVG images, lazy images included, have loaded or failed, and stops waiting for one that fires neither `load` nor `error` within 5 seconds. It also waits until the fonts its text is laid out with have loaded or failed, up to 5 seconds for each. Anything else does not load, such as a script's `src`, a `<source>` element, a `srcset` candidate or a stylesheet's background image.
 
-A reader shows a single book: destroy it with `reader.destroy()` before you open the next one, as in [Getting started](/get-started/getting-started).
+To open the next book, give it to `reader.load()`: the reader replaces the book it shows, see [The book](/learn/book).
 
 ## How long an archive stays open
 

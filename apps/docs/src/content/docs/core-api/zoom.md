@@ -84,7 +84,7 @@ reader.zoom.move(
 
 Ends the zoom: the viewport goes back to a scale of `1` and to its place, and
 `isZooming` becomes `false`. `animate` eases it over 200 ms, in controlled page
-turn mode only.
+turn mode only. The reader ends the zoom itself when it loads another book.
 
 ```typescript
 const toggleZoom = () => {

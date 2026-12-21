@@ -16,7 +16,7 @@ import {
   HTML_PREFIX_SCROLL_NAVIGATOR,
   HTML_STYLE_PREFIX,
 } from "./constants.ts"
-import { createReader } from "./reader.ts"
+import { createReader, type Reader } from "./reader.ts"
 import { createTestManifest, waitFor } from "./tests/utils.ts"
 
 window.__PROSE_READER_DEBUG = false
@@ -43,11 +43,28 @@ const MANIFEST = createTestManifest({
   title: "",
 })
 
-const createTestReader = () =>
-  createReader({
-    getResource: () => of(new Response("", { status: 200 })),
-    manifest: MANIFEST,
-  })
+const BOOK = {
+  getResource: () => of(new Response("", { status: 200 })),
+  manifest: MANIFEST,
+}
+
+/** A reader that shows the book of the test. */
+const createTestReader = () => {
+  const reader = createReader({})
+
+  reader.load(BOOK)
+
+  return reader
+}
+
+/** The book a reader shows, which a test expects it to show. */
+const bookOf = (reader: Reader) => {
+  const { book } = reader
+
+  if (!book) throw new Error("The reader shows no book")
+
+  return book
+}
 
 beforeAll(() => {
   vi.stubGlobal(
@@ -84,14 +101,14 @@ afterEach(() => {
 
 describe("Given a reader which is not mounted", () => {
   /**
-   * Spine items exist from reader creation but rendering only starts at
+   * Spine items exist once the book is loaded but rendering only starts at
    * mount: containers are still detached and users may register hooks
-   * between `createReader()` and `mount()`.
+   * between `load()` and `mount()`.
    */
   it("does not load any spine item", async () => {
     const reader = createTestReader()
 
-    const loadSpies = reader.book.spineItemsManager.items.map((item) =>
+    const loadSpies = bookOf(reader).spineItemsManager.items.map((item) =>
       vi.spyOn(item.renderer, "load"),
     )
 
@@ -110,7 +127,7 @@ describe("Given a mounted reader", () => {
 
     const loadSpy = vi.spyOn(
       // biome-ignore lint/style/noNonNullAssertion: manifest has one item
-      reader.book.spineItemsManager.items[0]!.renderer,
+      bookOf(reader).spineItemsManager.items[0]!.renderer,
       "load",
     )
 
@@ -174,11 +191,9 @@ describe("Given a reader mounted into a foreign document", () => {
     const foreignContainer = foreignDocument.createElement("div")
     foreignDocument.body.appendChild(foreignContainer)
 
-    const reader = createReader({
-      getResource: () => of(new Response("", { status: 200 })),
-      manifest: MANIFEST,
-      ownerDocument: foreignDocument,
-    })
+    const reader = createReader({ ownerDocument: foreignDocument })
+
+    reader.load(BOOK)
     const stylesId = `${HTML_STYLE_PREFIX}-core-${reader.id}`
 
     reader.mount(foreignContainer)
@@ -193,10 +208,12 @@ describe("Given a reader mounted into a foreign document", () => {
     )
     expect(scrollNavigator?.ownerDocument).toBe(foreignDocument)
     expect(reader.viewport.value.element.ownerDocument).toBe(foreignDocument)
-    expect(reader.book.spine.value.element?.ownerDocument).toBe(foreignDocument)
-    expect(reader.book.spineItemsManager.items[0]?.element.ownerDocument).toBe(
+    expect(bookOf(reader).spine.value.element?.ownerDocument).toBe(
       foreignDocument,
     )
+    expect(
+      bookOf(reader).spineItemsManager.items[0]?.element.ownerDocument,
+    ).toBe(foreignDocument)
 
     reader.destroy()
 
@@ -236,7 +253,7 @@ describe("Given a reader that shows a book", () => {
     reader.book$.subscribe((book) => books.push(book))
 
     expect(books).toEqual([reader.book])
-    expect(reader.book.manifest).toBe(MANIFEST)
+    expect(bookOf(reader).manifest).toBe(MANIFEST)
 
     reader.destroy()
   })
@@ -249,5 +266,170 @@ describe("Given a reader that shows a book", () => {
     reader.destroy()
 
     expect(onComplete).toHaveBeenCalledOnce()
+  })
+})
+
+describe("Given a reader without a book", () => {
+  it("has no book, and gives one to book$ only once it loads one", () => {
+    const reader = createReader({})
+    const books: unknown[] = []
+
+    reader.book$.subscribe((book) => books.push(book))
+
+    const bookBeforeLoad = reader.book
+    const booksBeforeLoad = [...books]
+
+    reader.load(BOOK)
+
+    expect({
+      bookBeforeLoad,
+      booksBeforeLoad,
+      books,
+      manifest: reader.book?.manifest,
+    }).toEqual({
+      bookBeforeLoad: undefined,
+      booksBeforeLoad: [],
+      books: [reader.book],
+      manifest: MANIFEST,
+    })
+
+    reader.destroy()
+  })
+
+  it("loads the visible spine items of a book it loads once mounted", async () => {
+    const reader = createReader({})
+
+    reader.mount(container)
+    reader.load(BOOK)
+
+    const loadSpy = vi.spyOn(
+      // biome-ignore lint/style/noNonNullAssertion: manifest has one item
+      bookOf(reader).spineItemsManager.items[0]!.renderer,
+      "load",
+    )
+
+    // longer than the spine items loader debounce
+    await waitFor(200)
+
+    expect(loadSpy).toHaveBeenCalled()
+
+    reader.destroy()
+  })
+
+  it("can be mounted and destroyed", () => {
+    const reader = createReader({})
+
+    reader.mount(container)
+    reader.destroy()
+
+    expect(container.children).toHaveLength(0)
+  })
+})
+
+describe("Given a mounted reader that shows a book", () => {
+  const NEXT_MANIFEST = createTestManifest({
+    filename: "",
+    renditionLayout: "pre-paginated",
+    renditionSpread: "auto",
+    spineItems: [
+      {
+        href: "/next/page_1.jpg",
+        containerUri: "next/page_1.jpg",
+        id: "next-1",
+        pageSpreadLeft: true,
+        pageSpreadRight: true,
+        progressionWeight: 0,
+        renditionLayout: "pre-paginated",
+        index: 0,
+      },
+    ],
+    title: "",
+  })
+  const NEXT_BOOK = {
+    getResource: () => of(new Response("", { status: 200 })),
+    manifest: NEXT_MANIFEST,
+  }
+
+  it("shows the next book it loads, and destroys the parts of the previous one", () => {
+    const reader = createTestReader()
+
+    reader.mount(container)
+
+    const previousBook = bookOf(reader)
+    const destroySpies = [
+      vi.spyOn(previousBook.spine, "destroy"),
+      vi.spyOn(previousBook.spineItemsManager, "destroy"),
+    ]
+
+    reader.load(NEXT_BOOK)
+
+    expect({
+      manifest: bookOf(reader).manifest,
+      previousPartsDestroyed: destroySpies.map((spy) => spy.mock.calls.length),
+      spineElements: container.querySelectorAll(`.${HTML_PREFIX}-spine`).length,
+    }).toEqual({
+      manifest: NEXT_MANIFEST,
+      previousPartsDestroyed: [1, 1],
+      spineElements: 1,
+    })
+
+    reader.destroy()
+  })
+
+  it("emits the next book on book$, and never the previous one again", () => {
+    const reader = createTestReader()
+    const books: unknown[] = []
+
+    reader.mount(container)
+    reader.book$.subscribe((book) => books.push(book))
+
+    const previousBook = bookOf(reader)
+
+    reader.load(NEXT_BOOK)
+
+    expect(books).toEqual([previousBook, bookOf(reader)])
+
+    reader.destroy()
+  })
+
+  it("loads the items of the next book", async () => {
+    const reader = createTestReader()
+
+    reader.mount(container)
+    reader.load(NEXT_BOOK)
+
+    const loadSpy = vi.spyOn(
+      // biome-ignore lint/style/noNonNullAssertion: manifest has one item
+      bookOf(reader).spineItemsManager.items[0]!.renderer,
+      "load",
+    )
+
+    // longer than the spine items loader debounce
+    await waitFor(200)
+
+    expect(loadSpy).toHaveBeenCalled()
+
+    reader.destroy()
+  })
+})
+
+describe("Given a mounted reader that showed a book before the one it shows", () => {
+  it("resolves no item from a spine item of the previous book", () => {
+    const reader = createTestReader()
+
+    reader.mount(container)
+
+    // biome-ignore lint/style/noNonNullAssertion: manifest has one item
+    const itemOfPreviousBook = bookOf(reader).spineItemsManager.items[0]!
+
+    reader.load(BOOK)
+
+    expect({
+      resolved: bookOf(reader).spineItemsManager.get(itemOfPreviousBook),
+      index:
+        bookOf(reader).spineItemsManager.getSpineItemIndex(itemOfPreviousBook),
+    }).toEqual({ resolved: undefined, index: undefined })
+
+    reader.destroy()
   })
 })

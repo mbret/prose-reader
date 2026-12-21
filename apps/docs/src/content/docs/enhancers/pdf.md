@@ -82,14 +82,17 @@ const run = async () => {
   )
 
   const reader = createAppReader({
-    // The generated manifest will have uri that matches the
-    // archive files. If you let it by default, the
-    // enhancer will be able to automatically retrieve the pages
-    manifest: await generateManifestFromArchive(archive),
     pdf: {
       pdfjsViewerInlineCss,
       getArchiveForItem: () => of(archive),
     },
+  })
+
+  reader.load({
+    // The generated manifest will have uri that matches the
+    // archive files. If you let it by default, the
+    // enhancer will be able to automatically retrieve the pages
+    manifest: await generateManifestFromArchive(archive),
   })
 
   const containerElement = document.getElementById(`reader`)
@@ -138,12 +141,13 @@ export default defineConfig({
 
 ```typescript
 const reader = createAppReader({
-  manifest,
   pdf: {
     pdfjsViewerInlineCss,
     getArchiveForItem: () => streamer.accessArchive(bookKey),
   },
 })
+
+reader.load({ manifest })
 ```
 
 Return the Observable from `accessArchive` as it is. An operator that ends it early, such as `take(1)` or `first()`, or a promise made from it, ends the hold while the reader still reads the archive, and the streamer can then close it.

@@ -149,10 +149,11 @@ const reducedMotion = window.matchMedia(
 ).matches
 
 const reader = createReader({
-  manifest,
   pageTurnAnimation: reducedMotion ? "none" : "slide",
   layoutLayerTransition: !reducedMotion,
 })
+
+reader.load({ manifest })
 ```
 
 - `pageTurnAnimation: "none"` shows the new page at once, see [Animation](/learn/page-turn-mode#animation).

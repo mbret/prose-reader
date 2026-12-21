@@ -22,7 +22,9 @@ const createAppReader = galleryEnhancer(createReader)
  * There is no required configuration for this
  * enhancer.
  */
-const reader = createAppReader({ manifest })
+const reader = createAppReader({})
+
+reader.load({ manifest })
 ```
 
 ## Documentation

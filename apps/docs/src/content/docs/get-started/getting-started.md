@@ -1,6 +1,6 @@
 ---
 title: "Getting started"
-description: "Install @prose-reader/core, the streamer and the archive reader, then open an EPUB with jszip and render it in your page with createReader() and mount()."
+description: "Install @prose-reader/core, the streamer and the archive reader, then open an EPUB with jszip and render it in your page with createReader(), load() and mount()."
 ---
 
 ## Installation
@@ -132,13 +132,18 @@ async function run() {
 
   const manifest = await manifestResponse.json()
 
-  const reader = createReader({
+  /**
+   * The reader takes its settings here, and no book: it can be created
+   * before the book is known.
+   */
+  const reader = createReader({})
+
+  reader.load({
     /**
      * A manifest provides a list of resources and their URIs.
      *
-     * A reader is tied to a single book: create it once you have the
-     * manifest and create a new reader if you need to open another book
-     * (after destroying the previous one with `reader.destroy()`).
+     * To open another book later, call `reader.load()` again: the reader
+     * replaces the book it shows.
      */
     manifest,
     /**
@@ -159,7 +164,8 @@ async function run() {
 
   /**
    * Finally we can mount the reader into the DOM. This is a one-shot
-   * operation: the reader starts rendering the book into the container.
+   * operation: the reader starts rendering the book into the container. A
+   * reader can be mounted before its book is loaded, too.
    *
    * The container must belong to the reader's document. By default that is
    * the ambient `document`; to render inside a foreign document (eg: an

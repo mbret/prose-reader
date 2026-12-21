@@ -18,7 +18,7 @@ store, and takes them back:
 
 | To | Use |
 | --- | --- |
-| Save where the user is, and open the book there later | [`reader.navigation.readingPosition$`](/core-api/navigation#readingpositionusd), then the [`cfi` target](/learn/navigation#opening-the-book-somewhere) of `createReader` |
+| Save where the user is, and open the book there later | [`reader.navigation.readingPosition$`](/core-api/navigation#readingpositionusd), then the [`cfi` target](/learn/navigation#opening-the-book-somewhere) of `reader.load()` |
 | Go to a stored CFI | [`reader.navigation.goToCfi()`](/core-api/navigation#gotocfi) |
 | Highlight a selection, or bookmark a page | The [annotations enhancer](/enhancers/annotations), which makes the CFI |
 | Paint a range that is not an annotation, such as the sentence read aloud | [`@prose-reader/highlight`](/highlight), which takes a parsed CFI |
@@ -164,19 +164,8 @@ and its `cfi.beforeResolve` hook changes it back. When several enhancers
 register the same hook, each one gets the CFI that the one before it returned.
 See [Hooks](/learn/hooks).
 
-`parseCfi` runs only the hooks that are registered when it is called. An
-enhancer registers its hooks after the enhancers inside it have created the
-reader. So put an enhancer that registers a `cfi.beforeResolve` hook inside an
-enhancer that parses CFIs when the reader is created, such as the annotations
-enhancer:
-
-```typescript
-const reader = annotationsEnhancer(cbzEnhancer(createReader))({
-  manifest,
-  annotations: { annotations$ },
-})
-```
-
-In the other order, the annotations enhancer parses the stored CFIs before the
-cbz enhancer can change them, and a highlight in a comic with a panorama can
-show on the wrong page.
+`parseCfi` runs only the hooks that are registered when it is called. Each
+enhancer registers its hooks as it creates the reader, before the reader shows
+a book. So the stored CFIs that an enhancer such as the annotations enhancer
+parses once the book is loaded go through the hooks of every enhancer, in any
+order.

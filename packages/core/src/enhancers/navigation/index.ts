@@ -1,5 +1,6 @@
 import type { Manifest } from "@prose-reader/shared"
 import { merge, takeUntil, tap } from "rxjs"
+import type { Book } from "../../book/BookContext.ts"
 import type {
   NavigationTarget,
   UserNavigationEntry,
@@ -43,19 +44,8 @@ export const navigationEnhancer =
   >(
     next: (options: InheritOptions) => InheritOutput,
   ) =>
-  (
-    options: Omit<InheritOptions, "target"> & {
-      target?: NavigationTarget | UrlNavigationTarget
-    },
-  ): InheritOutput & NavigationEnhancerOutput => {
-    const { target, ...rest } = options
-    const reader = next({
-      ...rest,
-      target:
-        target?.type === "url" ? toSelector(target, options.manifest) : target,
-      // Only `target` changed, to one core takes; TS cannot rebuild the generic
-      // options from `Omit`.
-    } as InheritOptions)
+  (options: InheritOptions): InheritOutput & NavigationEnhancerOutput => {
+    const reader = next(options)
     const state$ = observeState(reader)
     const outOfSpineBoundary$ = outOfSpineBoundary(reader)
     const manualNavigator = new ManualNavigator(reader)
@@ -81,7 +71,8 @@ export const navigationEnhancer =
       if (target.type !== "url")
         return reader.navigation.navigate({ ...to, target })
 
-      const selector = toSelector(target, reader.book.manifest)
+      const { book } = reader
+      const selector = book && toSelector(target, book.manifest)
 
       if (selector) reader.navigation.navigate({ ...to, target: selector })
     }
@@ -94,6 +85,7 @@ export const navigationEnhancer =
       .subscribe()
 
     const destroy = () => {
+      panNavigator.destroy()
       userScrollNavigation.destroy()
       reader.destroy()
     }
@@ -103,6 +95,14 @@ export const navigationEnhancer =
         trigger.pipe(throttleLock({ duration, reader }))
 
     return extendReader(reader, {
+      load: (
+        book: Book,
+        { target }: { target?: NavigationTarget | UrlNavigationTarget } = {},
+      ) =>
+        reader.load(book, {
+          target:
+            target?.type === "url" ? toSelector(target, book.manifest) : target,
+        }),
       destroy,
       navigation: {
         ...reader.navigation,

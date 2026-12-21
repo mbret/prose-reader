@@ -47,9 +47,12 @@ async function run() {
   }
 
   const reader = createReader({
-    manifest,
     layoutLayerTransition: false,
     pageTurnAnimation: "none",
+  })
+
+  reader.load({
+    manifest,
     getResource: (item) => {
       return of(new Response(item.href))
     },

@@ -55,6 +55,7 @@ export const createReaderNarration = ({
             ).subscribe()
             const activeUnitFollowSubscription = followActiveUnitOfNarration(
               reader,
+              book,
               controller.placeOfPlaybackUnderWay$,
             ).subscribe()
 

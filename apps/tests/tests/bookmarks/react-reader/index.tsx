@@ -1,6 +1,6 @@
 import "@prose-reader/react-reader/index.css"
 import { ChakraProvider, defaultSystem } from "@chakra-ui/react"
-import { type CreateReaderOptions, createReader } from "@prose-reader/core"
+import { type Book, createReader } from "@prose-reader/core"
 import {
   type Annotation,
   annotationsEnhancer,
@@ -22,11 +22,7 @@ const readStoredAnnotations = (): Annotation[] =>
  * No chapter is preloaded around the reading position. The annotations outlive
  * a reload of the page, which opens the book again on its first page.
  */
-function App({
-  book,
-}: {
-  book: Pick<CreateReaderOptions, "manifest" | "getResource">
-}) {
+function App({ book }: { book: Book }) {
   const [annotations, setAnnotations] = useState(readStoredAnnotations)
 
   useEffect(() => {
@@ -35,11 +31,12 @@ function App({
 
   const createBookReader = useCallback(() => {
     const reader = createAppReader({
-      ...book,
       numberOfAdjacentSpineItemToPreLoad: 0,
       pageTurnAnimation: "none",
       layoutLayerTransition: false,
     })
+
+    reader.load(book)
 
     // @ts-expect-error export for the specs
     window.reader = reader

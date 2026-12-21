@@ -8,9 +8,9 @@ import type { Viewport } from "../viewport/Viewport.ts"
 
 export class SpineItemsManager extends DestroyableClass {
   /**
-   * A reader is tied to a single book so the spine item list is immutable,
-   * derived from the manifest at construction. Items are attached to the DOM
-   * later, once the spine element exists (see SpineItem.attach).
+   * A spine items manager belongs to one book, so the spine item list is
+   * immutable, derived from the manifest at construction. Items are attached
+   * to the DOM later, once the spine element exists (see SpineItem.attach).
    */
   public readonly items: readonly SpineItem[]
 
@@ -37,6 +37,10 @@ export class SpineItemsManager extends DestroyableClass {
     )
   }
 
+  /**
+   * The spine item of this book that `indexOrId` names. A spine item of
+   * another book, such as one the reader showed before, names none.
+   */
   get(indexOrId: SpineItemReference | undefined) {
     if (typeof indexOrId === "number") {
       return this.items[indexOrId]
@@ -46,7 +50,7 @@ export class SpineItemsManager extends DestroyableClass {
       return this.items.find(({ item }) => item.id === indexOrId)
     }
 
-    return indexOrId
+    return indexOrId?.bookContext === this.bookContext ? indexOrId : undefined
   }
 
   comparePositionOf(toCompare: SpineItem, withItem: SpineItem) {
@@ -60,13 +64,8 @@ export class SpineItemsManager extends DestroyableClass {
         : `before`
   }
 
-  getSpineItemIndex(spineItemOrId: SpineItem | string | number | undefined) {
-    const spineItem =
-      spineItemOrId instanceof SpineItem
-        ? spineItemOrId
-        : this.get(spineItemOrId)
-
-    return spineItem?.index
+  getSpineItemIndex(spineItemOrId: SpineItemReference | undefined) {
+    return this.get(spineItemOrId)?.index
   }
 
   public destroy() {

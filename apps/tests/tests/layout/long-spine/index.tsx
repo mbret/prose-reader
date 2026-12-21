@@ -6,17 +6,22 @@ async function run() {
   const book = await openFixtureBook("long-comic.cbz")
 
   const reader = createReader({
-    ...book,
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
   })
+
+  reader.load(book)
+
+  const { book: readerBook } = reader
+
+  if (!readerBook) throw new Error("the reader shows no book once it loads one")
 
   /**
    * What happened to each page from the mount on, read by the spec: the
    * layouts of the page, and whether its load started. Recorded before the
    * mount, which starts the first layout.
    */
-  const pagesFromMount = reader.book.spineItemsManager.items.map(() => ({
+  const pagesFromMount = readerBook.spineItemsManager.items.map(() => ({
     layouts: 0,
     hasStartedLoading: false,
   }))
@@ -26,7 +31,7 @@ async function run() {
 
     if (page) page.layouts += 1
   })
-  reader.book.spineItemsManager.items.forEach((item) => {
+  readerBook.spineItemsManager.items.forEach((item) => {
     item.watch("loadStatus").subscribe((loadStatus) => {
       const page = pagesFromMount[item.index]
 

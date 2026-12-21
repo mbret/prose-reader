@@ -15,10 +15,11 @@ async function run() {
   )
 
   const reader = createReader({
-    ...book,
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
   })
+
+  reader.load(book)
 
   // biome-ignore lint/style/noNonNullAssertion: the page always has #app
   reader.mount(document.getElementById(`app`)!)

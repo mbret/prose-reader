@@ -167,9 +167,10 @@ afterEach(() => {
 })
 
 /**
- * A mounted reader built with the enhancer, opening at `target`, with every
- * reading position recorded from its creation on. The second spine item's
- * document loads once `releaseSecondItemLoad` is called; the first's at once.
+ * A mounted reader built with the enhancer, opening the book at `target`, with
+ * every reading position recorded from its creation on. The second spine
+ * item's document loads once `releaseSecondItemLoad` is called; the first's at
+ * once.
  */
 const openReader = ({
   manifest,
@@ -180,10 +181,7 @@ const openReader = ({
 }) => {
   const secondItemLoadReleased = new ReplaySubject<void>(1)
   const reader = koreaderEnhancer(createReader)({
-    manifest,
-    target,
     numberOfAdjacentSpineItemToPreLoad: 0,
-    getResource: () => of(new Response("", { status: 200 })),
     getRenderer: (item) => (props) =>
       new TwoParagraphsRenderer(
         props,
@@ -199,6 +197,15 @@ const openReader = ({
     positions.push(position)
   })
 
+  reader.load(
+    { manifest, getResource: () => of(new Response("", { status: 200 })) },
+    { target },
+  )
+
+  const { book } = reader
+
+  if (!book) throw new Error("The reader shows no book once it loads one")
+
   const container = document.createElement("div")
 
   document.body.appendChild(container)
@@ -206,6 +213,7 @@ const openReader = ({
 
   return {
     reader,
+    book,
     positions,
     releaseSecondItemLoad: () => {
       secondItemLoadReleased.next()
@@ -217,12 +225,10 @@ const openReader = ({
 type OpenedReader = ReturnType<typeof openReader>
 
 /** The index of the spine item each reading position names. */
-const getSpineItemIndexes = ({ reader, positions }: OpenedReader) =>
+const getSpineItemIndexes = ({ book, positions }: OpenedReader) =>
   positions.map(
     ({ cfi }) =>
-      reader.book.spineItemsManager.get(
-        reader.book.cfi.parseCfi(cfi)?.itemIndex,
-      )?.index,
+      book.spineItemsManager.get(book.cfi.parseCfi(cfi)?.itemIndex)?.index,
   )
 
 /**
@@ -230,15 +236,15 @@ const getSpineItemIndexes = ({ reader, positions }: OpenedReader) =>
  * start, each item being half the book.
  */
 const standingInAtSpineItemStart = (
-  { reader }: OpenedReader,
+  { book }: OpenedReader,
   spineItemIndex: number,
 ): ReadingPosition => {
-  const item = reader.book.spineItemsManager.get(spineItemIndex)
+  const item = book.spineItemsManager.get(spineItemIndex)
 
   if (!item) throw new Error(`no spine item ${spineItemIndex}`)
 
   return {
-    cfi: reader.book.cfi.generateRootCfi(item.item),
+    cfi: book.cfi.generateRootCfi(item.item),
     percentageEstimateOfBook: spineItemIndex * 0.5,
     status: "pending",
   }

@@ -32,7 +32,9 @@ import { audioEnhancer } from "@prose-reader/enhancer-audio"
 
 const createAppReader = audioEnhancer(createReader)
 
-const reader = createAppReader({ manifest })
+const reader = createAppReader({})
+
+reader.load({ manifest })
 ```
 
 The enhancer has no required configuration. When composing with other enhancers, wrap `createReader` as usual:

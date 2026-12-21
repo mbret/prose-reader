@@ -28,26 +28,25 @@ const controller = bridgeReader({
   bridge,
   containerElement: document.getElementById("reader"),
   /**
-   * Invoked for every `load` event coming from the native side, with what it
-   * sent: the manifest, and where to open it. A reader renders a single
-   * book: a subsequent `load` destroys the previous reader and creates a
+   * Invoked for every `load` event coming from the native side. The bridge
+   * loads the book that event sent in the reader: the manifest, and where to
+   * open it. A subsequent `load` destroys the previous reader and creates a
    * fresh one.
    */
-  createReader: (options) =>
+  createReader: () =>
     createReader({
-      ...options,
-      /**
-       * Here resources are served by the native side. Streaming over http or
-       * straight from a CDN works exactly as it does on the web — the
-       * introduction covers the options.
-       */
-      getResource: async (item) => {
-        const resource = await bridge.getResource(item)
-
-        return new Response(resource.data, { headers: resource.headers })
-      },
-      // …any other reader option, same as on the web
+      // …any reader option, same as on the web
     }),
+  /**
+   * Here resources are served by the native side. Streaming over http or
+   * straight from a CDN works exactly as it does on the web — the
+   * introduction covers the options.
+   */
+  getResource: async (item) => {
+    const resource = await bridge.getResource(item)
+
+    return new Response(resource.data, { headers: resource.headers })
+  },
 })
 ```
 

@@ -16,9 +16,10 @@ Set it when you create the reader, or change it at any time. A change lays the b
 import { createReader } from "@prose-reader/core"
 
 const reader = createReader({
-  manifest,
   pageTurnMode: "scrollable",
 })
+
+reader.load({ manifest })
 
 reader.settings.update({ pageTurnMode: "controlled" })
 ```

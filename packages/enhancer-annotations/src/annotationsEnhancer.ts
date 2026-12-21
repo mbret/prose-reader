@@ -124,9 +124,10 @@ export const annotationsEnhancer =
     }: AnnotateSelectionParams):
       | Pick<Annotation, "cfi" | "highlightedText">
       | undefined => {
-      const spineItem = reader.book.spineItemsManager.get(itemIndex)
+      const { book } = reader
+      const spineItem = book?.spineItemsManager.get(itemIndex)
 
-      if (!spineItem) return undefined
+      if (!book || !spineItem) return undefined
 
       const range = reader.selection.createOrderedRangeFromSelection({
         selection,
@@ -135,7 +136,7 @@ export const annotationsEnhancer =
 
       return range
         ? {
-            cfi: reader.book.cfi.generateCfiFromRange(range, spineItem.item),
+            cfi: book.cfi.generateCfiFromRange(range, spineItem.item),
             highlightedText: range.toString(),
           }
         : undefined
@@ -144,15 +145,16 @@ export const annotationsEnhancer =
     const getAnnotationTargetOfAbsolutePage = ({
       absolutePageIndex,
     }: AnnotateAbsolutePageParams): Pick<Annotation, "cfi"> | undefined => {
+      const { book } = reader
       const pageEntry =
-        reader.book.spine.pages.fromAbsolutePageIndex(absolutePageIndex)
+        book?.spine.pages.fromAbsolutePageIndex(absolutePageIndex)
 
-      if (!pageEntry) return undefined
+      if (!book || !pageEntry) return undefined
 
-      const spineItem = reader.book.spineItemsManager.get(pageEntry.itemIndex)
+      const spineItem = book.spineItemsManager.get(pageEntry.itemIndex)
 
       return spineItem
-        ? { cfi: reader.book.cfi.generateCfiForPage(spineItem.item, pageEntry) }
+        ? { cfi: book.cfi.generateCfiForPage(spineItem.item, pageEntry) }
         : undefined
     }
 

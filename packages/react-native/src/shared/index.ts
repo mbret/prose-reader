@@ -1,31 +1,30 @@
 import type {
-  createReader,
+  Book,
   EnhancerPaginationInfo,
+  GetResource,
   NavigationTarget,
-  Reader,
+  ReaderBook,
   ReadingPosition,
 } from "@prose-reader/core"
 import type { Bridge, BridgeStore } from "@webview-bridge/react-native"
 
-type ReaderOptions = Parameters<typeof createReader>[0]
 /**
  * What the web side reports of `reader.book`: its values, and the latest value
  * of its vertical writing.
  */
 export type ReaderBookState = Pick<
-  Reader["book"],
+  ReaderBook,
   "manifest" | "isRTL" | "isFullyPrePaginated" | "isSpreadAllowed"
 > & {
   hasVerticalWriting?: boolean
 }
 
 /**
- * What the native side decides about the reader a `load` creates: the book,
- * and where to open it. They are the reader options that cross the bridge,
- * named as the reader names them, so the web side's factory spreads them into
- * the rest. Only the targets that are plain data can cross it.
+ * What the native side sends with a `load`: the manifest of the book, and
+ * where to open it. Only the targets that are plain data can cross the
+ * bridge.
  */
-export type ReaderLoadOptions = Pick<ReaderOptions, "manifest"> & {
+export type ReaderLoadOptions = Pick<Book, "manifest"> & {
   target?: NavigationTarget<"cfi" | "spineItem">
 }
 
@@ -52,9 +51,7 @@ export interface BridgeState extends Bridge, ReaderState {
 }
 
 export type BridgeMethods = {
-  getResource: (
-    resource: Parameters<NonNullable<ReaderOptions["getResource"]>>[0],
-  ) => Promise<{
+  getResource: (resource: Parameters<GetResource>[0]) => Promise<{
     data: string
     headers?: Record<string, string>
   }>
@@ -63,8 +60,8 @@ export type BridgeMethods = {
 export type ProseBridgeStore = BridgeStore<BridgeMethods & BridgeState>
 
 /**
- * A `load` as it crosses the bridge: the options of the reader to create, and
- * which load it is, for the web side to tag that reader's reports with.
+ * A `load` as it crosses the bridge: the book to show and where, and which
+ * load it is, for the web side to tag the reports of its reader with.
  */
 export type ReaderLoadMessage = {
   load: number

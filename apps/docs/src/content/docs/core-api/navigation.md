@@ -24,8 +24,8 @@ type ReadingPosition = {
 ```
 
 Where the reader is in the book: the value to save, and whose `cfi` to pass
-back as `createReader`'s `target`, `{ type: "cfi", value }`, to reopen the book
-there. Replays the current one on subscription, and emits nothing until the
+back as the `target` of `reader.load()`, `{ type: "cfi", value }`, to reopen
+the book there. Replays the current one on subscription, and emits nothing until the
 first navigation has a position. The guide's
 [Reading position](/learn/navigation#reading-position) says when it
 changes, and [Saving it](/learn/navigation#saving-it) why a value that
@@ -203,8 +203,8 @@ past the end of its node: the navigation stays at the item's start.
 of its types, and `NavigationTargetValues`, the value each type carries.
 `NavigationTarget<Type>` narrows it to some of its types.
 
-`createReader`'s `target` option takes the same targets, url included: it is
-the reader's first navigation, where the book opens. A target naming nothing in
+The `target` option of `reader.load()` takes the same targets, url included:
+it is the reader's first navigation, where the book opens. A target naming nothing in
 the book opens it at its start, as without one.
 
 ```typescript
@@ -370,7 +370,8 @@ reader.navigation.outOfSpineBoundary$
 Drives a pan from the deltas of a gesture: `start()` when it begins, then
 `panMoveTo()` for each move, and `stop()` when the user lets go. It holds a
 `lock()` from `start()` to `stop()`. Controlled page turn mode only: in
-scrollable mode it warns and does nothing.
+scrollable mode it warns and does nothing. Loading another book ends the pan:
+the next book does not move until the next `start()`.
 
 ## Holding the navigation
 

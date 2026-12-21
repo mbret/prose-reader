@@ -30,15 +30,22 @@ const openingSpineItemId = new URLSearchParams(window.location.search).get(
 )
 
 const reader = audioEnhancer(createReader)({
-  manifest,
-  target: openingSpineItemId
-    ? { type: `spineItem`, value: openingSpineItemId }
-    : undefined,
   pageTurnAnimation: `none`,
   layoutLayerTransition: false,
-  // Which track is current does not depend on its source.
-  getResource: () => NEVER,
 })
+
+reader.load(
+  {
+    manifest,
+    // Which track is current does not depend on its source.
+    getResource: () => NEVER,
+  },
+  {
+    target: openingSpineItemId
+      ? { type: `spineItem`, value: openingSpineItemId }
+      : undefined,
+  },
+)
 
 // biome-ignore lint/style/noNonNullAssertion: TODO
 reader.mount(document.getElementById(`app`)!)

@@ -23,9 +23,10 @@ import { BehaviorSubject } from "rxjs"
 const annotations$ = new BehaviorSubject<Annotation[]>([])
 
 const reader = annotationsEnhancer(createReader)({
-  manifest,
   annotations: { annotations$ },
 })
+
+reader.load({ manifest })
 
 // The user changed the color of an annotation.
 annotations$.next(

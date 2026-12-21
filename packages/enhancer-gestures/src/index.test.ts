@@ -148,13 +148,19 @@ const createLayoutHold = () => {
 const createGesturesReader = (
   ownerDocument?: Document,
   Renderer: typeof EmptyRenderer = EmptyRenderer,
-) =>
-  gesturesEnhancer(createReader)({
-    manifest,
+) => {
+  const reader = gesturesEnhancer(createReader)({
     ownerDocument,
     getRenderer: () => (props) => new Renderer(props),
+  })
+
+  reader.load({
+    manifest,
     getResource: () => of(new Response("", { status: 200 })),
   })
+
+  return reader
+}
 
 const readers: { destroy: () => void }[] = []
 
@@ -624,7 +630,7 @@ describe("Given a reader whose first layout has not ended", () => {
       ),
     )
 
-    expect(reader.book.spine.pages.value.pages).toEqual([])
+    expect(reader.book?.spine.pages.value.pages).toEqual([])
 
     await drag({ x: viewport.width / 2, distance: 0 })
 

@@ -9,13 +9,16 @@ import {
 import type { TappedPage } from "./tappedPage"
 
 async function run() {
+  const book = await openFixtureBook(
+    getFileOfRequestedBook(TEXT_DIRECTION_BOOKS, "ltr"),
+  )
+
   const reader = gesturesEnhancer(createReader)({
-    ...(await openFixtureBook(
-      getFileOfRequestedBook(TEXT_DIRECTION_BOOKS, "ltr"),
-    )),
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
   })
+
+  reader.load(book)
 
   const tappedPages: TappedPage[] = []
 

@@ -32,7 +32,9 @@ const createAppReader = gesturesEnhancer(createReader)
  * There is no required configuration for this
  * enhancer.
  */
-const reader = createAppReader({ manifest })
+const reader = createAppReader({})
+
+reader.load({ manifest })
 ```
 
 ## Gestures Container
@@ -196,7 +198,9 @@ import {
   throttleTime,
 } from "rxjs"
 
-const reader = createAppReader({ manifest, gestures: { zoomMaxScale: 1 } })
+const reader = createAppReader({ gestures: { zoomMaxScale: 1 } })
+
+reader.load({ manifest })
 
 const pinchEvents$ = reader.gestures.gestures$.pipe(
   filter((gesture) => gesture.type === "pinch"),

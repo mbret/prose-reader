@@ -116,14 +116,14 @@ export const themeEnhancer =
     }
 
     reader.hookManager.register(`item.onDocumentLoad`, async ({ itemId }) => {
-      const item = reader.book.spineItemsManager.get(itemId)
+      const item = reader.book?.spineItemsManager.get(itemId)
 
       if (item) applyThemeToItemDocument(item, settings.values.theme)
     })
 
     const applyThemeToLoadedDocuments$ = theme$.pipe(
       tap((theme) => {
-        reader.book.spineItemsManager.items.forEach((item) => {
+        reader.book?.spineItemsManager.items.forEach((item) => {
           applyThemeToItemDocument(item, theme)
         })
       }),

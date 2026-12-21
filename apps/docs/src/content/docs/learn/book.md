@@ -5,10 +5,24 @@ sidebar:
   label: "Book"
 ---
 
-`reader.book` holds what the reader knows about the book it shows. Each value below except `hasVerticalWriting$` comes from the manifest and stays the same for the lifetime of the reader.
+## Loading the book
+
+A reader is created without a book. `reader.load()` gives it the book to show: its manifest, and how its resources are fetched.
 
 ```typescript
-reader.book.manifest // the manifest given to createReader()
+const reader = createReader({})
+
+reader.load({ manifest, getResource })
+```
+
+A second `load()` replaces the book: the reader destroys what it built for the book it showed, and fetches none of its resources again. The reader never closes a book: whoever opened it closes it, once the reader shows another book or is destroyed. The reader can be mounted before or after the load. The second argument takes the `target` to open the book at, see [Opening the book somewhere](/learn/navigation#opening-the-book-somewhere).
+
+## What the reader knows about the book
+
+`reader.book` holds what the reader knows about the book it shows, and is `undefined` until `load()`. Each value below except `hasVerticalWriting$` comes from the manifest and stays the same for as long as the reader shows the book.
+
+```typescript
+reader.book.manifest // the manifest given to load()
 reader.book.isRTL // the manifest's readingDirection is `rtl`
 reader.book.isFullyPrePaginated // every spine item is pre-paginated, as in a comic or a manga
 reader.book.isSpreadAllowed // false for a `none` spread or a `scrolled-continuous` flow
@@ -27,7 +41,7 @@ reader.book.hasVerticalWriting$.subscribe((hasVerticalWriting) => {
 `reader.book.spineItemsManager` holds the spine items of the book, one for each item of the manifest's spine. `items` lists them in spine order, and `get()` gives one by its index or its id:
 
 ```typescript
-const firstSpineItem = reader.book.spineItemsManager.get(0)
+const firstSpineItem = reader.book?.spineItemsManager.get(0)
 ```
 
 `reader.book.spine` lays those items out one after the other. See [reader.book.spine](/core-api/spine).
@@ -38,7 +52,7 @@ const firstSpineItem = reader.book.spineItemsManager.get(0)
 
 ## Following the book
 
-`reader.book$` gives the book to a subscriber at once, then each new one, and completes when the reader is destroyed. An enhancer that watches the parts of the book, such as its spine items, reads them from the book it receives, so that its subscriptions end with that book:
+`reader.book$` gives the book to a subscriber once it is loaded, at once if it already is, then each book loaded after it, and completes when the reader is destroyed. Code that runs at a given time, such as a command, reads `reader.book` then instead. An enhancer that watches the parts of the book, such as its spine items, reads them from the book it receives, so that its subscriptions end with that book:
 
 ```typescript
 reader.book$

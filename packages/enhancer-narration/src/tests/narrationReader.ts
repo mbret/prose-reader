@@ -1,4 +1,9 @@
-import { createReader, DocumentRenderer, type Reader } from "@prose-reader/core"
+import {
+  createReader,
+  DocumentRenderer,
+  type Reader,
+  type ReaderBook,
+} from "@prose-reader/core"
 import type { Manifest } from "@prose-reader/shared"
 import { EMPTY, type Observable, of, Subject, throwError } from "rxjs"
 import { afterEach, beforeAll, vi } from "vitest"
@@ -157,7 +162,8 @@ export const getTextUnderHighlightBox = (
   return text.slice(left, left + Number.parseFloat(style.width))
 }
 
-export type NarrationReader = Reader & NarrationEnhancerAPI
+export type NarrationReader = Reader &
+  NarrationEnhancerAPI & { readonly book: ReaderBook }
 
 const readers: { destroy: () => void }[] = []
 
@@ -257,19 +263,22 @@ export const mountNarrationReader = async (
     : EmptyRenderer
 
   const reader = narrationEnhancer(createReader)({
-    manifest: createManifest(numberOfSpineItems),
     getRenderer: () => (props) => new Renderer(props),
-    getResource: () => of(new Response("", { status: 200 })),
     narration: { sources, highlightColor },
   })
   readers.push(reader)
+  reader.load({
+    manifest: createManifest(numberOfSpineItems),
+    getResource: () => of(new Response("", { status: 200 })),
+  })
 
   const container = document.createElement("div")
   document.body.appendChild(container)
   reader.mount(container)
   await vi.runAllTimersAsync()
 
-  return reader
+  // Cast: the reader has loaded its book, and it never drops it.
+  return reader as NarrationReader
 }
 
 /**

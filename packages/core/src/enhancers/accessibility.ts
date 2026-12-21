@@ -115,7 +115,7 @@ export const accessibilityEnhancer =
       cleanupByItemId.get(itemId)?.()
       cleanupByItemId.delete(itemId)
 
-      const item = reader.book.spineItemsManager.get(itemId)
+      const item = reader.book?.spineItemsManager.get(itemId)
 
       if (!item) return
 

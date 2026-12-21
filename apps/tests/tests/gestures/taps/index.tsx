@@ -8,10 +8,11 @@ async function run() {
   const createReaderWithEnhancers = gesturesEnhancer(createReader)
 
   const reader = createReaderWithEnhancers({
-    ...book,
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
   })
+
+  reader.load(book)
 
   // Every tap the enhancer reports, handled (it turned a page) or not (left
   // to the app, which toggles its menus on one), for the spec to read back.
