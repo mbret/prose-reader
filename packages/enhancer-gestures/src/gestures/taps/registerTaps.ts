@@ -79,11 +79,10 @@ export const registerTaps = ({
 }) => {
   const gestures$ = recognizable.events$.pipe(
     filter((event) => event.recognizer === recognizer),
-    withLatestFrom(
-      reader.context.watch(`rootElement`),
-      reader.book.spine.watch(`element`),
-    ),
-    switchMap(([{ event }, containerElement, spineElement]) => {
+    withLatestFrom(reader.context.watch(`rootElement`), reader.book$),
+    switchMap(([{ event }, containerElement, book]) => {
+      const spineElement = book.spine.value.element
+
       if (!containerElement || !spineElement) return EMPTY
 
       const normalizedEvent = event.event
@@ -110,7 +109,7 @@ export const registerTaps = ({
             )
 
           const spineItemPageInfo = positionInSpineNonTransformed
-            ? reader.book.spine.locator.getSpineItemPagePositionFromSpinePosition(
+            ? book.spine.locator.getSpineItemPagePositionFromSpinePosition(
                 positionInSpineNonTransformed,
               )
             : undefined
