@@ -770,6 +770,8 @@ importers:
         specifier: ^3.0.0
         version: 3.0.0
 
+  packages/mobi-to-epub: {}
+
   packages/react-native:
     dependencies:
       '@prose-reader/archive-reader':
