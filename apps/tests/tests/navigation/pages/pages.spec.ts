@@ -381,6 +381,38 @@ for (const {
       ).toEqual([1])
     })
 
+    /** A source of narration can name such a point, whose box has no area. */
+    test("shows the point at the end of a text on the page that holds the last characters of that text", async ({
+      page,
+    }) => {
+      const text = `${LATIN_SENTENCE} `
+        .repeat(NUMBER_OF_SENTENCES_IN_LONG_QUOTE)
+        .trimEnd()
+
+      await openBook(page, book, SINGLE_PAGE_WINDOW)
+      await goToLongChapterOfTextDirectionBook(page, book)
+      await startShownChapterWithParagraph(page, { text, direction: "ltr" })
+      await layOutAndSettle(page)
+
+      const { node: textNode } = await readStartOfFirstShownPage(page)
+      const endOfText = { textNode, offset: text.length }
+      const pagesOfLastCharacters = await readPagesShowingRangeInShownChapter(
+        page,
+        {
+          start: { textNode, offset: text.length - 3 },
+          end: endOfText,
+        },
+      )
+
+      expect(pagesOfLastCharacters).toHaveLength(1)
+      expect(
+        await readPagesShowingRangeInShownChapter(page, {
+          start: endOfText,
+          end: endOfText,
+        }),
+      ).toEqual(pagesOfLastCharacters)
+    })
+
     /**
      * Blank lines of preformatted text have boxes, and can fill pages. Each
      * of those pages starts in the text of blank lines, not in the block
