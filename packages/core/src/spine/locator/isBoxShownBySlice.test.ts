@@ -29,7 +29,19 @@ describe("isBoxShownBySlice", () => {
     ["has its upper half in view", createLine({ top: 1190 }), true],
     ["has less than its upper half in view", createLine({ top: 1191 }), false],
     ["ends where the viewport starts", createLine({ top: 980 }), false],
-    ["has no height, in view", createLine({ top: 1100, height: 0 }), false],
+    ["has no height, in view", createLine({ top: 1100, height: 0 }), true],
+    ["has no width, in view", createLine({ top: 1100, width: 0 }), true],
+    [
+      "has no width, where the viewport starts",
+      createLine({ top: 1100, left: 0, width: 0 }),
+      true,
+    ],
+    [
+      "has no width, where the viewport ends",
+      createLine({ top: 1100, left: 100, width: 0 }),
+      false,
+    ],
+    ["has no height, above", createLine({ top: 999, height: 0 }), false],
     [
       "is taller than the viewport and fills half of it",
       createLine({ top: 1100, height: 5000 }),

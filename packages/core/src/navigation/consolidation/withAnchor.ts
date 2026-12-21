@@ -103,9 +103,10 @@ export const withAnchor =
   }) =>
   <N extends Navigation>(stream: Observable<N>): Observable<N> => {
     /**
-     * What the reader shows first at the navigation's position: the first
-     * line on screen in a book that scrolls, and otherwise the page that
-     * pagination reports as the begin edge.
+     * What the reader shows first at the navigation's position: the page that
+     * pagination reports as the begin edge, or the first line on screen when
+     * the reader scrolls to the lines of that page's item. A page of fixed
+     * layout can be on screen above the first line.
      */
     const getPlaceShown = ({
       position,
@@ -133,7 +134,9 @@ export const withAnchor =
       )
         return undefined
 
-      const line = spine.locator.getFirstNodeShownAtPosition(position)
+      const line = isScrolledByLine(begin.spineItem)
+        ? spine.locator.getFirstNodeShownAtPosition(position)
+        : undefined
 
       if (line) {
         if (!spine.isLayoutCurrentFor(line.spineItem)) return undefined
