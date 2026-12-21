@@ -4,7 +4,11 @@ import {
   parseContentType,
   sortByTitleComparator,
 } from "@prose-reader/shared"
-import type { Archive, FileRecord } from "../archives/types.ts"
+import type {
+  Archive,
+  ArchiveStructure,
+  FileRecord,
+} from "../archives/types.ts"
 import { getArchiveFileRecordByUri, isFileRecord } from "../archives/types.ts"
 import { APPLE_IBOOKS_DISPLAY_OPTIONS_FILENAME } from "../metadata/apple/parse.ts"
 import { COMIC_INFO_FILENAME } from "../metadata/comicInfo/parse.ts"
@@ -124,6 +128,39 @@ const isSidecarOrLitterRecord = (record: FileRecord): boolean => {
   )
 }
 
+const mediaTypeOfRecord = (record: FileRecord) =>
+  parseContentType(record.encodingFormat ?? "") ||
+  detectMimeTypeFromName(record.basename)
+
+/**
+ * The layout of a record no package document describes: an image, an audio or
+ * a video is a page of its own.
+ */
+const inferRecordLayout = (mediaType: string | undefined) =>
+  mediaType !== undefined && isMediaContentMimeType(mediaType)
+    ? ("pre-paginated" as const)
+    : undefined
+
+const readingOrderFromStructure = (
+  archive: Archive,
+  structure: ArchiveStructure,
+): ArchiveReadingOrderItem[] =>
+  structure.readingOrder.map(({ uri, id }) => {
+    const record = getArchiveFileRecordByUri(archive, uri)
+    const mediaType = record && mediaTypeOfRecord(record)
+
+    return omitUndefined({
+      uri,
+      id,
+      mediaType,
+      size: record?.size,
+      renditionLayout:
+        structure.renditionLayout ?? inferRecordLayout(mediaType),
+      renditionFlow: structure.renditionFlow,
+      progressionWeight: 1 / structure.readingOrder.length,
+    })
+  })
+
 const readingOrderFromRecords = (
   archive: Archive,
 ): ArchiveReadingOrderItem[] => {
@@ -135,18 +172,13 @@ const readingOrderFromRecords = (
     .sort((a, b) => sortByTitleComparator(a.uri, b.uri))
 
   return files.map((record) => {
-    const mediaType =
-      parseContentType(record.encodingFormat ?? "") ||
-      detectMimeTypeFromName(record.basename)
+    const mediaType = mediaTypeOfRecord(record)
 
     return omitUndefined({
       uri: record.uri,
       mediaType,
       size: record.size,
-      renditionLayout:
-        mediaType !== undefined && isMediaContentMimeType(mediaType)
-          ? ("pre-paginated" as const)
-          : undefined,
+      renditionLayout: inferRecordLayout(mediaType),
       progressionWeight: 1 / files.length,
     })
   })
@@ -154,9 +186,10 @@ const readingOrderFromRecords = (
 
 /**
  * Resolves the publication's default reading sequence from the container:
- * the OPF spine when a package document exists, the archive's files
- * otherwise, in the natural order of their paths (`page2` before `page10`),
- * sidecars and OS litter excluded. Costs one OPF read at most —
+ * the reading order its creator gives in `archive.structure`, else the OPF
+ * spine when a package document exists, else the archive's files in the
+ * natural order of their paths (`page2` before `page10`), sidecars and OS
+ * litter excluded. Costs one OPF read at most —
  * pass `opf` (an already parsed `readArchiveOpf` result) to skip the
  * internal lookup, e.g. alongside `resolveArchiveToc`.
  */
@@ -164,6 +197,10 @@ export const resolveArchiveReadingOrder = async (
   archive: Archive,
   { opf }: { opf?: ArchiveOpfParsed } = {},
 ): Promise<ArchiveReadingOrderItem[]> => {
+  if (archive.structure) {
+    return readingOrderFromStructure(archive, archive.structure)
+  }
+
   // A malformed package document is treated as no package document: the
   // reading order always degrades to the archive's file listing rather than
   // throwing (books in the wild are dirty). `resolveArchive` reads and

@@ -141,8 +141,8 @@ When several sources are present, `resolveMetadata` merges field-wise:
 | --- | --- |
 | descriptive fields (`titles`, `description`, `languages`, `subjects`, `contributors`, `belongsTo`) | **OPF wins over ComicInfo** — the package document is the publication's own metadata; the sidecar fills gaps |
 | `publication.edition` details (`date`, `publisher`, `imprint`) | merged field-wise, **OPF wins over ComicInfo** and the sidecar fills gaps |
-| `readingDirection` | **ComicInfo wins over OPF** (`Manga` beats `page-progression-direction`) — deliberate, preserving the historical pipeline behavior |
-| `renditionLayout` | **OPF explicit → Apple → Kobo**, first defined wins; the [`layoutScan`](/archive-reader#resolving-a-publication) promotion applies on top, inside the resolver |
+| `readingDirection` | the [archive structure](/archive-reader#giving-the-structure-of-the-book) first, then **ComicInfo wins over OPF** (`Manga` beats `page-progression-direction`) — deliberate, preserving the historical pipeline behavior |
+| `renditionLayout`, `renditionFlow` | the [archive structure](/archive-reader#giving-the-structure-of-the-book) first, then **OPF explicit → Apple → Kobo**, first defined wins; the [`layoutScan`](/archive-reader#resolving-a-publication) promotion applies on top, inside the resolver |
 | `identifiers` | concatenated, OPF first (identifier systems coexist) |
 | `cover` | OPF-declared cover, else the first-image fallback for image-content containers (`resolveArchive` only) |
 | `numberOfPages` | declared ComicInfo `PageCount`, else the counted page-like reading-order items (`resolveArchive` only) |

@@ -12,8 +12,8 @@ import {
 
 /**
  * The OCF container file. Every EPUB holds it (EPUB 3.3, OCF, "Container
- * file"), and no archive prose synthesizes does: those for a PDF, a text or a
- * list of URLs hold a package document of their own, without one.
+ * file"), and no archive prose synthesizes does: those for a PDF or a list of
+ * URLs hold a package document of their own, without one.
  */
 const OCF_CONTAINER_FILE_URI = "meta-inf/container.xml"
 
