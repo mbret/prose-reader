@@ -349,19 +349,12 @@ describe("Given a mounted reader whose container is hidden", () => {
     const reader = await mountedAndSettled({
       getRenderer: secondItem.getRenderer,
     })
-    const firstItem = reader.book.spineItemsManager.get(0)
-
-    if (!firstItem) throw new Error("item 0 is missing")
-
     // The pass lays the first item out at this size, then waits on the second.
     const layoutsOfSecondItemBefore = secondItem.layoutsStarted()
 
     secondItem.hold()
     reader.layout()
     await vi.waitFor(() => {
-      expect(firstItem.value.isDirty, "the first item awaits a layout").toBe(
-        false,
-      )
       expect(secondItem.layoutsStarted(), "the layouts of the second").toBe(
         layoutsOfSecondItemBefore + 1,
       )
@@ -401,6 +394,47 @@ describe("Given a mounted reader whose container is hidden", () => {
     await firstValueFrom(reader.layout$.pipe(timeout(2000)))
 
     expect(itemLayoutsShown, "the items as shown").toEqual(itemLayouts())
+  })
+
+  it("lays every item out with the inputs of the layout that completes, when it is hidden after the layout laid out some of them and shown at the size it had", async () => {
+    const secondItem = holdItemLayout("/page_1.jpg")
+    const reader = await mountedAndSettled({
+      getRenderer: secondItem.getRenderer,
+    })
+    // The pass lays the first item out, then waits on the second.
+    const layoutsOfSecondItemBefore = secondItem.layoutsStarted()
+
+    secondItem.hold()
+    reader.layout()
+    await vi.waitFor(() => {
+      expect(secondItem.layoutsStarted(), "the layouts of the second").toBe(
+        layoutsOfSecondItemBefore + 1,
+      )
+    })
+
+    /**
+     * Shown at the size it had, the pass starts again and measures the
+     * viewport again, so it creates new inputs. They hold the same values as
+     * the ones the first item was laid out with.
+     */
+    setTestViewport(hidden)
+    notifyResize()
+    setTestViewport(defaultTestViewport)
+    notifyResize()
+    secondItem.release()
+
+    await vi.waitFor(() => {
+      expect(reader.book.spine.isLayoutCurrent(), "the layout is current").toBe(
+        true,
+      )
+    })
+
+    expect(
+      reader.book.spineItemsManager.items
+        .filter(({ layoutInputs }) => layoutInputs !== laidOutFor(reader))
+        .map(({ index }) => index),
+      "the items laid out with other inputs",
+    ).toEqual([])
   })
 
   it("waits for the release to start the layout for a spine item's load, when it is hidden and shown before that layout started", async () => {

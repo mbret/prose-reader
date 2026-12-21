@@ -358,19 +358,20 @@ export class SpineItemLayout extends DestroyableClass {
   }
 
   /**
-   * Whether the last layout of the item was given these parameters, at the
-   * page size of these inputs. Its container then holds what a layout with
-   * them would give it, unless its document changed since.
+   * Whether the last layout of the item was given these parameters and these
+   * inputs, the same object. Its container then holds what a layout with them
+   * would give it, unless its document changed since.
+   *
+   * The inputs compare by identity: a layout of the reader creates new ones,
+   * and every item of its pass is laid out with them, even when they hold the
+   * same values as the item's last ones.
    */
   public isLaidOutWith = (
     params: SpineItemLayoutParams,
     layoutInputs: LayoutInputs,
   ) =>
-    isShallowEqual(this.lastLayout?.params, params) &&
-    isShallowEqual(
-      this.lastLayout?.layoutInputs.pageSize,
-      layoutInputs.pageSize,
-    )
+    this.lastLayout?.layoutInputs === layoutInputs &&
+    isShallowEqual(this.lastLayout.params, params)
 
   /** The inputs of the last layout, or `undefined` before the first one. */
   get layoutInputs() {

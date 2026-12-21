@@ -247,16 +247,16 @@ describe("pagination settlement", () => {
     mountTestReader(reader)
     await settledOn(reader)
 
-    const isDirty = (index: number | undefined) =>
-      reader.book.spineItemsManager.get(index)?.value.isDirty ?? false
-    const settledOverDirtyItems: PaginationInfo[] = []
+    const awaitsLayout = (index: number | undefined) =>
+      index !== undefined && !reader.book.spine.isLayoutCurrentFor(index)
+    const settledOverItemsAwaitingLayout: PaginationInfo[] = []
     reader.pagination.state$.subscribe((state) => {
       if (
         state.isSettled &&
-        (isDirty(state.begin.spineItemIndex) ||
-          isDirty(state.end.spineItemIndex))
+        (awaitsLayout(state.begin.spineItemIndex) ||
+          awaitsLayout(state.end.spineItemIndex))
       ) {
-        settledOverDirtyItems.push(state)
+        settledOverItemsAwaitingLayout.push(state)
       }
     })
 
@@ -273,7 +273,7 @@ describe("pagination settlement", () => {
     const next = await settledOn(reader, 1)
 
     expect(next.begin.spineItemIndex).toBe(1)
-    expect(settledOverDirtyItems).toEqual([])
+    expect(settledOverItemsAwaitingLayout).toEqual([])
   })
 
   it("ends settlement the moment a visible item unloads, and settles again once it reloads", async () => {

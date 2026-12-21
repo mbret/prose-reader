@@ -99,10 +99,9 @@ Read it before you use where a page is, with `.isLayoutCurrent()` or
 ones after it describe the layout before the request. A spine item's place in
 the spine does not wait for them: it is replaced once the items are laid out.
 Neither does a spine item's `isDirty`: a layout clears it as soon as it lays
-that item out, long before the pages are computed again. A request marks dirty
-the spine items it changes: every one for `reader.layout()`, the one whose load
-ended otherwise. A spine item that a layout moves is dirty only from the moment
-the layout reaches it. For the latest
+that item out, long before the pages are computed again. The layout that a load
+asks for marks dirty the spine item whose load ended. Any other spine item is
+dirty only from the moment a layout reaches it, `reader.layout()` included. For the latest
 navigation with whether it holds on this layout, read
 [`reader.navigation.navigationAgainstCurrentLayout$`](/core-api/navigation#navigationagainstcurrentlayoutusd).
 
@@ -231,6 +230,11 @@ the places of the spine items. `reader.viewport` gives the size of the element
 now, and the settings already hold the values of a layout in progress. A
 layout replaces it at `.itemsLayout$`. Before the first layout, the sizes are 1
 by 1, with no spread.
+
+A layout of the reader creates a new object, and the layouts that loads ask
+for reuse it. Once a layout completes, the `layoutInputs` of each spine item is
+this same object. To keep a value for each layout, use the object as the key of
+a `WeakMap`.
 
 ```typescript
 const { isSpread, pageSize } = reader.book.spine.layoutInputs

@@ -675,10 +675,10 @@ describe("SpineLayout", () => {
       ])
 
       /**
-       * The third item's load cancels that pass. The reader layout changed
-       * every item: the second and the third are still dirty, and the pass of
-       * the load lays them out, although nothing moves them. The first item
-       * keeps the layout the cancelled pass gave it.
+       * The third item's load cancels that pass. The second item is dirty,
+       * since its layout did not complete, and so is the third, since its load
+       * ended. The pass of the load lays them out, although nothing moves
+       * them. The first item keeps the layout the cancelled pass gave it.
        */
       items[2]?.load()
       await vi.waitFor(() => expect(items[2]?.value.loadStatus).toBe("loaded"))
@@ -700,6 +700,12 @@ describe("SpineLayout", () => {
       ])
       expect(widths()).toEqual([100, 100, 100])
       expect(lefts()).toEqual([0, 100, 200])
+      // The pass of the load lays the items out with the inputs of the pass
+      // it cancels, which the first item keeps.
+      expect(
+        items.map((item) => item.layoutInputs === spineLayout.layoutInputs),
+        "the items laid out with the inputs of the completed pass",
+      ).toEqual([true, true, true])
     } finally {
       destroy()
     }
@@ -1292,10 +1298,12 @@ describe("SpineLayout", () => {
 
       expect(itemsLaidOutWhenCancelled).toEqual([0, 1])
       expect(itemsLaidOut).toEqual(itemsLaidOutWhenCancelled)
+      // The layout of the second item did not complete. The pass did not
+      // reach the items after it.
       expect(
         spineItemsManager.items.map((item) => item.value.isDirty),
         "the dirty items",
-      ).toEqual([true, true, true, true])
+      ).toEqual([false, true, false, false])
     } finally {
       destroy()
     }
@@ -1717,7 +1725,8 @@ describe("SpineLayout", () => {
       completeItemLayout(0, { height: 100, width: 100 })
 
       expect(itemsLaidOut, "the items laid out").toEqual([])
-      expect(dirtyFlags(), "the dirty items").toEqual([true, true, true])
+      // The first pass reached only the first item.
+      expect(dirtyFlags(), "the dirty items").toEqual([true, false, false])
 
       await vi.waitFor(() => {
         expect(itemLayoutsStarted()[0], "the layouts of the first item").toBe(2)

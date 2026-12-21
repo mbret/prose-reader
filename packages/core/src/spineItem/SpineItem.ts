@@ -36,10 +36,10 @@ export type SpineItemState = DocumentLoad & {
    */
   isReady: boolean
   /**
-   * Whether the item awaits a layout: a layout request changed it, or a
-   * layout of it started, and no layout of it completed since. The items
-   * after one a request changes are not dirty: a layout lays them out only if
-   * they move, and they are dirty from then until it is done.
+   * Whether the item awaits a layout: its load ended, or a layout of it
+   * started, and no layout of it completed since. A layout of the reader
+   * marks no item dirty: it lays out every item whose last layout had other
+   * inputs, and each one is dirty from then until it is done.
    */
   isDirty: boolean
 }
@@ -288,7 +288,7 @@ export class SpineItem extends ReactiveEntity<SpineItemState> {
   /**
    * Whether laying the item out with these parameters and inputs would
    * change nothing: it is not dirty, and its last layout had these
-   * parameters, at the page size of these inputs. Its container is then
+   * parameters and these inputs, the same object. Its container is then
    * where and what that layout would make it.
    */
   public isLaidOutWith = (
