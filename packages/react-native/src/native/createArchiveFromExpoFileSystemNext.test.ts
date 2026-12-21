@@ -200,9 +200,11 @@ describe("Given a directory of pages in chapter folders", () => {
       await streamer.fetchManifest({ key: "comic" })
     ).json()
 
+    const comicPath = new URL(comicRoot).pathname
+
     expect(
-      manifest.spineItems.map((item: { href: string }) =>
-        decodeURI(item.href.substring(`${comicRoot}/`.length)),
+      manifest.spineItems.map((item: { containerUri: string }) =>
+        item.containerUri.substring(`${comicPath}/`.length),
       ),
     ).toEqual([
       "Chapter 1/002.jpg",

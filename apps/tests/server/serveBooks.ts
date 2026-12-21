@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { basename, extname, resolve } from "node:path"
 import { createArchiveFromJszip } from "@prose-reader/archive-reader/archives/createArchiveFromJszip"
+import { createArchiveFromMobi } from "@prose-reader/archive-reader/archives/createArchiveFromMobi"
 import { ServiceWorkerStreamer } from "@prose-reader/streamer"
 // CommonJS in Node, where a named import of it fails
 import JSZip from "jszip"
@@ -295,6 +296,15 @@ const loadBook = async (book: string) => {
   return bookZip
 }
 
+/** The archive of a file of `public/epubs`, or of one of `REWRITTEN_BOOKS`. */
+const loadBookArchive = async (book: string) =>
+  extname(book) === ".mobi"
+    ? createArchiveFromMobi(
+        new Blob([await readFile(resolve(BOOKS_DIRECTORY, book))]),
+        { name: book },
+      )
+    : createArchiveFromJszip(await loadBook(book))
+
 /**
  * The book named by the first segment after `path` in `pathname`, if it is a
  * bare file name: no request reaches outside the books directory.
@@ -336,7 +346,7 @@ export const serveBooks = (): Plugin => ({
         getUriInfo: ({ request }) => ({
           baseUrl: `${new URL(request.url).origin}${STREAMER_PATH}`,
         }),
-        getArchive: async () => createArchiveFromJszip(await loadBook(book)),
+        getArchive: () => loadBookArchive(book),
       })
 
       streamersByBook.set(book, streamer)

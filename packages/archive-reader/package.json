@@ -1,7 +1,7 @@
 {
   "name": "@prose-reader/archive-reader",
   "version": "36.0.0",
-  "description": "Read EPUB, CBZ, CBR and text files as archives, and resolve their metadata, cover, reading order and table of contents.",
+  "description": "Read EPUB, CBZ, CBR, MOBI and text files as archives, and resolve their metadata, cover, reading order and table of contents.",
   "keywords": [
     "prose-reader",
     "epub",
@@ -12,7 +12,8 @@
     "zip",
     "ebook",
     "metadata",
-    "comicinfo"
+    "comicinfo",
+    "mobi"
   ],
   "homepage": "https://doc.prose-reader.com/archive-reader",
   "repository": {
@@ -56,6 +57,11 @@
       "prose-source": "./src/archives/createArchiveFromZipJs.ts",
       "types": "./dist/archives/createArchiveFromZipJs.d.ts",
       "default": "./dist/archives/createArchiveFromZipJs/index.js"
+    },
+    "./archives/createArchiveFromMobi": {
+      "prose-source": "./src/archives/createArchiveFromMobi.ts",
+      "types": "./dist/archives/createArchiveFromMobi.d.ts",
+      "default": "./dist/archives/createArchiveFromMobi/index.js"
     }
   },
   "types": "./dist/index.d.ts",
@@ -71,6 +77,7 @@
     "test:watch": "vitest watch"
   },
   "dependencies": {
+    "@prose-reader/mobi-to-epub": "workspace:^",
     "@prose-reader/shared": "workspace:^",
     "xmldoc": "^3.0.0"
   },

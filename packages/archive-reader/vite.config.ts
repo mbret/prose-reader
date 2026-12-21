@@ -26,6 +26,10 @@ const libConfig = createLibConfig({
       import.meta.dirname,
       "src/archives/createArchiveFromZipJs.ts",
     ),
+    "archives/createArchiveFromMobi": resolve(
+      import.meta.dirname,
+      "src/archives/createArchiveFromMobi.ts",
+    ),
   },
 })
 

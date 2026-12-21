@@ -129,7 +129,7 @@ describe("Given archive with a folder containing a space", () => {
 
     expect(manifest.spineItems).toEqual([
       {
-        href: "file://Chapter%201/page_1.jpg",
+        href: "https://book.invalid/Chapter%201/page_1.jpg",
         containerUri: "Chapter 1/page_1.jpg",
         id: createXmlSafeId("Chapter 1/page_1.jpg"),
         index: 0,
@@ -251,7 +251,7 @@ describe("Given non-epub image archive items with encodingFormat", () => {
 
     expect(manifest.spineItems).toEqual([
       {
-        href: "file://page_1.jpeg",
+        href: "https://book.invalid/page_1.jpeg",
         containerUri: "page_1.jpeg",
         id: "page_1.jpeg",
         index: 0,
@@ -287,7 +287,7 @@ describe("Given a non-epub image archive with a two-page spread filename", () =>
 
     expect(manifest.spineItems).toEqual([
       {
-        href: "file://p006-007.jpg",
+        href: "https://book.invalid/p006-007.jpg",
         containerUri: "p006-007.jpg",
         id: "p006-007.jpg",
         index: 0,
@@ -322,7 +322,7 @@ describe("Given non-epub audio archive items with encodingFormat", () => {
 
     expect(manifest.spineItems).toEqual([
       {
-        href: "file://track_1.mp3",
+        href: "https://book.invalid/track_1.mp3",
         containerUri: "track_1.mp3",
         id: "track_1.mp3",
         index: 0,
@@ -412,9 +412,161 @@ describe("Given an epub with the opf in a subfolder", () => {
         progressionWeight: item.progressionWeight,
       })),
     ).toEqual([
-      { href: "file://OEBPS/chapter1.xhtml", progressionWeight: 0.25 },
-      { href: "file://OEBPS/chapter2.xhtml", progressionWeight: 0.75 },
+      {
+        href: "https://book.invalid/OEBPS/chapter1.xhtml",
+        progressionWeight: 0.25,
+      },
+      {
+        href: "https://book.invalid/OEBPS/chapter2.xhtml",
+        progressionWeight: 0.75,
+      },
     ])
+  })
+})
+
+/**
+ * The hrefs of the toc entries that name no spine item by its href: the
+ * reader matches a toc entry to its spine item by href, to go to it and to
+ * name the chapter of a page.
+ */
+const getTocHrefsOutsideTheSpine = (manifest: Manifest) => {
+  const spineItemHrefs = new Set(manifest.spineItems.map(({ href }) => href))
+  const flattenToc = (
+    toc: NonNullable<Manifest["nav"]>["toc"],
+  ): NonNullable<Manifest["nav"]>["toc"] =>
+    toc.flatMap((entry) => [entry, ...flattenToc(entry.contents)])
+
+  return flattenToc(manifest.nav?.toc ?? [])
+    .map(({ href }) => href.split(`#`)[0] ?? ``)
+    .filter((href) => href !== `` && !spineItemHrefs.has(href))
+}
+
+describe("Given a book opened without a base url", () => {
+  const createEpubWithNavDocument = () => {
+    const opf = `<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">
+  <metadata>
+    <dc:title xmlns:dc="http://purl.org/dc/elements/1.1/">Test</dc:title>
+    <dc:identifier xmlns:dc="http://purl.org/dc/elements/1.1/" id="bookid">urn:uuid:test</dc:identifier>
+  </metadata>
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+    <item id="ch1" href="chapter1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="ch2" href="chapter2.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine>
+    <itemref idref="ch1"/>
+    <itemref idref="ch2"/>
+  </spine>
+</package>`
+    const nav = `<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+  <body>
+    <nav epub:type="toc">
+      <ol>
+        <li><a href="chapter1.xhtml">Chapter 1</a>
+          <ol><li><a href="chapter1.xhtml#part">Part</a></li></ol>
+        </li>
+        <li><a href="chapter2.xhtml">Chapter 2</a></li>
+      </ol>
+    </nav>
+  </body>
+</html>`
+    const archive = createArchive({
+      filename: "",
+      records: [
+        {
+          ...blobFileAccessors(() => Promise.resolve(new Blob([opf]))),
+          basename: "content.opf",
+          uri: "OEBPS/content.opf",
+          dir: false,
+          size: opf.length,
+        },
+        {
+          ...blobFileAccessors(() => Promise.resolve(new Blob([nav]))),
+          basename: "nav.xhtml",
+          uri: "OEBPS/nav.xhtml",
+          dir: false,
+          size: nav.length,
+        },
+        ...["chapter1.xhtml", "chapter2.xhtml"].map((basename) => ({
+          ...fakeContent,
+          basename,
+          uri: `OEBPS/${basename}`,
+          dir: false,
+          size: 1,
+        })),
+      ],
+      close: () => Promise.resolve(),
+    })
+
+    return archive
+  }
+
+  it("should name the spine item of each toc entry of an epub nav document by its href", async () => {
+    const manifest = await generateManifestFromArchive(
+      createEpubWithNavDocument(),
+    )
+
+    expect(manifest.nav?.toc.map(({ href }) => href)).toEqual([
+      "https://book.invalid/OEBPS/chapter1.xhtml",
+      "https://book.invalid/OEBPS/chapter2.xhtml",
+    ])
+    expect(getTocHrefsOutsideTheSpine(manifest)).toEqual([])
+  })
+
+  // `file://OEBPS/chapter1.xhtml` would read `OEBPS` as a host, which Firefox
+  // drops: two documents of the same name in two folders, or all the
+  // documents at the root of the archive, would then share one url.
+  it("should give each href the path of its record in the archive as the path of a url", async () => {
+    const manifest = await generateManifestFromArchive(
+      createEpubWithNavDocument(),
+    )
+
+    expect(
+      [...manifest.spineItems, ...(manifest.nav?.toc ?? [])].map(
+        ({ href }) => new URL(href).pathname,
+      ),
+    ).toEqual([
+      "/OEBPS/chapter1.xhtml",
+      "/OEBPS/chapter2.xhtml",
+      "/OEBPS/chapter1.xhtml",
+      "/OEBPS/chapter2.xhtml",
+    ])
+  })
+
+  it("should name the spine item of each toc entry of a folder by its href", async () => {
+    const archive = createArchive({
+      filename: "",
+      records: [
+        {
+          ...fakeContent,
+          basename: "Chapter 1/",
+          uri: "Chapter 1/",
+          dir: true,
+        },
+        {
+          ...fakeContent,
+          basename: "page_1.jpg",
+          uri: "Chapter 1/page_1.jpg",
+          dir: false,
+          size: 1,
+        },
+        {
+          ...fakeContent,
+          basename: "page_2.jpg",
+          uri: "Chapter 2/page_2.jpg",
+          dir: false,
+          size: 1,
+        },
+      ],
+      close: () => Promise.resolve(),
+    })
+
+    const manifest = await generateManifestFromArchive(archive)
+
+    expect(manifest.nav?.toc).toHaveLength(2)
+    expect(getTocHrefsOutsideTheSpine(manifest)).toEqual([])
   })
 })
 
@@ -545,8 +697,8 @@ describe("Given an epub whose package document references files out of its folde
     const manifest = await generateManifestFromArchive(archive)
 
     expect(manifest.items.map(({ id, href }) => ({ id, href }))).toEqual([
-      { id: "ch1", href: "file://OEBPS/Text/chapter1.xhtml" },
-      { id: "img", href: "file://OEBPS/Images/picture.jpg" },
+      { id: "ch1", href: "https://book.invalid/OEBPS/Text/chapter1.xhtml" },
+      { id: "img", href: "https://book.invalid/OEBPS/Images/picture.jpg" },
     ])
     expect(manifest.spineItems[0]?.href).toBe(manifest.items[0]?.href)
   })

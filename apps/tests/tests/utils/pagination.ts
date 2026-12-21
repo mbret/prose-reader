@@ -44,6 +44,37 @@ export const readSettledPagination = async (page: Page) => {
 }
 
 /**
+ * Waits for the current result to settle, and reads the titles of the
+ * chapters its begin edge is in, from the outermost to the innermost, in the
+ * same evaluation.
+ */
+export const readSettledChapterTitles = async (page: Page) => {
+  const reader = await getReader(page)
+  const handle = await page.waitForFunction((reader) => {
+    const { isSettled, begin } = reader.pagination.state
+
+    if (!isSettled) return undefined
+
+    const titles: string[] = []
+
+    for (
+      let chapterInfo = begin.chapterInfo;
+      chapterInfo;
+      chapterInfo = chapterInfo.subChapter
+    ) {
+      titles.push(chapterInfo.title)
+    }
+
+    return titles
+  }, reader)
+  const titles = await handle.jsonValue()
+
+  if (!titles) throw new Error("no settled pagination result")
+
+  return titles
+}
+
+/**
  * Waits for the current result to settle, and reads its begin edge, the
  * reading position, and where the navigation is in the begin edge's spine
  * item, all in the same evaluation, so the three describe one state.
