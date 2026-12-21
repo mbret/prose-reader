@@ -10,7 +10,9 @@ type PaginationEdge = Pagination["begin"]
  * The smallest page margin, in pixels, that holds a line of the header or the
  * footer with room above and below it. On a page with a smaller margin, the
  * line would touch the text. A page shows its lines only when its top and
- * bottom margins are both at least this large.
+ * bottom margins are both at least this large. The part of a margin that
+ * keeps the text clear of a notch or the system bars does not count: the line
+ * cannot go there.
  */
 export const MIN_PAGE_MARGIN_FOR_HEADER_AND_FOOTER = 32
 
@@ -18,12 +20,19 @@ export const MIN_PAGE_MARGIN_FOR_HEADER_AND_FOOTER = 32
 export type PageHeaderAndFooter = {
   /**
    * The page's margins. The header sits in the top one and the footer in the
-   * bottom one, and both align on the left and right ones.
+   * bottom one, past their safe area insets, and both align on the left and
+   * right ones.
    */
   margins: PageMargins
   header: string | undefined
   footer: string | undefined
 }
+
+/** The part of a page's top or bottom margin that a line can sit in. */
+export const getMarginOutsideSafeArea = (
+  margins: PageMargins,
+  side: "top" | "bottom",
+) => margins[side] - margins.safeAreaInsets[side]
 
 /**
  * The pages the view shows, from left to right, each with its header and
@@ -92,8 +101,10 @@ export const getPageHeadersAndFooters = ({
 
     if (
       !margins ||
-      margins.top < MIN_PAGE_MARGIN_FOR_HEADER_AND_FOOTER ||
-      margins.bottom < MIN_PAGE_MARGIN_FOR_HEADER_AND_FOOTER
+      getMarginOutsideSafeArea(margins, "top") <
+        MIN_PAGE_MARGIN_FOR_HEADER_AND_FOOTER ||
+      getMarginOutsideSafeArea(margins, "bottom") <
+        MIN_PAGE_MARGIN_FOR_HEADER_AND_FOOTER
     ) {
       return undefined
     }

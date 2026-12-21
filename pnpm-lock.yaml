@@ -521,6 +521,9 @@ importers:
 
   packages/archive-reader:
     dependencies:
+      '@prose-reader/mobi-to-epub':
+        specifier: workspace:^
+        version: link:../mobi-to-epub
       '@prose-reader/shared':
         specifier: workspace:^
         version: link:../shared
@@ -778,6 +781,8 @@ importers:
       xmldoc:
         specifier: ^3.0.0
         version: 3.0.0
+
+  packages/mobi-to-epub: {}
 
   packages/react-native:
     dependencies:

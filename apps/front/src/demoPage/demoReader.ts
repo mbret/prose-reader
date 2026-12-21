@@ -1,4 +1,5 @@
 import { DEMO_READER_PATH } from "../constants"
+import { KINDLE_BOOK_EXTENSIONS } from "../demo/constants.shared"
 
 /**
  * How the demo page opens a book in the demo's reader: the reader's address
@@ -16,11 +17,14 @@ export const OPENABLE_BOOK_TYPES: Record<string, string[]> = {
   "application/vnd.rar": [".rar", ".cbr"],
   "application/x-rar-compressed": [".rar", ".cbr"],
   "application/x-rar": [".rar", ".cbr"],
-  "application/octet-stream": [".rar", ".cbr"],
+  "application/octet-stream": [".rar", ".cbr", ...KINDLE_BOOK_EXTENSIONS],
   "application/epub+zip": [".epub"],
   "application/zip": [".cbz", ".epub"],
   "application/x-cbz": [".cbz"],
   "application/pdf": [".pdf"],
+  "application/x-mobipocket-ebook": [".mobi", ".prc"],
+  "application/vnd.amazon.ebook": [".azw"],
+  "application/vnd.amazon.mobi8-ebook": [".azw3"],
 }
 
 /**

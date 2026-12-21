@@ -19,6 +19,7 @@ export const links = {
   epub: docsUrl("/learn/contents-supports#epub"),
   comics: docsUrl("/learn/contents-supports#comics"),
   pdf: docsUrl("/learn/pdf"),
+  kindle: docsUrl("/learn/contents-supports#mobi"),
   pagination: docsUrl("/learn/pagination"),
   enhancers: docsUrl("/learn/enhancers"),
   annotations: docsUrl("/learn/annotations"),

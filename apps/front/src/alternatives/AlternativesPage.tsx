@@ -23,11 +23,11 @@ import { alternatives, comparedOn } from "./alternatives"
 const choices: { library: string; when: string }[] = [
   {
     library: "prose",
-    when: "to read EPUB, comics and PDF with one engine, entirely in the browser if you want, under the MIT license.",
+    when: "to read EPUB, comics, Kindle books and PDF with one engine, entirely in the browser if you want, under the MIT license.",
   },
   {
     library: "foliate-js",
-    when: "to read Kindle formats (MOBI, AZW3) or FB2, if an unstable API is acceptable.",
+    when: "to read FB2, if an unstable API is acceptable.",
   },
   {
     library: "Readium Web",
@@ -104,7 +104,8 @@ const ComparisonTable = () => (
           <LibraryCell>prose</LibraryCell>
           <Table.Cell whiteSpace="nowrap">MIT</Table.Cell>
           <Table.Cell>
-            EPUB 3, comics (CBZ, CBR), PDF, plain text, audiobooks, and{" "}
+            EPUB 3, comics (CBZ, CBR), Kindle (MOBI, AZW3), PDF, plain text,
+            audiobooks, and{" "}
             <InlineLink href={featureGroupUrl("formats")}>your own</InlineLink>
           </Table.Cell>
           <Table.Cell>Active</Table.Cell>
@@ -158,7 +159,7 @@ export const AlternativesPage = () => (
           <List.Item>
             One engine for{" "}
             <InlineLink href={featureGroupUrl("formats")}>
-              EPUB, comics, PDF, plain text and audiobooks
+              EPUB, comics, Kindle books, PDF, plain text and audiobooks
             </InlineLink>
             , read{" "}
             <InlineLink href={featureGroupUrl("layout")}>

@@ -78,6 +78,7 @@ export default defineConfig({
         {
           label: "Learn",
           items: [
+            "learn/from-file-to-reader",
             "learn/contract",
             {
               label: "Streamer",
@@ -164,6 +165,10 @@ export default defineConfig({
             "archive-reader/open-library",
             "archive-reader/doi",
           ],
+        },
+        {
+          label: "MOBI to EPUB",
+          items: ["mobi-to-epub"],
         },
         {
           label: "Metadata Fetcher",

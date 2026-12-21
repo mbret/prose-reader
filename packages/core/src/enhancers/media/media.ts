@@ -1,3 +1,4 @@
+import { extendReader } from "../extendReader.ts"
 import type { EnhancerOutput, RootEnhancer } from "../types/enhancer.ts"
 
 export const mediaEnhancer =
@@ -111,8 +112,7 @@ export const mediaEnhancer =
       reader.destroy()
     }
 
-    return {
-      ...reader,
+    return extendReader(reader, {
       destroy,
-    }
+    })
   }

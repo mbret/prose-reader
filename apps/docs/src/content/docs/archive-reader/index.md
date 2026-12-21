@@ -1,6 +1,6 @@
 ---
 title: "Archive Reader"
-description: "Turn an EPUB, CBZ, CBR, PDF or text file into an archive, then resolve its metadata, cover, reading order and table of contents with resolveArchive()."
+description: "Turn an EPUB, CBZ, CBR, MOBI, PDF or text file into an archive, then resolve its metadata, cover, reading order and table of contents with resolveArchive()."
 ---
 
 :::caution
@@ -60,6 +60,8 @@ type Archive = {
   /** Container-level media type, e.g. `application/vnd.comicbook+zip` for a CBZ. */
   encodingFormat?: string
   records: ArchiveRecord[]
+  /** What the creator knows about the book that its records cannot tell. */
+  structure?: ArchiveStructure
   /** `uri` → record index, built once by `createArchive` for O(1) lookups. */
   recordsByUri: ReadonlyMap<string, ArchiveRecord>
   close: () => Promise<void>
@@ -87,13 +89,14 @@ A few rules of thumb:
 | `createArchiveFromLibArchive` | `@prose-reader/archive-reader/archives/createArchiveFromLibArchive` | a `libarchive.js` reader (rar, 7z, …) | optional peer dep `libarchive.js`; uses a web worker (not service-worker friendly) |
 | `createArchiveFromUnzipper` | `@prose-reader/archive-reader/archives/createArchiveFromUnzipper` | an `unzipper` `CentralDirectory` | optional peer dep `unzipper`; node, random-access |
 | `createArchiveFromNodeUnrarJs` | `@prose-reader/archive-reader/archives/createArchiveFromNodeUnrarJs` | a `node-unrar-js` `Extractor` (rar, cbr) | optional peer dep `node-unrar-js`; WASM-based |
+| `createArchiveFromMobi` | `@prose-reader/archive-reader/archives/createArchiveFromMobi` | a Kindle `.mobi` file, as a `Blob` or a `RandomAccessReader` | converts KF8 (AZW3) and MOBI 7 to EPUB with [`@prose-reader/mobi-to-epub`](/mobi-to-epub), one file at a time |
 | `createArchiveFromArrayBufferList` | `@prose-reader/archive-reader` | a list of `{ name, size, isDir, data() }` | environment-agnostic |
 | `createArchiveFromText` | `@prose-reader/archive-reader` | a `string` or `Blob` of text | wraps plain text as a single-page reflowable book |
 | `createArchiveFromUrls` | `@prose-reader/archive-reader` | a list of image URLs | pre-paginated; URLs must be same-origin or CORS-enabled; declare the type of book the list stands for as `encodingFormat` |
 | `createArchiveFromPdf` | `@prose-reader/enhancer-pdf` | a `pdfjs-dist` loading task, from `getDocument` | see [PDF enhancer](/enhancers/pdf) |
 | `createArchiveFromExpoFileSystemNext` | `@prose-reader/react-native` | an `expo-file-system` `Directory` | see [React Native](/learn/streamer/react-native) |
 
-The `jszip`, `zip.js`, `libarchive.js`, `unzipper` and `node-unrar-js` creators ship as **subpath exports** so the underlying library stays an *optional* peer dependency — you only install (and bundle) the one you use.
+The `jszip`, `zip.js`, `libarchive.js`, `unzipper` and `node-unrar-js` creators ship as **subpath exports** so the underlying library stays an *optional* peer dependency — you only install (and bundle) the one you use. `createArchiveFromMobi` is a subpath export too, so an app that does not import it bundles no MOBI code.
 
 ### From a JSZip archive (browser)
 
@@ -137,6 +140,30 @@ import { createExtractorFromData } from "node-unrar-js"
 const extractor = await createExtractorFromData({ data: rarArrayBuffer })
 const archive = await createArchiveFromNodeUnrarJs(extractor, { name: "book.cbr" })
 ```
+
+### From a Kindle .mobi book { #from-a-kindle-mobi-book }
+
+The archive holds the files of an EPUB, converted from the book when the reader reads them. A book with DRM rejects with a `MobiError`, which the subpath exports (its reasons are listed in [MOBI to EPUB](/mobi-to-epub#errors)).
+
+```typescript
+import {
+  createArchiveFromMobi,
+  MobiError,
+} from "@prose-reader/archive-reader/archives/createArchiveFromMobi"
+
+const file = await (await fetch("book.mobi")).blob()
+
+try {
+  const archive = await createArchiveFromMobi(file, { name: "book.mobi" })
+  // Give the archive to the streamer.
+} catch (error) {
+  if (error instanceof MobiError && error.reason === "drm") {
+    // Tell the user that the book is protected.
+  }
+}
+```
+
+It also takes the `htmlToXhtml` option of [`openMobi`](/mobi-to-epub#strict-xhtml), and a [`RandomAccessReader`](/mobi-to-epub#reading-from-another-source) in place of the `Blob`. The archive calls the `close` of a reader that has one, such as one that closes a file handle, when it closes or when the book is refused.
 
 ### From plain text
 
@@ -197,7 +224,7 @@ Everything is **container-relative** (reading-order `uri`s, toc `containerHref`s
 
 `toContainerUri(href, basePath)` and `toContainerHref(href, basePath)` resolve any other reference the book makes the same way, from the folder of the document making it: to the `uri` of the record it names, and to its `containerHref`. Given the `basePath` that `readArchiveOpf` returns, they resolve the `href` of any item of the package document's manifest, as `generateManifestFromArchive` does for the manifest's `items`.
 
-`mediaType` is the media type of the file the book was opened from: the archive's `encodingFormat` as declared (in lower case, parameters dropped, so an alias such as `application/x-cbz` stays one), else what its `filename`'s extension registers (`.epub`, `.pdf`, `.cbz`, `.cbr`, `.cbt`, `.cb7`, `.zip`, `.rar`, `.tar`, `.txt`), read after the name's last dot, so `Batman #12.cbz` is a CBZ, else `application/epub+zip` for a container holding `META-INF/container.xml`, which every EPUB has, else `application/octet-stream`, the type of data of an unknown type. A package document alone does not make an EPUB: the archives prose synthesizes for a PDF, a text or a list of URLs hold one. Give the archive its `filename` or `encodingFormat` when you create it, so that it tells.
+`mediaType` is the media type of the file the book was opened from: the archive's `encodingFormat` as declared (in lower case, parameters dropped, so an alias such as `application/x-cbz` stays one), else what its `filename`'s extension registers (`.epub`, `.pdf`, `.cbz`, `.cbr`, `.cbt`, `.cb7`, `.zip`, `.rar`, `.tar`, `.txt`), read after the name's last dot, so `Batman #12.cbz` is a CBZ, else `application/epub+zip` for a container holding `META-INF/container.xml`, which every EPUB has, else `application/octet-stream`, the type of data of an unknown type. A package document alone does not make an EPUB. Give the archive its `filename` or `encodingFormat` when you create it, so that it tells.
 
 A declared type that names no book format gives way to the extension and the container: `application/octet-stream` or `binary/octet-stream`, which a server declares for a file it has no type for (GitHub serves every binary file that way), and a bare archive format such as `application/zip` or `application/vnd.rar`, which an EPUB or a comic also is. So a `Blob` fetched from such a server can pass its `type` as the `encodingFormat`. A declared archive format still stands when neither the extension nor the container tells.
 
@@ -281,7 +308,7 @@ import {
 const comicInfo = await readArchiveComicInfo(archive)
 ```
 
-The package document is the one `META-INF/container.xml` lists first: an EPUB lists one per rendition, and the first is the default rendition (EPUB 3.3, "Container file"). A listed one the archive does not hold is passed over. An archive without a container file, as prose synthesizes for a PDF, a text or a list of URLs, or one whose container file lists nothing it holds, reads its first `.opf` record instead. `readArchiveOpf` returns it parsed, with `basePath`, the folder its hrefs are relative to.
+The package document is the one `META-INF/container.xml` lists first: an EPUB lists one per rendition, and the first is the default rendition (EPUB 3.3, "Container file"). A listed one the archive does not hold is passed over. An archive without a container file, or one whose container file lists nothing it holds, reads its first `.opf` record instead. `readArchiveOpf` returns it parsed, with `basePath`, the folder its hrefs are relative to.
 
 The parsed objects mirror their source document (`ComicInfo.Writer`, `OpfMetadata.spineRows`, …) and carry a `kind` discriminator. `resolveArchiveMetadata` normalizes a single one of them into the [`ResolvedMetadata`](/archive-reader/resolved-metadata) vocabulary, and `resolveMetadata` merges several with the documented precedence:
 
@@ -302,11 +329,11 @@ Malformed documents throw from the single-file readers (`readArchiveComicInfo`, 
 
 ## Resolving the reading order
 
-`resolveArchiveReadingOrder(archive, options?)` is the standalone building block behind `resolveArchive`'s `readingOrder` token: the OPF spine when a usable package document exists (container-relative `uri`s, per-itemref layout hints, size-proportional `progressionWeight`), the archive's files otherwise — including when the package document is missing or unparseable — sorted by path with numbers as numbers, so `page2.jpg` comes before `page10.jpg` whatever order the archive stores them in (sidecars like `ComicInfo.xml`/display-options and OS litter like `Thumbs.db` excluded, equal weights, discrete media marked `pre-paginated`). It always returns an array; a malformed OPF is treated as no OPF rather than throwing. Pass `{ opf }` to skip the internal OPF lookup.
+`resolveArchiveReadingOrder(archive, options?)` is the standalone building block behind `resolveArchive`'s `readingOrder` token: the reading order of the [archive structure](#giving-the-structure-of-the-book) when the creator gives one, else the OPF spine when a usable package document exists (container-relative `uri`s, per-itemref layout hints, size-proportional `progressionWeight`), the archive's files otherwise — including when the package document is missing or unparseable — sorted by path with numbers as numbers, so `page2.jpg` comes before `page10.jpg` whatever order the archive stores them in (sidecars like `ComicInfo.xml`/display-options and OS litter like `Thumbs.db` excluded, equal weights, discrete media marked `pre-paginated`). It always returns an array; a malformed OPF is treated as no OPF rather than throwing. Pass `{ opf }` to skip the internal OPF lookup.
 
 ## Resolving the cover
 
-`resolveArchiveCover(archive, options?)` is the standalone building block behind `metadata.cover`: the OPF-declared cover image rebased to a container-relative `uri` (`confidence: "derived"`), else the first image of the reading order for image-content containers — comics, image archives, synthetic image-spine OPFs such as `createArchiveFromUrls` lists (`confidence: "assumed"`). It returns `undefined` when no cover is derivable: an authored reflowable EPUB (text spine, so an interior illustration is never promoted) or an audiobook/video archive has none.
+`resolveArchiveCover(archive, options?)` is the standalone building block behind `metadata.cover`: the OPF-declared cover image rebased to a container-relative `uri` (`confidence: "derived"`), else the first image of the reading order for image-content containers — comics, image archives, `createArchiveFromUrls` lists (`confidence: "assumed"`). It returns `undefined` when no cover is derivable: an authored reflowable EPUB (text spine, so an interior illustration is never promoted) or an audiobook/video archive has none.
 
 ```typescript
 import { resolveArchiveCover } from "@prose-reader/archive-reader"
@@ -341,10 +368,11 @@ type ArchiveTocItem = {
 
 Strategies are tried in order:
 
+1. The table of contents of the [archive structure](#giving-the-structure-of-the-book)
 1. **EPUB nav document** (manifest item with `properties="nav"`)
-2. **NCX** (`spine@toc` idref)
-3. EPUB-like containers with neither resolve to an **explicit empty TOC** — the folder layout of an EPUB zip is not a meaningful TOC.
-4. Anything else falls back to the **folder hierarchy** (e.g. a CBZ with one folder per chapter), or `undefined` when the archive is flat.
+1. **NCX** (`spine@toc` idref)
+1. EPUB-like containers with neither resolve to an **explicit empty TOC** — the folder layout of an EPUB zip is not a meaningful TOC.
+1. Anything else falls back to the **folder hierarchy** (e.g. a CBZ with one folder per chapter), or `undefined` when the archive is flat.
 
 Entries carry no serving concern: `containerHref` lives in the container's coordinate space, and consumers rebase it into their own serving space by joining it onto a base URL (`generateManifestFromArchive` does exactly that to produce `manifest.nav.toc`). Pass `{ opf }` (an already parsed `readArchiveOpf` result) to skip the internal OPF lookup.
 
@@ -356,16 +384,46 @@ If none of the creators fit, build records and hand them to `createArchive` so t
 import { blobFileAccessors, createArchive } from "@prose-reader/archive-reader"
 
 const archive = createArchive({
-  filename: "custom",
-  records: [
-    {
-      dir: false,
-      basename: "content.opf",
-      uri: "content.opf",
-      size: opf.length,
-      ...blobFileAccessors(async () => new Blob([opf])),
-    },
-  ],
+  filename: "custom.cbz",
+  records: pages.map((page) => ({
+    dir: false,
+    basename: page.name,
+    uri: page.name,
+    size: page.blob.size,
+    encodingFormat: page.blob.type,
+    ...blobFileAccessors(async () => page.blob),
+  })),
   close: () => Promise.resolve(),
 })
 ```
+
+### Giving the structure of the book
+
+`resolveArchive` reads the structure of a book from its package document, or guesses it from the records: the files in path order, images pre-paginated, the folders as the table of contents. When the source knows better, such as the order of a list or the outline of a PDF, the creator gives it as `structure`, and `resolveArchive` takes it over what it would read or guess:
+
+```typescript
+const archive = createArchive({
+  records,
+  structure: {
+    // the content records, in reading order; each `id` names the item in the
+    // manifest and in the cfis of its positions, so keep it stable
+    readingOrder: [
+      { uri: "chapter-1.txt", id: "chapter-1" },
+      { uri: "chapter-2.txt", id: "chapter-2" },
+    ],
+    renditionLayout: "reflowable",
+    readingDirection: "rtl",
+    toc: [
+      {
+        title: "Chapter 2",
+        path: "chapter-2.txt",
+        containerHref: "chapter-2.txt",
+        contents: [],
+      },
+    ],
+  },
+  close: () => Promise.resolve(),
+})
+```
+
+Every field but `readingOrder` is optional: what the structure leaves out, `resolveArchive` reads from the records as usual. The `ArchiveStructure` type documents each field.

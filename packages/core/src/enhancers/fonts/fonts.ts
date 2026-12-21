@@ -2,6 +2,7 @@ import { skip, takeUntil, tap } from "rxjs"
 import type { ExtendedSettings } from "../../settings/SettingsInterface.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import { upsertCSSToFrame } from "../../utils/frames.ts"
+import { extendReader } from "../extendReader.ts"
 import type { EnhancerOutput, RootEnhancer } from "../types/enhancer.ts"
 import type { EnhancerFontsInputSettings } from "./types.ts"
 
@@ -94,5 +95,5 @@ export const fontsEnhancer =
       )
       .subscribe()
 
-    return { ...reader, settings }
+    return extendReader(reader, { settings })
   }
