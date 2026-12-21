@@ -64,15 +64,15 @@ const getAssetReferenceAttribute = (element: Element) => {
 }
 
 /**
- * Archive hrefs are `file://` or bare paths, and neither resolves a relative
- * reference (`file://` reads the first folder as a host), so they resolve
- * under this root instead.
+ * A manifest href is a url, but a manifest may also list an item by its bare
+ * path in the archive, which resolves no relative reference. A bare path
+ * resolves under this root instead.
  */
-const ARCHIVE_ROOT = `http://archive.invalid/`
+const BARE_PATH_ROOT = `http://archive.invalid/`
 
 const toResourceUrl = (href: string) => {
   try {
-    return new URL(href.replace(/^file:\/\//, ``), ARCHIVE_ROOT)
+    return new URL(href, BARE_PATH_ROOT)
   } catch {
     return undefined
   }
