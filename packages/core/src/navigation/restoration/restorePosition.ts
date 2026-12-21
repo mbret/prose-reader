@@ -3,7 +3,7 @@ import type { ReaderSettingsManager } from "../../settings/ReaderSettingsManager
 import type { SpineLocator } from "../../spine/locator/SpineLocator.ts"
 import type { Spine } from "../../spine/Spine.ts"
 import type { SpineItemsManager } from "../../spine/SpineItemsManager.ts"
-import { SpinePosition, type UnboundSpinePosition } from "../../spine/types.ts"
+import { SpinePosition, UnboundSpinePosition } from "../../spine/types.ts"
 import { clampPositionInSpineItem } from "../../spineItem/SpineItemPageGeometry.ts"
 import { SpineItemPosition } from "../../spineItem/types.ts"
 import type { NavigationResolver } from "../resolvers/NavigationResolver.ts"
@@ -50,24 +50,36 @@ const restoreNavigationForScrollingPageTurnMode = ({
       spine.layoutInputs.settings.computedPageTurnMode
 
   /**
-   * The document that the target names a place in has loaded, and no layout
-   * since has taken the navigation there: it is at the start of its item.
+   * The place that the anchor names, and how far past it the navigation is,
+   * say where the reader is on any layout of the document that holds it. While
+   * `lock()` is held, as by the user's scrolling, the anchor is the one of the
+   * navigation before.
    */
-  const isOnItsWayToPlaceOfTarget =
-    navigation.anchor?.state === "targetPlace" && !navigation.awaitsLockRelease
-  const parsedCfiToRestoreTo =
-    isPositionOfAnotherPageTurnMode || isOnItsWayToPlaceOfTarget
-      ? navigation.anchor?.place?.parsedCfi
+  const place = navigation.anchor?.place
+  const isPlaceOfNavigationLaidOut =
+    !navigation.awaitsLockRelease &&
+    place?.scrollDistancePastPlace !== undefined &&
+    spineItemsManager.get(place.parsedCfi.itemIndex)?.value.isReady === true
+  const positionOfPlace =
+    place && (isPlaceOfNavigationLaidOut || isPositionOfAnotherPageTurnMode)
+      ? navigationResolver.getNavigationForCfi(place.parsedCfi)
       : undefined
-  const positionOfCfi =
-    parsedCfiToRestoreTo &&
-    navigationResolver.getNavigationForCfi(parsedCfiToRestoreTo)
 
-  if (positionOfCfi) {
-    return navigationResolver.clampPositionInSpine(
-      positionOfCfi,
+  if (place && positionOfPlace) {
+    const restoredPosition = navigationResolver.clampPositionInSpine(
+      new UnboundSpinePosition({
+        x: isPositionOfAnotherPageTurnMode
+          ? positionOfPlace.x
+          : navigation.position.x,
+        y: positionOfPlace.y + (place.scrollDistancePastPlace ?? 0),
+      }),
       getNavigationVisibleArea(),
     )
+    const hasMoved =
+      Math.abs(restoredPosition.x - navigation.position.x) >= 1 ||
+      Math.abs(restoredPosition.y - navigation.position.y) >= 1
+
+    return hasMoved ? restoredPosition : navigation.position
   }
 
   if (isPositionOfAnotherPageTurnMode)

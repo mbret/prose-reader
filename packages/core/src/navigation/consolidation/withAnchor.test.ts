@@ -23,6 +23,7 @@ const textElsewhere = "epubcfi(/6/2[0]!/4/8/1:0)"
 const textElsewherePlace: InternalNavigationAnchorPlace = {
   parsedCfi: parseTestCfi(textElsewhere),
   isPageElement: false,
+  scrollDistancePastPlace: 0,
 }
 
 /**
@@ -73,6 +74,7 @@ const createSpine = ({
     },
     locator: {
       getSpineItemPageIndexFromNode: () => 3,
+      getFirstNodeShownAtPosition: () => undefined,
       getVisiblePageEdgesFromPosition: () => ({
         begin: { spineItem, pageIndex: 1 },
         end: { spineItem, pageIndex: 1 },
@@ -153,7 +155,11 @@ describe("withAnchor", () => {
       cfi: pageText,
       percentageEstimateOfBook: expectedPageStartProgression,
       state: "final",
-      place: { parsedCfi: parseCfi(pageText), isPageElement: false },
+      place: {
+        parsedCfi: parseCfi(pageText),
+        isPageElement: false,
+        scrollDistancePastPlace: 0,
+      },
     })
   })
 
@@ -189,7 +195,11 @@ describe("withAnchor", () => {
       cfi: pageText,
       percentageEstimateOfBook: expectedPageStartProgression,
       state: "final",
-      place: { parsedCfi: parseCfi(pageText), isPageElement: true },
+      place: {
+        parsedCfi: parseCfi(pageText),
+        isPageElement: true,
+        scrollDistancePastPlace: 0,
+      },
     })
   })
 

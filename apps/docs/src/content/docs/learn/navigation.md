@@ -40,12 +40,12 @@ resize, a rotation, a font size change or a chapter loading nearby lays the
 book out again and reflows the page around the reading position, but never
 changes it.
 The [pagination page](/learn/pagination#pagination-or-reading-position) explains why
-that makes it the value to save rather than pagination's `begin.cfi`. With
-the [`controlled` page turn mode](/learn/page-turn-mode), the default, it is
-also what the reader returns to itself after such a relayout, so a book reopened at a saved reading position shows the same text
-as one that was resized. On a page that starts with an element rather than
-text, such as an image, the reader keeps the page instead, until the chapter
-changes size or finishes loading: the element can start on an earlier page.
+that makes it the value to save rather than pagination's `begin.cfi`. It is
+also what the reader returns to itself after such a relayout, so a book
+reopened at a saved reading position shows the same text as one that was
+resized. When pages turn, and a page starts with an element rather than text,
+such as an image, the reader keeps the page instead, until the chapter changes
+size or finishes loading: the element can start on an earlier page.
 
 It is the reader's own answer, the same whatever the navigation's target: a
 cfi, a url, a spine item, a page turn, or a target an enhancer adds. It is set
@@ -64,10 +64,11 @@ the moment a navigation happens, and refined as the reader finds out:
   turning pages, scrolling, `goToSpineItem` or a url without
   a fragment, and for a cfi whose path leads to nothing in its chapter, such as
   a saved position from before the book changed, which takes the reader to the
-  chapter's start. A place that isn't rendered, such as a page-break marker the
-  book's CSS hides, is where the content after it is: the reader goes to the
-  page that content starts on, or to the chapter's last page when nothing
-  rendered follows.
+  chapter's start. In [scrollable mode](/learn/page-turn-mode#scrollable-mode),
+  it is the first line on screen rather than on a page. A place that isn't
+  rendered, such as a page-break marker the book's CSS hides, is where the
+  content after it is: the reader goes to the page that content starts on, or
+  to the chapter's last page when nothing rendered follows.
 - **Once the page holding it is laid out**: `success`, and it stays for the
   rest of the navigation. In a chapter already laid out, such as when turning
   pages, that is at once, even while a chapter after it loads: the book laid

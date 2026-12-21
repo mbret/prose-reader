@@ -73,7 +73,7 @@ export class CfiManager {
    */
   public generateCfiForPage = (
     spineItem: Manifest["spineItems"][number],
-    page: PageEntry,
+    page: Pick<PageEntry, "firstVisibleNode">,
   ) => {
     return page.firstVisibleNode
       ? this.generateCfiForSpineItemPage({

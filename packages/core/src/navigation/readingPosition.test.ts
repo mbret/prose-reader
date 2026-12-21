@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { EMPTY, filter, firstValueFrom, of, skip } from "rxjs"
 import { describe, expect, it, vi } from "vitest"
-import { getPageStartProgression } from "../pagination/progression.ts"
+import { getProgressionInSpineItem } from "../pagination/progression.ts"
 import { SpinePosition } from "../spine/types.ts"
 import { DefaultRenderer } from "../spineItem/renderer/DefaultRenderer.ts"
 import {
@@ -571,13 +571,13 @@ describe("reading position and settled pagination", () => {
       .subscribe(({ begin }) => {
         placesNamedInOrder.push({
           stream: "settledPagination",
-          pageStartProgression: getPageStartProgression({
+          pageStartProgression: getProgressionInSpineItem({
             manifest: reader.book.manifest,
             spineItemIndex: begin.spineItemIndex ?? 0,
-            pageIndex: begin.pageIndexInSpineItem ?? 0,
-            numberOfPages:
-              reader.book.spineItemsManager.get(begin.spineItemIndex)
-                ?.pageGeometry.numberOfPages ?? 1,
+            shareOfSpineItem:
+              (begin.pageIndexInSpineItem ?? 0) /
+              (reader.book.spineItemsManager.get(begin.spineItemIndex)
+                ?.pageGeometry.numberOfPages ?? 1),
           }),
         })
       })
@@ -757,11 +757,10 @@ describe("reading position and settled pagination", () => {
 
     expectSettledPaginationToFollowTheReadingPosition(placesNamedInOrder, {
       from: 0,
-      to: getPageStartProgression({
+      to: getProgressionInSpineItem({
         manifest: reader.book.manifest,
         spineItemIndex: 0,
-        pageIndex: 2,
-        numberOfPages: 3,
+        shareOfSpineItem: 2 / 3,
       }),
     })
   })

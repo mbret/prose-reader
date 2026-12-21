@@ -4,7 +4,7 @@ import {
   createTestManifestSpineItems,
 } from "../tests/utils.ts"
 import {
-  getPageStartProgression,
+  getProgressionInSpineItem,
   getSpineItemProgression,
 } from "./progression.ts"
 
@@ -24,11 +24,10 @@ const getEveryPageStartProgression = (
 
   return manifest.spineItems.flatMap((_, spineItemIndex) =>
     Array.from({ length: pagesPerItem }, (_, pageIndex) =>
-      getPageStartProgression({
+      getProgressionInSpineItem({
         manifest,
         spineItemIndex,
-        pageIndex,
-        numberOfPages: pagesPerItem,
+        shareOfSpineItem: pageIndex / pagesPerItem,
       }),
     ),
   )

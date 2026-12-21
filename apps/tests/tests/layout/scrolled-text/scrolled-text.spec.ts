@@ -1,20 +1,18 @@
 import { expect, type Page } from "@playwright/test"
 import {
-  getLongChapterIndex,
   navigateToPageOfSpineItem,
   navigateToSpineItem,
   updateSettings,
-  waitForSpineItemReady,
   waitForSpineItemUnloaded,
 } from "../../utils"
 import {
   layOutAndSettle,
   readSettledBeginWithReadingPosition,
-  waitForSettledOnCurrentLayout,
 } from "../../utils/pagination"
 import { getReader } from "../../utils/reader"
 import { test } from "../../utils/test"
 import { isCfiPositionVisible } from "../../utils/visibility"
+import { openLongChapter, portrait, scrollBy } from "./scrolledChapter"
 
 /**
  * A chapter of text, read by scrolling, is one column as tall as its text. In
@@ -22,9 +20,6 @@ import { isCfiPositionVisible } from "../../utils/visibility"
  * pass over every page of the chapter after its first.
  */
 
-const url = "http://localhost:3333/tests/layout/scrolled-text/index.html"
-
-const portrait = { width: 536, height: 842 }
 const landscape = { width: 1000, height: 600 }
 
 const waysToScroll = [
@@ -37,25 +32,6 @@ const waysToScroll = [
     query: "pageTurnMode=scrollable",
   },
 ]
-
-const openLongChapter = async (
-  page: Page,
-  {
-    query,
-    viewportSize = portrait,
-  }: { query: string; viewportSize?: { width: number; height: number } },
-) => {
-  await page.setViewportSize(viewportSize)
-  await page.goto(`${url}?${query}`)
-
-  const chapterIndex = await getLongChapterIndex(page)
-
-  await navigateToSpineItem({ page, index: chapterIndex })
-  await waitForSpineItemReady(page, [chapterIndex])
-  await waitForSettledOnCurrentLayout(page)
-
-  return chapterIndex
-}
 
 /**
  * How a loaded chapter is laid out. `textBox` is the smallest box around its
@@ -118,17 +94,6 @@ const readLastParagraph = async (page: Page, chapterIndex: number) =>
       top: paragraph.getBoundingClientRect().top,
     }
   }, chapterIndex)
-
-/** Scrolls the reader by a distance, as the user does. */
-const scrollBy = async (page: Page, distance: number) =>
-  (await getReader(page)).evaluate((reader, distance) => {
-    const scrollElement =
-      reader.book.navigator.scrollNavigationController.value.element
-
-    if (!scrollElement) throw new Error("the reader has no scroll element")
-
-    scrollElement.scrollBy({ top: distance })
-  }, distance)
 
 for (const { way, query } of waysToScroll) {
   test.describe(`Given a long chapter of ${way}`, () => {

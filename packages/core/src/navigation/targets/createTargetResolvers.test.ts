@@ -26,7 +26,11 @@ const notePlace = {
   cfi: text,
   percentageEstimateOfBook: 0,
   state: "targetPlace",
-  place: { parsedCfi: parseCfi(text), isPageElement: false },
+  place: {
+    parsedCfi: parseCfi(text),
+    isPageElement: false,
+    scrollDistancePastPlace: 0,
+  },
 }
 
 /** The item's document, holding the element a selector finds. */

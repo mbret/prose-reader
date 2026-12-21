@@ -150,7 +150,11 @@ describe(`Given a navigation on the second page of an item whose size did not ch
     { isPageElement = false } = {},
   ): AnchorOnSecondPage => ({
     cfi,
-    place: { parsedCfi: parseTestCfi(cfi), isPageElement },
+    place: {
+      parsedCfi: parseTestCfi(cfi),
+      isPageElement,
+      scrollDistancePastPlace: 0,
+    },
   })
 
   const createNavigationOnSecondPage = (

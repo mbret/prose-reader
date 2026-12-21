@@ -443,22 +443,30 @@ export const renderTextDocumentsWithParagraphOnSetPage = () => {
   }
 }
 
-/**
- * A renderer of text documents of one column, each with a title at
- * `/4/2/1` and a paragraph at `/4/4/1`. Both are a line of 20 pixels, at the
- * height a test gives. jsdom measures nothing, so a node has no place there.
- */
-export const createRendererOfOneColumn = ({
-  height,
-  topMargin,
-  topOfTitle,
-  topOfParagraph,
-}: {
+/** How a document of one column is laid out: where each line is down it. */
+export type OneColumnLayout = {
   height: number
   topMargin: number
-  topOfTitle: number
-  topOfParagraph: number
-}) =>
+  topsOfLines: readonly number[]
+}
+
+export const HEIGHT_OF_LINE = 20
+
+const toRectList = (rects: readonly DOMRect[]): DOMRectList => ({
+  ...rects,
+  length: rects.length,
+  item: (index: number) => rects[index] ?? null,
+  [Symbol.iterator]: () => rects[Symbol.iterator](),
+})
+
+/**
+ * A renderer of text documents of one column. Each line is a paragraph of its
+ * own, the first with its text at `/4/2/1` and the next at `/4/4/1`. jsdom
+ * measures nothing, so `getLayout` says where the lines are, each time the
+ * document is measured: a test that gives another layout then lays the reader
+ * out, as a new font size does.
+ */
+export const createRendererOfOneColumn = (getLayout: () => OneColumnLayout) =>
   class OneColumnRenderer extends TextDocumentRenderer {
     onLoadDocument() {
       const loading = super.onLoadDocument()
@@ -466,38 +474,44 @@ export const createRendererOfOneColumn = ({
 
       if (!frameDocument) throw new Error("the frame has no document")
 
-      const title = frameDocument.createElement("h1")
+      const { body } = frameDocument
+      const lines = getLayout().topsOfLines.map((_, index) => {
+        const line = frameDocument.createElement("p")
 
-      title.textContent = "A title"
-      frameDocument.body.prepend(title)
-      frameDocument.body.style.marginTop = `${topMargin}px`
+        line.textContent = `Line ${index + 1}`
+        line.getBoundingClientRect = () =>
+          new DOMRect(
+            0,
+            getLayout().topsOfLines[index],
+            viewport.width,
+            HEIGHT_OF_LINE,
+          )
+
+        return line
+      })
+
+      body.replaceChildren(...lines)
+      body.style.marginTop = `${getLayout().topMargin}px`
+      body.getBoundingClientRect = () =>
+        new DOMRect(0, 0, viewport.width, getLayout().height)
 
       const rangePrototype: Range = Object.getPrototypeOf(
         frameDocument.createRange(),
       )
 
-      rangePrototype.getClientRects = function getRectOfLine(this: Range) {
-        const isInTitle = title.contains(this.startContainer)
-        const rect = new DOMRect(
-          0,
-          isInTitle ? topOfTitle : topOfParagraph,
-          viewport.width,
-          20,
+      rangePrototype.getClientRects = function getRectsOfLines(this: Range) {
+        return toRectList(
+          lines
+            .filter((line) => this.intersectsNode(line))
+            .map((line) => line.getBoundingClientRect()),
         )
-
-        return {
-          length: 1,
-          item: (index: number) => (index === 0 ? rect : null),
-          0: rect,
-          [Symbol.iterator]: () => [rect][Symbol.iterator](),
-        }
       }
 
       return loading
     }
 
     onLayout() {
-      return of({ width: viewport.width, height })
+      return of({ width: viewport.width, height: getLayout().height })
     }
   }
 

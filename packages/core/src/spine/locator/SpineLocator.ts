@@ -1,3 +1,4 @@
+import type { NodePosition } from "../../navigation/types.ts"
 import * as nodeLocation from "../../spineItem/nodeLocation.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import { SpineItemPosition } from "../../spineItem/types.ts"
@@ -280,6 +281,49 @@ export const createSpineLocator = ({
   }
 
   /**
+   * The first line that a position shows in a book that scrolls, below the
+   * top margin of its document, or the first element without contents, such
+   * as an image, when that comes before any text.
+   *
+   * `undefined` when no spine item there has one: their documents are not laid
+   * out, they show only blank space, or the reader does not scroll to their
+   * lines, as when pages turn.
+   */
+  const getFirstNodeShownAtPosition = (
+    position: SpinePosition | UnboundSpinePosition,
+  ): (NodePosition & { spineItem: SpineItem }) | undefined => {
+    const visibleSpineItems = getVisibleSpineItemsFromPosition({
+      position,
+      threshold: { type: "pixels", value: 0 },
+      spineItemsManager,
+      spineLayout,
+    })
+
+    if (!visibleSpineItems) return undefined
+
+    const { beginIndex, endIndex } = visibleSpineItems
+
+    for (const spineItem of spineItemsManager.items.slice(
+      beginIndex,
+      endIndex + 1,
+    )) {
+      if (!spineItem.value.isReady || !nodeLocation.isScrolledByLine(spineItem))
+        continue
+
+      const nodePosition = nodeLocation.getFirstNodeOnScreenOfSpineItem({
+        spineItem,
+        top:
+          position.y - spineLayout.getSpineItemSpineLayoutInfo(spineItem).top,
+        height: spineLayout.layoutInputs.viewportSize.height,
+      })
+
+      if (nodePosition) return { ...nodePosition, spineItem }
+    }
+
+    return undefined
+  }
+
+  /**
    * Whether a position shows some of the content of a range of a spine item,
    * as the document of the item is laid out now: a line of it, or any other
    * box, that is half in view or fills half of the viewport. A range whose
@@ -382,6 +426,7 @@ export const createSpineLocator = ({
       }),
     getSpineItemFromIframe,
     getSpineItemPageIndexFromNode,
+    getFirstNodeShownAtPosition,
     isRangeShownAtPosition,
     getVisibleSpineItemsFromPosition: (
       params: Omit<
