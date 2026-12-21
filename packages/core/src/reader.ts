@@ -31,6 +31,7 @@ import styles from "./index.scss?inline"
 import { createReaderNavigation } from "./navigation/createReaderNavigation.ts"
 import type { NavigationTarget } from "./navigation/types.ts"
 import { createReaderPagination } from "./pagination/createReaderPagination.ts"
+import { assertReaderNotSpread, markReader } from "./readerMark.ts"
 import { Report } from "./report.ts"
 import { ReaderSettingsManager } from "./settings/ReaderSettingsManager.ts"
 import type { SettingsInterface } from "./settings/SettingsInterface.ts"
@@ -205,13 +206,22 @@ export const createReader = ({
     viewport.destroy()
   }
 
-  return {
+  return markReader({
     id,
     context,
     hookManager,
     navigation,
     layout,
-    mount,
+    /**
+     * Renders the reader into `containerElement`. Throws when an enhancer
+     * built the reader it is called on with a spread: see `extendReader`.
+     */
+    mount(this: unknown, containerElement: HTMLElement) {
+      // Called on the reader the app holds, which the last enhancer built.
+      if (typeof this === `object` && this !== null) assertReaderNotSpread(this)
+
+      mount(containerElement)
+    },
     destroy,
     pagination: createReaderPagination(session$),
     settings: settingsManager as SettingsInterface<
@@ -258,7 +268,7 @@ export const createReader = ({
        */
       destroy$: destroy$.asObservable(),
     },
-  }
+  })
 }
 
 const CONTAINER_CLASS = `${HTML_PREFIX}-reader`

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { createArchive } from "../archives/createArchive.ts"
+import { createArchiveFromUrls } from "../archives/createArchiveFromUrls.ts"
 import { blobFileAccessors } from "../archives/fileAccessors.ts"
 import { readArchiveOpf } from "../metadata/opf/readArchiveOpf.ts"
 import { resolveArchiveCover } from "./resolveArchiveCover.ts"
@@ -137,11 +138,8 @@ describe(`Given an EPUB whose OPF declares no cover`, () => {
   })
 })
 
-describe(`Given a synthetic image-spine OPF (URL list, no cover marker)`, () => {
+describe(`Given an OPF whose spine is images, with no cover marker`, () => {
   it(`assumes the first spine image as the cover`, async () => {
-    // shape produced by createArchiveFromUrls: a generated OPF whose spine is
-    // the image list, with no cover-image property — the first image is still
-    // the natural cover
     const archive = archiveWith(
       [
         textRecord(
@@ -165,6 +163,21 @@ describe(`Given a synthetic image-spine OPF (URL list, no cover marker)`, () => 
     expect(await resolveArchiveCover(archive)).toEqual({
       uri: `001.jpg`,
       mediaType: `image/jpeg`,
+      confidence: `assumed`,
+    })
+  })
+})
+
+describe(`Given a list of URLs`, () => {
+  it(`assumes the first page in the order of the list as the cover`, async () => {
+    const archive = await createArchiveFromUrls([
+      `https://cdn.example.com/page-2.jpg`,
+      `https://cdn.example.com/page-1.jpg`,
+    ])
+
+    expect(await resolveArchiveCover(archive)).toEqual({
+      uri: `https://cdn.example.com/page-2.jpg`,
+      mediaType: `image/jpg`,
       confidence: `assumed`,
     })
   })
