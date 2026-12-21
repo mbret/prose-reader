@@ -3,6 +3,28 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [53.0.0](https://github.com/mbret/prose-reader/compare/v52.0.0...v53.0.0) (2026-12-21)
+
+### ⚠ BREAKING CHANGES
+
+* **archive-reader:** `createArchiveFromText` no longer gives its archive a
+  package document or the filename `content.txt`. Its mime type defaults to
+  `text/plain` whatever options are given.
+* **archive-reader:** a url archive holds no package document. Its manifest
+  has renditionSpread auto, no renditionFlow when it is pre-paginated,
+  and items without a media type.
+
+### Features
+
+* **archive-reader:** a list of urls gives its structure instead of a package document ([56384f7](https://github.com/mbret/prose-reader/commit/56384f7c1dadaeb33426f65fd00c99f1f537cb71))
+* **archive-reader:** let the creator of an archive give the structure of the book ([ed8861c](https://github.com/mbret/prose-reader/commit/ed8861cb2258bdbb95be838f7865773b7ad54bdf))
+
+### Bug Fixes
+
+* **archive-reader:** keep what the records say when the structure leaves it out ([ac48a7c](https://github.com/mbret/prose-reader/commit/ac48a7c5f1b150b456abbd47c8925e1b58221555))
+* **streamer:** keep a remote resource's url as given in the manifest ([01ed228](https://github.com/mbret/prose-reader/commit/01ed228de6df8f17cadce61d895c643c0f8a449c))
+
+
 ## [52.0.0](https://github.com/mbret/prose-reader/compare/v51.0.0...v52.0.0) (2026-12-21)
 
 ### ⚠ BREAKING CHANGES
