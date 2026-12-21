@@ -46,6 +46,29 @@ describe("createArchiveFromMobi", () => {
     ])
   })
 
+  it("weighs each chapter in the progression by its length", async () => {
+    const fixture = await readFixtureMobi()
+    const book = await openMobi(new Blob([fixture]))
+    const { readingOrder } = await resolveArchive(
+      await createArchiveFromMobi(new Blob([fixture])),
+      { include: ["readingOrder"] },
+    )
+    const chapterLengths = await Promise.all(
+      readingOrder.map(async ({ uri }) => (await book.getFile(uri)).length),
+    )
+    const bookLength = chapterLengths.reduce(
+      (total, length) => total + length,
+      0,
+    )
+
+    readingOrder.forEach(({ uri, progressionWeight }, index) => {
+      expect(progressionWeight, uri).toBeCloseTo(
+        (chapterLengths[index] ?? 0) / bookLength,
+        1,
+      )
+    })
+  })
+
   it("holds each file of the EPUB, in its order, with the bytes the converter gives", async () => {
     const fixture = await readFixtureMobi()
     const book = await openMobi(new Blob([fixture]))
@@ -54,7 +77,9 @@ describe("createArchiveFromMobi", () => {
     })
 
     expect(archive.filename).toBe("synthetic.mobi")
-    expect(archive.records.map(({ uri }) => uri)).toEqual(book.paths)
+    expect(archive.records.map(({ uri }) => uri)).toEqual(
+      book.files.map(({ path }) => path),
+    )
 
     for (const record of archive.records) {
       if (record.dir) throw new Error(`${record.uri} is a directory`)

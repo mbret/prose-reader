@@ -2,7 +2,11 @@ export type FileRecord = {
   dir: false
   basename: string
   uri: string
-  /** Uncompressed byte length of the record, or `0` when unknown. */
+  /**
+   * Uncompressed byte length of the record, or `0` when unknown. A record
+   * that is converted when it is read, such as a chapter of a MOBI book,
+   * gives an estimate: the reading order weighs its documents by it.
+   */
   size: number
   // @see https://developer.mozilla.org/en-US/docs/Web/HTTP/Basics_of_HTTP/MIME_types
   encodingFormat?: string
