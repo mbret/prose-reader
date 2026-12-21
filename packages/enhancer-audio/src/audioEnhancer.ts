@@ -1,4 +1,8 @@
-import type { CreateReaderOptions, Reader } from "@prose-reader/core"
+import {
+  type CreateReaderOptions,
+  extendReader,
+  type Reader,
+} from "@prose-reader/core"
 import { AudioController } from "./playback/AudioController.ts"
 import { AudioRenderer } from "./renderer/AudioRenderer.ts"
 import type { AudioEnhancerAPI } from "./types.ts"
@@ -38,8 +42,7 @@ export const audioEnhancer =
       reader.destroy()
     }
 
-    return {
-      ...reader,
+    return extendReader(reader, {
       __PROSE_READER_ENHANCER_AUDIO: true,
       destroy,
       audio: {
@@ -59,5 +62,5 @@ export const audioEnhancer =
         setCurrentTime: (value) => controller.setCurrentTime(value),
         select: (trackId, options) => controller.select(trackId, options),
       },
-    }
+    } satisfies AudioEnhancerAPI & Pick<InheritOutput, "destroy">)
   }

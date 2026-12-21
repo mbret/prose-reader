@@ -22,6 +22,7 @@ import { setStylePropertyIfChanged } from "../../utils/dom.ts"
 import { upsertCSSToFrame } from "../../utils/frames.ts"
 import { isDefined } from "../../utils/isDefined.ts"
 import { observeResize } from "../../utils/rxjs.ts"
+import { extendReader } from "../extendReader.ts"
 import type { EnhancerOutput, RootEnhancer } from "../types/enhancer.ts"
 import { createCoordinatesApi } from "./coordinates.ts"
 import { createMovingSafePan$ } from "./createMovingSafePan$.ts"
@@ -399,12 +400,11 @@ export const layoutEnhancer =
       .pipe(takeUntil(reader.$.destroy$))
       .subscribe()
 
-    return {
-      ...reader,
+    return extendReader(reader, {
       settings,
       layout$: reader.book$.pipe(switchMap((book) => book.spine.layout$)),
       layoutInfo$,
       coordinates: createCoordinatesApi(reader),
       getPageMargins,
-    }
+    })
   }
