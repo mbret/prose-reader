@@ -3,6 +3,476 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [52.0.0](https://github.com/mbret/prose-reader/compare/v51.0.0...v52.0.0) (2026-12-21)
+
+### ⚠ BREAKING CHANGES
+
+* **core:** core no longer reads a `file://` manifest href as a bare
+  path. A manifest that names its items with `file://` hrefs names them with
+  urls that resolve relative references, such as `https://book.invalid/`.
+* **core:** the `pageVerticalMargin` and `pageHorizontalMargin`
+  settings give way to `pageMarginTop`, `pageMarginRight`,
+  `pageMarginBottom` and `pageMarginLeft`, each `24` by default. Replace
+  `pageVerticalMargin: n` with `pageMarginTop: n, pageMarginBottom: n`,
+  and `pageHorizontalMargin: n` with `pageMarginLeft: n, pageMarginRight: n`.
+  `reader.getPageMargins()` returns `{ top, right, bottom, left }` in place
+  of `{ vertical, horizontal }`: read `top` or `bottom` in place of
+  `vertical`, and `left` or `right` in place of `horizontal`.
+
+### Features
+
+* **core:** give each side of a page its own margin ([32092b3](https://github.com/mbret/prose-reader/commit/32092b38bfbada643a8e1ba8804b336157a26c3c))
+
+### Bug Fixes
+
+* **core:** resolve the href of a manifest item as a url, with no file:// strip ([fe64219](https://github.com/mbret/prose-reader/commit/fe6421945a015e08f9b34938ae06464bcbf30093)), references [#1021](https://github.com/mbret/prose-reader/issues/1021)
+
+
+## [51.0.0](https://github.com/mbret/prose-reader/compare/v50.1.0...v51.0.0) (2026-12-18)
+
+### Features
+
+* **core:** accept a Promise from getResource ([db1efe2](https://github.com/mbret/prose-reader/commit/db1efe2b590e7a0056388fc3a14d1bc0b72144e4))
+
+### Bug Fixes
+
+* **core:** keep a chapter off the blank page of an odd-width spread ([e4b4418](https://github.com/mbret/prose-reader/commit/e4b441808bd987ff7b3b935438301f1307e5d705))
+
+
+## [50.0.0](https://github.com/mbret/prose-reader/compare/v49.4.0...v50.0.0) (2026-12-18)
+
+### Performance Improvements
+
+* **core:** look up toc candidates by href on demand, like the fallback ([05444d0](https://github.com/mbret/prose-reader/commit/05444d08ea29c1e61da561a7973c86545cf0d36b))
+* **core:** resolve offscreen chapter fallbacks on demand ([c79b44c](https://github.com/mbret/prose-reader/commit/c79b44ca18a9b0f5f7eaf8e70d85a559e6d67014))
+
+
+## [49.4.0](https://github.com/mbret/prose-reader/compare/v49.3.0...v49.4.0) (2026-12-18)
+
+### Features
+
+* **core:** give the pages that a range starts and ends on ([fc9e7c9](https://github.com/mbret/prose-reader/commit/fc9e7c9a6cccf463d58a1ffc77b6693b4af80324))
+
+### Bug Fixes
+
+* **core:** leave the links of an image map in the tab order ([15fcfa4](https://github.com/mbret/prose-reader/commit/15fcfa4fc5455af40bc9d1d6d76e90eec8ea6506))
+* **core:** take what is off screen out of the keyboard tab order ([7bbd30f](https://github.com/mbret/prose-reader/commit/7bbd30f1a7295086fbf95082d8203f9fa536ed83))
+
+
+## [49.3.0](https://github.com/mbret/prose-reader/compare/v49.2.0...v49.3.0) (2026-12-17)
+
+### Features
+
+* **react-reader:** show the chapter title above the page and the progress below it ([ae6fad1](https://github.com/mbret/prose-reader/commit/ae6fad115bb548afdf94e8d6afad77a6a6de9e8a))
+
+
+## [49.2.0](https://github.com/mbret/prose-reader/compare/v49.1.0...v49.2.0) (2026-12-17)
+
+### Features
+
+* **core:** let a renderer say that its item has no text ([3581071](https://github.com/mbret/prose-reader/commit/3581071cd7fadbc903f7242373d540928336da69))
+
+### Bug Fixes
+
+* **core:** do not fetch an image for a headless render ([74241c5](https://github.com/mbret/prose-reader/commit/74241c58b8058dcfd3ad39bef0e55df4b0cfb2fb))
+* **core:** parse the headless document from the page the frame loads ([94d42b4](https://github.com/mbret/prose-reader/commit/94d42b466bb150f2b7c621d80fcbd7de20dad425))
+* **core:** render headless the page a text file is shown as ([98049cd](https://github.com/mbret/prose-reader/commit/98049cdf64563a1a75cbc527bbf3d47de7871af7))
+* **core:** show the characters of a text file as text, not as markup ([edf44e6](https://github.com/mbret/prose-reader/commit/edf44e63c378959d5c6b2be884c9b9207cd26fbb))
+
+
+## [49.0.0](https://github.com/mbret/prose-reader/compare/v48.0.0...v49.0.0) (2026-12-16)
+
+**Note:** Version bump only for package @prose-reader/core
+
+
+
+
+
+## [48.0.0](https://github.com/mbret/prose-reader/compare/v47.0.1...v48.0.0) (2026-12-16)
+
+### ⚠ BREAKING CHANGES
+
+* **core:** `@prose-reader/core` no longer exports
+  `CfiResolveHookParams`, `CfiTransformHook` or `CfiGenerateHookParams`.
+* **core:** `@prose-reader/core` no longer exports `parseCfi`,
+  `resolveCfi`, `generateRootCfi`, `generateCfiForSpineItemPage`,
+  `generateCfiFromRange` or `getItemAnchor`. Use the methods of
+  `reader.cfi`. The `ProseParsedCfi` type is still exported.
+* **cfi:** `CfiPart` and `CfiSubpath` are removed. A parsed
+  point is a `CfiPath`, and the start and the end of a `CfiRange` are
+  `CfiPath`s. `CfiOffset.offset` is `CfiOffset.character`, and
+  `spatial` is an `[x, y]` pair. `collapse` of a parsed CFI returns a
+  `CfiPath`. `parse` throws for a path that does not start with a step,
+  for a part after the offset that ends a path, for an indirection
+  without a step before it, for two assertions in a row, for a spatial
+  offset without two coordinates, for a text assertion with more than
+  two values, and for a range whose parent path does not end at a step,
+  which `collapse` threw for before. An assertion after a step, such as
+  `/2[Hello World]`, is the ID of that step.
+* **core:** `ConsolidatedResource` is a union, without `offset` and
+  `spineItem`. `reader.cfi.parseCfi` returns `ProseParsedCfi | undefined`,
+  without `offset`.
+* **core:** `PageEntry.firstVisibleNode` is a `NodePosition`: its
+  `offset` is optional.
+* **cfi:** `parse` gives the start and the end of a range relative
+  to its parent path, as `CfiPart[][] | CfiOffset`, not with the parent
+  path copied in.
+* **cfi:** `parse` keeps the spaces around a text value.
+  `collapse`, `compare`, `resolve` and core's `parseCfi` throw for a start
+  or end that is only an offset when the parent path ends at no step.
+* **core:** `reader.cfi.getSpineItemFromCfi` is removed. Use
+  `reader.spineItemsManager.get(reader.cfi.parseCfi(cfi)?.itemIndex)`.
+* **core:** `reader.cfi.parseCfi` can return `undefined`.
+  `reader.cfi.resolveCfi` no longer returns `itemIndex` and `isCfiRange`.
+  `ConsolidatedResource.itemIndex` and `isCfiRange` are optional.
+* **core:** `reader.cfi.resolveCfi(parsedCfi)` takes the read
+  itself, not `{ cfi }`.
+* **core:** InternalNavigationAnchor.isPageElement is now
+  anchor.place.isPageElement, and InternalNavigationAnchor is a union by
+  state.
+* **core:** ProseParsedCfi has parsed and isRootCfi. The resolveCfi
+  export takes a ProseParsedCfi, and the isRootCfi export is removed: use
+  reader.cfi.
+* **core:** read a cfi only through parseCfi
+* **cfi:** the `offset` of a `resolve` result is a `number`.
+  `resolveExtensions` is removed.
+
+### Bug Fixes
+
+* **cfi:** end a range's parent path at a step, and keep generate's output resolvable ([833b110](https://github.com/mbret/prose-reader/commit/833b110b0e3f097bf861456d9c292db4dbb9ac3b))
+* **cfi:** keep a text assertion as written, and read the spine item once ([6591930](https://github.com/mbret/prose-reader/commit/6591930e52dee26449e64bd71ecb90e869062061))
+* **cfi:** parse a range start or end that is only an offset as that offset ([2eea067](https://github.com/mbret/prose-reader/commit/2eea0679e7a3528590e4575c23d2e8941782fa01)), closes [#904](https://github.com/mbret/prose-reader/issues/904)
+* **core:** a position where no page counts is on the page that holds it ([6e3a27d](https://github.com/mbret/prose-reader/commit/6e3a27dab019839fe6b8f77a8da1b7a2d9c5e676))
+* **core:** an edge where no page counts follows the reading order ([e782093](https://github.com/mbret/prose-reader/commit/e782093b250441e8a17e234e9e676edc9f612a43))
+* **core:** anchor a page that starts at an element at the element itself ([9e208e3](https://github.com/mbret/prose-reader/commit/9e208e3ed050cd5cdf8bd9c8239c5fdda874f29d))
+* **core:** keep the exact CFI of a range around the body element ([3fe3021](https://github.com/mbret/prose-reader/commit/3fe3021cb3f9a911d7531ab58155f3191f13cc9c))
+* **core:** measure the text of an element with no box only when it has display contents ([8e01895](https://github.com/mbret/prose-reader/commit/8e01895b522a0ab318425b658a7fd29f17df8f2b))
+* **core:** read a cfi once on each path, through the cfi.beforeResolve hooks ([64e3802](https://github.com/mbret/prose-reader/commit/64e3802774d5cb7547fe2a9126a477078d5adea0))
+* **core:** read a cfi that cannot be read as nothing ([05a6acd](https://github.com/mbret/prose-reader/commit/05a6acd11c26303153b90fffecb738c2e8c1cc42))
+* **core:** read a headless document in the charset its content type declares ([4f4a458](https://github.com/mbret/prose-reader/commit/4f4a45813b9bde6709c4e5e746d99a33ab864f93))
+* **core:** read a whole code point to find the start of a character ([77c2963](https://github.com/mbret/prose-reader/commit/77c296341a93e13d472de775e20176f33e7fbd95))
+* **core:** render headless a document whose content type has parameters ([1d752de](https://github.com/mbret/prose-reader/commit/1d752de38bfe2ac2640af0deb3aff6ed7032b499))
+* **core:** start a page at its first character in the order of its text ([8576d53](https://github.com/mbret/prose-reader/commit/8576d530743dead1104ce6a3fde836e2ab8b80e4))
+* **core:** start a page in its first text, before the inline elements that follow ([91af491](https://github.com/mbret/prose-reader/commit/91af491c0b058dae8de650af68b1deff5df0a4e6))
+* **core:** start a page of blank preformatted lines in those lines ([088d705](https://github.com/mbret/prose-reader/commit/088d705c6358a92349d2f497908f48014b4f2f82))
+* **core:** take a selector place that no cfi names as finding nothing ([fd938f4](https://github.com/mbret/prose-reader/commit/fd938f401f2359fe95710c28fb87a2c38e1f11f4))
+* **core:** the last page of a spine item ends with the item ([d79426e](https://github.com/mbret/prose-reader/commit/d79426eedf0038f58fca8ba16dd821e433683d17))
+* **core:** the pages of a vertical page turn go down the item ([1b4c9a6](https://github.com/mbret/prose-reader/commit/1b4c9a6dc525ee45cd81987489a86c6fd3deeee6)), references [#788](https://github.com/mbret/prose-reader/issues/788)
+* **enhancer-annotations:** read each cfi once while the lists hold it ([0c67647](https://github.com/mbret/prose-reader/commit/0c67647e10f51a83d321f67195482e9ba0cd0dc4))
+
+### Code Refactoring
+
+* **cfi:** keep the steps and the offset of a path apart ([55b3b6d](https://github.com/mbret/prose-reader/commit/55b3b6d1c515a4234066146c8ca77729c87500a5))
+* **cfi:** type the resolved offset as a number, and remove resolveExtensions ([1a452f9](https://github.com/mbret/prose-reader/commit/1a452f90ab69ca679e0a88e75375731e3c44055b))
+* **core:** an anchor's place holds whether it is an element of the page ([e2addcf](https://github.com/mbret/prose-reader/commit/e2addcf7feb694dbae145bc2249dcc60d575e9ec))
+* **core:** drop the cfi hook types that nothing uses ([b0da539](https://github.com/mbret/prose-reader/commit/b0da539d05e2f7f5022df2068918a9b4ccd48ced))
+* **core:** export no cfi function that skips the cfi hooks ([1a4bb0e](https://github.com/mbret/prose-reader/commit/1a4bb0e7e77677e1c5860be460398ddbcd1e1cac))
+* **core:** pass the read of a cfi as the argument of resolveCfi ([7b13d4a](https://github.com/mbret/prose-reader/commit/7b13d4a4e79270a5001905ba8056e94f4e93bf28))
+* **core:** read a cfi only through parseCfi ([8aa3af6](https://github.com/mbret/prose-reader/commit/8aa3af67b69687af9e024568f40325178f4a302f))
+* **core:** remove reader.cfi.getSpineItemFromCfi ([b39dc7c](https://github.com/mbret/prose-reader/commit/b39dc7c2658f22d68f35eb9f8142201b943834ec))
+* **core:** type a located resource as a cfi that can be read or one that cannot ([1a34d46](https://github.com/mbret/prose-reader/commit/1a34d467e253043355ad484c08a4a6986df9083c))
+
+
+## [47.0.0](https://github.com/mbret/prose-reader/compare/v46.1.0...v47.0.0) (2026-11-22)
+
+**Note:** Version bump only for package @prose-reader/core
+
+
+
+
+
+## [46.1.0](https://github.com/mbret/prose-reader/compare/v46.0.0...v46.1.0) (2026-11-21)
+
+### Features
+
+* **core:** export getNextNodeInDocumentOrder ([42ff512](https://github.com/mbret/prose-reader/commit/42ff5124cff93760b88106534c70c9ddd67c303e))
+
+
+## [46.0.0](https://github.com/mbret/prose-reader/compare/v45.0.0...v46.0.0) (2026-11-21)
+
+### ⚠ BREAKING CHANGES
+
+* **core:** `locateResource()` gives no page to a cfi of a reflowable
+  item, other than one that names only its item, while a layout that can
+  change its item is pending, unless the cfi was located on the published
+  pages. `absolutePageIndex` is the page the published pages give, and is
+  `undefined` until the first pages are published.
+  `spine.locator._getAbsolutePageIndexFromPageIndex` is removed, and
+  `ResourcesLocator.locate` is private.
+
+  Part of [#718](https://github.com/mbret/prose-reader/issues/718), 5.2. Part of [#835](https://github.com/mbret/prose-reader/issues/835), defect 4.
+* **core:** `reader.navigation.scrollNavigationController.scrollPositionKnownToReader$` is removed. The end of a scroll of the user's was its one reader and no longer needs it. Commit d8afac2 removed it without this note.
+* **core:** a located cfi of a reflowable item that is not loaded has
+  no `itemPageIndex` and no `absolutePageIndex`, where it had the first page
+  of its item. `meta` no longer holds the fields of the located resource.
+  `consolidate` is no longer exported.
+
+  Part of [#718](https://github.com/mbret/prose-reader/issues/718), 5.2. Part of [#835](https://github.com/mbret/prose-reader/issues/835), defect 4.
+* every `@prose-reader/*` package is published as an ES module only. The CommonJS builds (`dist/**/*.cjs`) are removed, and every package declares `engines.node >=22.12`.
+
+  - With `import` or a bundler, Metro included, no change is necessary.
+  - On Node.js 22.12 or later, `require()` loads the ES module build.
+  - On an older Node.js, use `await import()`, or convert the file to an ES module.
+  - In TypeScript, an ES module file resolves the types from TypeScript 5.0, with `bundler`, `node16` or `nodenext` resolution. A CommonJS file needs `"module": "nodenext"` and TypeScript 5.8 or later. Under `node16`, use `await import()`, or convert the file to an ES module.
+  - If a test runner loads modules with its own CommonJS loader, for example Jest without ES module support, transform `@prose-reader/*` or enable ES module support in the runner.
+  - The `module` field, and the `react-native` field of `@prose-reader/react-native`, are removed. Both named the same file as `main`, which tools read instead.
+
+### Bug Fixes
+
+* **core:** begin no user scroll before the spine items are first laid out ([803d7b8](https://github.com/mbret/prose-reader/commit/803d7b8bdce5aea7e2b4db28c21a42254bb363bb))
+* **core:** give a located resource a page only when the reader knows it ([cfded12](https://github.com/mbret/prose-reader/commit/cfded123853c3613416aa299ba3d0266f8da2b0a)), references [#718](https://github.com/mbret/prose-reader/issues/718) [#835](https://github.com/mbret/prose-reader/issues/835)
+* **core:** keep the page of a scroll when the page turn mode changes ([d8afac2](https://github.com/mbret/prose-reader/commit/d8afac2d5996f4155f6c5ce7a61ff56204852010))
+* **core:** locate resources on the published pages ([407d965](https://github.com/mbret/prose-reader/commit/407d96556735419f7d70db61987b7a1542f1f6a4)), references [#718](https://github.com/mbret/prose-reader/issues/718) [#835](https://github.com/mbret/prose-reader/issues/835)
+* **core:** navigate at each move of a user scroll ([fafaaf3](https://github.com/mbret/prose-reader/commit/fafaaf3d0b0a9825b32539d0c325c95c854f1b45)), closes [#779](https://github.com/mbret/prose-reader/issues/779)
+* **core:** open at the target when the user scrolls before the first layout ([cb3c6c7](https://github.com/mbret/prose-reader/commit/cb3c6c7ed1114b9aa3290b9eca827a14e0e5cc35))
+* **core:** tell by which end a scroll came into its spine item ([0ea5eb5](https://github.com/mbret/prose-reader/commit/0ea5eb552df302798cd636de0f62696dbd30cda2))
+* **core:** withdraw a located page as soon as its item unloads ([8a73d0b](https://github.com/mbret/prose-reader/commit/8a73d0b99edf5275c997fc776253165d5d7aef0f)), references [#718](https://github.com/mbret/prose-reader/issues/718) [#835](https://github.com/mbret/prose-reader/issues/835)
+* ship ES modules only, and check every published package's types ([88122a6](https://github.com/mbret/prose-reader/commit/88122a6393a41e8b55b775c5507443a0c0ca72e7))
+* ship the doc comments in the published declarations ([a25eefe](https://github.com/mbret/prose-reader/commit/a25eefe318ecc277931fc6c2e23fd4b933d7b6a3))
+
+### Tests
+
+* **core:** hold the direction of a position in a table ([50513bd](https://github.com/mbret/prose-reader/commit/50513bdfe7b322ea738199fbe2e39ad0e2bf9953))
+
+
+## [45.0.0](https://github.com/mbret/prose-reader/compare/v44.0.0...v45.0.0) (2026-11-16)
+
+### ⚠ BREAKING CHANGES
+
+* **shared:** `getUrlExtension` is no longer exported from
+  @prose-reader/shared: use `getUriExtension` for a file name or an
+  archive path. `detectMimeTypeFromName` keeps a `#` or a `?` in the name:
+  use `detectMimeTypeFromUrl` for a url.
+* **core:** `SpineItem.numberOfPages` is removed. Read
+  `spineItem.pageGeometry.numberOfPages`. `reader.spine.locator` no
+  longer has `spineItemLocator` or
+  `getSafeSpineItemPositionFromUnsafeSpineItemPosition`.
+  `reader.navigation.navigationResolver` no longer has
+  `spineItemNavigator`. The `Spine` and `Pages` constructors no longer
+  take the item locator.
+* **core:** `watch(key)` compares a field by identity: a field that
+  gets a new object with equal contents is now reported. The viewport's
+  `pageSize` keeps its object while the size is unchanged.
+
+### Features
+
+* **core:** give the box of every spine item as `reader.spine.layoutInfo` ([5be4eaa](https://github.com/mbret/prose-reader/commit/5be4eaac0baa1f2974b8ae50fd282f8d55cf6545))
+
+### Bug Fixes
+
+* **core:** clamp a navigation within the box of every spine item ([d2053aa](https://github.com/mbret/prose-reader/commit/d2053aa6a979aa77cf9c20363e412dd2b7e93512)), closes [#793](https://github.com/mbret/prose-reader/issues/793)
+* **core:** compare a watched field by identity ([7b881e3](https://github.com/mbret/prose-reader/commit/7b881e380789c5645e05e5ec06e3d80bcf2df52b)), closes [#693](https://github.com/mbret/prose-reader/issues/693)
+* **core:** end a user scroll on the request, not on the navigation ([0e1c0fc](https://github.com/mbret/prose-reader/commit/0e1c0fc374fe7131c18a4e72e75e4ea85e0f8c65))
+* **core:** end a user scroll when another navigation is made ([4aa2f93](https://github.com/mbret/prose-reader/commit/4aa2f936b127623396323819f417ce3b7b322156))
+* **core:** find a node's page and a page's anchor where the frame sits ([d62d3c2](https://github.com/mbret/prose-reader/commit/d62d3c24dc4b186f39b1ca6a0b5fdc1ce78dd0d7)), closes [#795](https://github.com/mbret/prose-reader/issues/795), references [#713](https://github.com/mbret/prose-reader/issues/713)
+* **core:** give a page one size, and measure the frame's layout size unrounded ([577d54e](https://github.com/mbret/prose-reader/commit/577d54ee5b078c2d30359901d12e55777cf4fd78))
+* **core:** name the stream for what it tells, and end it with the reader ([d55ca9e](https://github.com/mbret/prose-reader/commit/d55ca9edfcd53bd4dae2f09ed38e7d3e145d594d))
+* **core:** read a page anchor's caret inside its line box ([feeb8d5](https://github.com/mbret/prose-reader/commit/feeb8d5f4c3c734f43bc3a69228fdb02ed029358))
+* **core:** report a watched DOM element replaced by another ([cedb0c4](https://github.com/mbret/prose-reader/commit/cedb0c476f323d58b9bdb779cb091ed278f59cc9)), closes [#693](https://github.com/mbret/prose-reader/issues/693)
+* **core:** restore from the anchor in right-to-left and vertical items ([8ed84c8](https://github.com/mbret/prose-reader/commit/8ed84c823c5b1b3eba1b61f021d2fe901237910f))
+* **shared:** an object isShallowEqual cannot read equals only itself ([8da6050](https://github.com/mbret/prose-reader/commit/8da605097a6a6124761e2d105c1a90573f10bb8a)), closes [#693](https://github.com/mbret/prose-reader/issues/693), references [#693](https://github.com/mbret/prose-reader/issues/693)
+* **shared:** read the extension of a file name after its last dot ([7752912](https://github.com/mbret/prose-reader/commit/7752912da29e474f9367b9f799087cdb4a58e6a6)), closes [#665](https://github.com/mbret/prose-reader/issues/665), references [#12](https://github.com/mbret/prose-reader/issues/12) [#12](https://github.com/mbret/prose-reader/issues/12)
+
+### Code Refactoring
+
+* **core:** give each spine item one model of its pages ([b453353](https://github.com/mbret/prose-reader/commit/b453353d3497fec1484e982eba70703080c378cb))
+
+
+## [44.0.0](https://github.com/mbret/prose-reader/compare/v43.0.0...v44.0.0) (2026-11-14)
+
+### ⚠ BREAKING CHANGES
+
+* **deps:** @prose-reader/react-reader needs reactjrx 6: its
+  reactjrx peer is `6.x`. @prose-reader/react-native needs Expo SDK 58:
+  its expo-file-system peer is `^58.0.0`.
+* **core:** `deferNextResult` is no longer exported from `@prose-reader/core`. `SpineItem.layout()` lays the item out only while something subscribes to the Observable it returns.
+
+### Features
+
+* **core:** export reportRecoveredError for enhancers ([9cb57f8](https://github.com/mbret/prose-reader/commit/9cb57f89c1e6fb6997fbbb4c89e0b475d009461a))
+* **core:** make HookManager.getHooks public ([762489d](https://github.com/mbret/prose-reader/commit/762489d2e49b6023bb6c6a9286dd1875b74e25e6))
+
+### Bug Fixes
+
+* **core:** do not hold a layout that follows a pass that started ([926e44b](https://github.com/mbret/prose-reader/commit/926e44b6ccc6e6b9382485681901e31db2e310a4))
+* **core:** give a spine item no size from a frame whose document has not loaded ([efc1767](https://github.com/mbret/prose-reader/commit/efc176766f6365ad999d7602e8ef981597b37912)), references [mbret/prose-reader#763](https://github.com/mbret/prose-reader/issues/763) [mbret/prose-reader#763](https://github.com/mbret/prose-reader/issues/763)
+* **core:** give an HTML spine item a size from its frame only while its document is loaded ([ad8670e](https://github.com/mbret/prose-reader/commit/ad8670eb499d038b7459586495685a5aa2524fdc)), references [mbret/prose-reader#763](https://github.com/mbret/prose-reader/issues/763)
+* **core:** give the same isReady$ stream on every read ([2c91d92](https://github.com/mbret/prose-reader/commit/2c91d922333b7b58dd217aab851f60a1b96e5df4))
+* **core:** give the same pagination stream on every read ([3070d9d](https://github.com/mbret/prose-reader/commit/3070d9db6c4989d35ddc7361129539276e4019da))
+* **core:** keep a scrolling book on its place when a layout comes while the user scrolls ([3718d6e](https://github.com/mbret/prose-reader/commit/3718d6e1716ea8c8a19f666b751f152a9c1d63fd)), references [#508](https://github.com/mbret/prose-reader/issues/508)
+* **core:** keep laying out the spine when the layout of an item fails ([b5e6d76](https://github.com/mbret/prose-reader/commit/b5e6d76546f1651e166bddeb4b7f2cd3803751c7)), references [#719](https://github.com/mbret/prose-reader/issues/719)
+* **core:** lay out again an item laid out at another page size ([44a5f8c](https://github.com/mbret/prose-reader/commit/44a5f8cf01e102e05747d9a858e0d0ab7585e638))
+* **core:** lay out for a loaded item once the viewport is free ([dd1d2e3](https://github.com/mbret/prose-reader/commit/dd1d2e3b60a96401a2aba74ee262d090329415bf))
+* **core:** observe the size of the viewport with one observer ([37eed74](https://github.com/mbret/prose-reader/commit/37eed74a9ef0f13029ace6b370cd746c2d6bf90a))
+* **core:** restore the navigation as soon as a layout has moved what it shows ([c9070fb](https://github.com/mbret/prose-reader/commit/c9070fba51513b39e931c2acbb9a00bd1eb58221))
+* **core:** return a failed layout pass to the requested state ([a7364c4](https://github.com/mbret/prose-reader/commit/a7364c4ef6bf4feb7961726f1a678fd40076e21b))
+* **core:** run each layout hook on its own, so one that throws skips no other ([0dcc6fe](https://github.com/mbret/prose-reader/commit/0dcc6feb2b1e7dae9463b9417baa5a257c86d178)), closes [#719](https://github.com/mbret/prose-reader/issues/719)
+* **core:** start a resize observer in an animation frame, not during a report ([5979228](https://github.com/mbret/prose-reader/commit/597922847327d3934bfbc243c0e7a377443f0416)), references [mbret/prose-reader#763](https://github.com/mbret/prose-reader/issues/763)
+* **core:** stop the layout of an item when its pass is cancelled ([20646b1](https://github.com/mbret/prose-reader/commit/20646b1d84a0c6e75f1297045b2918c2c2e2a9e4))
+* **core:** take one size from a renderer for each layout of its item ([d7450d1](https://github.com/mbret/prose-reader/commit/d7450d1be71c0b487b2dde30415ed644a5d3e1f2))
+
+### Performance Improvements
+
+* **core:** lay out again only the items a request changes or moves ([5593875](https://github.com/mbret/prose-reader/commit/5593875484d1339722134f7cd80d75962878478a))
+* **core:** read whether the book is fully pre-paginated from the context, not from every spine item ([033dcc0](https://github.com/mbret/prose-reader/commit/033dcc061942d18b92518f98d818d96bd0364cd1))
+* **core:** spend the frames of page resolution on pages with a document only ([78d3632](https://github.com/mbret/prose-reader/commit/78d3632a37919086648d6a745ee39768a3866512))
+
+### Build System
+
+* **deps:** upgrade reactjrx to 6, Expo to SDK 58 and the other dependencies ([8b41a66](https://github.com/mbret/prose-reader/commit/8b41a66f69c7d78924eea0ff8bf199a009ad3a47))
+
+
+## [43.0.0](https://github.com/mbret/prose-reader/compare/v42.0.0...v43.0.0) (2026-11-11)
+
+### ⚠ BREAKING CHANGES
+
+* **core:** `reader.utils.injectScopedCSS` no longer takes a
+  document. It injects into the reader's document: replace
+  `injectScopedCSS(document, scope, style)` with
+  `injectScopedCSS(scope, style)`. It also replaces every `${id}` in the
+  style, not only the first one.
+* **core:** reader.$.destroy$ is an Observable, not a Subject: only
+  the reader emits it.
+* **core:** the spine layout lifecycle,
+  reader.spine.pages.spineLayout.lifecycle$, emits a third stage,
+  { stage: "layingOut" }, between "requested" and "laidOut", as a pass starts
+  to lay the spine items out. Code that takes every stage other than
+  "requested" for a completed pass must check for "laidOut".
+
+### Features
+
+* **core:** announce when a layout pass starts to lay the spine items out ([a6c0a57](https://github.com/mbret/prose-reader/commit/a6c0a5793af0f95c13ed2fcb35cfead0cf3f4f3a))
+
+### Bug Fixes
+
+* **core:** inject an enhancer's scoped CSS into the reader's document, with every id replaced ([e38fd2e](https://github.com/mbret/prose-reader/commit/e38fd2e980f77a375c38037590cf3fd5dfe2eebb))
+* **core:** replay destroy$ to a subscriber that comes after the destroy ([b22e0f8](https://github.com/mbret/prose-reader/commit/b22e0f873d46058fb9aa27168b81352a76953a12))
+
+
+## [42.0.0](https://github.com/mbret/prose-reader/compare/v41.0.0...v42.0.0) (2026-11-10)
+
+### ⚠ BREAKING CHANGES
+
+* **core:** `isNavigating$` leaves `NavigationModeController` and
+  `ScrollNavigationController`: only the controlled navigator takes time to
+  navigate. `NavigationModeController` requires `syncRenderingLayerDisplay()`,
+  and `ScrollNavigationController` gains `isActive$`.
+* **core:** `reader.spineItemsObserver.itemResize$` is removed. Observe
+  `item.element` with a `ResizeObserver` to follow the size of a spine item.
+* **core:** `ScrollNavigationController.scrollNotMadeByReader$` emits
+  the scroll offsets of each move, a `ScrollPosition`, not the scroll event.
+* **core:** `ScrollNavigationController.userScroll$` is now
+  `scrollNotMadeByReader$`. `ControlledNavigationController.layout$` and the
+  optional `layout$` of `NavigationModeController` are removed, and
+  `NavigationModeController` requires `displaySurfaceWhileActive()`.
+  `ScrollNavigationController.isNavigating$` is always `false`: the scroll of a
+  navigation is over when `navigate` returns.
+* **core:** `SpineItemsObserver` no longer extends `DestroyableClass`:
+  its `destroy()` and `destroy$` are removed.
+
+### Bug Fixes
+
+* **core:** count a slow scroll as the user's, and end a scroll when the mode changes ([d80c9bf](https://github.com/mbret/prose-reader/commit/d80c9bfc053f950c47968ad4866dfa05fe16d329))
+* **core:** keep the page a scroll reached when the page turn mode changes during it ([bcde6f8](https://github.com/mbret/prose-reader/commit/bcde6f898d36807d97f87fb28e6f64156c8566fb))
+* **core:** tell the user's scrolls from the reader's own by where the scroll element is ([4ab6dec](https://github.com/mbret/prose-reader/commit/4ab6decf25b13f26f79e00f21cdc28120a77063f)), references [#571](https://github.com/mbret/prose-reader/issues/571)
+
+### Code Refactoring
+
+* **core:** drop the destroy lifecycle of the spine items observer ([347450d](https://github.com/mbret/prose-reader/commit/347450da77083275e25e5ff8491ab672193f8d34))
+* **core:** remove the item resize stream of the spine items observer ([94df441](https://github.com/mbret/prose-reader/commit/94df44143d10538afe26c90215f34c0199fd546a))
+
+
+## [41.0.0](https://github.com/mbret/prose-reader/compare/v40.0.0...v41.0.0) (2026-11-10)
+
+### ⚠ BREAKING CHANGES
+
+* **core:** getResource returns an Observable of URL, Response or
+  undefined. The { custom: true; data: unknown } resource is removed.
+
+### Bug Fixes
+
+* **core:** keep the page of an item whose node pages are unknown ([d6ac9d2](https://github.com/mbret/prose-reader/commit/d6ac9d23412fe0912cbb040253fda793d0c2afb2))
+* **core:** lay out a spine of any length without growing the call stack ([5eca85d](https://github.com/mbret/prose-reader/commit/5eca85d1f4d83ca92ae397b27e3a91e3ebfc0208)), references [#718](https://github.com/mbret/prose-reader/issues/718)
+* **core:** lay the book out again after a font weight change ([7e5d849](https://github.com/mbret/prose-reader/commit/7e5d849db12a7b5b835f427a8b78dba66990adf0))
+* **core:** restore to the reading position after a layout that keeps a chapter's size ([6ee33b3](https://github.com/mbret/prose-reader/commit/6ee33b32d1b728392bdb060601d322105bb0f772)), closes [#689](https://github.com/mbret/prose-reader/issues/689)
+* **core:** tell a page's element anchor apart where the anchor is made ([e022ba9](https://github.com/mbret/prose-reader/commit/e022ba9ae1eea77bbb6c89ccc07104072ec3665b))
+
+### Code Refactoring
+
+* **core:** drop the custom resource of getResource ([619767f](https://github.com/mbret/prose-reader/commit/619767f8f193aebfbcc246c4e8a958b66130f97f))
+
+
+## [40.0.0](https://github.com/mbret/prose-reader/compare/v39.0.0...v40.0.0) (2026-11-05)
+
+### ⚠ BREAKING CHANGES
+
+* **core:** `reader.viewport.hasResizedSinceLayout()` is renamed
+  `hasNewSizeSinceLayout()`, and is false while the viewport has no size.
+  A reader whose viewport has no size neither lays out, navigates, nor
+  loads until it has one: a test in jsdom or happy-dom stubs its size.
+* **core:** SettingsManager.getDefaultSettings() is protected. Read
+  the defaults from settings.defaults instead, such as
+  reader.gestures.settings.defaults.
+
+### Features
+
+* **core:** expose each setting's declared default as settings.defaults ([77fa1fc](https://github.com/mbret/prose-reader/commit/77fa1fc3dd77c583a61af211f97811052ff201a5))
+
+### Bug Fixes
+
+* **core:** forward a hidden frame's pointer events at finite coordinates ([f88b7db](https://github.com/mbret/prose-reader/commit/f88b7dbc7abb86cd803a4034e49eebac9ceb081d))
+* **core:** hold a navigation while the viewport has no size ([fb947c7](https://github.com/mbret/prose-reader/commit/fb947c7c5ab7b284a6c4bdf65ba05e90f0711927))
+* **core:** keep the last layout while the viewport has no size ([87266bf](https://github.com/mbret/prose-reader/commit/87266bf82446468fbaec55f7e477f71e0f887682)), closes [#684](https://github.com/mbret/prose-reader/issues/684)
+
+
+## [39.0.0](https://github.com/mbret/prose-reader/compare/v38.0.1...v39.0.0) (2026-11-04)
+
+### Bug Fixes
+
+* **core:** load a chapter once its stylesheets and the fonts its text uses are in ([502fae4](https://github.com/mbret/prose-reader/commit/502fae4c05d604537212a53babdb24c0e8f67121)), closes [#593](https://github.com/mbret/prose-reader/issues/593)
+* **core:** make a lazy image with only a srcset eager, and wait for it ([972c1de](https://github.com/mbret/prose-reader/commit/972c1de61e2923398fbbf3da91b029eb1cb13f54))
+* **core:** stop waiting for a font that is not in after 5 seconds ([a71156b](https://github.com/mbret/prose-reader/commit/a71156b587d314093a8f0a41d63ceb73204d0770))
+* **core:** wait for a chapter's lazy images when it loads by url ([2ae83e0](https://github.com/mbret/prose-reader/commit/2ae83e0c7922b3f8f24b7652796100b2f066dd90))
+
+
+## [38.0.1](https://github.com/mbret/prose-reader/compare/v38.0.0...v38.0.1) (2026-11-03)
+
+### Bug Fixes
+
+* **core:** load the chapters a zoomed scrolled book shows ([5d492a7](https://github.com/mbret/prose-reader/commit/5d492a751d69bfe2c8e22a4d9db0c4bd1ab16e87))
+* **core:** measure where a transform takes the viewport for its visible slice ([cfa6013](https://github.com/mbret/prose-reader/commit/cfa601341426ea191503ba0c0adde16becd6caee))
+
+
+## [38.0.0](https://github.com/mbret/prose-reader/compare/v37.0.0...v38.0.0) (2026-11-02)
+
+### Bug Fixes
+
+* **core:** keep pagination settled and the loader measuring through a later chapter's layout ([13c62e9](https://github.com/mbret/prose-reader/commit/13c62e9817d894922e83aabbea3a33008a0cf1b7))
+* **core:** wait for the layout of every item the loader shows ([d6917f5](https://github.com/mbret/prose-reader/commit/d6917f5aa7c0903fe83a8feddd966820548f9171))
+
+
+## [37.0.0](https://github.com/mbret/prose-reader/compare/v36.0.0...v37.0.0) (2026-11-02)
+
+### ⚠ BREAKING CHANGES
+
+* **core:** `reader.theme` (`set`, `get`, `$.theme$`) and the
+  `ThemeEnhancerOutput` type are removed. Use `reader.settings` instead.
+* **core:** `reader.zoom.enter()` no longer takes `element`. It had
+  no effect, so remove it from the calls that pass it.
+
+### Features
+
+* **core:** make the theme a reader setting ([e02ffbf](https://github.com/mbret/prose-reader/commit/e02ffbfe3ed86e6f1049e6a12b535545966b1f25))
+
+### Bug Fixes
+
+* **core:** know where a page turn or a cfi lands while a later chapter's layout is pending ([fa3e776](https://github.com/mbret/prose-reader/commit/fa3e776a14f37972d80ebb76a45b3cd187d41991))
+
+### Code Refactoring
+
+* **core:** drop the element option of the zoom ([c8e782b](https://github.com/mbret/prose-reader/commit/c8e782b2c34b38db469c57703e99cadb7fcea671))
+
+
 ## [36.0.0](https://github.com/mbret/prose-reader/compare/v35.0.1...v36.0.0) (2026-10-29)
 
 ### ⚠ BREAKING CHANGES

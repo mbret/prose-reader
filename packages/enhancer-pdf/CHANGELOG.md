@@ -3,6 +3,209 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [52.0.0](https://github.com/mbret/prose-reader/compare/v51.0.0...v52.0.0) (2026-12-21)
+
+### ⚠ BREAKING CHANGES
+
+* **enhancer-pdf:** `createArchiveFromPdf` takes the loading task that `getDocument` from `pdfjs-dist` returns, in place of a `Blob`. Call `createArchiveFromPdf(getDocument({ data: new Uint8Array(await blob.arrayBuffer()), wasmUrl }), filename)`. Serve the files of `pdfjs-dist/wasm` from one folder and pass its URL as `wasmUrl`, or scanned PDFs show no page image.
+* **enhancer-pdf:** the archive of `createArchiveFromPdf` no longer carries
+  `proxyDocument`. The app starts the pdf.js loading task, so it reads the
+  document from `loadingTask.promise`.
+
+### Features
+
+* **enhancer-pdf:** turn the PDF outline into the table of contents ([384908d](https://github.com/mbret/prose-reader/commit/384908d037a681ad03944927a86f8335e7e7d45f))
+
+### Bug Fixes
+
+* **enhancer-pdf:** find the page of a record by its uri, not its position ([b3b6573](https://github.com/mbret/prose-reader/commit/b3b65735a663c6d4683f4727f1ca19dd9e907a31))
+* **enhancer-pdf:** give no table of contents entry an empty label ([69e5794](https://github.com/mbret/prose-reader/commit/69e579436cba02801a38322accd950dcadbcf00e))
+* **enhancer-pdf:** open the pdf.js loading task that the app starts ([dd077e4](https://github.com/mbret/prose-reader/commit/dd077e476db632382ecbbc4f850aca49d64d9a30))
+
+
+## [51.0.0](https://github.com/mbret/prose-reader/compare/v50.1.0...v51.0.0) (2026-12-18)
+
+**Note:** Version bump only for package @prose-reader/enhancer-pdf
+
+
+
+
+
+## [50.1.0](https://github.com/mbret/prose-reader/compare/v50.0.0...v50.1.0) (2026-12-18)
+
+**Note:** Version bump only for package @prose-reader/enhancer-pdf
+
+
+
+
+
+## [50.0.0](https://github.com/mbret/prose-reader/compare/v49.4.0...v50.0.0) (2026-12-18)
+
+**Note:** Version bump only for package @prose-reader/enhancer-pdf
+
+
+
+
+
+## [49.4.0](https://github.com/mbret/prose-reader/compare/v49.3.0...v49.4.0) (2026-12-18)
+
+**Note:** Version bump only for package @prose-reader/enhancer-pdf
+
+
+
+
+
+## [49.3.0](https://github.com/mbret/prose-reader/compare/v49.2.0...v49.3.0) (2026-12-17)
+
+**Note:** Version bump only for package @prose-reader/enhancer-pdf
+
+
+
+
+
+## [49.2.0](https://github.com/mbret/prose-reader/compare/v49.1.0...v49.2.0) (2026-12-17)
+
+**Note:** Version bump only for package @prose-reader/enhancer-pdf
+
+
+
+
+
+## [49.0.0](https://github.com/mbret/prose-reader/compare/v48.0.0...v49.0.0) (2026-12-16)
+
+**Note:** Version bump only for package @prose-reader/enhancer-pdf
+
+
+
+
+
+## [48.0.0](https://github.com/mbret/prose-reader/compare/v47.0.1...v48.0.0) (2026-12-16)
+
+**Note:** Version bump only for package @prose-reader/enhancer-pdf
+
+
+
+
+
+## [47.0.0](https://github.com/mbret/prose-reader/compare/v46.1.0...v47.0.0) (2026-11-22)
+
+**Note:** Version bump only for package @prose-reader/enhancer-pdf
+
+
+
+
+
+## [46.1.0](https://github.com/mbret/prose-reader/compare/v46.0.0...v46.1.0) (2026-11-21)
+
+**Note:** Version bump only for package @prose-reader/enhancer-pdf
+
+
+
+
+
+## [46.0.0](https://github.com/mbret/prose-reader/compare/v45.0.0...v46.0.0) (2026-11-21)
+
+### ⚠ BREAKING CHANGES
+
+* every `@prose-reader/*` package is published as an ES module only. The CommonJS builds (`dist/**/*.cjs`) are removed, and every package declares `engines.node >=22.12`.
+
+  - With `import` or a bundler, Metro included, no change is necessary.
+  - On Node.js 22.12 or later, `require()` loads the ES module build.
+  - On an older Node.js, use `await import()`, or convert the file to an ES module.
+  - In TypeScript, an ES module file resolves the types from TypeScript 5.0, with `bundler`, `node16` or `nodenext` resolution. A CommonJS file needs `"module": "nodenext"` and TypeScript 5.8 or later. Under `node16`, use `await import()`, or convert the file to an ES module.
+  - If a test runner loads modules with its own CommonJS loader, for example Jest without ES module support, transform `@prose-reader/*` or enable ES module support in the runner.
+  - The `module` field, and the `react-native` field of `@prose-reader/react-native`, are removed. Both named the same file as `main`, which tools read instead.
+
+### Bug Fixes
+
+* ship ES modules only, and check every published package's types ([88122a6](https://github.com/mbret/prose-reader/commit/88122a6393a41e8b55b775c5507443a0c0ca72e7))
+
+
+## [45.0.0](https://github.com/mbret/prose-reader/compare/v44.0.0...v45.0.0) (2026-11-16)
+
+**Note:** Version bump only for package @prose-reader/enhancer-pdf
+
+
+
+
+
+## [44.0.0](https://github.com/mbret/prose-reader/compare/v43.0.0...v44.0.0) (2026-11-14)
+
+### Bug Fixes
+
+* **enhancer-pdf:** report the layout errors of a page through the reader ([e7d7da5](https://github.com/mbret/prose-reader/commit/e7d7da5d9ba5507f3b1f82d9761b42a7b13ca894))
+
+
+## [43.0.0](https://github.com/mbret/prose-reader/compare/v42.0.0...v43.0.0) (2026-11-11)
+
+**Note:** Version bump only for package @prose-reader/enhancer-pdf
+
+
+
+
+
+## [42.0.0](https://github.com/mbret/prose-reader/compare/v41.0.0...v42.0.0) (2026-11-10)
+
+**Note:** Version bump only for package @prose-reader/enhancer-pdf
+
+
+
+
+
+## [41.0.0](https://github.com/mbret/prose-reader/compare/v40.0.0...v41.0.0) (2026-11-10)
+
+### ⚠ BREAKING CHANGES
+
+* **enhancer-pdf:** getArchiveForItem takes a spine item and returns
+  Observable<Archive>; the enhancer asks it only for spine items whose
+  container path ends in .pdf, and the archive must stay open while the
+  subscription lives. The enhancer no longer wraps getResource.
+
+### Bug Fixes
+
+* **enhancer-pdf:** hold the pdf archive while the reader renders it ([af16fc5](https://github.com/mbret/prose-reader/commit/af16fc5164de93a1e90e7bda40c3e0f8ab0f6a03))
+* **enhancer-pdf:** take no hold on a pdf archive once the reader is destroyed ([1678a6a](https://github.com/mbret/prose-reader/commit/1678a6ad5e773bc6f8f06fb13f2fb3456209593c))
+
+
+## [40.0.0](https://github.com/mbret/prose-reader/compare/v39.0.0...v40.0.0) (2026-11-05)
+
+**Note:** Version bump only for package @prose-reader/enhancer-pdf
+
+
+
+
+
+## [39.0.0](https://github.com/mbret/prose-reader/compare/v38.0.1...v39.0.0) (2026-11-04)
+
+### Bug Fixes
+
+* **enhancer-pdf:** hand the frame to waitForFrameReady once the text layer is rendered ([330ea19](https://github.com/mbret/prose-reader/commit/330ea19922046a207e88d3aec802df0bd74f7810))
+
+
+## [38.0.1](https://github.com/mbret/prose-reader/compare/v38.0.0...v38.0.1) (2026-11-03)
+
+### Bug Fixes
+
+* **enhancer-pdf:** leave the items it does not serve to the reader's getResource ([7bf2ef3](https://github.com/mbret/prose-reader/commit/7bf2ef3578df6a7f18b37feb7d16ab308dd9d1f8))
+* **enhancer-pdf:** serve an item by the last answer of getArchiveForItem ([c45db7f](https://github.com/mbret/prose-reader/commit/c45db7fb6d71d055564280762be3ec58a114a7b8))
+
+
+## [38.0.0](https://github.com/mbret/prose-reader/compare/v37.0.0...v38.0.0) (2026-11-02)
+
+**Note:** Version bump only for package @prose-reader/enhancer-pdf
+
+
+
+
+
+## [37.0.0](https://github.com/mbret/prose-reader/compare/v36.0.0...v37.0.0) (2026-11-02)
+
+**Note:** Version bump only for package @prose-reader/enhancer-pdf
+
+
+
+
+
 ## [36.0.0](https://github.com/mbret/prose-reader/compare/v35.0.1...v36.0.0) (2026-10-29)
 
 **Note:** Version bump only for package @prose-reader/enhancer-pdf

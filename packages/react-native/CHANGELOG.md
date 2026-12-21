@@ -3,6 +3,215 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [52.0.0](https://github.com/mbret/prose-reader/compare/v51.0.0...v52.0.0) (2026-12-21)
+
+### ⚠ BREAKING CHANGES
+
+* **streamer:** a manifest generated without a base url names its
+  resources under https://book.invalid/ instead of file://, and
+  Streamer.fetchResource strips https://book.invalid/ instead of file://. The
+  items of an archive without a package document get the base url, or
+  https://book.invalid/, as their spine items do. createManifestResourceHref
+  no longer escapes the base url, and an absolute http(s) resource path keeps
+  its url when a base url is given too.
+
+### Bug Fixes
+
+* **streamer:** give every manifest href one shape, under https://book.invalid/ without a base url ([df669dc](https://github.com/mbret/prose-reader/commit/df669dc9d6b7ad57151a5d98e871c25cffd6f35d))
+
+
+## [51.0.0](https://github.com/mbret/prose-reader/compare/v50.1.0...v51.0.0) (2026-12-18)
+
+### ⚠ BREAKING CHANGES
+
+* **archive-reader:** remove the orderByAlpha option of the creators
+
+### Code Refactoring
+
+* **archive-reader:** remove the orderByAlpha option of the creators ([f211b24](https://github.com/mbret/prose-reader/commit/f211b242b67958abd7640ba1ef0a2ea5c685163e))
+
+
+## [50.1.0](https://github.com/mbret/prose-reader/compare/v50.0.0...v50.1.0) (2026-12-18)
+
+**Note:** Version bump only for package @prose-reader/react-native
+
+
+
+
+
+## [50.0.0](https://github.com/mbret/prose-reader/compare/v49.4.0...v50.0.0) (2026-12-18)
+
+**Note:** Version bump only for package @prose-reader/react-native
+
+
+
+
+
+## [49.4.0](https://github.com/mbret/prose-reader/compare/v49.3.0...v49.4.0) (2026-12-18)
+
+**Note:** Version bump only for package @prose-reader/react-native
+
+
+
+
+
+## [49.3.0](https://github.com/mbret/prose-reader/compare/v49.2.0...v49.3.0) (2026-12-17)
+
+**Note:** Version bump only for package @prose-reader/react-native
+
+
+
+
+
+## [49.2.0](https://github.com/mbret/prose-reader/compare/v49.1.0...v49.2.0) (2026-12-17)
+
+**Note:** Version bump only for package @prose-reader/react-native
+
+
+
+
+
+## [49.0.0](https://github.com/mbret/prose-reader/compare/v48.0.0...v49.0.0) (2026-12-16)
+
+**Note:** Version bump only for package @prose-reader/react-native
+
+
+
+
+
+## [48.0.0](https://github.com/mbret/prose-reader/compare/v47.0.1...v48.0.0) (2026-12-16)
+
+**Note:** Version bump only for package @prose-reader/react-native
+
+
+
+
+
+## [47.0.0](https://github.com/mbret/prose-reader/compare/v46.1.0...v47.0.0) (2026-11-22)
+
+**Note:** Version bump only for package @prose-reader/react-native
+
+
+
+
+
+## [46.1.0](https://github.com/mbret/prose-reader/compare/v46.0.0...v46.1.0) (2026-11-21)
+
+**Note:** Version bump only for package @prose-reader/react-native
+
+
+
+
+
+## [46.0.0](https://github.com/mbret/prose-reader/compare/v45.0.0...v46.0.0) (2026-11-21)
+
+### ⚠ BREAKING CHANGES
+
+* every `@prose-reader/*` package is published as an ES module only. The CommonJS builds (`dist/**/*.cjs`) are removed, and every package declares `engines.node >=22.12`.
+
+  - With `import` or a bundler, Metro included, no change is necessary.
+  - On Node.js 22.12 or later, `require()` loads the ES module build.
+  - On an older Node.js, use `await import()`, or convert the file to an ES module.
+  - In TypeScript, an ES module file resolves the types from TypeScript 5.0, with `bundler`, `node16` or `nodenext` resolution. A CommonJS file needs `"module": "nodenext"` and TypeScript 5.8 or later. Under `node16`, use `await import()`, or convert the file to an ES module.
+  - If a test runner loads modules with its own CommonJS loader, for example Jest without ES module support, transform `@prose-reader/*` or enable ES module support in the runner.
+  - The `module` field, and the `react-native` field of `@prose-reader/react-native`, are removed. Both named the same file as `main`, which tools read instead.
+
+### Bug Fixes
+
+* ship ES modules only, and check every published package's types ([88122a6](https://github.com/mbret/prose-reader/commit/88122a6393a41e8b55b775c5507443a0c0ca72e7))
+
+
+## [45.0.0](https://github.com/mbret/prose-reader/compare/v44.0.0...v45.0.0) (2026-11-16)
+
+**Note:** Version bump only for package @prose-reader/react-native
+
+
+
+
+
+## [44.0.0](https://github.com/mbret/prose-reader/compare/v43.0.0...v44.0.0) (2026-11-14)
+
+### ⚠ BREAKING CHANGES
+
+* **deps:** @prose-reader/react-reader needs reactjrx 6: its
+  reactjrx peer is `6.x`. @prose-reader/react-native needs Expo SDK 58:
+  its expo-file-system peer is `^58.0.0`.
+
+### Build System
+
+* **deps:** upgrade reactjrx to 6, Expo to SDK 58 and the other dependencies ([8b41a66](https://github.com/mbret/prose-reader/commit/8b41a66f69c7d78924eea0ff8bf199a009ad3a47))
+
+
+## [43.0.0](https://github.com/mbret/prose-reader/compare/v42.0.0...v43.0.0) (2026-11-11)
+
+**Note:** Version bump only for package @prose-reader/react-native
+
+
+
+
+
+## [42.0.0](https://github.com/mbret/prose-reader/compare/v41.0.0...v42.0.0) (2026-11-10)
+
+**Note:** Version bump only for package @prose-reader/react-native
+
+
+
+
+
+## [41.0.0](https://github.com/mbret/prose-reader/compare/v40.0.0...v41.0.0) (2026-11-10)
+
+**Note:** Version bump only for package @prose-reader/react-native
+
+
+
+
+
+## [40.0.0](https://github.com/mbret/prose-reader/compare/v39.0.0...v40.0.0) (2026-11-05)
+
+### ⚠ BREAKING CHANGES
+
+* **core:** `reader.viewport.hasResizedSinceLayout()` is renamed
+  `hasNewSizeSinceLayout()`, and is false while the viewport has no size.
+  A reader whose viewport has no size neither lays out, navigates, nor
+  loads until it has one: a test in jsdom or happy-dom stubs its size.
+
+### Bug Fixes
+
+* **core:** keep the last layout while the viewport has no size ([87266bf](https://github.com/mbret/prose-reader/commit/87266bf82446468fbaec55f7e477f71e0f887682)), closes [#684](https://github.com/mbret/prose-reader/issues/684)
+
+
+## [39.0.0](https://github.com/mbret/prose-reader/compare/v38.0.1...v39.0.0) (2026-11-04)
+
+**Note:** Version bump only for package @prose-reader/react-native
+
+
+
+
+
+## [38.0.1](https://github.com/mbret/prose-reader/compare/v38.0.0...v38.0.1) (2026-11-03)
+
+**Note:** Version bump only for package @prose-reader/react-native
+
+
+
+
+
+## [38.0.0](https://github.com/mbret/prose-reader/compare/v37.0.0...v38.0.0) (2026-11-02)
+
+**Note:** Version bump only for package @prose-reader/react-native
+
+
+
+
+
+## [37.0.0](https://github.com/mbret/prose-reader/compare/v36.0.0...v37.0.0) (2026-11-02)
+
+**Note:** Version bump only for package @prose-reader/react-native
+
+
+
+
+
 ## [36.0.0](https://github.com/mbret/prose-reader/compare/v35.0.1...v36.0.0) (2026-10-29)
 
 **Note:** Version bump only for package @prose-reader/react-native
