@@ -471,6 +471,51 @@ describe(`ReactReaderProvider and ReactReader`, () => {
     })
   })
 
+  it(`lets the next book follow the global value of a setting whose book value it dropped`, async () => {
+    const book = createReaderFactory()
+    const onSettingsChange = vi.fn()
+    const menus: {
+      spreadMode?: ReturnType<typeof useManagedSetting<"spreadMode">>
+    } = {}
+    const SettingMenus = () => {
+      menus.spreadMode = useManagedSetting(`spreadMode`)
+
+      return null
+    }
+
+    await render(
+      <ReactReaderProvider
+        createReader={book.createOnePageReader}
+        settingsScopes={{ spreadMode: `book` }}
+        onSettingsChange={onSettingsChange}
+      >
+        <ReactReader />
+        <SettingMenus />
+      </ReactReaderProvider>,
+    )
+    await act(async () => {
+      menus.spreadMode?.changeValueForScope(`book`, `never`)
+    })
+
+    const [reader] = book.getCreatedReaders()
+
+    await act(async () => {
+      reader?.load({ manifest: ONE_PAGE_MANIFEST, getResource: () => NEVER })
+    })
+    const changesReportedOnNextBook = onSettingsChange.mock.calls.slice(1)
+    await act(async () => {
+      menus.spreadMode?.changeValueForScope(`global`, `always`)
+    })
+
+    expect({
+      changesReportedOnNextBook,
+      spreadModeOfReader: reader?.settings.values.spreadMode,
+    }).toEqual({
+      changesReportedOnNextBook: [],
+      spreadModeOfReader: `always`,
+    })
+  })
+
   it(`keeps the reader when the window crosses a breakpoint`, async () => {
     const { createOnePageReader, onDestroyed } = createReaderFactory()
 

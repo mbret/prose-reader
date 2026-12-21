@@ -118,6 +118,20 @@ export const changeManagedSettingValue = <Name extends ManagedSettingName>(
   context.value.onSettingsChange?.(changes, from)
 }
 
+/** The scope a setting takes its value from for this book, and that value. */
+export const getManagedSettingInEffect = <Name extends ManagedSettingName>(
+  sources: ManagedSettingSources,
+  name: Name,
+  screen: ScreenSettingsScopeReference,
+) => {
+  const scope = getSettingScopeReferenceInEffect(sources, name, screen)
+
+  return {
+    scope,
+    value: getManagedSettingValuesForScope(sources, name, scope).appliedValue,
+  }
+}
+
 /** The value each setting takes for this book, which a new reader starts on. */
 export const getManagedSettingValuesInEffect = (
   sources: ManagedSettingSources,
@@ -126,11 +140,11 @@ export const getManagedSettingValuesInEffect = (
   const valuesInEffect: ReactReaderSettings = {}
 
   const addValueInEffect = <Name extends ManagedSettingName>(name: Name) => {
-    valuesInEffect[name] = getManagedSettingValuesForScope(
+    valuesInEffect[name] = getManagedSettingInEffect(
       sources,
       name,
-      getSettingScopeReferenceInEffect(sources, name, screen),
-    ).appliedValue
+      screen,
+    ).value
   }
 
   MANAGED_SETTING_NAMES.forEach(addValueInEffect)

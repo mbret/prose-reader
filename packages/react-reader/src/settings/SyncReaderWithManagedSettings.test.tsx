@@ -2,7 +2,13 @@
 
 import { ChakraProvider, defaultSystem } from "@chakra-ui/react"
 import type { Theme } from "@prose-reader/core"
-import { act, type ComponentProps, type ReactNode, useState } from "react"
+import {
+  act,
+  type ComponentProps,
+  type ReactNode,
+  useEffect,
+  useState,
+} from "react"
 import { createRoot } from "react-dom/client"
 import { config } from "rxjs"
 import {
@@ -16,6 +22,10 @@ import {
 } from "vitest"
 import type { ReactReaderReader } from "../context/context.ts"
 import { ReaderContextProvider } from "../context/ReaderContextProvider.tsx"
+import {
+  useReaderContext,
+  useReaderContextValue,
+} from "../context/useReaderContext.ts"
 import {
   asProvidedReader,
   createTestReader,
@@ -690,6 +700,70 @@ describe(`SyncReaderWithManagedSettings`, () => {
       }).toEqual({
         reported: [[{ spreadMode: `auto` }, `internal`]],
         readerSpreadMode: `always`,
+      })
+    })
+  })
+
+  describe(`a value in effect that changes before the sync runs`, () => {
+    it(`writes no value the context has already left, and reports none`, async () => {
+      const reader = createTestReader()
+      const onSettingsChange = vi.fn()
+      const spreadModeMenu = createSettingMenu(`spreadMode`)
+      /**
+       * Drops react-reader's own book value in the commit that shows it,
+       * before the sync's effects run, as react-reader does when an app loads
+       * the next book in an effect.
+       */
+      const DropBookValueOnceShown = () => {
+        const context = useReaderContext()
+        const { uncontrolledSettingsByScope } = useReaderContextValue([
+          `uncontrolledSettingsByScope`,
+        ])
+        const bookSpreadMode = uncontrolledSettingsByScope.book?.spreadMode
+
+        useEffect(
+          function dropBookValue() {
+            if (bookSpreadMode === undefined) return
+
+            context.update((old) => ({
+              ...old,
+              uncontrolledSettingsByScope: {
+                ...old.uncontrolledSettingsByScope,
+                book: undefined,
+              },
+            }))
+          },
+          [context, bookSpreadMode],
+        )
+
+        return null
+      }
+
+      await renderInChakra(
+        <ReaderContextProvider
+          settingsScopes={{ spreadMode: `book` }}
+          onSettingsChange={onSettingsChange}
+        >
+          <ReaderInContext reader={asProvidedReader(reader)} />
+          <DropBookValueOnceShown />
+          <SyncReaderWithManagedSettings />
+          <spreadModeMenu.SettingMenu />
+        </ReaderContextProvider>,
+      )
+      const readerValues: unknown[] = []
+      reader.settings.values$.subscribe(function recordSpreadMode(values) {
+        readerValues.push(values.spreadMode)
+      })
+      await act(async () => {
+        spreadModeMenu.seen.current?.changeValueForScope(`book`, `never`)
+      })
+
+      expect({
+        readerValues,
+        reported: onSettingsChange.mock.calls,
+      }).toEqual({
+        readerValues: [`auto`],
+        reported: [[{ spreadMode: `never` }, `book`]],
       })
     })
   })
