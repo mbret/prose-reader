@@ -70,9 +70,10 @@ const createReaderRecordingArchiveHolds = (
       }),
   )
   const reader = pdfEnhancer(createReader)({
-    manifest: pdfManifest,
     pdf: { pdfjsViewerInlineCss: ``, getArchiveForItem },
   })
+
+  reader.load({ manifest: pdfManifest })
 
   return { reader, archiveHolds, getArchiveForItem }
 }

@@ -45,9 +45,12 @@ const manifest: Manifest = {
 }
 
 const reader = audioEnhancer(createReader)({
-  manifest,
   pageTurnAnimation: `none`,
   layoutLayerTransition: false,
+})
+
+reader.load({
+  manifest,
   getResource: () =>
     trackResourceReleased.then(
       () =>

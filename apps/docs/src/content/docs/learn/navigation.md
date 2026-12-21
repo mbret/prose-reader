@@ -139,9 +139,10 @@ at once.
 
 ## Opening the book somewhere
 
-`createReader`'s `target` option is where the reader opens. It takes any
-target [`navigate`](/core-api/navigation) does. Without it, the reader
-opens at the start of the book. The reader goes there once its chapters are
+The `target` option of [`reader.load()`](/learn/book#loading-the-book) is
+where the reader opens the book. It takes any target
+[`navigate`](/core-api/navigation) does. Without it, the reader opens at the
+start of the book. The reader goes there once its chapters are
 first laid out, with every enhancer in place, so the reading position never
 passes through the start of the book on the way, and a saved position is never
 overwritten by the cover. Mounted into a hidden container, the reader lays the
@@ -160,12 +161,14 @@ const readingPosition: ReadingPosition | undefined = saved
   ? JSON.parse(saved)
   : undefined
 
-const reader = createReader({
-  manifest,
-  target: readingPosition
-    ? { type: "cfi", value: readingPosition.cfi }
-    : undefined,
-})
+reader.load(
+  { manifest },
+  {
+    target: readingPosition
+      ? { type: "cfi", value: readingPosition.cfi }
+      : undefined,
+  },
+)
 ```
 
 ## Reacting to navigations

@@ -97,7 +97,7 @@ const loadDocumentOfSpineItem$ = (
  */
 export const speech = ({ engine }: SpeechSourceOptions): NarrationSource => ({
   onPlaybackRequest: () => engine.onPlaybackRequest?.(),
-  getNarrationOfSpineItem: ({ reader, spineItem }) =>
+  getNarrationOfSpineItem: ({ reader, book, spineItem }) =>
     loadDocumentOfSpineItem$(reader, spineItem).pipe(
       map((documentOfSpineItem): SpineItemNarration | undefined => {
         if (!documentOfSpineItem) return undefined
@@ -111,7 +111,7 @@ export const speech = ({ engine }: SpeechSourceOptions): NarrationSource => ({
               text,
               language,
               getCfi: () =>
-                reader.book.cfi.generateCfiFromRange(range, spineItem.item),
+                book.cfi.generateCfiFromRange(range, spineItem.item),
             }),
         )
 

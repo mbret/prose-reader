@@ -32,21 +32,23 @@ export class ManualNavigator {
   }
 
   protected turnTo(side: PageTurnSide) {
+    const { book } = this.reader
+
+    if (!book) return
+
     const navigation = this.reader.navigation.getNavigation()
-    const spineItem = this.reader.book.spineItemsManager.get(
-      navigation.spineItem,
-    )
+    const spineItem = book.spineItemsManager.get(navigation.spineItem)
 
     if (!spineItem) return
 
     const position = getNavigationForPageTurn({
       side,
-      isRTL: this.reader.book.isRTL,
-      navigationResolver: this.reader.book.navigator.navigationResolver,
+      isRTL: book.isRTL,
+      navigationResolver: book.navigator.navigationResolver,
       position: navigation.position,
       spineItem,
-      spineItemsManager: this.reader.book.spineItemsManager,
-      spineLocator: this.reader.book.spine.locator,
+      spineItemsManager: book.spineItemsManager,
+      spineLocator: book.spine.locator,
       viewport: this.reader.viewport,
       settings: this.reader.settings,
     })
@@ -78,7 +80,7 @@ export class ManualNavigator {
     UserNavigationEntry,
     "animation"
   >) {
-    const spineItem = this.reader.book.spineItemsManager.get(indexOrId)
+    const spineItem = this.reader.book?.spineItemsManager.get(indexOrId)
 
     if (spineItem === undefined) {
       navigationReport.warn(
@@ -97,7 +99,7 @@ export class ManualNavigator {
 
   /** The edges of what shows where the reader is, as pagination reports them. */
   private getVisiblePageEdges() {
-    return this.reader.book.spine.locator.getVisiblePageEdgesFromPosition(
+    return this.reader.book?.spine.locator.getVisiblePageEdgesFromPosition(
       this.reader.navigation.getNavigation().position,
     )
   }
@@ -123,7 +125,7 @@ export class ManualNavigator {
       return
     }
 
-    if (this.reader.book.isRTL) {
+    if (this.reader.book?.isRTL) {
       return this.goToPreviousSpineItem()
     }
 
@@ -155,7 +157,7 @@ export class ManualNavigator {
       return
     }
 
-    if (this.reader.book.isRTL) {
+    if (this.reader.book?.isRTL) {
       return this.goToNextSpineItem()
     }
 
@@ -199,12 +201,14 @@ export class ManualNavigator {
     spineItemId: string | number
   } & Pick<UserNavigationEntry, "animation">) {
     const position =
-      this.reader.book.navigator.navigationResolver.getNavigationForSpineItemPage(
+      this.reader.book?.navigator.navigationResolver.getNavigationForSpineItemPage(
         {
           pageIndex,
           spineItemId,
         },
       )
+
+    if (!position) return
 
     navigationReport.debug(`.goToPageOfSpineItem()`, {
       pageIndex,
@@ -223,8 +227,8 @@ export class ManualNavigator {
     absolutePageIndex,
     ...rest
   }: { absolutePageIndex: number } & Pick<UserNavigationEntry, "animation">) {
-    const foundInfo =
-      this.reader.book.spine.pages.fromAbsolutePageIndex(absolutePageIndex)
+    const { book } = this.reader
+    const foundInfo = book?.spine.pages.fromAbsolutePageIndex(absolutePageIndex)
 
     navigationReport.debug(`.goToAbsolutePageIndex()`, {
       absolutePageIndex,
@@ -232,14 +236,12 @@ export class ManualNavigator {
       foundInfo,
     })
 
-    if (foundInfo) {
+    if (book && foundInfo) {
       const position =
-        this.reader.book.navigator.navigationResolver.getNavigationForSpineItemPage(
-          {
-            pageIndex: foundInfo.pageIndex,
-            spineItemId: foundInfo.itemIndex,
-          },
-        )
+        book.navigator.navigationResolver.getNavigationForSpineItemPage({
+          pageIndex: foundInfo.pageIndex,
+          spineItemId: foundInfo.itemIndex,
+        })
 
       return this.reader.navigation.navigate({
         target: { type: "position", value: position },

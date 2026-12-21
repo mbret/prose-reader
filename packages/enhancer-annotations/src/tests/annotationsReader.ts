@@ -3,6 +3,7 @@ import {
   DocumentRenderer,
   type Manifest,
   type Reader,
+  type ReaderBook,
 } from "@prose-reader/core"
 import {
   BehaviorSubject,
@@ -175,24 +176,29 @@ export const mountAnnotationsReader = async ({
   vi.useFakeTimers()
 
   const reader = annotationsEnhancer(createReader)({
-    manifest: bookManifest,
     getRenderer: () => (props) => new Renderer(props),
-    getResource: () => of(new Response("", { status: 200 })),
     annotations: { annotations$ },
     numberOfAdjacentSpineItemToPreLoad,
     ownerDocument,
   })
   readers.push(reader)
+  reader.load({
+    manifest: bookManifest,
+    getResource: () => of(new Response("", { status: 200 })),
+  })
 
   const container = ownerDocument.createElement("div")
   ownerDocument.body.appendChild(container)
   reader.mount(container)
   await vi.runAllTimersAsync()
 
-  return reader
+  // Cast: the reader has loaded its book, and it never drops it.
+  return reader as AnnotationsReader
 }
 
-export type AnnotationsReader = Reader & AnnotationsEnhancerAPI
+/** A reader with the annotations enhancer that shows a book. */
+export type AnnotationsReader = Reader &
+  AnnotationsEnhancerAPI & { readonly book: ReaderBook }
 
 export const getSpineItem = (
   reader: AnnotationsReader,

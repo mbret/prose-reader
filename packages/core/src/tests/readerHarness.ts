@@ -21,6 +21,8 @@ import {
   onTestFinished,
   vi,
 } from "vitest"
+import type { Book } from "../book/BookContext.ts"
+import type { ReaderBook } from "../book/createBookSession.ts"
 import { createReaderWithEnhancers } from "../createReaderWithEnhancer.ts"
 import { htmlEnhancer } from "../enhancers/html/enhancer.ts"
 import { layoutEnhancer } from "../enhancers/layout/layoutEnhancer.ts"
@@ -29,7 +31,7 @@ import { paginationEnhancer } from "../enhancers/pagination/enhancer.ts"
 import { themeEnhancer } from "../enhancers/theme/index.ts"
 import { zoomEnhancer } from "../enhancers/zoom/index.ts"
 import type { HookManager } from "../hooks/HookManager.ts"
-import { createReader } from "../reader.ts"
+import { createReader, type ReaderLoadOptions } from "../reader.ts"
 import type { Spine } from "../spine/Spine.ts"
 import type { SpineItemsManager } from "../spine/SpineItemsManager.ts"
 import { DefaultRenderer } from "../spineItem/renderer/DefaultRenderer.ts"
@@ -500,59 +502,87 @@ const createReaderWithoutPaginationEnhancer = navigationEnhancer(
   htmlEnhancer(layoutEnhancer(themeEnhancer(createReader))),
 )
 
-/** Settings a test may override, the pre-paginated manifest included. */
-type TestReaderOptions = Partial<
-  Parameters<typeof createReaderWithoutPaginationEnhancer>[0]
->
+/**
+ * What a test may give a reader: its settings, the book it loads (the
+ * pre-paginated manifest by default) and where it opens it.
+ */
+type TestReaderOptions<CreateOptions> = Partial<CreateOptions> &
+  Partial<Book> &
+  ReaderLoadOptions
 
-const testReaderDefaults = () => ({
-  getRenderer: () => (props: DocumentRendererParams) =>
-    new DefaultRenderer(props),
-  getResource: resolvedResource,
-  manifest: createPrePaginatedManifest(),
-})
+/** A reader that shows a book, as each reader of these helpers does. */
+type ReaderWithBook<TReader> = TReader & { readonly book: ReaderBook }
+
+/**
+ * Creates a reader with `create` and loads its book at once, before the test
+ * mounts it.
+ */
+const createReaderWithBook = <
+  CreateOptions,
+  TReader extends {
+    destroy: () => void
+    load: (book: Book, options?: ReaderLoadOptions) => void
+  },
+>(
+  create: (options: CreateOptions) => TReader,
+  {
+    manifest = createPrePaginatedManifest(),
+    getResource = resolvedResource,
+    target,
+    ...settings
+  }: TestReaderOptions<CreateOptions>,
+) => {
+  const reader = track(
+    create({
+      getRenderer: () => (props: DocumentRendererParams) =>
+        new DefaultRenderer(props),
+      ...settings,
+      // Cast: the settings are the options of `create` that a test gave, and
+      // `getRenderer`, which every reader of these helpers takes.
+    } as CreateOptions),
+  )
+
+  reader.load({ manifest, getResource }, { target })
+
+  // Cast: the reader has just loaded its book, and it never drops it.
+  return reader as ReaderWithBook<TReader>
+}
+
+type CreateOptionsOf<Create> = Create extends (
+  options: infer Options,
+) => unknown
+  ? Options
+  : never
 
 /** A reader without the pagination enhancer: `pagination` is the core result. */
-export const createTestReader = (options: TestReaderOptions = {}) =>
-  track(
-    createReaderWithoutPaginationEnhancer({
-      ...testReaderDefaults(),
-      ...options,
-    }),
-  )
+export const createTestReader = (
+  options: TestReaderOptions<
+    CreateOptionsOf<typeof createReaderWithoutPaginationEnhancer>
+  > = {},
+) => createReaderWithBook(createReaderWithoutPaginationEnhancer, options)
+
+const createEnhancedReader = navigationEnhancer(
+  htmlEnhancer(paginationEnhancer(layoutEnhancer(themeEnhancer(createReader)))),
+)
 
 /** A reader with the pagination enhancer: `pagination` is the enriched result. */
-export const createEnhancedTestReader = (options: TestReaderOptions = {}) =>
-  track(
-    navigationEnhancer(
-      htmlEnhancer(
-        paginationEnhancer(layoutEnhancer(themeEnhancer(createReader))),
-      ),
-    )({
-      ...testReaderDefaults(),
-      ...options,
-    }),
-  )
+export const createEnhancedTestReader = (
+  options: TestReaderOptions<CreateOptionsOf<typeof createEnhancedReader>> = {},
+) => createReaderWithBook(createEnhancedReader, options)
+
+const createZoomableReader = zoomEnhancer(createReaderWithoutPaginationEnhancer)
 
 /** A reader with the zoom enhancer, which transforms the viewport. */
-export const createZoomableTestReader = (options: TestReaderOptions = {}) =>
-  track(
-    zoomEnhancer(createReaderWithoutPaginationEnhancer)({
-      ...testReaderDefaults(),
-      ...options,
-    }),
-  )
+export const createZoomableTestReader = (
+  options: TestReaderOptions<CreateOptionsOf<typeof createZoomableReader>> = {},
+) => createReaderWithBook(createZoomableReader, options)
 
 /** A reader with every core enhancer, as the published `createReader`. */
 export const createFullTestReader = (
-  options: Partial<Parameters<typeof createReaderWithEnhancers>[0]> = {},
-) =>
-  track(
-    createReaderWithEnhancers({
-      ...testReaderDefaults(),
-      ...options,
-    }),
-  )
+  options: TestReaderOptions<
+    CreateOptionsOf<typeof createReaderWithEnhancers>
+  > = {},
+) => createReaderWithBook(createReaderWithEnhancers, options)
 
 /**
  * Stubs what jsdom lacks, gives each test a container, destroys every reader a

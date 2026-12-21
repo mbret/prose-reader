@@ -15,8 +15,6 @@ async function run() {
   const cfi = query.get("cfi")
 
   const reader = createReaderWithEnhancers({
-    manifest,
-    target: cfi ? { type: "cfi", value: cfi } : undefined,
     pageTurnAnimation: "none",
     pageTurnMode: "scrollable",
     layoutLayerTransition: false,
@@ -27,6 +25,11 @@ async function run() {
       },
     },
   })
+
+  reader.load(
+    { manifest },
+    { target: cfi ? { type: "cfi", value: cfi } : undefined },
+  )
 
   // biome-ignore lint/style/noNonNullAssertion: TODO
   reader.mount(document.getElementById(`app`)!)

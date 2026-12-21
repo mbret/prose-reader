@@ -1,4 +1,5 @@
 import type { Observable } from "rxjs"
+import type { Book } from "../../book/BookContext.ts"
 import type {
   NavigationTarget,
   UserNavigationEntry,
@@ -12,6 +13,11 @@ import type { observeState } from "./state.ts"
 export type UrlNavigationTarget = { type: "url"; value: string | URL }
 
 export type NavigationEnhancerOutput = {
+  /** Shows a book as core's `load` does, and opens it at a url too. */
+  load: (
+    book: Book,
+    options?: { target?: NavigationTarget | UrlNavigationTarget },
+  ) => void
   navigation: {
     navigate: (
       to: UserNavigationEntry<NavigationTarget | UrlNavigationTarget>,

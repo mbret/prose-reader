@@ -166,10 +166,10 @@ const openBook = async ({
 
   const createBookReader = () => {
     reader = createAppReader({
-      manifest: createBook(numberOfChapters, renditionLayout),
       numberOfAdjacentSpineItemToPreLoad: 0,
       getRenderer: () => (props) => new EmptyRenderer(props),
     })
+    reader.load({ manifest: createBook(numberOfChapters, renditionLayout) })
     vi.spyOn(reader, "locateResource")
 
     return reader
@@ -207,10 +207,13 @@ const openBook = async ({
  */
 const letTimePass = () => act(() => vi.advanceTimersByTimeAsync(3000))
 
-const getLoadedChapterIndexes = (reader: AppReader) =>
-  reader.book.spineItemsManager.items
+const getLoadedChapterIndexes = ({ book }: AppReader) => {
+  if (!book) throw new Error("the reader shows no book")
+
+  return book.spineItemsManager.items
     .filter((item) => item.value.loadStatus !== "idle")
     .map((item) => item.index)
+}
 
 const getRowTextsOfTheOpenTab = () =>
   [...document.querySelectorAll(`[role="tabpanel"] li`)].map(
@@ -287,7 +290,9 @@ describe("the chapters react-reader loads for annotations", () => {
         annotations: annotationsAwayFromTheFirstChapter,
       })
 
-      expect(reader.book.spine.pages.value.pages).toHaveLength(numberOfChapters)
+      expect(reader.book?.spine.pages.value.pages).toHaveLength(
+        numberOfChapters,
+      )
 
       return vi.mocked(reader.locateResource).mock.calls.length
     }

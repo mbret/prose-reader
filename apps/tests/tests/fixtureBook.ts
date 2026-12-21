@@ -1,20 +1,18 @@
 import { createArchiveFromJszip } from "@prose-reader/archive-reader/archives/createArchiveFromJszip"
 import { createArchiveFromMobi } from "@prose-reader/archive-reader/archives/createArchiveFromMobi"
-import type { CreateReaderOptions } from "@prose-reader/core"
+import type { Book } from "@prose-reader/core"
 import { Streamer } from "@prose-reader/streamer"
 import { loadAsync } from "jszip"
 import { getScenarioResourceLoading } from "./utils/resourceLoading"
 
 /**
- * The manifest of a book the test app serves, a file of `public/epubs` (an
- * EPUB, a comic or a `.mobi` book) or a book rewritten from one (see
- * `server/serveBooks.ts`), and the `getResource` its reader needs, for the
- * resource loading the scenario's project asks for (see
- * `utils/resourceLoading.ts`). Pass both to the reader as they are.
+ * A book the test app serves, a file of `public/epubs` (an EPUB, a comic or a
+ * `.mobi` book) or a book rewritten from one (see `server/serveBooks.ts`):
+ * its manifest, and the `getResource` its reader needs, for the resource
+ * loading the scenario's project asks for (see `utils/resourceLoading.ts`).
+ * Pass it to `reader.load` as it is.
  */
-export const openFixtureBook = async (
-  bookName: string,
-): Promise<Pick<CreateReaderOptions, "manifest" | "getResource">> => {
+export const openFixtureBook = async (bookName: string): Promise<Book> => {
   if (getScenarioResourceLoading() === "http") {
     const manifestResponse = await fetch(
       `/streamer/${encodeURIComponent(bookName)}/manifest`,

@@ -22,31 +22,12 @@ const bridge = createReaderBridge()
  */
 bridgeReader({
   /**
-   * Create the prose reader, the same way as you would do in web. `options`
-   * is what the native side sent with `load`: the manifest, and where to
-   * open it.
+   * Create the prose reader, the same way as you would do in web. The bridge
+   * loads the book the native side sent with `load` in it: the manifest, and
+   * where to open it.
    */
-  createReader: (options) =>
+  createReader: () =>
     createReader({
-      ...options,
-      /**
-       * In this project example we want to serve resources directly from the RN side.
-       * We will intercept resource requests and call the RN side to get the resource as string.
-       *
-       * Other alternatives are possible such as serving content from a CDN directly (thus
-       * bypassing RN entirely) or using an http server. Depending on what, where and how you serve
-       * your content will dictate the best approach.
-       *
-       * If you already manage your content on your RN side, this interceptor is a straightforward method.
-       */
-      getResource: (item) => {
-        return from(bridge.getResource(item)).pipe(
-          map(
-            (resource) =>
-              new Response(resource.data, { headers: resource.headers }),
-          ),
-        )
-      },
       /**
        * Regular reader creation options.
        * Works the same as web counterpart.
@@ -54,6 +35,24 @@ bridgeReader({
       spreadMode: "never",
       numberOfAdjacentSpineItemToPreLoad: 3,
     }),
+  /**
+   * In this project example we want to serve resources directly from the RN side.
+   * We will intercept resource requests and call the RN side to get the resource as string.
+   *
+   * Other alternatives are possible such as serving content from a CDN directly (thus
+   * bypassing RN entirely) or using an http server. Depending on what, where and how you serve
+   * your content will dictate the best approach.
+   *
+   * If you already manage your content on your RN side, this interceptor is a straightforward method.
+   */
+  getResource: (item) => {
+    return from(bridge.getResource(item)).pipe(
+      map(
+        (resource) =>
+          new Response(resource.data, { headers: resource.headers }),
+      ),
+    )
+  },
   bridge,
   // biome-ignore lint/style/noNonNullAssertion: TODO
   containerElement: document.getElementById("reader")!,

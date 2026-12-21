@@ -18,7 +18,9 @@ import { koreaderEnhancer } from "@prose-reader/enhancer-koreader"
 
 const createAppReader = koreaderEnhancer(createReader)
 
-const reader = createAppReader({ manifest })
+const reader = createAppReader({})
+
+reader.load({ manifest })
 ```
 
 ## Documentation

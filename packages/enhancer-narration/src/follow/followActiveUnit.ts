@@ -1,4 +1,4 @@
-import type { ProseParsedCfi, Reader } from "@prose-reader/core"
+import type { ProseParsedCfi, Reader, ReaderBook } from "@prose-reader/core"
 import {
   EMPTY,
   filter,
@@ -100,16 +100,15 @@ type SettledPagination = Extract<
  * nothing in it.
  */
 const getPagesOfUnitInSpineItem = (
-  reader: Reader,
+  book: ReaderBook,
   parsedCfi: ProseParsedCfi,
 ) => {
-  const { node, offset, range, spineItem } =
-    reader.book.cfi.resolveCfi(parsedCfi)
+  const { node, offset, range, spineItem } = book.cfi.resolveCfi(parsedCfi)
 
   if (!node || !spineItem) return undefined
 
   const { getSpineItemPageIndexFromNode, getSpineItemPageIndexesFromRange } =
-    reader.book.spine.locator
+    book.spine.locator
 
   if (range) return getSpineItemPageIndexesFromRange(range, spineItem)
 
@@ -134,7 +133,7 @@ const getPagesOfUnitInSpineItem = (
  * every page of its spine item.
  */
 const isUnitOnShownPages = (
-  reader: Reader,
+  book: ReaderBook,
   { begin, end }: SettledPagination,
   { spineItemIndex }: NarrationActiveUnit,
   parsedCfiOfUnit: ProseParsedCfi,
@@ -162,7 +161,7 @@ const isUnitOnShownPages = (
   const {
     beginPageIndex: firstPageOfUnit = 0,
     endPageIndex: lastPageOfUnit = Number.POSITIVE_INFINITY,
-  } = getPagesOfUnitInSpineItem(reader, parsedCfiOfUnit) ?? {}
+  } = getPagesOfUnitInSpineItem(book, parsedCfiOfUnit) ?? {}
 
   return lastPageOfUnit >= firstPageShown && firstPageOfUnit <= lastPageShown
 }
@@ -195,7 +194,7 @@ type PaginationOfSizedReader = ReturnType<typeof watchPaginationOfSizedReader>
  * reader landed.
  */
 const watchIsUnitShown = (
-  reader: Reader,
+  book: ReaderBook,
   paginationOfSizedReader$: PaginationOfSizedReader,
   unit: NarrationActiveUnit,
   parsedCfiOfUnit: ProseParsedCfi,
@@ -205,7 +204,7 @@ const watchIsUnitShown = (
       (pagination): pagination is SettledPagination => !!pagination?.isSettled,
     ),
     map((pagination) =>
-      isUnitOnShownPages(reader, pagination, unit, parsedCfiOfUnit),
+      isUnitOnShownPages(book, pagination, unit, parsedCfiOfUnit),
     ),
   )
 
@@ -217,6 +216,7 @@ const watchIsUnitShown = (
  */
 const watchFollowEventsAtPlace = (
   reader: Reader,
+  book: ReaderBook,
   paginationOfSizedReader$: PaginationOfSizedReader,
   { unit, readOfUnitCfi, playbackNumber }: PlaceOfPlaybackUnderWay,
 ): Observable<FollowEvent> =>
@@ -237,7 +237,7 @@ const watchFollowEventsAtPlace = (
     // taken to it, and the narration plays on.
     unit && readOfUnitCfi
       ? watchIsUnitShown(
-          reader,
+          book,
           paginationOfSizedReader$,
           unit,
           readOfUnitCfi.parsedCfi,
@@ -273,6 +273,7 @@ const watchFollowEventsAtPlace = (
  */
 export const followActiveUnitOfNarration = (
   reader: Reader,
+  book: ReaderBook,
   placeOfPlaybackUnderWay$: Observable<PlaceOfPlaybackUnderWay | undefined>,
 ) => {
   const paginationOfSizedReader$ = watchPaginationOfSizedReader(reader)
@@ -282,6 +283,7 @@ export const followActiveUnitOfNarration = (
       placeOfPlaybackUnderWay
         ? watchFollowEventsAtPlace(
             reader,
+            book,
             paginationOfSizedReader$,
             placeOfPlaybackUnderWay,
           )

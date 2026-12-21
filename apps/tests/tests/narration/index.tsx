@@ -25,12 +25,15 @@ async function run() {
       }),
   }
 
+  const book = await openFixtureBook(NUMBERED_SENTENCES_BOOK)
+
   const reader = narrationEnhancer(createReader)({
-    ...(await openFixtureBook(NUMBERED_SENTENCES_BOOK)),
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
     narration: { sources: [speech({ engine })] },
   })
+
+  reader.load(book)
 
   const container = document.getElementById(`app`)
 

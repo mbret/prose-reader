@@ -18,7 +18,9 @@ import { audioEnhancer } from "@prose-reader/enhancer-audio"
 
 const createAppReader = audioEnhancer(createReader)
 
-const reader = createAppReader({ manifest })
+const reader = createAppReader({})
+
+reader.load({ manifest })
 ```
 
 ## Documentation

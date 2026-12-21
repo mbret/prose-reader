@@ -43,7 +43,15 @@ import "@prose-reader/react-reader/index.css"
 
 const MyAppReader = ({ manifest }: { manifest: Manifest | undefined }) => {
   const createReader = useMemo(
-    () => manifest && (() => createAppReader({ manifest })),
+    () =>
+      manifest &&
+      (() => {
+        const reader = createAppReader({})
+
+        reader.load({ manifest })
+
+        return reader
+      }),
     [manifest],
   )
 

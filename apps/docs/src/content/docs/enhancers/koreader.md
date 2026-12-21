@@ -28,7 +28,9 @@ import { koreaderEnhancer } from "@prose-reader/enhancer-koreader"
 
 const createAppReader = koreaderEnhancer(createReader)
 
-const reader = createAppReader({ manifest })
+const reader = createAppReader({})
+
+reader.load({ manifest })
 ```
 
 ## What a book's progress is
@@ -54,7 +56,9 @@ which, so the enhancer gives a ZIP no `progress`. When you know a ZIP opens as
 a comic in KOReader, give its manifest a comic's media type:
 
 ```typescript
-const reader = createAppReader({
+const reader = createAppReader({})
+
+reader.load({
   manifest: { ...manifest, mediaType: "application/vnd.comicbook+zip" },
 })
 ```
@@ -92,13 +96,15 @@ a page the book does not have, or a pointer outside the book is ignored.
 ### Opening at a progress
 
 A sync client opens a book at the `progress` it pulled. Give it as the
-reader's `target`:
+`target` of `load`:
 
 ```typescript
-const reader = createAppReader({
-  manifest,
-  target: { type: "koreaderProgress", value: progress },
-})
+const reader = createAppReader({})
+
+reader.load(
+  { manifest },
+  { target: { type: "koreaderProgress", value: progress } },
+)
 ```
 
 The reader opens there the way it

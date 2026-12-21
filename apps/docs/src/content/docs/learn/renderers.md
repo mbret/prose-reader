@@ -11,12 +11,13 @@ A renderer displays the document of one spine item: a chapter in a frame, a PDF 
 
 ```typescript
 const reader = createReader({
-  manifest,
   getRenderer: (item) =>
     item.mediaType?.startsWith("image/")
       ? (params) => new ImageRenderer(params)
       : undefined,
 })
+
+reader.load({ manifest })
 ```
 
 An enhancer that brings a renderer keeps the one its options give. It only provides its own for the items they leave to the default, as the PDF and audio enhancers do.

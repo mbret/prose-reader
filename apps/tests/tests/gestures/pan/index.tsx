@@ -10,11 +10,12 @@ async function run() {
   const createReaderWithEnhancers = gesturesEnhancer(createReader)
 
   const reader = createReaderWithEnhancers({
-    ...book,
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
     gestures: { panNavigation },
   })
+
+  reader.load(book)
 
   // biome-ignore lint/style/noNonNullAssertion: TODO
   reader.mount(document.getElementById(`app`)!)

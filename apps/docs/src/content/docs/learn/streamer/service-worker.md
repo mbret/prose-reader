@@ -118,7 +118,9 @@ const openBook = async (bookId: string, container: HTMLElement) => {
   }
 
   const manifest: Manifest = await response.json()
-  const reader = createReader({ manifest })
+  const reader = createReader({})
+
+  reader.load({ manifest })
 
   reader.mount(container)
 

@@ -34,9 +34,12 @@ async function run() {
   const manifest = await manifestResponse.json()
 
   const reader = koreaderEnhancer(cbzEnhancer(createReader))({
-    manifest,
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
+  })
+
+  reader.load({
+    manifest,
     getResource: (item) => {
       return streamer.fetchResource({ key: `_`, resourcePath: item.href })
     },

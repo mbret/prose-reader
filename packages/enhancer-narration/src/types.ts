@@ -1,4 +1,4 @@
-import type { Reader, SpineItem } from "@prose-reader/core"
+import type { Reader, ReaderBook, SpineItem } from "@prose-reader/core"
 import type { Observable } from "rxjs"
 
 /**
@@ -75,6 +75,8 @@ export type NarrationSource = {
    */
   getNarrationOfSpineItem: (params: {
     reader: Reader
+    /** The book of the spine item, which the reader shows. */
+    book: ReaderBook
     spineItem: SpineItem
   }) => Observable<SpineItemNarration | undefined>
   /**

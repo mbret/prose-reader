@@ -63,12 +63,12 @@ export const searchEnhancer =
 
     const search = (text: string) =>
       defer(() => {
-        if (text === ``) {
-          return of([])
-        }
-
         // One search reads one book, the one shown when it starts.
         const { book } = reader
+
+        if (text === `` || !book) {
+          return of([])
+        }
         const searches$ = book.manifest.spineItems.map((_, index) =>
           searchForItem(book, index, text),
         )

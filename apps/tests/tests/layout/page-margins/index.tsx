@@ -11,12 +11,13 @@ async function run() {
   )
 
   const reader = createReader({
-    ...book,
     // One page fills the window, so a page is as wide as the window.
     spreadMode: "never",
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
   })
+
+  reader.load(book)
 
   // biome-ignore lint/style/noNonNullAssertion: the page always has #app
   reader.mount(document.getElementById(`app`)!)

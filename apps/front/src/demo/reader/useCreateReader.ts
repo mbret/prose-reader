@@ -1,5 +1,5 @@
 import { cbzEnhancer } from "@prose-reader/cbz"
-import { createReader } from "@prose-reader/core"
+import { type Book, createReader } from "@prose-reader/core"
 import { annotationsEnhancer } from "@prose-reader/enhancer-annotations"
 import { audioEnhancer } from "@prose-reader/enhancer-audio"
 import { galleryEnhancer } from "@prose-reader/enhancer-gallery"
@@ -17,7 +17,6 @@ import pdfjsViewerInlineCss from "pdfjs-dist/web/pdf_viewer.css?inline"
 import { useMemo } from "react"
 import { useSearchParams } from "react-router"
 import { webStreamer } from "../streamer/webStreamer"
-import type { DemoBook } from "./streaming"
 import { getReadingPositionKey } from "./usePersistReadingPosition"
 
 export type ReaderInstance = ReturnType<typeof createAppReader>
@@ -53,10 +52,7 @@ export const createAppReader = narrationEnhancer(
   ),
 )
 
-export const useCreateReader = (
-  book: DemoBook | undefined,
-  bookKey: string,
-) => {
+export const useCreateReader = (book: Book | undefined, bookKey: string) => {
   const [searchParams] = useSearchParams()
 
   return useMemo(() => {
@@ -68,10 +64,6 @@ export const useCreateReader = (
       )
 
       const readerOptions: Parameters<typeof createAppReader>[0] = {
-        ...book,
-        target: readingPosition
-          ? { type: "cfi", value: readingPosition }
-          : undefined,
         pageTurnAnimation: `slide`,
         pageTurnDirection: searchParams.has("vertical")
           ? `vertical`
@@ -94,7 +86,15 @@ export const useCreateReader = (
         },
       }
 
-      return createAppReader(readerOptions)
+      const reader = createAppReader(readerOptions)
+
+      reader.load(book, {
+        target: readingPosition
+          ? { type: "cfi", value: readingPosition }
+          : undefined,
+      })
+
+      return reader
     }
   }, [book, bookKey, searchParams])
 }

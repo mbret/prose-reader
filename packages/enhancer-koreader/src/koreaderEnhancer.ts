@@ -1,7 +1,9 @@
 import {
+  type Book,
   type EnhancerOutput,
   extendReader,
   type NavigationTarget,
+  type ReaderBook,
   type RootEnhancer,
   type UserNavigationEntry,
 } from "@prose-reader/core"
@@ -28,6 +30,15 @@ export type KoreaderProgressNavigationTarget = {
 }
 
 export type KoreaderEnhancerOutput<InheritTarget> = {
+  /**
+   * Shows a book as the reader it enhances does, and opens it at a KOReader
+   * `progress` too. A progress naming nothing in the book opens it at its
+   * start, as any such target does.
+   */
+  load: (
+    book: Book,
+    options?: { target?: InheritTarget | KoreaderProgressNavigationTarget },
+  ) => void
   navigation: {
     navigate: (
       to: UserNavigationEntry<InheritTarget | KoreaderProgressNavigationTarget>,
@@ -48,9 +59,9 @@ export type KoreaderEnhancerOutput<InheritTarget> = {
      *
      * A page converts at once. An xpointer naming a chapter converts at once;
      * one naming a place in its text needs the chapter's document loaded.
-     * `undefined` otherwise, as for a cfi that names nothing in the book, and
-     * any cfi of a book prose has no KOReader progress for, such as a text
-     * file.
+     * `undefined` otherwise, as before a book is loaded, for a cfi that names
+     * nothing in the book, and for any cfi of a book prose has no KOReader
+     * progress for, such as a text file.
      */
     cfiToProgress: (cfi: string) => string | undefined
   }
@@ -103,7 +114,7 @@ const pageProgressToNavigationTarget = (
 /**
  * The target core goes to for a KOReader `progress`, `undefined` for one that
  * names nothing in the book. It reads the manifest alone, so the target a
- * reader opens at converts before the reader exists.
+ * reader opens a book at converts before the book is loaded.
  */
 const koreaderProgressToNavigationTarget = (
   manifest: Manifest,
@@ -120,7 +131,7 @@ const koreaderProgressToNavigationTarget = (
 }
 
 /**
- * Converted before the reader is created, rather than navigated to once it is:
+ * Converted before the book is loaded, rather than navigated to once it is:
  * core goes to the target it opens at once the book is laid out and every
  * enhancer has registered its hooks, such as the cbz enhancer's cfi hooks. A
  * progress naming nothing in the book opens it at its start.
@@ -142,44 +153,38 @@ const koreaderProgressToOpeningTarget = (
 }
 
 /**
- * Lets a reader navigate to a KOReader `progress`, open at one, and convert a
- * cfi, such as its reading position, to one.
+ * Lets a reader navigate to a KOReader `progress`, open a book at one, and
+ * convert a cfi, such as its reading position, to one.
  */
 export const koreaderEnhancer =
   <
-    InheritOptions extends { manifest: Manifest; target?: { type: string } },
+    InheritOptions,
     InheritTarget extends { type: string },
     InheritOutput extends EnhancerOutput<RootEnhancer>,
   >(
     next: (options: InheritOptions) => InheritOutput & {
+      load: (book: Book, options?: { target?: InheritTarget }) => void
       navigation: {
         navigate: (to: UserNavigationEntry<InheritTarget>) => void
       }
     },
   ) =>
   (
-    options: Omit<InheritOptions, "target"> & {
-      /**
-       * Where the reader opens: any target the reader it enhances opens at, or
-       * a KOReader `progress`. A progress naming nothing in the book opens it
-       * at its start, as any such target does.
-       */
-      target?: InheritOptions["target"] | KoreaderProgressNavigationTarget
-    },
+    options: InheritOptions,
   ): InheritOutput & KoreaderEnhancerOutput<InheritTarget> => {
-    const { target: openingTarget, ...rest } = options
-    const reader = next({
-      ...rest,
-      target:
-        openingTarget && isKoreaderProgressTarget(openingTarget)
-          ? koreaderProgressToOpeningTarget(
-              options.manifest,
-              openingTarget.value,
-            )
-          : openingTarget,
-      // Only `target` changed, to one the reader it enhances takes; TS cannot
-      // rebuild the generic options from `Omit`.
-    } as InheritOptions)
+    const reader = next(options)
+
+    const load: KoreaderEnhancerOutput<InheritTarget>["load"] = (
+      book,
+      { target } = {},
+    ) => {
+      if (!target || !isKoreaderProgressTarget(target))
+        return reader.load(book, { target })
+
+      reader.load(book, {
+        target: koreaderProgressToOpeningTarget(book.manifest, target.value),
+      })
+    }
 
     const navigate = (
       to: UserNavigationEntry<InheritTarget | KoreaderProgressNavigationTarget>,
@@ -189,8 +194,12 @@ export const koreaderEnhancer =
       if (!isKoreaderProgressTarget(target))
         return reader.navigation.navigate({ ...to, target })
 
+      const { book } = reader
+
+      if (!book) return
+
       const navigationTarget = koreaderProgressToNavigationTarget(
-        reader.book.manifest,
+        book.manifest,
         target.value,
       )
 
@@ -204,7 +213,7 @@ export const koreaderEnhancer =
     }
 
     const getLoadedSpineItemDocument = (spineItemIndex: number) => {
-      const spineItem = reader.book.spineItemsManager.get(spineItemIndex)
+      const spineItem = reader.book?.spineItemsManager.get(spineItemIndex)
       const document = spineItem?.loadedDocument
 
       return spineItem && document
@@ -212,34 +221,39 @@ export const koreaderEnhancer =
         : undefined
     }
 
-    const cfiToPageProgress = (manifest: Manifest, cfi: string) => {
+    const cfiToPageProgress = (book: ReaderBook, cfi: string) => {
       // Through the reader, so the cfi hooks apply: the cbz enhancer's cfis
       // name a panorama's record rather than the half shown.
-      const spineItem = reader.book.spineItemsManager.get(
-        reader.book.cfi.parseCfi(cfi)?.itemIndex,
+      const spineItem = book.spineItemsManager.get(
+        book.cfi.parseCfi(cfi)?.itemIndex,
       )
 
       if (!spineItem) return undefined
 
-      const page = getKoreaderPages(manifest).getPageOfSpineItem(spineItem.item)
+      const page = getKoreaderPages(book.manifest).getPageOfSpineItem(
+        spineItem.item,
+      )
 
       return page === undefined ? undefined : String(page)
     }
 
     const cfiToProgress = (cfi: string) => {
-      const manifest = reader.book.manifest
+      const { book } = reader
 
-      switch (getKoreaderProgressKind(manifest.mediaType)) {
+      if (!book) return undefined
+
+      switch (getKoreaderProgressKind(book.manifest.mediaType)) {
         case "xpointer":
           return cfiToXPointer(cfi, getLoadedSpineItemDocument)
         case "page":
-          return cfiToPageProgress(manifest, cfi)
+          return cfiToPageProgress(book, cfi)
         case undefined:
           return undefined
       }
     }
 
     return extendReader(reader, {
+      load,
       navigation: {
         ...reader.navigation,
         navigate,

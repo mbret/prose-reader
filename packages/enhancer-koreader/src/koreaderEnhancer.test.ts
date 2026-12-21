@@ -10,6 +10,7 @@ import {
   extendReader,
   type Manifest,
   type NavigationTarget,
+  type ReaderBook,
   type UserNavigationEntry,
 } from "@prose-reader/core"
 import { generateManifestFromArchive } from "@prose-reader/streamer"
@@ -49,15 +50,18 @@ const createRecordingReader = (options: Parameters<typeof createReader>[0]) => {
 
 const createKoreaderReader = (manifest: Manifest) => {
   let navigatedTo: NavigationTarget[] = []
-  const reader = koreaderEnhancer((options: { manifest: Manifest }) => {
-    const recording = createRecordingReader(options)
+  const reader = koreaderEnhancer(
+    (options: Parameters<typeof createReader>[0]) => {
+      const recording = createRecordingReader(options)
 
-    navigatedTo = recording.navigatedTo
+      navigatedTo = recording.navigatedTo
 
-    return recording.reader
-  })({ manifest })
+      return recording.reader
+    },
+  )({})
 
   readers.push(reader)
+  reader.load({ manifest })
 
   return { reader, navigatedTo }
 }
@@ -110,16 +114,14 @@ const generateComicManifest = () =>
   })
 
 /** Every spine item's cfi, paired with the entry it shows. */
-const getSpineItemCfis = (reader: {
-  book: {
-    manifest: Manifest
-    cfi: { generateRootCfi: (item: Manifest["spineItems"][number]) => string }
-  }
-}) =>
-  reader.book.manifest.spineItems.map((item) => ({
+const getSpineItemCfis = ({ book }: { book: ReaderBook | undefined }) => {
+  if (!book) throw new Error("The reader shows no book")
+
+  return book.manifest.spineItems.map((item) => ({
     containerUri: item.containerUri,
-    cfi: reader.book.cfi.generateRootCfi(item),
+    cfi: book.cfi.generateRootCfi(item),
   }))
+}
 
 describe("Given a comic archive", () => {
   it("the progress of each spine item is the page of the entry it shows, both halves of a panorama sharing one", async () => {
@@ -142,9 +144,10 @@ describe("Given a comic archive", () => {
     // into the cfi of a half, which the panorama split before it shifts away
     // from the half's own index.
     const manifest = await generateComicManifest()
-    const reader = koreaderEnhancer(cbzEnhancer(createReader))({ manifest })
+    const reader = koreaderEnhancer(cbzEnhancer(createReader))({})
 
     readers.push(reader)
+    reader.load({ manifest })
 
     const halves = getSpineItemCfis(reader).filter(
       ({ containerUri }) => containerUri === "p05-06.jpg",

@@ -1,6 +1,6 @@
 import "@prose-reader/react-reader/index.css"
 import { ChakraProvider, defaultSystem } from "@chakra-ui/react"
-import { type CreateReaderOptions, createReader } from "@prose-reader/core"
+import { type Book, createReader } from "@prose-reader/core"
 import { annotationsEnhancer } from "@prose-reader/enhancer-annotations"
 import { galleryEnhancer } from "@prose-reader/enhancer-gallery"
 import { gesturesEnhancer } from "@prose-reader/enhancer-gestures"
@@ -23,18 +23,15 @@ const createAppReader = narrationEnhancer(
   ),
 )
 
-function App({
-  book,
-}: {
-  book: Pick<CreateReaderOptions, "manifest" | "getResource">
-}) {
+function App({ book }: { book: Book }) {
   const createBookReader = useCallback(() => {
     const reader = createAppReader({
-      ...book,
       pageTurnAnimation: "none",
       layoutLayerTransition: false,
       narration: { sources: [{ getNarrationOfSpineItem: () => NEVER }] },
     })
+
+    reader.load(book)
 
     // @ts-expect-error export for the specs
     window.reader = reader

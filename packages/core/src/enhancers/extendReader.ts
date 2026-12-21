@@ -4,8 +4,9 @@
  *
  * Build the reader an enhancer returns with it, rather than with
  * `{ ...reader, ...extension }`. A spread reads each getter once and copies
- * its value, so a property that follows the reader would keep the value it
- * had when the enhancer ran. `extendReader` copies the getters themselves.
+ * its value, so a property that follows the reader, such as `reader.book`,
+ * would keep the value it had when the enhancer ran. `extendReader` copies the
+ * getters themselves.
  *
  * The reader's `mount()` throws when an enhancer built the reader with a
  * spread: a spread drops a mark of the reader that `extendReader` keeps.

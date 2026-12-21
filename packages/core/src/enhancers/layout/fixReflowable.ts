@@ -28,7 +28,8 @@ export const fixReflowable = (reader: Reader) => {
   reader.hookManager.register(
     `item.onAfterLayout`,
     ({ item, blankPagePosition, minimumWidth }) => {
-      const spineItem = reader.book.spineItemsManager.get(item.id)
+      const book = reader.book
+      const spineItem = book?.spineItemsManager.get(item.id)
       const element = spineItem?.renderer.getDocumentFrame()
 
       if (
@@ -53,7 +54,7 @@ export const fixReflowable = (reader: Reader) => {
           setStylePropertyIfChanged(
             frameElement.style,
             `left`,
-            reader.book.isRTL ? `75%` : `25%`,
+            book?.isRTL ? `75%` : `25%`,
           )
         }
       }

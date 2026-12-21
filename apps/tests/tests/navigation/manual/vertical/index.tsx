@@ -8,12 +8,12 @@ async function run() {
   const cfi = query.get("cfi")
 
   const reader = createReader({
-    ...book,
-    target: cfi ? { type: "cfi", value: cfi } : undefined,
     pageTurnAnimation: "none",
     pageTurnDirection: "vertical",
     layoutLayerTransition: false,
   })
+
+  reader.load(book, { target: cfi ? { type: "cfi", value: cfi } : undefined })
 
   // biome-ignore lint/style/noNonNullAssertion: TODO
   reader.mount(document.getElementById(`app`)!)
