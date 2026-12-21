@@ -418,7 +418,7 @@ describe("resolveOpf", () => {
       ...emptyOpf(),
       titles: [
         { value: "Dune", id: "t1" },
-        { value: "A Novel", id: "t2" },
+        { value: "A Novel", id: "t2", direction: "rtl" },
         { value: "Herbert, Dune", id: "t3" },
       ],
       metas: [
@@ -430,10 +430,15 @@ describe("resolveOpf", () => {
       ],
     })
 
-    expect(mainTitle(resolved)).toBe("Dune")
+    expect(mainTitle(resolved)?.value).toBe("Dune")
     expect(resolved.titles).toEqual([
       { value: "Dune", type: "main" },
-      { value: "A Novel", type: "subtitle", displaySeq: 2 },
+      {
+        value: "A Novel",
+        type: "subtitle",
+        displaySeq: 2,
+        direction: "rtl",
+      },
       { value: "Herbert, Dune", type: "short", sortAs: "Dune" },
     ])
   })
@@ -450,7 +455,7 @@ describe("resolveOpf", () => {
       metas: [{ property: "title-type", refines: "#t2", value: "main" }],
     })
 
-    expect(mainTitle(resolved)).toBe("First")
+    expect(mainTitle(resolved)?.value).toBe("First")
     expect(resolved.titles).toEqual([
       { value: "First" },
       { value: "Second", type: "main" },

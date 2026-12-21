@@ -268,7 +268,7 @@ describe("createGoogleBooksProvider", () => {
     expect(requestedUrl(fetchMock, 2).searchParams.get("q")).toBe(
       "intitle:Dune inauthor:Frank Herbert",
     )
-    expect(mainTitle(candidates[0]?.metadata)).toBe("Dune")
+    expect(mainTitle(candidates[0]?.metadata)?.value).toBe("Dune")
   })
 
   it("falls back to title-only when author makes the query too narrow", async () => {

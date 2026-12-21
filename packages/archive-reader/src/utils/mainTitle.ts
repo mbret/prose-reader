@@ -1,4 +1,7 @@
-import type { ResolvedMetadata } from "../types/resolvedMetadata.ts"
+import type {
+  ResolvedMetadata,
+  ResolvedTitle,
+} from "../types/resolvedMetadata.ts"
 
 /**
  * The publication's main title: the first title the source states, in
@@ -11,4 +14,4 @@ import type { ResolvedMetadata } from "../types/resolvedMetadata.ts"
  */
 export const mainTitle = (
   metadata: Pick<ResolvedMetadata, "titles"> | undefined,
-): string | undefined => metadata?.titles?.[0]?.value
+): ResolvedTitle | undefined => metadata?.titles?.[0]

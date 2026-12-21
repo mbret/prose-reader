@@ -195,7 +195,9 @@ describe("fetchMetadata", () => {
     })
 
     expect(
-      fetched.sources.a?.matches.map((match) => mainTitle(match.metadata)),
+      fetched.sources.a?.matches.map(
+        (match) => mainTitle(match.metadata)?.value,
+      ),
     ).toEqual(["Dune", "Duna"])
   })
 

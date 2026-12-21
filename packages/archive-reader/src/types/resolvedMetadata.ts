@@ -82,6 +82,11 @@ export type ResolvedTitle = {
   readonly displaySeq?: number
   /** Sorting form of the title (OPF `file-as`). */
   readonly sortAs?: string
+  /**
+   * The direction the source gives the title (OPF `dir`). When it is absent,
+   * the text decides, as with `dir="auto"` in HTML.
+   */
+  readonly direction?: "ltr" | "rtl"
 }
 
 /**

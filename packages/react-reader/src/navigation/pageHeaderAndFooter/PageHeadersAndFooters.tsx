@@ -10,6 +10,7 @@ import {
   getMarginOutsideSafeArea,
   getPageHeadersAndFooters,
   type PageHeadersAndFooters as PageHeadersAndFootersOfView,
+  type PageHeaderTitle,
 } from "./getPageHeadersAndFooters.ts"
 
 const ANIMATION_NAME_IN_OUT = { _open: "fade-in", _closed: "fade-out" }
@@ -33,9 +34,11 @@ const observePageHeadersAndFooters = (reader: ReactReaderReader) =>
     map(([pagination, { computedPageTurnMode, theme }]) => {
       if (computedPageTurnMode === `scrollable`) return undefined
 
+      const { title, titleDirection = `auto` } = reader.context.manifest
+
       const pages = getPageHeadersAndFooters({
         pagination,
-        bookTitle: reader.context.manifest.title,
+        bookTitle: { text: title, direction: titleDirection },
         isRightToLeft: reader.context.isRTL(),
         getPageMarginsOfEdge: ({ spineItemIndex }) => {
           const spineItem =
@@ -61,10 +64,12 @@ const MarginLine = ({
   children,
   side,
   margins,
+  direction,
 }: {
   children: ReactNode
   side: "top" | "bottom"
   margins: PageMargins
+  direction?: PageHeaderTitle["direction"]
 }) => (
   <Flex
     position="absolute"
@@ -80,7 +85,13 @@ const MarginLine = ({
     alignItems="center"
     justifyContent="center"
   >
-    <Text fontSize="xs" letterSpacing="0.02em" opacity={0.6} truncate>
+    <Text
+      fontSize="xs"
+      letterSpacing="0.02em"
+      opacity={0.6}
+      truncate
+      dir={direction}
+    >
       {children}
     </Text>
   </Flex>
@@ -103,8 +114,12 @@ const PageHeadersAndFootersLines = ({
         minWidth={0}
       >
         {page?.header && (
-          <MarginLine side="top" margins={page.margins}>
-            {page.header}
+          <MarginLine
+            side="top"
+            margins={page.margins}
+            direction={page.header.direction}
+          >
+            {page.header.text}
           </MarginLine>
         )}
         {page?.footer && (

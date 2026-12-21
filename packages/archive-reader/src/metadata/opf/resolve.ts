@@ -134,6 +134,7 @@ const titlesFromOpf = (
         refiningValue(metas, title.id, "display-seq"),
       ),
       sortAs: trimToUndefined(refiningValue(metas, title.id, "file-as")),
+      direction: title.direction,
     }),
   )
 

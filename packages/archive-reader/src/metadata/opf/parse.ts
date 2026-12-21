@@ -42,6 +42,11 @@ export type OpfTitle = {
   readonly value: string
   /** Element `id`, which `meta refines` entries target. */
   readonly id?: string
+  /**
+   * The `dir` of the title, else of `package`. Absent when it is `auto` or
+   * when neither gives one: the direction then comes from the text itself.
+   */
+  readonly direction?: "ltr" | "rtl"
 }
 
 export type OpfSpineRow = {
@@ -136,7 +141,17 @@ const identifiersFromMetadata = (
   return identifiers
 }
 
-const titlesFromMetadata = (metadataEl: XmlElement): OpfTitle[] => {
+/** The `dir` of an element, or `undefined` when it has no valid one. */
+const dirAttribute = (element: XmlElement) => {
+  const dir = element.attr.dir?.trim()
+
+  return dir === "ltr" || dir === "rtl" || dir === "auto" ? dir : undefined
+}
+
+const titlesFromMetadata = (
+  metadataEl: XmlElement,
+  packageEl: XmlElement,
+): OpfTitle[] => {
   const titles: OpfTitle[] = []
 
   metadataEl.eachChild((child) => {
@@ -146,10 +161,12 @@ const titlesFromMetadata = (metadataEl: XmlElement): OpfTitle[] => {
     if (value.length === 0) return
 
     const id = child.attr.id?.trim()
+    const dir = dirAttribute(child) ?? dirAttribute(packageEl) ?? "auto"
 
     titles.push({
       value,
       ...(id !== undefined && id.length > 0 ? { id } : {}),
+      ...(dir !== "auto" ? { direction: dir } : {}),
     })
   })
 
@@ -583,7 +600,7 @@ export const parseOpf = (opfXml: string): OpfMetadata => {
   if (metadataEl !== undefined) {
     const metadataScope = xmlNamespaceScope(metadataEl.attr, packageScope)
 
-    titles = titlesFromMetadata(metadataEl)
+    titles = titlesFromMetadata(metadataEl, doc)
     publisher = firstTextByLocalName(metadataEl, "publisher")
     description = firstTextByLocalName(metadataEl, "description")
     rights = firstTextByLocalName(metadataEl, "rights")

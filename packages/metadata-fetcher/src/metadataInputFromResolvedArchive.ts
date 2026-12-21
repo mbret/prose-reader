@@ -20,7 +20,7 @@ export const metadataInputFromResolvedArchive = (
   }))
 
   return omitUndefined({
-    title: mainTitle(metadata),
+    title: mainTitle(metadata)?.value,
     authors: authors.length > 0 ? authors : undefined,
     identifiers:
       identifiers !== undefined && identifiers.length > 0

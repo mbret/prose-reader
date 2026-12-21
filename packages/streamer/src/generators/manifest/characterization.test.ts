@@ -1022,3 +1022,36 @@ describe(`Given a comic with a Kobo display-options sidecar`, () => {
     ])
   })
 })
+
+describe(`Given an epub that gives a direction to its title`, () => {
+  it(`should carry the direction with the title it belongs to`, async () => {
+    const manifestOf = (metadata: string) =>
+      generateManifestFromArchive(
+        createArchive({
+          filename: `book.epub`,
+          records: [
+            file(
+              `content.opf`,
+              `<package xmlns="http://www.idpf.org/2007/opf" version="3.0" dir="rtl">
+                <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">${metadata}</metadata>
+                <manifest/>
+                <spine/>
+              </package>`,
+            ),
+          ],
+          close: () => Promise.resolve(),
+        }),
+      )
+
+    const titled = await manifestOf(
+      `<dc:title>CSS: הרפתקה חדשה!</dc:title><dc:title dir="ltr">CSS</dc:title>`,
+    )
+    const untitled = await manifestOf(``)
+
+    expect(titled).toMatchObject({
+      title: `CSS: הרפתקה חדשה!`,
+      titleDirection: `rtl`,
+    })
+    expect(untitled.titleDirection).toBeUndefined()
+  })
+})

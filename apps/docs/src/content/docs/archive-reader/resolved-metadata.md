@@ -40,12 +40,14 @@ type ResolvedCover = {
 }
 
 type ResolvedMetadata = {
-  /** every stated title, in document order — the first is the main title (`mainTitle(metadata)`) */
+  /** every stated title, in document order — the first is the main title (`mainTitle(metadata)?.value`) */
   titles?: {
     value: string
     type?: "main" | "subtitle" | "short" | "collection" | "edition" | "expanded" | (string & {})
     displaySeq?: number
     sortAs?: string
+    /** when absent, the text decides: show the title with `dir="auto"` */
+    direction?: "ltr" | "rtl"
   }[]
   /** the cover image; resolved against the container, so `resolveArchive` only */
   cover?: ResolvedCover
@@ -197,6 +199,7 @@ These mirror the compile-enforced tables shipped next to each resolver — the l
 | OPF field | Home | Notes |
 | --- | --- | --- |
 | `dc:title` | `titles` | every non-empty one, in document order; EPUB 3 makes the first the main title whatever a later `title-type` claims — `mainTitle(metadata)` reads it |
+| `dir` of `dc:title`, else of `package` | `titles[].direction` | `ltr` or `rtl`; absent for `auto` |
 | `title-type`, `display-seq`, `file-as` refinements | `titles[].type` / `displaySeq` / `sortAs` | `type` lowercased, unknown values verbatim |
 | `dc:description` | `description` | |
 | `dc:publisher` | `publication.edition.publisher` | |

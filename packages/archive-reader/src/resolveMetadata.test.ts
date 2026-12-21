@@ -52,7 +52,7 @@ describe("resolveMetadata", () => {
       ),
     })
 
-    expect(mainTitle(resolved)).toBe("Package Title")
+    expect(mainTitle(resolved)?.value).toBe("Package Title")
     expect(resolved.publication?.edition?.publisher).toBe("Package Publisher")
     expect(resolved.languages).toEqual(["en"])
     expect(resolved.contributors).toEqual([
@@ -66,7 +66,7 @@ describe("resolveMetadata", () => {
       comicInfo: comicInfoWith(`<Summary>From the sidecar.</Summary>`),
     })
 
-    expect(mainTitle(resolved)).toBe("Package Title")
+    expect(mainTitle(resolved)?.value).toBe("Package Title")
     expect(resolved.description).toBe("From the sidecar.")
   })
 

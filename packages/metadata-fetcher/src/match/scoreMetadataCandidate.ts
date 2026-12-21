@@ -257,7 +257,7 @@ const bestStringComparison = (
  * candidate's own metadata stays exactly as the catalog stated it.
  */
 const subtitledTitle = (candidate: ResolvedMetadata): string | undefined => {
-  const main = mainTitle(candidate)
+  const main = mainTitle(candidate)?.value
   const subtitle = candidate.titles?.find(
     (title) => title.type === "subtitle",
   )?.value
@@ -451,7 +451,7 @@ export const scoreMetadataCandidate = (
 
   const queryTitle = stated(query.title)
   const candidateTitleForms = [
-    mainTitle(candidate),
+    mainTitle(candidate)?.value,
     subtitledTitle(candidate),
   ].flatMap((form) => {
     const value = stated(form)

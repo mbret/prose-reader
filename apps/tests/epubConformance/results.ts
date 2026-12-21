@@ -46,8 +46,6 @@ const ROLL_LAYOUT = "prose does not support `roll`, a layout of EPUB 3.4"
 const SCROLLED_DOC =
   "`scrolled-doc` shows pages, not one scroll for each chapter"
 const SVG_IN_SPINE = "An SVG document in the spine shows an error"
-const TITLE_DIRECTION =
-  "The title does not get the direction that the package gives it"
 
 /**
  * The result of each W3C test in react-reader, by test id, at the commit of
@@ -150,9 +148,9 @@ export const results: W3cResults = {
   "pkg-dir-auto_root-unset": "pass",
   "pkg-dir_but_not_content": "pass",
   "pkg-dir_creator-rtl": notApplicable(AUTHOR),
-  "pkg-dir_rtl-root-ltr": fails(TITLE_DIRECTION),
-  "pkg-dir_rtl-root-unset": fails(TITLE_DIRECTION),
-  "pkg-dir_unset-root-rtl": fails(TITLE_DIRECTION),
+  "pkg-dir_rtl-root-ltr": "pass",
+  "pkg-dir_rtl-root-unset": "pass",
+  "pkg-dir_unset-root-rtl": "pass",
   "pkg-dir_unset-root-unset": "pass",
   "pkg-lang_but_not_content": "pass",
   "pkg-linked-records": notApplicable(

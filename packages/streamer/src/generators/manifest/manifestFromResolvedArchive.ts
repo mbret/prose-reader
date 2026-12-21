@@ -90,11 +90,13 @@ const epubManifest = (
   }
 
   const createSafeId = createXmlSafeIdFactory()
+  const title = mainTitle(metadata)
 
   return {
     filename: archive.filename ?? ``,
     mediaType: resolved.mediaType,
-    title: mainTitle(metadata) || firstDirectoryTitle(archive) || ``,
+    title: title?.value || firstDirectoryTitle(archive) || ``,
+    titleDirection: title?.direction,
     renditionLayout: metadata.renditionLayout,
     renditionFlow: metadata.renditionFlow ?? `auto`,
     renditionSpread: metadata.renditionSpread,
@@ -154,7 +156,7 @@ const recordsManifest = (
     filename: archive.filename ?? ``,
     mediaType: resolved.mediaType,
     title:
-      mainTitle(metadata) ||
+      mainTitle(metadata)?.value ||
       firstDirectoryTitle(archive) ||
       archive.filename ||
       ``,
