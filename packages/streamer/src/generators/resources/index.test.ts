@@ -172,3 +172,50 @@ describe("Given a book whose package document is malformed", () => {
     expect(resource.params.contentType).toBe("image/svg+xml")
   })
 })
+
+describe("Given a font that the book obfuscates", () => {
+  it("serves the font restored, with the media type of the manifest", async () => {
+    const record = (uri: string, content: BlobPart) => ({
+      ...blobFileAccessors(() => Promise.resolve(new Blob([content]))),
+      basename: uri.split("/").pop() ?? uri,
+      dir: false as const,
+      size: 1,
+      uri,
+    })
+    const font = new TextEncoder().encode("OTTO, a font")
+    // The first bytes of the SHA-1 of "abc", the identifier of the book.
+    const key = [
+      0xa9, 0x99, 0x3e, 0x36, 0x47, 0x06, 0x81, 0x6a, 0xba, 0x3e, 0x25, 0x71,
+    ]
+    const archive = createArchive({
+      filename: "book.epub",
+      records: [
+        record(
+          "content.opf",
+          `<package xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/" version="3.0" unique-identifier="id">` +
+            `<metadata><dc:identifier id="id">abc</dc:identifier></metadata>` +
+            `<manifest><item id="font" href="font.otf" media-type="font/otf"/></manifest></package>`,
+        ),
+        record(
+          "META-INF/encryption.xml",
+          `<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:enc="http://www.w3.org/2001/04/xmlenc#"><enc:EncryptedData>` +
+            `<enc:EncryptionMethod Algorithm="http://www.idpf.org/2008/embedding"/>` +
+            `<enc:CipherData><enc:CipherReference URI="font.otf"/></enc:CipherData></enc:EncryptedData></encryption>`,
+        ),
+        record(
+          "font.otf",
+          font.map((byte, index) => byte ^ (key[index] ?? 0)),
+        ),
+      ],
+      close: () => Promise.resolve(),
+    })
+
+    const { body, params } = await generateResourceFromArchive(
+      archive,
+      "font.otf",
+    )
+
+    expect(await new Response(body).text()).toBe("OTTO, a font")
+    expect(params.contentType).toBe("font/otf")
+  })
+})
