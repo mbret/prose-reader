@@ -1,4 +1,5 @@
 import type { Reader } from "../../reader.ts"
+import { extendReader } from "../extendReader.ts"
 import type { ZoomEnhancerOutput } from "./types.ts"
 import { ZoomController } from "./ZoomController.ts"
 
@@ -17,8 +18,7 @@ export const zoomEnhancer =
 
     const state$ = zoomController
 
-    return {
-      ...reader,
+    return extendReader(reader, {
       destroy,
       zoom: {
         enter: zoomController.enter.bind(zoomController),
@@ -30,5 +30,5 @@ export const zoomEnhancer =
           return zoomController.value
         },
       },
-    }
+    })
   }

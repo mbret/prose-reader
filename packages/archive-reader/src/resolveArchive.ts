@@ -313,7 +313,13 @@ export const resolveArchive = async <
 
   let metadata =
     wantsMetadata || runLayoutScan
-      ? resolveMetadata({ opf: opf?.opf, comicInfo, apple, kobo })
+      ? resolveMetadata({
+          structure: archive.structure,
+          opf: opf?.opf,
+          comicInfo,
+          apple,
+          kobo,
+        })
       : undefined
 
   let readingOrder =

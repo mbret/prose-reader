@@ -1,8 +1,9 @@
-import type {
-  EnhancerOutput,
-  NavigationTarget,
-  RootEnhancer,
-  UserNavigationEntry,
+import {
+  type EnhancerOutput,
+  extendReader,
+  type NavigationTarget,
+  type RootEnhancer,
+  type UserNavigationEntry,
 } from "@prose-reader/core"
 import {
   cfiToXPointer,
@@ -238,12 +239,11 @@ export const koreaderEnhancer =
       }
     }
 
-    return {
-      ...reader,
+    return extendReader(reader, {
       navigation: {
         ...reader.navigation,
         navigate,
-        goToKoreaderProgress: (progress) =>
+        goToKoreaderProgress: (progress: string) =>
           navigate({
             target: { type: "koreaderProgress", value: progress },
             animation: false,
@@ -252,5 +252,5 @@ export const koreaderEnhancer =
       koreader: {
         cfiToProgress,
       },
-    }
+    })
   }
