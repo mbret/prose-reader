@@ -1,4 +1,13 @@
-import { EMPTY, merge, Subject, switchMap, takeUntil, tap, timer } from "rxjs"
+import {
+  EMPTY,
+  merge,
+  Subject,
+  skip,
+  switchMap,
+  takeUntil,
+  tap,
+  timer,
+} from "rxjs"
 import { HTML_PREFIX } from "../../constants.ts"
 import type { Reader } from "../../reader.ts"
 import {
@@ -152,7 +161,36 @@ export class ZoomController extends ReactiveEntity<ZoomControllerState> {
       }),
     )
 
-    merge(enter$, exit$).pipe(takeUntil(this.destroy$)).subscribe()
+    /**
+     * The zoom is on the pages of a book: the next book opens unzoomed. It
+     * opens where its own opening navigation puts it, so the zoom ends
+     * without the navigation `exit()` makes to keep the content centered.
+     */
+    const endOnNextBook$ = this.reader.book$.pipe(
+      skip(1),
+      tap(() => {
+        const viewportElement = this.viewport.element
+
+        setAttributeIfChanged(
+          viewportElement,
+          `data-${HTML_PREFIX}-zooming`,
+          "false",
+        )
+        removeStylePropertyIfPresent(viewportElement.style, `transform`)
+        removeStylePropertyIfPresent(viewportElement.style, `transform-origin`)
+        removeStylePropertyIfPresent(viewportElement.style, `transition`)
+
+        this.mergeCompare({
+          isZooming: false,
+          currentScale: 1,
+          currentPosition: { x: 0, y: 0 },
+        })
+      }),
+    )
+
+    merge(enter$, exit$, endOnNextBook$)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe()
   }
 
   public enter(options?: { scale?: number; animate?: boolean }) {
