@@ -20,13 +20,22 @@ export type EnhancerLayoutInputSettings = {
   /** The space to the left of the text of a reflowable page, in pixels. */
   pageMarginLeft: number
   /**
-   * The safe area insets of the screen over the reader, as the app works them
-   * out, such as from `env(safe-area-inset-top)`. Each margin of a reflowable
-   * page grows by the inset on its side, so its text stays clear of what
-   * covers the screen. A pre-paginated page or an image fills its page
-   * whatever this says. `false`: no insets.
+   * How the margins of a reflowable page also keep its text clear of what
+   * covers the edges of the screen, such as a notch, the system bars or
+   * rounded corners. Each margin grows by the inset on its side. A
+   * pre-paginated page or an image fills its page whatever this says.
+   *
+   * - `"auto"`: the reader reads the safe area insets of the screen, which a
+   *   browser reports only to a page with `viewport-fit=cover`, and keeps the
+   *   part of each that covers its element. It reads them each time it lays
+   *   out, as it does when its element resizes. An app that changes them
+   *   another way, such as by moving the reader's element, calls
+   *   `reader.layout()`.
+   * - an object: the insets in pixels, as the app works them out. The reader
+   *   reads nothing.
+   * - `false`: no insets.
    */
-  safeAreaInsets: SafeAreaInsets | false
+  safeAreaInsets: "auto" | SafeAreaInsets | false
   /**
    * Can be used to let the reader automatically resize.
    * `container`: observe and resize the reader whenever the container resize.

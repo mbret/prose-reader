@@ -1,5 +1,11 @@
 import { combineLatest, filter, firstValueFrom, timeout } from "rxjs"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
+import {
+  CSS_VAR_SAFE_AREA_INSET_BOTTOM,
+  CSS_VAR_SAFE_AREA_INSET_LEFT,
+  CSS_VAR_SAFE_AREA_INSET_RIGHT,
+  CSS_VAR_SAFE_AREA_INSET_TOP,
+} from "../../constants.ts"
 import {
   createTestReader,
   installReaderTestEnvironment,
@@ -229,5 +235,143 @@ describe("getPageMargins with the safe area insets that the app gives", () => {
         safeAreaInsets: NO_SAFE_AREA_INSETS,
       },
     })
+  })
+})
+
+/**
+ * Has the screen report safe area insets to the reader, as a browser does when
+ * it resolves the variables that the stylesheet sets with `env()`, and puts
+ * the reader's element at `boxOfReader` in a window of the test's size.
+ */
+const emulateScreenWithSafeAreaInsets = (
+  reader: TestReader,
+  {
+    insets,
+    boxOfReader = {
+      top: 0,
+      right: window.innerWidth,
+      bottom: window.innerHeight,
+      left: 0,
+    },
+  }: {
+    insets: { top: number; right: number; bottom: number; left: number }
+    boxOfReader?: { top: number; right: number; bottom: number; left: number }
+  },
+) => {
+  const { style } = reader.viewport.value.element
+
+  style.setProperty(CSS_VAR_SAFE_AREA_INSET_TOP, `${insets.top}px`)
+  style.setProperty(CSS_VAR_SAFE_AREA_INSET_RIGHT, `${insets.right}px`)
+  style.setProperty(CSS_VAR_SAFE_AREA_INSET_BOTTOM, `${insets.bottom}px`)
+  style.setProperty(CSS_VAR_SAFE_AREA_INSET_LEFT, `${insets.left}px`)
+
+  const rootElement = reader.context.value.rootElement
+
+  if (!rootElement) throw new Error("the reader is not mounted")
+
+  vi.spyOn(rootElement, "getBoundingClientRect").mockReturnValue(
+    DOMRect.fromRect({
+      x: boxOfReader.left,
+      y: boxOfReader.top,
+      width: boxOfReader.right - boxOfReader.left,
+      height: boxOfReader.bottom - boxOfReader.top,
+    }),
+  )
+}
+
+describe("getPageMargins with the safe area insets that the reader reads from the screen", () => {
+  /** What a notch and the system bars cover, a different value on each side. */
+  const insetsOfScreen = { top: 44, right: 20, bottom: 30, left: 6 }
+
+  const mountReader = async (
+    options: Parameters<typeof createTestReader>[0] = {},
+  ) => {
+    const reader = createReaderOfReflowableAndFilledPages(options)
+
+    mountTestReader(reader)
+    await everyItemReady(reader)
+
+    return reader
+  }
+
+  it("keeps the margins of the current layout until the next one, which grows each margin of a reflowable page by the inset on its side", async () => {
+    const reader = await mountReader()
+
+    emulateScreenWithSafeAreaInsets(reader, { insets: insetsOfScreen })
+
+    const marginsBeforeLayout = getReportedPageMargins(reader, 0)
+
+    await layOutAfter(reader, () => reader.layout())
+
+    expect({
+      beforeLayout: marginsBeforeLayout,
+      afterLayout: getReportedPageMargins(reader, 0),
+      laidOut: getLaidOutBodyStyle(reader, 0).margins,
+      prePaginated: getReportedPageMargins(reader, 1),
+    }).toEqual({
+      beforeLayout: {
+        top: 40,
+        right: 30,
+        bottom: 20,
+        left: 10,
+        safeAreaInsets: NO_SAFE_AREA_INSETS,
+      },
+      afterLayout: {
+        top: 84,
+        right: 50,
+        bottom: 50,
+        left: 16,
+        safeAreaInsets: insetsOfScreen,
+      },
+      laidOut: { top: `84px`, right: `50px`, bottom: `50px`, left: `16px` },
+      prePaginated: NO_PAGE_MARGINS,
+    })
+  })
+
+  it("counts only the part of an inset that reaches over the reader's element", async () => {
+    const reader = await mountReader()
+
+    emulateScreenWithSafeAreaInsets(reader, {
+      insets: insetsOfScreen,
+      // Below the top inset, 10px short of the bottom of the window, and
+      // 30px short of its right edge.
+      boxOfReader: {
+        top: 60,
+        right: window.innerWidth - 30,
+        bottom: window.innerHeight - 10,
+        left: 0,
+      },
+    })
+    await layOutAfter(reader, () => reader.layout())
+
+    expect(getReportedPageMargins(reader, 0).safeAreaInsets).toEqual({
+      top: 0,
+      right: 0,
+      bottom: 20,
+      left: 6,
+    })
+  })
+
+  it("reads nothing from the screen with insets that the app gives, and reads it once the setting is auto", async () => {
+    const reader = await mountReader({ safeAreaInsets: NO_SAFE_AREA_INSETS })
+
+    emulateScreenWithSafeAreaInsets(reader, { insets: insetsOfScreen })
+
+    const getComputedStyle = vi.spyOn(window, "getComputedStyle")
+
+    await layOutAfter(reader, () => reader.layout())
+
+    const hasReadScreen = getComputedStyle.mock.calls.some(
+      ([element]) => element === reader.viewport.value.element,
+    )
+
+    await layOutAfter(reader, () =>
+      reader.settings.update({ safeAreaInsets: `auto` }),
+    )
+
+    expect({
+      hasReadScreen,
+      auto: getReportedPageMargins(reader, 0).safeAreaInsets,
+    }).toEqual({ hasReadScreen: false, auto: insetsOfScreen })
   })
 })

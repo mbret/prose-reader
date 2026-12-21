@@ -214,7 +214,7 @@ On a phone, react-reader keeps the quick menu, the floating time and progress, a
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 ```
 
-The insets are those of the screen, so `ReactReader` should fill it. The pages of the book do not follow them on their own: give the insets to the core reader's `safeAreaInsets` setting, and the [page margins](/learn/style-and-css#page-margins) grow by them. The page header and footer then sit in the rest of the margins.
+The insets are those of the screen, so `ReactReader` should fill it. The pages of the book follow them too: the core reader grows their [page margins](/learn/style-and-css#page-margins) by the insets, and the page header and footer sit in the rest of the margins.
 
 ## Toggling features
 

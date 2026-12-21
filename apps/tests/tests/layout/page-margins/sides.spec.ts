@@ -7,6 +7,10 @@ import {
 import { readSettledPagination, waitForSettled } from "../../utils/pagination"
 import { getReader } from "../../utils/reader"
 import {
+  emulateSafeAreaInsets,
+  SAFE_AREA_INSETS_EMULATION_SKIP_REASON,
+} from "../../utils/safeArea"
+import {
   TEXT_DIRECTION_BOOKS,
   type TextDirectionBook,
 } from "../../utils/scenarioBooks"
@@ -135,6 +139,36 @@ test.describe("Given a reflowable book", () => {
     )
 
     await updateSettings({ page, settings: { safeAreaInsets } })
+
+    await expect
+      .poll(() => readSpaceAroundTextOfPageShown(page))
+      .toEqual(marginsGrownByInsets)
+    expect(await readPageMarginsOfPageShown(page)).toEqual({
+      ...marginsGrownByInsets,
+      safeAreaInsets,
+    })
+  })
+})
+
+test.describe("Given a reflowable book on a phone whose notch and system bars cover the edges of the window", () => {
+  test.skip(
+    ({ browserName }) => browserName !== "chromium",
+    SAFE_AREA_INSETS_EMULATION_SKIP_REASON,
+  )
+
+  test("each side of the text keeps clear of the safe area inset on its side by the margin", async ({
+    page,
+  }) => {
+    const safeAreaInsets = { top: 48, right: 20, bottom: 34, left: 28 }
+
+    await emulateSafeAreaInsets(page, safeAreaInsets)
+    await openBook(page, "ltr")
+    await goToLongChapter(page)
+
+    const marginsGrownByInsets = growMarginsBy(
+      await readPageMarginSettings(page),
+      safeAreaInsets,
+    )
 
     await expect
       .poll(() => readSpaceAroundTextOfPageShown(page))
