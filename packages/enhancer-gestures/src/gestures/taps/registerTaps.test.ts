@@ -100,14 +100,14 @@ const createHarness = ({
     context: {
       watch: () => of(containerElement),
     },
-    book: {
+    book$: of({
       spine: {
-        watch: () => of(spineElement),
+        value: { element: spineElement },
         locator: {
           getSpineItemPagePositionFromSpinePosition: vi.fn(),
         },
       },
-    },
+    }),
     coordinates: {
       getSpinePositionFromClientPosition: () => undefined,
     },

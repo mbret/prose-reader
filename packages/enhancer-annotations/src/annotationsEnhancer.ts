@@ -1,4 +1,8 @@
-import { isShallowEqual, type Reader } from "@prose-reader/core"
+import {
+  isShallowEqual,
+  type Reader,
+  type ReaderBook,
+} from "@prose-reader/core"
 import {
   distinctUntilChanged,
   map,
@@ -44,8 +48,8 @@ export const annotationsEnhancer =
       .watch("annotations$")
       .pipe(switchMap((annotations) => annotations ?? NEVER))
 
-    const parseAnnotationCfi = (annotation: Annotation) => {
-      const parsedCfi = reader.book.cfi.parseCfi(annotation.cfi)
+    const parseAnnotationCfi = (book: ReaderBook, annotation: Annotation) => {
+      const parsedCfi = book.cfi.parseCfi(annotation.cfi)
 
       if (!parsedCfi) {
         report.warn(
@@ -59,27 +63,35 @@ export const annotationsEnhancer =
     /**
      * A cfi that the previous list held keeps its parsed cfi, so an annotation
      * that did not change is shallowly equal to the one it replaces.
-     * Annotations that share a cfi share its parsed cfi. The list and its
-     * parsed cfis are kept for the reader's whole life, whoever subscribes.
+     * Annotations that share a cfi share its parsed cfi. The cfis are parsed
+     * in the book the reader shows, and the list and its parsed cfis are kept
+     * for as long as it shows that book, whoever subscribes.
      */
-    const runtimeAnnotations$ = annotations$.pipe(
-      distinctUntilChanged(isShallowEqual),
-      scan((previousAnnotations: RuntimeAnnotation[], annotations) => {
-        const parsedCfiByCfi = new Map(
-          previousAnnotations.map(({ cfi, parsedCfi }) => [cfi, parsedCfi]),
-        )
+    const runtimeAnnotations$ = reader.book$.pipe(
+      switchMap((book) =>
+        annotations$.pipe(
+          distinctUntilChanged(isShallowEqual),
+          scan((previousAnnotations: RuntimeAnnotation[], annotations) => {
+            const parsedCfiByCfi = new Map(
+              previousAnnotations.map(({ cfi, parsedCfi }) => [cfi, parsedCfi]),
+            )
 
-        return annotations.map((annotation): RuntimeAnnotation => {
-          if (!parsedCfiByCfi.has(annotation.cfi)) {
-            parsedCfiByCfi.set(annotation.cfi, parseAnnotationCfi(annotation))
-          }
+            return annotations.map((annotation): RuntimeAnnotation => {
+              if (!parsedCfiByCfi.has(annotation.cfi)) {
+                parsedCfiByCfi.set(
+                  annotation.cfi,
+                  parseAnnotationCfi(book, annotation),
+                )
+              }
 
-          return {
-            ...annotation,
-            parsedCfi: parsedCfiByCfi.get(annotation.cfi),
-          }
-        })
-      }, []),
+              return {
+                ...annotation,
+                parsedCfi: parsedCfiByCfi.get(annotation.cfi),
+              }
+            })
+          }, []),
+        ),
+      ),
       tap((annotations) => {
         report.debug("annotations", annotations)
       }),
@@ -151,30 +163,34 @@ export const annotationsEnhancer =
         : getAnnotationTargetOfAbsolutePage(params)
 
     /**
-     * One entry per published page, so an empty array while the reader has
-     * published none: a consumer reading it with `withLatestFrom` gets a
-     * value at once. That holds because `layoutInfo$` replays the current
-     * pages, which the layout enhancer keeps subscribed.
+     * One entry per published page of the book shown, so an empty array while
+     * the reader has published none: a consumer reading it with
+     * `withLatestFrom` gets a value at once, since the pages of a book give
+     * their current value to a subscriber.
      */
-    const candidates$ = reader.layoutInfo$.pipe(
-      map(({ pages }) =>
-        pages.map((page) => {
-          const item = reader.book.spineItemsManager.get(page.itemIndex)
+    const candidates$ = reader.book$.pipe(
+      switchMap(({ spine, spineItemsManager }) =>
+        spine.pages.pipe(
+          map(({ pages }) =>
+            pages.map((page) => {
+              const item = spineItemsManager.get(page.itemIndex)
 
-          if (!item) return false
+              if (!item) return false
 
-          // pre-paginated can always be annotated on their unique page
-          if (item.renditionLayout === "pre-paginated") return true
+              // pre-paginated can always be annotated on their unique page
+              if (item.renditionLayout === "pre-paginated") return true
 
-          return page.firstVisibleNode !== undefined
-        }),
+              return page.firstVisibleNode !== undefined
+            }),
+          ),
+        ),
       ),
     )
 
     /**
      * Subscribes `runtimeAnnotations$` at the reader's creation, so its list
-     * and parsed cfis last the reader's whole life. Paints the highlights for
-     * the reader's whole life, whoever subscribes to their taps.
+     * and parsed cfis last as long as the book shown. Paints the highlights
+     * for the reader's whole life, whoever subscribes to their taps.
      */
     merge(annotationHighlights.highlightTap$, runtimeAnnotations$)
       .pipe(takeUntil(reader.$.destroy$))

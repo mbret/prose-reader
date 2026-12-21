@@ -1,4 +1,4 @@
-import { deferIdle, type Reader } from "@prose-reader/core"
+import { deferIdle, type Reader, type ReaderBook } from "@prose-reader/core"
 import { catchError, defer, finalize, forkJoin, map, of, switchMap } from "rxjs"
 import { report } from "./report.ts"
 import { searchTextRangesInNode } from "./search.ts"
@@ -21,8 +21,8 @@ export const searchEnhancer =
   (options: InheritOptions): InheritOutput & SearchEnhancerAPI => {
     const reader = next(options)
 
-    const searchForItem = (index: number, text: string) => {
-      const item = reader.book.spineItemsManager.get(index)
+    const searchForItem = (book: ReaderBook, index: number, text: string) => {
+      const item = book.spineItemsManager.get(index)
 
       if (!item) {
         return of([])
@@ -38,7 +38,7 @@ export const searchEnhancer =
             of(
               searchTextRangesInNode(doc, text).map(
                 (range): ResultItem => ({
-                  cfi: reader.book.cfi.generateCfiFromRange(range, item.item),
+                  cfi: book.cfi.generateCfiFromRange(range, item.item),
                 }),
               ),
             ),
@@ -62,8 +62,10 @@ export const searchEnhancer =
           return of([])
         }
 
-        const searches$ = reader.book.manifest.spineItems.map((_, index) =>
-          searchForItem(index, text),
+        // One search reads one book, the one shown when it starts.
+        const { book } = reader
+        const searches$ = book.manifest.spineItems.map((_, index) =>
+          searchForItem(book, index, text),
         )
 
         return forkJoin([...searches$, of([])])

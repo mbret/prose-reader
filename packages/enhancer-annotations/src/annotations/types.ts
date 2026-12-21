@@ -11,8 +11,9 @@ export type RuntimeAnnotation = Annotation & {
    * `cfi` as `reader.book.cfi.parseCfi` parses it. The enhancer parses `cfi` at
    * the first list that holds it, with the `cfi.beforeResolve` hooks that are
    * registered then, and keeps the result until the first list that does not
-   * hold it. Pass it to `reader.book.cfi.resolveCfi` rather than parsing `cfi`
-   * again. `undefined` when `cfi` cannot be parsed.
+   * hold it, or until the reader shows another book. Pass it to
+   * `reader.book.cfi.resolveCfi` rather than parsing `cfi` again. `undefined`
+   * when `cfi` cannot be parsed.
    */
   parsedCfi: ProseParsedCfi | undefined
 }

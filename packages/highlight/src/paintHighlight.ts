@@ -1,6 +1,7 @@
 import {
   type ProseParsedCfi,
   type Reader,
+  type ReaderBook,
   removeStylePropertyIfPresent,
   type SpineItem,
   setStylePropertyIfChanged,
@@ -180,7 +181,7 @@ const applyAppearanceToBoxes = (
  * boxes again after each layout of the item.
  */
 const paintInReadySpineItem = (
-  reader: Reader,
+  book: ReaderBook,
   spineItem: SpineItem,
   highlight$: Observable<Highlight>,
 ) =>
@@ -194,9 +195,7 @@ const paintInReadySpineItem = (
     const rangeOfHighlight$ = highlight$.pipe(
       map(({ parsedCfi }) => parsedCfi),
       distinctUntilChanged(),
-      map(
-        (parsedCfi) => reader.book.cfi.resolveCfi(parsedCfi).range ?? undefined,
-      ),
+      map((parsedCfi) => book.cfi.resolveCfi(parsedCfi).range ?? undefined),
     )
 
     const layoutOfSpineItem$ = spineItem.didLayout$.pipe(startWith(undefined))
@@ -277,8 +276,9 @@ const paintInReadySpineItem = (
 
 /**
  * Paints the latest highlight of `highlight$` for as long as the returned
- * observable is subscribed to, in the spine item that its cfi names, while
- * the document of that spine item is loaded and laid out.
+ * observable is subscribed to, in the spine item that its cfi names in the
+ * book the reader shows, while the document of that spine item is loaded and
+ * laid out.
  *
  * - It paints when the document loads, and again each time it loads, once
  *   it is laid out.
@@ -310,21 +310,25 @@ export const paintHighlight = (
       }),
     )
 
-    return latestHighlight$.pipe(
-      map(({ parsedCfi }) =>
-        reader.book.spineItemsManager.get(parsedCfi.itemIndex),
-      ),
-      distinctUntilChanged(),
-      switchMap((spineItem) =>
-        spineItem
-          ? spineItem.isReady$.pipe(
-              switchMap((isReady) =>
-                isReady
-                  ? paintInReadySpineItem(reader, spineItem, latestHighlight$)
-                  : EMPTY,
-              ),
-            )
-          : EMPTY,
+    return reader.book$.pipe(
+      switchMap((book) =>
+        latestHighlight$.pipe(
+          map(({ parsedCfi }) =>
+            book.spineItemsManager.get(parsedCfi.itemIndex),
+          ),
+          distinctUntilChanged(),
+          switchMap((spineItem) =>
+            spineItem
+              ? spineItem.isReady$.pipe(
+                  switchMap((isReady) =>
+                    isReady
+                      ? paintInReadySpineItem(book, spineItem, latestHighlight$)
+                      : EMPTY,
+                  ),
+                )
+              : EMPTY,
+          ),
+        ),
       ),
       takeUntil(reader.$.destroy$),
     )
