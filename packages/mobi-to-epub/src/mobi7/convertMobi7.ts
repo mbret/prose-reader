@@ -6,7 +6,7 @@ import type { MobiEdition } from "../container/openMobiContainer.ts"
 import { readTextRange } from "../container/textRange.ts"
 import {
   assembleEpub,
-  type EpubFileSource,
+  type EpubDocumentSource,
   epubDocumentHref,
   epubImageHref,
 } from "../epub/assembleEpub.ts"
@@ -16,7 +16,7 @@ import type { MobiEpub } from "../epub/MobiEpub.ts"
 import { escapeXml } from "../epub/xml.ts"
 import type { OpenMobiOptions } from "../openMobi.ts"
 import { readGuideTocEntries } from "./guideToc.ts"
-import { locateMobi7Target } from "./parts.ts"
+import { locateMobi7Target, type Mobi7Part } from "./parts.ts"
 import { renderMobi7PartBody } from "./renderMobi7Part.ts"
 import { scanMobi7Text } from "./scanMobi7Text.ts"
 
@@ -96,8 +96,11 @@ export const convertMobi7 = async (
     return imageRecord && epubImageHref(resourceIndex, imageRecord.extension)
   }
 
-  const convertPart = async (partIndex: number, path: string) => {
-    const part = parts[partIndex] ?? parts[0]
+  const convertPart = async (
+    part: Mobi7Part,
+    partIndex: number,
+    path: string,
+  ) => {
     const body = renderMobi7PartBody({
       source: bytesToBinaryString(await readText(part.start, part.end)),
       sourceStart: part.start,
@@ -144,17 +147,23 @@ ${textDecoder.decode(binaryStringToBytes(body))}
     })
   }
 
-  const partDocument = (partIndex: number): EpubFileSource => ({
+  const partDocument = (
+    part: Mobi7Part,
+    partIndex: number,
+  ): EpubDocumentSource => ({
     href: partHref(partIndex),
     mediaType: htmlToXhtml ? "application/xhtml+xml" : "text/html",
-    read: (path) => convertPart(partIndex, path),
+    estimatedSize: part.end - part.start,
+    read: (path) => convertPart(part, partIndex, path),
   })
+
+  const [firstPart, ...otherParts] = parts
 
   return assembleEpub({
     metadata,
     documents: [
-      partDocument(0),
-      ...parts.slice(1).map((_, index) => partDocument(index + 1)),
+      partDocument(firstPart, 0),
+      ...otherParts.map((part, index) => partDocument(part, index + 1)),
     ],
     resources: [
       {

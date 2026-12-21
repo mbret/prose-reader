@@ -43,7 +43,7 @@ for await (const { path, data } of book.entries()) {
 const epub = await zip.close()
 ```
 
-`book.paths` lists the files, and `book.getFile(path)` converts one of them.
+`book.files` lists the files by `path`, and `book.getFile(path)` converts one of them. A chapter also has an `estimatedSize`: the length of its text in the book, close to the length of the converted file. Use it to weigh the chapters against each other, such as for a reading progress, without converting them.
 
 ## Reading from another source
 

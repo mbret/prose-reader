@@ -10,6 +10,7 @@ import {
   bytesReader,
   createRecordingReader,
   type FixtureName,
+  filePaths,
   readFixture,
   recordOffset,
   withExthRecord,
@@ -26,7 +27,7 @@ const readText = async (epub: MobiEpub, path: string) =>
   decoder.decode(await epub.getFile(path))
 
 const documentPaths = (epub: MobiEpub) =>
-  epub.paths.filter((path) => /\/part\d+\.x?html$/.test(path))
+  filePaths(epub).filter((path) => /\/part\d+\.x?html$/.test(path))
 
 /** The characters a reader sees, without markup or whitespace. */
 const visibleCharacters = (html: string) =>
@@ -63,7 +64,7 @@ describe("openMobi, KF8", () => {
   it("lists the files of a KF8 book in the order of an EPUB zip", async () => {
     const epub = await openFixture("synthetic.azw3")
 
-    expect(epub.paths).toEqual([
+    expect(filePaths(epub)).toEqual([
       "mimetype",
       "META-INF/container.xml",
       "OEBPS/content.opf",
@@ -117,7 +118,7 @@ describe("openMobi, KF8", () => {
     "points every link and resource of %s to a file of the EPUB and an id in it",
     async (name, referenceCount) => {
       const epub = await openFixture(name)
-      const markupPaths = epub.paths.filter((path) =>
+      const markupPaths = filePaths(epub).filter((path) =>
         /\.(xhtml|css|svg)$/.test(path),
       )
       const files = new Map<string, string>()
@@ -140,7 +141,7 @@ describe("openMobi, KF8", () => {
         const [href = "", id] = reference.split("#")
         const target = resolveHref(path, href)
 
-        expect(epub.paths, `${reference} in ${path}`).toContain(target)
+        expect(filePaths(epub), `${reference} in ${path}`).toContain(target)
         if (id !== undefined) {
           expect(files.get(target), `${reference} in ${path}`).toContain(
             `id="${id}"`,
@@ -183,7 +184,7 @@ describe("openMobi, KF8", () => {
   it("moves stylesheets and SVG images to files of their own, and puts an SVG image inside the document that shows it", async () => {
     const epub = await openFixture("styles.azw3")
 
-    expect(epub.paths.slice(4)).toEqual([
+    expect(filePaths(epub).slice(4)).toEqual([
       "OEBPS/part0000.xhtml",
       "OEBPS/flows/0001.css",
       "OEBPS/flows/0002.css",
@@ -252,7 +253,7 @@ describe("openMobi, KF8", () => {
 
     bytes.set(new TextEncoder().encode("<!--"), indexOf(bytes, ".banner"))
 
-    expect((await openMobi(bytesReader(bytes))).paths).toContain(
+    expect(filePaths(await openMobi(bytesReader(bytes)))).toContain(
       "OEBPS/flows/0002.css",
     )
   })
@@ -268,7 +269,9 @@ describe("openMobi, KF8", () => {
       )
 
     // Calibre writes GIF and JPEG images for the MOBI 7 edition.
-    expect(combined.paths.filter((path) => path.includes("images/"))).toEqual([
+    expect(
+      filePaths(combined).filter((path) => path.includes("images/")),
+    ).toEqual([
       "OEBPS/images/00001.gif",
       "OEBPS/images/00002.jpg",
       "OEBPS/images/00003.gif",
@@ -372,7 +375,7 @@ describe("openMobi, KF8", () => {
 
       const epub = await openMobi(bytesReader(bytes))
 
-      expect(epub.paths).toContain("OEBPS/flows/0003.css")
+      expect(filePaths(epub)).toContain("OEBPS/flows/0003.css")
       expect(await readText(epub, "OEBPS/content.opf")).toContain(
         '<meta property="rendition:layout">pre-paginated</meta>',
       )
@@ -399,8 +402,8 @@ describe("openMobi, KF8", () => {
       newValue: "\u0000\u0000\u0000\u0000",
     })
 
-    expect((await openMobi(bytesReader(bytes))).paths).toEqual(
-      (await openFixture("synthetic.azw3")).paths,
+    expect(filePaths(await openMobi(bytesReader(bytes)))).toEqual(
+      filePaths(await openFixture("synthetic.azw3")),
     )
   })
 

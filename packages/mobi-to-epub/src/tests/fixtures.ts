@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs"
+import type { MobiEpub } from "../epub/MobiEpub.ts"
 import type { RandomAccessReader } from "../RandomAccessReader.ts"
 
 export type FixtureName =
@@ -10,6 +11,9 @@ export type FixtureName =
 
 export const readFixture = (name: FixtureName) =>
   new Uint8Array(readFileSync(new URL(`../fixtures/${name}`, import.meta.url)))
+
+/** The path of each file of the EPUB, in the order of its files. */
+export const filePaths = (epub: MobiEpub) => epub.files.map(({ path }) => path)
 
 export const bytesReader = (bytes: Uint8Array): RandomAccessReader => ({
   size: bytes.length,
