@@ -1,8 +1,5 @@
 import type { Manifest } from "@prose-reader/shared"
-import {
-  removeStylePropertyIfPresent,
-  setStylePropertyIfChanged,
-} from "../../../../utils/dom.ts"
+import { setStylePropertyIfChanged } from "../../../../utils/dom.ts"
 import { upsertCSSToFrame } from "../../../../utils/frames.ts"
 import { getNumberOfPagesAlongAxis } from "../../../../utils/numberOfPages.ts"
 import { getViewPortInformation } from "../viewport.ts"
@@ -10,6 +7,7 @@ import {
   buildStyleForReflowableImageOnly,
   buildStyleForViewportFrame,
   buildStyleWithMultiColumn,
+  buildStyleWithOneColumn,
 } from "./styles.ts"
 
 const getDimensionsForReflowableContent = ({
@@ -55,12 +53,28 @@ const staticLayout = (
   setStylePropertyIfChanged(frameElement.style, `height`, `${size.height}px`)
 }
 
+/**
+ * How tall a document laid out as one column is, in a frame one page tall. The
+ * root of a document taller than its frame scrolls over all of it. The root of
+ * a shorter one is as tall as the frame, and its `html` element is as tall as
+ * its content.
+ */
+const measureHeightOfOneColumn = (frameDocument: Document) => {
+  const { documentElement } = frameDocument
+  const { scrollHeight, clientHeight } =
+    frameDocument.scrollingElement ?? documentElement
+
+  return scrollHeight > clientHeight
+    ? scrollHeight
+    : Math.ceil(documentElement.getBoundingClientRect().height)
+}
+
 export const renderReflowable = ({
-  pageHeight: pageSizeHeight,
+  pageHeight,
   pageWidth,
   frameElement,
   manifest,
-  renditionFlow,
+  isLaidOutAsOneColumn,
   minPageSpread,
   isRTL,
   blankPagePosition,
@@ -73,7 +87,7 @@ export const renderReflowable = ({
   pageHeight: number
   frameElement: HTMLIFrameElement
   manifest: Manifest
-  renditionFlow?: Manifest["renditionFlow"]
+  isLaidOutAsOneColumn: boolean
   minPageSpread: number
   isRTL: boolean
   isImageType: boolean
@@ -81,37 +95,10 @@ export const renderReflowable = ({
   isUsingVerticalWriting: boolean
 }) => {
   const minimumWidth = minPageSpread * pageWidth
-  const continuousScrollableReflowableItem =
-    manifest.renditionLayout === "reflowable" &&
-    renditionFlow === "scrolled-continuous"
 
-  /**
-   * In case of reflowable with continuous scrolling, we don't know if the content is
-   * bigger or smaller than the page size, therefore we find a middle ground to have
-   * a pre-load page that is not too big nor too small to prevent weird jumping
-   * once the frame load.
-   *
-   * We also use a minimum height still because we don't want all of the items to
-   * preload since they would be in the current viewport.
-   *
-   * @todo make it a setting
-   */
-  const pageHeight = continuousScrollableReflowableItem
-    ? Math.min(400, pageSizeHeight)
-    : pageSizeHeight
-
-  // reset width of iframe to be able to retrieve real size later
+  // reset the frame to one page to be able to retrieve real size later
   setStylePropertyIfChanged(frameElement.style, `width`, `${pageWidth}px`)
-
-  /**
-   * In case of reflowable with continuous scrolling, we let the frame takes whatever height
-   * it needs since it could be less or more than page size and we want a continuous reading
-   */
-  if (!continuousScrollableReflowableItem) {
-    setStylePropertyIfChanged(frameElement.style, `height`, `${pageHeight}px`)
-  } else {
-    removeStylePropertyIfPresent(frameElement.style, `height`)
-  }
+  setStylePropertyIfChanged(frameElement.style, `height`, `${pageHeight}px`)
 
   const { viewportDimensions, computedScale = 1 } =
     getViewPortInformation({
@@ -171,39 +158,35 @@ export const renderReflowable = ({
     } else {
       const frameStyle = isImageType
         ? buildStyleForReflowableImageOnly({
-            isScrollable: renditionFlow === `scrolled-continuous`,
+            isScrollable: isLaidOutAsOneColumn,
             enableTouch,
           })
-        : buildStyleWithMultiColumn(
-            getDimensionsForReflowableContent({
-              isUsingVerticalWriting: isUsingVerticalWriting,
-              minimumWidth,
-              pageHeight,
-              pageWidth,
-            }),
-          )
+        : isLaidOutAsOneColumn
+          ? buildStyleWithOneColumn()
+          : buildStyleWithMultiColumn(
+              getDimensionsForReflowableContent({
+                isUsingVerticalWriting: isUsingVerticalWriting,
+                minimumWidth,
+                pageHeight,
+                pageWidth,
+              }),
+            )
 
       upsertCSSToFrame(frameElement, `prose-reader-css`, frameStyle, true)
 
-      if (isUsingVerticalWriting) {
-        const pages = getNumberOfPagesAlongAxis(
-          frameElement.contentDocument.documentElement.scrollHeight,
-          pageHeight,
-        )
-        contentHeight = pages * pageHeight
+      if (isLaidOutAsOneColumn) {
+        contentHeight = measureHeightOfOneColumn(frameElement.contentDocument)
 
         staticLayout(frameElement, {
           width: minimumWidth,
           height: contentHeight,
         })
-      } else if (renditionFlow === `scrolled-continuous`) {
-        /**
-         * We take body content here because the frame body might be smaller after
-         * layout due to possible image content and image ratio. We need to be able
-         * to retrieve the actual real body height. The window height is probably the same
-         * as the current frame set height which may be wrong after resize.
-         */
-        contentHeight = frameElement.contentDocument.body.scrollHeight
+      } else if (isUsingVerticalWriting) {
+        const pages = getNumberOfPagesAlongAxis(
+          frameElement.contentDocument.documentElement.scrollHeight,
+          pageHeight,
+        )
+        contentHeight = pages * pageHeight
 
         staticLayout(frameElement, {
           width: minimumWidth,

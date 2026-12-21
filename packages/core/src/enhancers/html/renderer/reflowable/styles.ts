@@ -44,7 +44,8 @@ export const buildStyleForViewportFrame = () => {
  * - not pre-paginated (we would not be in this item otherwise)
  * - jpg, png, etc
  *
- * It does not means it has to be pre-paginated (scrollable for example)
+ * It does not means it has to be pre-paginated. Scrolled, the image takes the
+ * width of the page, at its own height.
  */
 export const buildStyleForReflowableImageOnly = ({
   isScrollable,
@@ -104,6 +105,50 @@ export const buildStyleForReflowableImageOnly = ({
  * Item is:
  * - regular html document
  * - does not contain defined width/height viewport
+ * - scrolled
+ *
+ * The text flows down one column, as tall as the text, whatever height or
+ * columns the book gives its document.
+ *
+ * @important
+ * The margins of the text come from the layout enhancer, as for the pages.
+ */
+export const buildStyleWithOneColumn = () => {
+  return `
+      parsererror {
+        display: none !important;
+      }
+      html, body {
+        margin: 0;
+        padding: 0 !important;
+        height: auto !important;
+        columns: auto !important;
+      }
+      body {
+        word-wrap: break-word;
+        box-sizing: border-box;
+      }
+      body:focus-visible {
+        outline: none;
+      }
+      img, video, audio, object, svg {
+        max-width: 100%;
+      }
+      img {
+        object-fit: contain;
+        box-sizing: border-box;
+      }
+      table {
+        table-layout: fixed;
+      }
+    `
+}
+
+/**
+ * Item is:
+ * - regular html document
+ * - does not contain defined width/height viewport
+ * - shown a page at a time
  *
  * We use css multi column to paginate it
  *

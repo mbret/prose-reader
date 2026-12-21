@@ -217,12 +217,16 @@ export class SpineItemLayout extends DestroyableClass {
     (stream: Observable<{ width: number; height: number } | undefined>) =>
       stream.pipe(
         map((dims) => {
-          const trustableLastLayout = isShallowEqual(
-            this.lastLayout?.layoutInputs.pageSize,
-            layoutInputs.pageSize,
-          )
-            ? this.lastLayout
-            : undefined
+          const trustableLastLayout =
+            this.lastLayout &&
+            isShallowEqual(
+              this.lastLayout.layoutInputs.pageSize,
+              layoutInputs.pageSize,
+            ) &&
+            this.lastLayout.layoutInputs.settings.computedPageTurnMode ===
+              layoutInputs.settings.computedPageTurnMode
+              ? this.lastLayout
+              : undefined
 
           const { width: previousWidth, height: previousHeight } =
             trustableLastLayout ?? {}

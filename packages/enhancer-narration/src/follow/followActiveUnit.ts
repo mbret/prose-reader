@@ -267,9 +267,7 @@ const watchFollowEventsAtPlace = (
  * to that page.
  *
  * It follows by the page, as `goToCfi` goes to a page. In scrollable mode,
- * a spine item is one page: the reader goes to the start of the spine item
- * that the narration reaches, when it does not show that spine item yet, and
- * is not moved inside it.
+ * the pages of a spine item go down it, each as tall as the viewport.
  */
 export const followActiveUnitOfNarration = (
   reader: Reader,

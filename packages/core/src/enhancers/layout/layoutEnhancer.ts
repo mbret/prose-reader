@@ -84,7 +84,9 @@ export type LayoutEnhancerOutput = {
    * grown by the inset on its side that its `safeAreaInsets` setting gives.
    * None for a pre-paginated document or an image, which fill their page.
    * Every page of a document has the same margins. A user interface drawn
-   * over the book, such as a running head, fits in them.
+   * over the book, such as a running head, fits in them. A document that the
+   * user scrolls through is one column of text, whose top and bottom margins
+   * are only before its start and after its end.
    *
    * By default, the layout is the last one of the item: the margins change
    * only when the item is laid out again, so read them again on `layout$`.
@@ -116,11 +118,10 @@ export const layoutEnhancer =
     const settings = inheritedSettings.extend(defaultLayoutSettings, options)
 
     /**
-     * Whether the layout flows the document into columns, one per page, with
-     * the page margins around its text. A pre-paginated document or an image
-     * fills its page as it is.
+     * Whether the layout flows the text of the document, with the page margins
+     * around it. A pre-paginated document or an image fills its page as it is.
      */
-    const isLaidOutInColumns = (spineItem: SpineItem) => {
+    const isTextFlowedByLayout = (spineItem: SpineItem) => {
       const mimeType =
         spineItem.item.mediaType ?? detectMimeTypeFromUrl(spineItem.item.href)
       const isImage = !!mimeType?.startsWith(`image/`)
@@ -144,9 +145,9 @@ export const layoutEnhancer =
     }
 
     /**
-     * The margins that a layout gives the pages laid out in columns, from its
-     * settings, and from the safe area insets of the screen when its
-     * `safeAreaInsets` setting is "auto".
+     * The margins that a layout gives the text it flows, from its settings,
+     * and from the safe area insets of the screen when its `safeAreaInsets`
+     * setting is "auto".
      */
     const computePageMarginsOfLayout = (
       layoutInputs: LayoutInputs,
@@ -202,7 +203,7 @@ export const layoutEnhancer =
       spineItem: SpineItem,
       layoutInputs = spineItem.layoutInputs,
     ): PageMargins => {
-      if (!layoutInputs || !isLaidOutInColumns(spineItem)) {
+      if (!layoutInputs || !isTextFlowedByLayout(spineItem)) {
         return NO_PAGE_MARGINS
       }
 
@@ -249,7 +250,7 @@ export const layoutEnhancer =
     reader.hookManager.register(
       `item.onBeforeLayout`,
       ({ spineItem, layoutInputs }) => {
-        if (!isLaidOutInColumns(spineItem)) return
+        if (!isTextFlowedByLayout(spineItem)) return
 
         const margins = getPageMargins(spineItem, layoutInputs)
         const { pageSize } = layoutInputs
@@ -264,6 +265,15 @@ export const layoutEnhancer =
         const columnGap = isUsingVerticalWriting
           ? margins.top + margins.bottom
           : margins.left + margins.right
+        const columnsOfPages = spineItem.renderer.isLaidOutAsOneColumn(
+          layoutInputs,
+        )
+          ? ``
+          : `
+              column-gap: ${columnGap}px !important;
+              column-width: ${columnWidth}px !important;
+              height: ${columnHeight}px !important;
+            `
 
         const frame = spineItem.renderer.getDocumentFrame()
 
@@ -275,9 +285,7 @@ export const layoutEnhancer =
             body {
               width: ${width}px !important;
               margin: ${margins.top}px ${margins.right}px ${margins.bottom}px ${margins.left}px !important;
-              column-gap: ${columnGap}px !important;
-              column-width: ${columnWidth}px !important;
-              height: ${columnHeight}px !important;
+              ${columnsOfPages}
             }
             img, video, audio, object, svg {
               -max-width: ${columnWidth}px !important;

@@ -5,7 +5,12 @@ import type { CoreInputSettings } from "../settings/types.ts"
 import { shouldUseSpreadModeForViewport } from "./spreadMode.ts"
 
 const createManifest = (
-  overrides: Partial<Pick<Manifest, "renditionFlow" | "renditionSpread">> = {},
+  overrides: Partial<
+    Pick<
+      Manifest,
+      "renditionFlow" | "renditionLayout" | "renditionSpread" | "spineItems"
+    >
+  > = {},
 ): Manifest => ({
   filename: `book.epub`,
   mediaType: `application/epub+zip`,
@@ -27,6 +32,7 @@ describe(`shouldUseSpreadModeForViewport`, () => {
     expect(
       shouldUseSpreadModeForViewport({
         spreadMode: `auto`,
+        pageTurnMode: `controlled`,
         manifest: createManifest({ renditionSpread: `auto` }),
         viewport: landscape,
       }),
@@ -35,6 +41,7 @@ describe(`shouldUseSpreadModeForViewport`, () => {
     expect(
       shouldUseSpreadModeForViewport({
         spreadMode: `auto`,
+        pageTurnMode: `controlled`,
         manifest: createManifest({ renditionSpread: `auto` }),
         viewport: portrait,
       }),
@@ -43,6 +50,7 @@ describe(`shouldUseSpreadModeForViewport`, () => {
     expect(
       shouldUseSpreadModeForViewport({
         spreadMode: `auto`,
+        pageTurnMode: `controlled`,
         manifest: createManifest({ renditionSpread: `portrait` }),
         viewport: portrait,
       }),
@@ -51,6 +59,7 @@ describe(`shouldUseSpreadModeForViewport`, () => {
     expect(
       shouldUseSpreadModeForViewport({
         spreadMode: `auto`,
+        pageTurnMode: `controlled`,
         manifest: createManifest({ renditionSpread: `none` }),
         viewport: landscape,
       }),
@@ -61,6 +70,7 @@ describe(`shouldUseSpreadModeForViewport`, () => {
     expect(
       shouldUseSpreadModeForViewport({
         spreadMode: `auto`,
+        pageTurnMode: `controlled`,
         manifest: createManifest({ renditionFlow: `scrolled-continuous` }),
         viewport: landscape,
       }),
@@ -72,6 +82,7 @@ describe(`shouldUseSpreadModeForViewport`, () => {
       expect(
         shouldUseSpreadModeForViewport({
           spreadMode: `always`,
+          pageTurnMode: `controlled`,
           manifest: createManifest({ renditionSpread: `landscape` }),
           viewport,
         }),
@@ -84,6 +95,7 @@ describe(`shouldUseSpreadModeForViewport`, () => {
       expect(
         shouldUseSpreadModeForViewport({
           spreadMode: `always`,
+          pageTurnMode: `controlled`,
           manifest: createManifest({ renditionSpread: `none` }),
           viewport,
         }),
@@ -96,6 +108,7 @@ describe(`shouldUseSpreadModeForViewport`, () => {
       expect(
         shouldUseSpreadModeForViewport({
           spreadMode: `never`,
+          pageTurnMode: `controlled`,
           manifest: createManifest({ renditionSpread: `both` }),
           viewport,
         }),
@@ -107,10 +120,60 @@ describe(`shouldUseSpreadModeForViewport`, () => {
     expect(
       shouldUseSpreadModeForViewport({
         spreadMode: `always`,
+        pageTurnMode: `controlled`,
         manifest: createManifest({ renditionFlow: `scrolled-continuous` }),
         viewport: landscape,
       }),
     ).toBe(false)
+  })
+
+  describe(`given a book that the user scrolls through`, () => {
+    const reflowableItem = {
+      id: `text`,
+      index: 0,
+      href: `text.xhtml`,
+      containerUri: `text.xhtml`,
+    }
+    const prePaginatedItem = {
+      id: `page`,
+      index: 1,
+      href: `page.xhtml`,
+      containerUri: `page.xhtml`,
+      renditionLayout: `pre-paginated` as const,
+    }
+
+    const showsSpreadWhileScrolling = (
+      spineItems: Manifest["spineItems"],
+      spreadMode: CoreInputSettings["spreadMode"],
+    ) =>
+      shouldUseSpreadModeForViewport({
+        spreadMode,
+        pageTurnMode: `scrollable`,
+        manifest: createManifest({
+          renditionLayout: `reflowable`,
+          spineItems,
+        }),
+        viewport: landscape,
+      })
+
+    it.each([`auto`, `always`] as const)(
+      `shows no spread when one of its documents is reflowable, with the setting %s`,
+      (spreadMode) => {
+        expect(showsSpreadWhileScrolling([reflowableItem], spreadMode)).toBe(
+          false,
+        )
+        expect(
+          showsSpreadWhileScrolling(
+            [reflowableItem, prePaginatedItem],
+            spreadMode,
+          ),
+        ).toBe(false)
+      },
+    )
+
+    it(`shows a spread when every document is pre-paginated`, () => {
+      expect(showsSpreadWhileScrolling([prePaginatedItem], `auto`)).toBe(true)
+    })
   })
 })
 
@@ -144,6 +207,7 @@ describe(`isSpreadAllowedByBook`, () => {
           [landscape, portrait].some((viewport) =>
             shouldUseSpreadModeForViewport({
               spreadMode,
+              pageTurnMode: `controlled`,
               manifest,
               viewport,
             }),

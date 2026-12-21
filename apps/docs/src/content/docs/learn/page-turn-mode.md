@@ -1,6 +1,6 @@
 ---
 title: "Page Turn Mode"
-description: "Choose between paginated reading with page turns and continuous vertical scrolling for webtoons, comics and PDF, and set the direction and animation of a turn."
+description: "Choose between paginated reading with page turns and continuous vertical scrolling, for text books, webtoons, comics and PDF, and set the direction and animation of a turn."
 ---
 
 ## Two modes
@@ -8,7 +8,7 @@ description: "Choose between paginated reading with page turns and continuous ve
 `pageTurnMode` decides how the user moves through a book:
 
 - `controlled`, the default: the reader shows one page, or one spread, at a time, and moves to another when the user turns the page.
-- `scrollable`: the reader stacks the book from top to bottom in an area that scrolls, and the user scrolls through it.
+- `scrollable`: the reader stacks the book from top to bottom in an area that scrolls, and the user scrolls through it. A chapter of text is one continuous column, as tall as its text.
 
 Set it when you create the reader, or change it at any time. A change lays the book out again and keeps the page the reader is on: the [reading position](/learn/navigation#reading-position) does not move.
 
@@ -70,17 +70,21 @@ The reader stacks the spine items from top to bottom in an element that scrolls 
 - The reader follows the user's scrolling: at each move, it navigates to where the book is. A navigation that starts from where the reader is, such as `turnBottom()` or `goToNextSpineItem()`, then starts from where the scroll has taken the book, also while the scroll goes on. The reader does not follow its own scrolls: going to a navigation's target, or the browser adjusting the scroll as a layout moves the spine items.
 - The [reading position](/learn/navigation#reading-position) moves once the scrolling is over. The reader holds a [lock](/learn/navigation#pans-and-locks) while the user scrolls, and records where the user is half a second after the scrolling stops. A scroll still in progress when the page turn mode changes is recorded at once, where it has taken the user. A navigation that the scroll did not make ends the scroll, for example when the user follows a link, opens a bookmark or turns the page. The reader goes to the target of that navigation, and does not record where the scroll was.
 - A layout that moves the spine items keeps the book on the place it showed, also while the user scrolls: the reader scrolls by as much as that place moved, as soon as the spine items are laid out. A spine item that finishes loading while the user scrolls is laid out once the scrolling is over, unless a layout of the reader comes first.
-- The pages of a spine item go down it, each as tall as the viewport. A spine item taller than the viewport, such as a chapter of a webtoon, has a page for each viewport of its height, and [pagination](/learn/pagination) reports the one the user scrolled to. Its last page ends with the spine item, so it overlaps the page before it when the spine item is not a whole number of viewports tall.
+- The pages of a spine item go down it, each as tall as the viewport. A spine item taller than the viewport, such as a chapter of a novel or of a webtoon, has a page for each viewport of its height, and [pagination](/learn/pagination) reports the one the user scrolled to. Its last page ends with the spine item, so it overlaps the page before it when the spine item is not a whole number of viewports tall.
 
-Scrollable mode suits content laid out to scroll: webtoons and other long strips, and the pages of comics, manga and PDF. The [Refit](/enhancers/refit) enhancer narrows the viewport in this mode only, and [Zoom](/learn/zoom) behaves differently in it.
+The [Refit](/enhancers/refit) enhancer narrows the viewport in this mode only, and [Zoom](/learn/zoom) behaves differently in it.
 
-:::caution
-A reflowable text book, such as a novel, is still paginated in scrollable mode unless its rendition flow is `scrolled-continuous`. Each chapter keeps its pages side by side in columns, and only the chapters are stacked, so scrolling skips every page of a chapter after its first one. Keep such a book in controlled mode.
-:::
+### Text in scrollable mode
+
+A reflowable document, such as a chapter of a novel, is one column of text as wide as the viewport. The next document starts where it ends.
+
+- The [page margins](/learn/style-and-css#page-margins) on the left and right run along the whole column. The top margin is before the start of the document, and the bottom margin after its end.
+- A book with a reflowable document shows no [spread](/learn/viewport#spread-mode) while it scrolls.
+- A document written vertically keeps its pages, one below the other. So does a document with a viewport of its own, which the reader scales to a page.
 
 ## Books that always scroll
 
-A book whose `rendition:flow` is `scrolled-continuous`, such as a webtoon, is shown in scrollable mode whatever `pageTurnMode` says. A reflowable document in such a book is as tall as its content, so a webtoon reads as one continuous strip. The book is never shown in a spread either, see [Spread mode](/learn/viewport#spread-mode).
+A book whose `rendition:flow` is `scrolled-continuous`, such as a webtoon, is shown in scrollable mode whatever `pageTurnMode` says. The book is never shown in a spread, see [Spread mode](/learn/viewport#spread-mode).
 
 ## Reading what the reader uses
 

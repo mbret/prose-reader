@@ -414,7 +414,7 @@ test.describe("Given a reader that speaks a book that scrolls", () => {
   /** More sentences than there are from the last text of a chapter on. */
   const MAX_NUMBER_OF_SENTENCES_TO_END_OF_CHAPTER = 10
 
-  test("the reader goes to the start of the spine item the narration reaches, and is not moved inside one", async ({
+  test("the reader goes down a chapter with the narration, and on to the next chapter", async ({
     page,
   }) => {
     await openScenarioInWindow(
@@ -447,14 +447,11 @@ test.describe("Given a reader that speaks a book that scrolls", () => {
 
     await playAndReadFirstSpokenText(page)
 
-    // A spine item of a book that scrolls is one page, and the reader is
-    // taken to a page: the narration goes on below the screen.
-    let isSentenceSpokenOnScreen = true
-
+    // The narration goes on below the screen, and the reader goes there.
     for (
       let numberOfSentences = 0;
       numberOfSentences < MAX_NUMBER_OF_SENTENCES_ON_SCREEN &&
-      isSentenceSpokenOnScreen;
+      (await readTopOfScreenInBook()) === topOfChapterInBook;
       numberOfSentences++
     ) {
       const sentenceNumber = getNumberOfSentence(await speakNextText(page))
@@ -465,25 +462,23 @@ test.describe("Given a reader that speaks a book that scrolls", () => {
         )
       }
 
-      await waitForSettled(page)
-      isSentenceSpokenOnScreen = await isNumberedSentenceOnScreen(
-        page,
-        sentenceNumber,
-      )
+      await expect
+        .poll(async () => {
+          await waitForSettled(page)
+
+          return isNumberedSentenceOnScreen(page, sentenceNumber)
+        }, `whether sentence ${sentenceNumber}, which is spoken, is on screen`)
+        .toBe(true)
     }
 
     expect(
-      isSentenceSpokenOnScreen,
-      "whether the sentence spoken is on screen",
-    ).toBe(false)
+      await readTopOfScreenInBook(),
+      "the top of the screen, down the chapter with the narration",
+    ).toBeGreaterThan(topOfChapterInBook)
     expect(
       await readTargetTypesOfNavigationRequests(),
       "the navigation requests made inside the chapter",
-    ).toEqual([])
-    expect(
-      await readTopOfScreenInBook(),
-      "the top of the screen, still at the start of the chapter",
-    ).toBe(topOfChapterInBook)
+    ).toEqual(["cfi"])
 
     // The narration reaches the chapter after this one.
     await playFromLastTextOfSpineItem(page, chapterIndex)
@@ -513,7 +508,7 @@ test.describe("Given a reader that speaks a book that scrolls", () => {
       .toBe(await readTopOfSpineItemInBook(chapterIndex + 1))
     expect(
       await readTargetTypesOfNavigationRequests(),
-      "the navigation requests made: the one to the next chapter",
-    ).toEqual(["cfi"])
+      "the navigation requests made: the one down the chapter, the one to its last text and the one to the next chapter",
+    ).toEqual(["cfi", "cfi", "cfi"])
   })
 })

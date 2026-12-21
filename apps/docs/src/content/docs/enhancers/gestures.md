@@ -130,10 +130,10 @@ is under it:
   vertical writing does not show two pages side by side: it shows one page
   across the whole view, so its `pageSize` is as wide as the view.
 
-In a book that scrolls, a chapter is not cut into pages: it is one long page.
-A tap far down a chapter is then on its page 0, with a large
-`spineItemPagePosition.y`, while `pageSize` stays the page size of the layout,
-not the size of the chapter. The position can be outside `pageSize`.
+In a book that scrolls, the pages of a chapter go down it, each as tall as the
+view. They are the pages that [pagination](/learn/pagination) counts, not the
+place the user scrolled to: a tap at the top of the view can be far down a
+page.
 
 The first value of each `beforeTapGesture` hook is its verdict, and later values change nothing. The tap waits for the verdict of every hook, so a hook that neither emits nor completes holds the tap until the next tap. A verdict of `false` from any hook drops the tap: it turns no page, and `gestures$` does not report it. Anything else from a hook lets the tap go on:
 

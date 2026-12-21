@@ -40,7 +40,7 @@ A spread shows two pages side by side. The `spreadMode` setting says when you wa
 * `always`: in every orientation.
 * `never`: one page at a time.
 
-The setting only decides within what the book allows. A book whose `rendition:spread` is `none` is never shown in a spread, since the EPUB specification forbids it, and neither is a book whose `rendition:flow` is `scrolled-continuous`.
+The setting only decides within what the book allows. A book whose `rendition:spread` is `none` is never shown in a spread, since the EPUB specification forbids it, and neither is a book whose `rendition:flow` is `scrolled-continuous`. In [scrollable mode](/learn/page-turn-mode#scrollable-mode), only a book whose documents are all pre-paginated, such as a comic, shows spreads.
 
 ```typescript
 const reader = createReader({ spreadMode: "never" })
