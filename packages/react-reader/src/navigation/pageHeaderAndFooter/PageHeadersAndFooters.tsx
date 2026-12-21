@@ -23,10 +23,9 @@ type ReactReaderReader = NonNullable<ReturnType<typeof useReader>>
 /**
  * The headers and footers of the pages the view shows, in the color of the
  * book's text. A book that scrolls has no page to frame, so it has none.
- * `getPageMargins` gives the margin settings and the safe area insets, which
- * the text takes at the next layout. The lines read them again at each
- * layout, so they end where the text is, even when the pagination stays the
- * same.
+ * `getPageMargins` gives the margins that the last layout of an item gave
+ * its text. The lines read them again at each layout, so they end where the
+ * text is, even when the pagination stays the same.
  */
 const observePageHeadersAndFooters = (
   reader: ReactReaderReader,

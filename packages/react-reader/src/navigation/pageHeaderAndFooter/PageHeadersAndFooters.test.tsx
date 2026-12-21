@@ -37,6 +37,10 @@ let container: HTMLDivElement
 let root: ReturnType<typeof createRoot>
 
 beforeEach(() => {
+  // happy-dom lays nothing out: every element measures as a phone's screen,
+  // so the reader lays the book out, and its pages get their margins.
+  vi.spyOn(HTMLElement.prototype, `clientWidth`, `get`).mockReturnValue(400)
+  vi.spyOn(HTMLElement.prototype, `clientHeight`, `get`).mockReturnValue(800)
   container = document.createElement(`div`)
   document.body.appendChild(container)
   root = createRoot(container)
@@ -45,6 +49,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
+  vi.restoreAllMocks()
 })
 
 const renderReaderOfNovel = async ({
