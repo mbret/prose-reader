@@ -48,12 +48,43 @@ const getTextOrAlternative = (node: XmlNodeBase): string => {
   return text.trim() ? text : (node.attr.alt ?? node.attr.title ?? text)
 }
 
+const EMBEDDED_CONTENT = [
+  `audio`,
+  `canvas`,
+  `embed`,
+  `iframe`,
+  `img`,
+  `math`,
+  `object`,
+  `svg`,
+  `video`,
+]
+
 /**
- * The label of an `a` or a `span`. The title of the element itself is the
- * alternative of a whole label with no text, so what is inside comes first.
+ * Whether a node is or holds embedded content that gives no text for itself.
+ * An empty `alt` gives one: it says that an image is a decoration.
  */
-const getLabel = (element: XmlElement): string =>
-  getTextOrAlternative(element).replace(/\s+/g, ` `).trim()
+const hasContentWithoutAlternative = (node: XmlNodeBase): boolean => {
+  if (!isXmlElement(node)) return false
+
+  return EMBEDDED_CONTENT.some((name) => localNameEq(node.name, name))
+    ? node.attr.alt === undefined && !getTextOrAlternative(node).trim()
+    : node.children.some(hasContentWithoutAlternative)
+}
+
+/**
+ * The label of an `a` or a `span`. Its title stands for the whole label when
+ * something inside gives no text.
+ */
+const getLabel = (element: XmlElement): string => {
+  const { title } = element.attr
+  const label =
+    title?.trim() && hasContentWithoutAlternative(element)
+      ? title
+      : getTextOrAlternative(element)
+
+  return label.replace(/\s+/g, ` `).trim()
+}
 
 /**
  * @see https://www.w3.org/TR/epub-33/#sec-nav-def-model

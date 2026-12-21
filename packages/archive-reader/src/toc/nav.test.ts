@@ -116,6 +116,21 @@ describe(`Given the label of a link in the table of contents`, () => {
       `<img src="1.png"/>`,
       `Go to chapter one`,
     ],
+    [
+      `its title when an image beside its text has no alternative`,
+      `Chapter one <b><img src="map.png"/></b>`,
+      `Go to chapter one`,
+    ],
+    [
+      `its title when an SVG image beside its text has no title`,
+      `Chapter one <svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>`,
+      `Go to chapter one`,
+    ],
+    [
+      `its text when the image beside it is a decoration`,
+      `Chapter one <img src="line.png" alt=""/>`,
+      `Chapter one`,
+    ],
   ])(`should read %s`, async (_, label, title) => {
     expect(
       await resolveTocOfNavDocumentBody(
