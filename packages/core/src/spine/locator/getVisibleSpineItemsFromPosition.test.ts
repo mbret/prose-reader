@@ -83,8 +83,7 @@ describe("Given single page items and no spread", () => {
   describe("when position is in half of the first item", () => {
     describe("and threshold of 0.51", () => {
       it("should not recognize second item", () => {
-        const { spineItemsManager, spineLayout, viewport } =
-          createTestEnvironment()
+        const { spineItemsManager, spineLayout } = createTestEnvironment()
 
         spineLayout.layout()
 
@@ -96,7 +95,6 @@ describe("Given single page items and no spread", () => {
             threshold: { type: "percentage", value: 0.51 },
             restrictToScreen: true,
             spineLayout,
-            viewport,
           }) ?? {}
 
         expect(beginIndex).toBe(0)
@@ -106,8 +104,7 @@ describe("Given single page items and no spread", () => {
 
     describe("and threshold of 0.50", () => {
       it("should not recognize second item", () => {
-        const { spineItemsManager, spineLayout, viewport } =
-          createTestEnvironment()
+        const { spineItemsManager, spineLayout } = createTestEnvironment()
 
         spineLayout.layout()
 
@@ -119,7 +116,6 @@ describe("Given single page items and no spread", () => {
             threshold: { type: "percentage", value: 0.5 },
             restrictToScreen: true,
             spineLayout,
-            viewport,
           }) ?? {}
 
         expect(beginIndex).toBe(0)
@@ -129,8 +125,7 @@ describe("Given single page items and no spread", () => {
 
     describe("and threshold of 0.49", () => {
       it("should recognize second item", async () => {
-        const { spineItemsManager, spineLayout, viewport } =
-          createTestEnvironment()
+        const { spineItemsManager, spineLayout } = createTestEnvironment()
 
         spineLayout.layout()
 
@@ -144,7 +139,6 @@ describe("Given single page items and no spread", () => {
             threshold: { type: "percentage", value: 0.49 },
             restrictToScreen: true,
             spineLayout,
-            viewport,
           }) ?? {}
 
         expect(beginIndex).toBe(0)

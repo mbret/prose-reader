@@ -1,26 +1,27 @@
+import type { LayoutInputs } from "../../spine/LayoutInputs.ts"
 import { SpinePosition, UnboundSpinePosition } from "../../spine/types.ts"
 
 type Args<P extends SpinePosition | UnboundSpinePosition> = {
   position: P
-  pageSizeWidth: number
-  visibleAreaRectWidth: number
+  /** The inputs the items were laid out for. */
+  layoutInputs: LayoutInputs
 }
 
 /**
- * Snap `position.x` backward to the previous spread edge (a multiple of
- * `visibleAreaRectWidth`). Pure visual alignment — does not clamp to spine
- * bounds. The bound/unbound class of the input is preserved.
+ * Snap `position.x` backward to the previous spread edge (a multiple of the
+ * width of the viewport the items were laid out for). Pure visual alignment —
+ * does not clamp to spine bounds. The bound/unbound class of the input is
+ * preserved.
  */
 export const getAdjustedPositionForSpread = <
   P extends SpinePosition | UnboundSpinePosition,
 >({
   position,
-  pageSizeWidth,
-  visibleAreaRectWidth,
+  layoutInputs: { pageSize, viewportSize },
 }: Args<P>): P => {
   const { x, y } = position
-  const isOffsetNotAtEdge = x % visibleAreaRectWidth !== 0
-  const correctedX = isOffsetNotAtEdge ? x - pageSizeWidth : x
+  const isOffsetNotAtEdge = x % viewportSize.width !== 0
+  const correctedX = isOffsetNotAtEdge ? x - pageSize.width : x
 
   const next =
     position instanceof UnboundSpinePosition

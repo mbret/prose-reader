@@ -11,6 +11,9 @@ type Size = { readonly width: number; readonly height: number }
  * Nothing changes inputs once they are created. Two layouts with the same
  * inputs object had the same inputs, and code can attach a value to inputs
  * with a `WeakMap`.
+ *
+ * `spine.layoutInputs` holds the inputs that the spine items are laid out
+ * for now.
  */
 export type LayoutInputs = {
   /** The size of the viewport, in pixels. */

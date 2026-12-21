@@ -61,7 +61,6 @@ export const createNavigator = ({
     spineItemsManager,
     locator: spine.locator,
     spine,
-    viewport,
   })
 
   const controlledNavigationController = new ControlledNavigationController(

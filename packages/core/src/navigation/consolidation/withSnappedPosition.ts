@@ -31,18 +31,20 @@ export const getSnappedPosition = ({
   if (
     navigation.positionInSpineItem &&
     navigation.spineItemHeight &&
-    navigation.spineItemWidth
+    navigation.spineItemWidth &&
+    navigation.layoutInputs
   ) {
     const pageGeometryOfNavigatedLayout = new SpineItemPageGeometry({
       itemSize: {
         width: navigation.spineItemWidth,
         height: navigation.spineItemHeight,
       },
-      viewportPageSize: spineItem.viewport.pageSize,
+      viewportPageSize: navigation.layoutInputs.pageSize,
       isUsingVerticalWriting: () =>
         !!navigation.spineItemIsUsingVerticalWriting,
       isRTL: spineItem.bookContext.isRTL,
-      pageTurnDirection: spineItem.settings.values.computedPageTurnDirection,
+      pageTurnDirection:
+        navigation.layoutInputs.settings.computedPageTurnDirection,
     })
     const pageIndex = pageGeometryOfNavigatedLayout.getPageIndexFromPosition(
       navigation.positionInSpineItem,

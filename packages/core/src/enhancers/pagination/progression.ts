@@ -22,24 +22,17 @@ const getScrollPercentageWithinItem = (
   const { height, width } = currentItem.layoutInfo
 
   const { top, left } = book.spine.getSpineItemSpineLayoutInfo(currentItem)
+  const { viewportSize } = book.spine.layoutInputs
 
   if (reader.settings.values.computedPageTurnDirection === `vertical`) {
     return Math.max(
       0,
-      Math.min(
-        1,
-        (currentPosition.y - top + reader.viewport.absoluteViewport.height) /
-          height,
-      ),
+      Math.min(1, (currentPosition.y - top + viewportSize.height) / height),
     )
   }
   return Math.max(
     0,
-    Math.min(
-      1,
-      (currentPosition.x - left + reader.viewport.absoluteViewport.width) /
-        width,
-    ),
+    Math.min(1, (currentPosition.x - left + viewportSize.width) / width),
   )
 }
 

@@ -1,16 +1,17 @@
+import type { LayoutInputs } from "../../spine/LayoutInputs.ts"
 import type { SpineLocator } from "../../spine/locator/SpineLocator.ts"
 import { SpinePosition, type UnboundSpinePosition } from "../../spine/types.ts"
-import type { Viewport } from "../../viewport/Viewport.ts"
 import { getNavigationFromSpineItemPosition } from "./getNavigationFromSpineItemPosition.ts"
 
 export const getNavigationForPosition = ({
   viewportPosition,
   spineLocator,
-  viewport,
+  layoutInputs,
 }: {
   viewportPosition: SpinePosition | UnboundSpinePosition
   spineLocator: SpineLocator
-  viewport: Viewport
+  /** The inputs the items were laid out for. */
+  layoutInputs: LayoutInputs
 }) => {
   const spineItem = spineLocator.getSpineItemFromPosition(viewportPosition)
 
@@ -23,6 +24,6 @@ export const getNavigationForPosition = ({
       spineItem,
     ),
     spineLocator,
-    viewport,
+    layoutInputs,
   })
 }

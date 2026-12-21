@@ -1,7 +1,34 @@
 import { vi } from "vitest"
+import type { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
+import type { LayoutInputs } from "../../spine/LayoutInputs.ts"
 import type { Spine } from "../../spine/Spine.ts"
 import type { SpineItemsManager } from "../../spine/SpineItemsManager.ts"
 import { SpineBoundingBox, SpineItemSpineLayout } from "../../spine/types.ts"
+import type { Viewport } from "../../viewport/Viewport.ts"
+
+/**
+ * Measure the viewport and mock the inputs of the last completed layout with
+ * that measure, as a layout of the reader gives them.
+ */
+export const mockLayoutInputsOfViewport = (
+  spine: Spine,
+  viewport: Viewport,
+  settings: ReaderSettingsManager,
+) => {
+  viewport.layout()
+
+  const { width, height, isSpread, pageSize } = viewport.value
+  const layoutInputs: LayoutInputs = {
+    viewportSize: { width, height },
+    isSpread,
+    pageSize,
+    settings: settings.values,
+  }
+
+  vi.spyOn(spine, "layoutInputs", "get").mockReturnValue(layoutInputs)
+
+  return layoutInputs
+}
 
 /**
  * Mock the place of each spine item in the spine, by index, and the box of

@@ -4,6 +4,7 @@ import type {
   ComputedCoreSettings,
   CoreInputSettings,
 } from "../../../settings/types.ts"
+import type { LayoutInputs } from "../../../spine/LayoutInputs.ts"
 import type { SpineLocator } from "../../../spine/locator/SpineLocator.ts"
 import type { SpineItemsManager } from "../../../spine/SpineItemsManager.ts"
 import {
@@ -12,7 +13,6 @@ import {
 } from "../../../spine/types.ts"
 import type { SpineItem } from "../../../spineItem/SpineItem.ts"
 import { SpineItemPosition } from "../../../spineItem/types.ts"
-import type { Viewport } from "../../../viewport/Viewport.ts"
 
 export type PageTurnSide = "leftOrTop" | "rightOrBottom"
 
@@ -33,7 +33,7 @@ const getNavigationForSinglePageTurn = ({
   computedPageTurnDirection,
   spineItemsManager,
   spineLocator,
-  viewport,
+  layoutInputs,
 }: {
   side: PageTurnSide
   position: SpinePosition | UnboundSpinePosition
@@ -41,7 +41,8 @@ const getNavigationForSinglePageTurn = ({
   computedPageTurnDirection: ComputedCoreSettings["computedPageTurnDirection"]
   spineItemsManager: SpineItemsManager
   spineLocator: SpineLocator
-  viewport: Viewport
+  /** The inputs the items were laid out for. */
+  layoutInputs: LayoutInputs
 }): SpinePosition | UnboundSpinePosition => {
   const sideSign = side === "rightOrBottom" ? 1 : -1
   const spineItem =
@@ -57,10 +58,10 @@ const getNavigationForSinglePageTurn = ({
     spineItem.isUsingVerticalWriting()
       ? new SpineItemPosition({
           x: spineItemPosition.x,
-          y: spineItemPosition.y - sideSign * viewport.pageSize.height,
+          y: spineItemPosition.y - sideSign * layoutInputs.pageSize.height,
         })
       : new SpineItemPosition({
-          x: spineItemPosition.x + sideSign * viewport.pageSize.width,
+          x: spineItemPosition.x + sideSign * layoutInputs.pageSize.width,
           y: spineItemPosition.y,
         }),
   )
@@ -73,11 +74,11 @@ const getNavigationForSinglePageTurn = ({
   if (!hasPageOnSide) {
     return computedPageTurnDirection === `horizontal`
       ? new UnboundSpinePosition({
-          x: position.x + sideSign * viewport.pageSize.width,
+          x: position.x + sideSign * layoutInputs.pageSize.width,
           y: 0,
         })
       : new UnboundSpinePosition({
-          y: position.y + sideSign * viewport.pageSize.height,
+          y: position.y + sideSign * layoutInputs.pageSize.height,
           x: 0,
         })
   }
@@ -103,7 +104,7 @@ export const getNavigationForPageTurn = ({
   navigationResolver,
   spineItemsManager,
   spineLocator,
-  viewport,
+  layoutInputs,
   settings,
 }: {
   side: PageTurnSide
@@ -114,7 +115,8 @@ export const getNavigationForPageTurn = ({
   spineItemsManager: SpineItemsManager
   navigationResolver: NavigationResolver
   spineLocator: SpineLocator
-  viewport: Viewport
+  /** The inputs the items were laid out for. */
+  layoutInputs: LayoutInputs
   settings: SettingsInterface<
     CoreInputSettings,
     CoreInputSettings & ComputedCoreSettings
@@ -129,13 +131,13 @@ export const getNavigationForPageTurn = ({
   ) {
     return new UnboundSpinePosition({
       x: position.x,
-      y: position.y + sideSign * viewport.pageSize.height,
+      y: position.y + sideSign * layoutInputs.pageSize.height,
     })
   }
 
   const singlePageTurnParams = {
     side,
-    viewport,
+    layoutInputs,
     navigationResolver,
     computedPageTurnDirection,
     spineItemsManager,
@@ -151,7 +153,7 @@ export const getNavigationForPageTurn = ({
     return navigationResolver.getAdjustedPositionForSpread(navigation)
   }
 
-  if (viewport.value.isSpread) {
+  if (layoutInputs.isSpread) {
     // in case of spread the entire screen is taken as one real page for vertical content
     // in order to move out from it we add an extra page width.
     // using a single page turn again would keep x as it is and wrongly move y
@@ -161,7 +163,7 @@ export const getNavigationForPageTurn = ({
 
       return navigationResolver.getAdjustedPositionForSpread(
         new UnboundSpinePosition({
-          x: navigation.x + spreadSideSign * viewport.pageSize.width,
+          x: navigation.x + spreadSideSign * layoutInputs.pageSize.width,
           y: navigation.y,
         }),
       )

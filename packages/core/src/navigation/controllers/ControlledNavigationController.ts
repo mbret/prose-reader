@@ -265,7 +265,7 @@ export class ControlledNavigationController
     return this.settings.values.computedPageTurnMode === "controlled"
   }
 
-  public getNavigationVisibleArea = () => this.viewport.absoluteViewport
+  public getNavigationVisibleArea = () => this.spine.layoutInputs.viewportSize
 
   /**
    * @important The reason we use computed transform and not bounding client is to avoid

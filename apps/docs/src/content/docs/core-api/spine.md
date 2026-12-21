@@ -143,7 +143,7 @@ Observable<unknown>
 ```
 
 Emits once a layout has laid the spine items out. Their sizes and places in
-the spine are the new ones, and so is `.boundingBox`. Their pages are not
+the spine are the new ones, and so are `.boundingBox` and `.layoutInputs`. Their pages are not
 published yet, so `firstItemIndexAwaitingLayout` is still a number.
 
 ### `.layout$` { #layoutusd }
@@ -217,3 +217,15 @@ stops at that edge.
 It holds the places of the last layout that laid the items out. A layout in
 progress replaces it at `.itemsLayout$`. It is `undefined` until a layout has
 laid out a spine item.
+
+### `.layoutInputs` { #layoutinputs }
+
+```typescript
+LayoutInputs // { viewportSize, isSpread, pageSize, settings }
+```
+
+What the last layout laid the spine items out for: the size of the viewport,
+whether it shows a spread, the size of a page and the settings. Read it with
+the places of the spine items, not the viewport or the settings, which already
+hold the values of a layout in progress. A layout replaces it at
+`.itemsLayout$`.

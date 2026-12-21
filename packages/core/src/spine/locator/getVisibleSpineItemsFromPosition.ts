@@ -1,6 +1,5 @@
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import { ViewportSlicePosition } from "../../viewport/types.ts"
-import type { Viewport } from "../../viewport/Viewport.ts"
 import type { SpineItemsManager } from "../SpineItemsManager.ts"
 import type { SpineLayout } from "../SpineLayout.ts"
 import { type SpinePosition, UnboundSpinePosition } from "../types.ts"
@@ -70,18 +69,31 @@ export const getVisibleSpineItemsFromSlice = ({
 }
 
 /**
- * The first and last spine items the absolute viewport shows at a position:
- * what a navigation there shows, whatever a zoom shows around it.
+ * The part of the spine that the viewport the items were laid out for shows
+ * at a position: what a navigation there shows, whatever a zoom shows around
+ * it.
+ */
+export const getLaidOutViewportSliceAt = (
+  position: SpinePosition | UnboundSpinePosition,
+  spineLayout: SpineLayout,
+) =>
+  ViewportSlicePosition.from({
+    x: position.x,
+    y: position.y,
+    ...spineLayout.layoutInputs.viewportSize,
+  })
+
+/**
+ * The first and last spine items that the viewport the items were laid out
+ * for shows at a position.
  */
 export const getVisibleSpineItemsFromPosition = ({
   position,
-  viewport,
   ...options
 }: Omit<Parameters<typeof getVisibleSpineItemsFromSlice>[0], "slice"> & {
   position: SpinePosition | UnboundSpinePosition
-  viewport: Viewport
 }) =>
   getVisibleSpineItemsFromSlice({
     ...options,
-    slice: ViewportSlicePosition.from(position, viewport.absoluteViewport),
+    slice: getLaidOutViewportSliceAt(position, options.spineLayout),
   })

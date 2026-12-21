@@ -26,6 +26,7 @@ export const withSpineItemLayoutInfo =
               ({
                 navigation: {
                   ...navigation,
+                  layoutInputs: spine.layoutInputs,
                   spineItemHeight: spineItemDimensions?.height,
                   spineItemWidth: spineItemDimensions?.width,
                   spineItemLeft: spineItemDimensions.left,

@@ -5,7 +5,10 @@ import { CfiManager } from "../../../cfi/index.ts"
 import { Context } from "../../../context/Context.ts"
 import { HookManager } from "../../../hooks/HookManager.ts"
 import { createNavigationResolver } from "../../../navigation/resolvers/NavigationResolver.ts"
-import { mockSpineLayout } from "../../../navigation/tests/utils.ts"
+import {
+  mockLayoutInputsOfViewport,
+  mockSpineLayout,
+} from "../../../navigation/tests/utils.ts"
 import { ReaderSettingsManager } from "../../../settings/ReaderSettingsManager.ts"
 import { Spine } from "../../../spine/Spine.ts"
 import { SpineItemsManager } from "../../../spine/SpineItemsManager.ts"
@@ -102,7 +105,7 @@ const createContext = ({
   )
   mockSpineLayout(spine, spineItemsManager, [spineItemLayout])
 
-  viewport.layout()
+  const layoutInputs = mockLayoutInputsOfViewport(spine, viewport, settings)
 
   const navigationResolver = createNavigationResolver({
     cfi,
@@ -111,11 +114,11 @@ const createContext = ({
     settings,
     spine,
     spineItemsManager,
-    viewport,
   })
 
   return {
     bookContext,
+    layoutInputs,
     navigationResolver,
     settings,
     spine,
@@ -134,6 +137,7 @@ describe("getNavigationForPageTurn to the right or bottom", () => {
       spine,
       spineItem,
       spineItemsManager,
+      layoutInputs,
       viewport,
     } = createContext()
     const currentBottomPosition = new UnboundSpinePosition({ x: 0, y: 150 })
@@ -147,7 +151,7 @@ describe("getNavigationForPageTurn to the right or bottom", () => {
       spineItem,
       spineItemsManager,
       spineLocator: spine.locator,
-      viewport,
+      layoutInputs,
     })
 
     expect(target).toMatchObject({ x: 0, y: 250 })
@@ -169,6 +173,7 @@ describe("getNavigationForPageTurn to the left or top", () => {
       spine,
       spineItem,
       spineItemsManager,
+      layoutInputs,
       viewport,
     } = createContext()
     const currentTopPosition = new UnboundSpinePosition({ x: 12, y: 0 })
@@ -182,7 +187,7 @@ describe("getNavigationForPageTurn to the left or top", () => {
       spineItem,
       spineItemsManager,
       spineLocator: spine.locator,
-      viewport,
+      layoutInputs,
     })
 
     expect(target).toMatchObject({ x: 12, y: -100 })
@@ -211,7 +216,7 @@ const turn = (
     spine,
     spineItem,
     spineItemsManager,
-    viewport,
+    layoutInputs,
   } = createContext({ pageTurnMode: "controlled", ...options })
 
   const { x, y } = getNavigationForPageTurn({
@@ -223,7 +228,7 @@ const turn = (
     spineItem,
     spineItemsManager,
     spineLocator: spine.locator,
-    viewport,
+    layoutInputs,
   })
 
   return { x, y }
