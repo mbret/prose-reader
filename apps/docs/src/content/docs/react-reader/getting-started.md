@@ -191,7 +191,7 @@ A tool that needs an enhancer shows only when the reader has it: see [Toggling f
 
 ## Page header and footer
 
-In paginated mode, react-reader writes a line in the top and bottom margins of each page of reflowable text, as a printed book does. A page needs top and bottom margins, the `pageMarginTop` and `pageMarginBottom` settings, of 32 pixels or more to hold them:
+In paginated mode, react-reader writes a line in the top and bottom margins of each page of reflowable text, as a printed book does. A page needs top and bottom margins, the `pageMarginTop` and `pageMarginBottom` settings, of 32 pixels or more to hold them, past the part of each margin under a notch or the system bars:
 
 - A single page shows the chapter title above the text. Below the text, it shows the pages left in the chapter and the progress in the book, such as `3 pages left in chapter · 12% of book`.
 - A spread shows the book title above its first page in reading order, and the chapter title above the second. The pages left in the chapter go below the first page, and the progress below the second.
@@ -214,7 +214,7 @@ On a phone, react-reader keeps the quick menu, the floating time and progress, a
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 ```
 
-The insets are those of the screen, so `ReactReader` should fill it. The pages of the book do not follow them: set [page margins](/learn/style-and-css#page-margins) wide enough to clear them.
+The insets are those of the screen, so `ReactReader` should fill it. The pages of the book follow them too: the core reader grows their [page margins](/learn/style-and-css#page-margins) by the insets, and the page header and footer sit in the rest of the margins.
 
 ## Toggling features
 

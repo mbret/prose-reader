@@ -29,7 +29,10 @@ export * from "./context/Context.ts"
 export type { EnhancerFontsInputSettings } from "./enhancers/fonts/index.ts"
 export * from "./enhancers/html/enhancer.ts"
 export * from "./enhancers/layout/layoutEnhancer.ts"
-export type { EnhancerLayoutInputSettings } from "./enhancers/layout/types.ts"
+export type {
+  EnhancerLayoutInputSettings,
+  SafeAreaInsets,
+} from "./enhancers/layout/types.ts"
 export * from "./enhancers/navigation/types.ts"
 export * from "./enhancers/pagination/index.ts"
 export * from "./enhancers/types/enhancer.ts"

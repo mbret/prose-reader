@@ -1,7 +1,7 @@
 import { detectMimeTypeFromName } from "@prose-reader/shared"
 import type { Extractor } from "node-unrar-js"
 import { createArchiveFromEntries } from "./createArchiveFromEntries.ts"
-import { arrayBufferFileAccessors } from "./fileAccessors.ts"
+import { uint8ArrayFileAccessors } from "./fileAccessors.ts"
 import type { Archive } from "./types.ts"
 
 /**
@@ -42,25 +42,10 @@ export const createArchiveFromNodeUnrarJs = async (
             dir: false,
             uri: header.name,
             size: header.unpSize,
-            ...arrayBufferFileAccessors(async () => {
-              const bytes = extractEntryBytes(extractor, header.name)
-              // node-unrar-js extracts into a regular `Uint8Array`, whose
-              // backing store is always an `ArrayBuffer` (never a
-              // `SharedArrayBuffer`); the cast only drops the
-              // `SharedArrayBuffer` arm that cannot occur here.
-              const backing = bytes.buffer as ArrayBuffer
-
-              // Each extraction returns a fresh, exactly-sized buffer that the
-              // entry owns outright, so when the view spans the whole buffer it
-              // can be handed out without copying.
-              return bytes.byteOffset === 0 &&
-                bytes.byteLength === backing.byteLength
-                ? backing
-                : backing.slice(
-                    bytes.byteOffset,
-                    bytes.byteOffset + bytes.byteLength,
-                  )
-            }, detectMimeTypeFromName(header.name) ?? ``),
+            ...uint8ArrayFileAccessors(
+              async () => extractEntryBytes(extractor, header.name),
+              detectMimeTypeFromName(header.name) ?? ``,
+            ),
           },
     { ...options, close: () => Promise.resolve() },
   )

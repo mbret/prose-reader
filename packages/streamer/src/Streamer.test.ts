@@ -163,7 +163,9 @@ describe("Given a manifest href with encoded local characters", () => {
       resourcePath: spineItem.href,
     })
 
-    expect(spineItem.href).toBe("file://Chapter%201/page%20%5B1%5D.jpg")
+    expect(spineItem.href).toBe(
+      "https://book.invalid/Chapter%201/page%20%5B1%5D.jpg",
+    )
     expect(await resourceResponse.text()).toBe(body)
     expect(resourceResponse.headers.get("Content-Type")).toBe("image/jpg")
   })

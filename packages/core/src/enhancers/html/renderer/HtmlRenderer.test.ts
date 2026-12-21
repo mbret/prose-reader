@@ -547,7 +547,7 @@ const setup = (params: Parameters<typeof createHarness>[0]) => {
 
 describe(`HtmlRenderer`, () => {
   describe(`given a headless render`, () => {
-    const documentHref = `file://EPUB/chapter.xhtml`
+    const documentHref = `https://book.invalid/EPUB/chapter.xhtml`
     const renderHeadlessWithMediaType = (mediaType: string) => {
       const { renderer } = setup({
         documentHref,
@@ -630,12 +630,12 @@ describe(`HtmlRenderer`, () => {
     it.each([
       {
         name: `the media type of its item`,
-        href: `file://EPUB/page`,
+        href: `https://book.invalid/EPUB/page`,
         spineItem: { mediaType: `image/png` },
       },
       {
         name: `the extension of its item`,
-        href: `file://EPUB/page.png`,
+        href: `https://book.invalid/EPUB/page.png`,
         spineItem: { mediaType: undefined },
       },
     ])(
@@ -669,7 +669,7 @@ describe(`HtmlRenderer`, () => {
     })
 
     describe(`of a text file`, () => {
-      const textFileHref = `file://EPUB/chapter.txt`
+      const textFileHref = `https://book.invalid/EPUB/chapter.txt`
       const textFile: Resource = {
         mediaType: `text/plain; charset=utf-8`,
         body: `Call me Ishmael.\nSome years ago.`,
@@ -784,7 +784,7 @@ describe(`HtmlRenderer`, () => {
   describe(`given a viewport with no size, as when its container is hidden`, () => {
     it(`is not loaded until the viewport has a size`, async () => {
       const { load, resizeViewport, renderer, waitForLoaded } = setup({
-        documentHref: `file://EPUB/chapter.xhtml`,
+        documentHref: `https://book.invalid/EPUB/chapter.xhtml`,
         resources: {},
       })
 
@@ -809,12 +809,15 @@ describe(`HtmlRenderer`, () => {
       <link rel="pronunciation" href="lexicon/fr.pls" type="application/pls+xml" hreflang="fr" />
     `
     const resources = {
-      "file://EPUB/css/epub.css": { mediaType: `text/css`, body: `p {}` },
-      "file://EPUB/lexicon/en.pls": {
+      "https://book.invalid/EPUB/css/epub.css": {
+        mediaType: `text/css`,
+        body: `p {}`,
+      },
+      "https://book.invalid/EPUB/lexicon/en.pls": {
         mediaType: `application/pls+xml`,
         body: `<lexicon xml:lang="en"/>`,
       },
-      "file://EPUB/lexicon/fr.pls": {
+      "https://book.invalid/EPUB/lexicon/fr.pls": {
         mediaType: `application/pls+xml`,
         body: `<lexicon xml:lang="fr"/>`,
       },
@@ -822,7 +825,10 @@ describe(`HtmlRenderer`, () => {
 
     it(`loads once its stylesheet has, without waiting on the other links`, async () => {
       const { load, waitForStylesheetRequests, waitForLoaded, renderer } =
-        setup({ documentHref: `file://EPUB/ch03s03.xhtml`, resources })
+        setup({
+          documentHref: `https://book.invalid/EPUB/ch03s03.xhtml`,
+          resources,
+        })
 
       load(documentWith(head))
 
@@ -837,7 +843,10 @@ describe(`HtmlRenderer`, () => {
 
     it(`still points those links at their content`, async () => {
       const { load, waitForStylesheetRequests, waitForLoaded, getDocument } =
-        setup({ documentHref: `file://EPUB/ch03s03.xhtml`, resources })
+        setup({
+          documentHref: `https://book.invalid/EPUB/ch03s03.xhtml`,
+          resources,
+        })
 
       load(documentWith(head))
 
@@ -861,8 +870,14 @@ describe(`HtmlRenderer`, () => {
 
   describe(`given a document with stylesheets`, () => {
     const resources = {
-      "file://EPUB/css/a.css": { mediaType: `text/css`, body: `.a {}` },
-      "file://EPUB/css/b.css": { mediaType: `text/css`, body: `.b {}` },
+      "https://book.invalid/EPUB/css/a.css": {
+        mediaType: `text/css`,
+        body: `.a {}`,
+      },
+      "https://book.invalid/EPUB/css/b.css": {
+        mediaType: `text/css`,
+        body: `.b {}`,
+      },
     }
     const head = `
       <link rel="stylesheet" href="css/a.css" />
@@ -876,7 +891,10 @@ describe(`HtmlRenderer`, () => {
         waitForLoaded,
         renderer,
         getDocument,
-      } = setup({ documentHref: `file://EPUB/chapter.xhtml`, resources })
+      } = setup({
+        documentHref: `https://book.invalid/EPUB/chapter.xhtml`,
+        resources,
+      })
 
       load(documentWith(head))
 
@@ -895,7 +913,7 @@ describe(`HtmlRenderer`, () => {
 
     it(`loads without one that fails`, async () => {
       const { load, waitForStylesheetRequests, waitForLoaded } = setup({
-        documentHref: `file://EPUB/chapter.xhtml`,
+        documentHref: `https://book.invalid/EPUB/chapter.xhtml`,
         resources,
       })
 
@@ -913,7 +931,10 @@ describe(`HtmlRenderer`, () => {
       useRxjsFakeTimers()
 
       const { load, waitForStylesheetRequests, waitForLoaded, renderer } =
-        setup({ documentHref: `file://EPUB/chapter.xhtml`, resources })
+        setup({
+          documentHref: `https://book.invalid/EPUB/chapter.xhtml`,
+          resources,
+        })
 
       load(documentWith(head))
 
@@ -934,7 +955,7 @@ describe(`HtmlRenderer`, () => {
       useRxjsFakeTimers()
 
       const { load, waitForFrameLoaded, renderer, getDocument } = setup({
-        documentHref: `file://EPUB/chapter.xhtml`,
+        documentHref: `https://book.invalid/EPUB/chapter.xhtml`,
         resources,
       })
 
@@ -950,7 +971,7 @@ describe(`HtmlRenderer`, () => {
 
     it(`waits for one whose relation is written in another case`, async () => {
       const { load, waitForLoaded, renderer, getDocument } = setup({
-        documentHref: `file://EPUB/chapter.xhtml`,
+        documentHref: `https://book.invalid/EPUB/chapter.xhtml`,
         resources,
       })
 
@@ -985,7 +1006,7 @@ describe(`HtmlRenderer`, () => {
       `does not wait for one that is %s, which the browser does not fetch`,
       async (_, link) => {
         const { load, waitForLoaded, getDocument } = setup({
-          documentHref: `file://EPUB/chapter.xhtml`,
+          documentHref: `https://book.invalid/EPUB/chapter.xhtml`,
           resources,
         })
 
@@ -1003,10 +1024,16 @@ describe(`HtmlRenderer`, () => {
   })
 
   describe(`given a document with images`, () => {
-    const documentHref = `file://EPUB/chapter.xhtml`
+    const documentHref = `https://book.invalid/EPUB/chapter.xhtml`
     const resources = {
-      "file://EPUB/images/a.png": { mediaType: `image/png`, body: `a` },
-      "file://EPUB/images/b.png": { mediaType: `image/png`, body: `b` },
+      "https://book.invalid/EPUB/images/a.png": {
+        mediaType: `image/png`,
+        body: `a`,
+      },
+      "https://book.invalid/EPUB/images/b.png": {
+        mediaType: `image/png`,
+        body: `b`,
+      },
     }
 
     it(`is not loaded until each of them has loaded`, async () => {
@@ -1171,9 +1198,12 @@ describe(`HtmlRenderer`, () => {
    * scrolled book, so a layout during the load must give no size.
    */
   describe(`given a layout while the document loads`, () => {
-    const documentHref = `file://EPUB/chapter.xhtml`
+    const documentHref = `https://book.invalid/EPUB/chapter.xhtml`
     const resources = {
-      "file://EPUB/images/a.png": { mediaType: `image/png`, body: `a` },
+      "https://book.invalid/EPUB/images/a.png": {
+        mediaType: `image/png`,
+        body: `a`,
+      },
     }
     const layoutParams = {
       blankPagePosition: `none`,
@@ -1445,7 +1475,7 @@ describe(`HtmlRenderer`, () => {
   })
 
   describe(`given a document whose text uses web fonts`, () => {
-    const documentHref = `file://EPUB/chapter.xhtml`
+    const documentHref = `https://book.invalid/EPUB/chapter.xhtml`
 
     // Lets the renderer act on what the test just did.
     const settle = () => new Promise((resolve) => setTimeout(resolve))
@@ -1542,11 +1572,14 @@ describe(`HtmlRenderer`, () => {
   describe(`given an asset the archive cannot read`, () => {
     it(`loads without it`, async () => {
       const { load, waitForLoaded, getDocument } = setup({
-        documentHref: `file://EPUB/chapter.xhtml`,
+        documentHref: `https://book.invalid/EPUB/chapter.xhtml`,
         resources: {
-          "file://EPUB/images/b.png": { mediaType: `image/png`, body: `b` },
+          "https://book.invalid/EPUB/images/b.png": {
+            mediaType: `image/png`,
+            body: `b`,
+          },
         },
-        failingResources: [`file://EPUB/images/a.png`],
+        failingResources: [`https://book.invalid/EPUB/images/a.png`],
       })
 
       load(
@@ -1570,18 +1603,13 @@ describe(`HtmlRenderer`, () => {
   describe(`resolving references`, () => {
     it.each([
       [
-        `a file href nested in a folder`,
-        `file://EPUB/Text/chapter.xhtml`,
-        `file://EPUB/Text/images/a.png`,
+        `an href under the root the streamer gives a book without a base url`,
+        `https://book.invalid/EPUB/Text/chapter.xhtml`,
+        `https://book.invalid/EPUB/Text/images/a.png`,
       ],
       [
-        `a file href at the root of the archive`,
-        `file://chapter.xhtml`,
-        `file://images/a.png`,
-      ],
-      [
-        `an item listed by its bare path in the archive, as a non-epub archive lists them`,
-        `file://Text/chapter.xhtml`,
+        `items listed by their bare path in the archive`,
+        `Text/chapter.xhtml`,
         `Text/images/a.png`,
       ],
       [
@@ -1611,16 +1639,16 @@ describe(`HtmlRenderer`, () => {
 
     it(`resolves a font face against its stylesheet, and rewrites it before the document is loaded`, async () => {
       const { load, waitForStylesheetRequests, renderer, getDocument } = setup({
-        documentHref: `file://EPUB/Text/chapter.xhtml`,
+        documentHref: `https://book.invalid/EPUB/Text/chapter.xhtml`,
         resources: {
-          "file://EPUB/Styles/style.css": {
+          "https://book.invalid/EPUB/Styles/style.css": {
             mediaType: `text/css`,
             body: `@font-face {
               font-family: Serif;
               src: local("Serif"), url(fonts/serif.otf) format("opentype"), url(fonts/missing.woff) format("woff");
             }`,
           },
-          "file://EPUB/Styles/fonts/serif.otf": {
+          "https://book.invalid/EPUB/Styles/fonts/serif.otf": {
             mediaType: `font/otf`,
             body: `serif`,
           },
@@ -1656,10 +1684,16 @@ describe(`HtmlRenderer`, () => {
     })
 
     describe(`of an SVG image`, () => {
-      const documentHref = `file://EPUB/Content/page.xhtml`
+      const documentHref = `https://book.invalid/EPUB/Content/page.xhtml`
       const resources = {
-        "file://EPUB/Image/a.jpg": { mediaType: `image/jpeg`, body: `a` },
-        "file://EPUB/Image/b.jpg": { mediaType: `image/jpeg`, body: `b` },
+        "https://book.invalid/EPUB/Image/a.jpg": {
+          mediaType: `image/jpeg`,
+          body: `a`,
+        },
+        "https://book.invalid/EPUB/Image/b.jpg": {
+          mediaType: `image/jpeg`,
+          body: `b`,
+        },
       }
 
       it(`resolves its XLink href, as SVG 1.1 writes it, and swaps the picture in there`, async () => {
@@ -1730,25 +1764,25 @@ describe(`HtmlRenderer`, () => {
     it.each([
       {
         name: `a document may`,
-        href: `file://EPUB/chapter.xhtml`,
+        href: `https://book.invalid/EPUB/chapter.xhtml`,
         spineItem: {},
         mayContainText: true,
       },
       {
         name: `an image, known by the media type of its item, does not`,
-        href: `file://EPUB/page`,
+        href: `https://book.invalid/EPUB/page`,
         spineItem: { mediaType: `image/png` },
         mayContainText: false,
       },
       {
         name: `an image, known by the extension of its item, does not`,
-        href: `file://EPUB/page.png`,
+        href: `https://book.invalid/EPUB/page.png`,
         spineItem: { mediaType: undefined },
         mayContainText: false,
       },
       {
         name: `an SVG image, which is a document, may`,
-        href: `file://EPUB/page.svg`,
+        href: `https://book.invalid/EPUB/page.svg`,
         spineItem: { mediaType: `image/svg+xml` },
         mayContainText: true,
       },
@@ -1770,10 +1804,16 @@ describe(`HtmlRenderer`, () => {
   describe(`when it unloads`, () => {
     it(`revokes the blob url of every asset it swapped in`, async () => {
       const { load, waitForLoaded, getDocument, renderer } = setup({
-        documentHref: `file://EPUB/Content/page.xhtml`,
+        documentHref: `https://book.invalid/EPUB/Content/page.xhtml`,
         resources: {
-          "file://EPUB/Image/a.jpg": { mediaType: `image/jpeg`, body: `a` },
-          "file://EPUB/Image/b.jpg": { mediaType: `image/jpeg`, body: `b` },
+          "https://book.invalid/EPUB/Image/a.jpg": {
+            mediaType: `image/jpeg`,
+            body: `a`,
+          },
+          "https://book.invalid/EPUB/Image/b.jpg": {
+            mediaType: `image/jpeg`,
+            body: `b`,
+          },
         },
       })
 
