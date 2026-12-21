@@ -63,3 +63,43 @@ export const withRecord0Uint16 = (
   fieldOffset: number,
   value: number,
 ) => withRecordField(bytes, { record: 0, fieldOffset, value, size: 16 })
+
+/**
+ * A copy of a fixture whose EXTH record `type`, in record 0, gets another
+ * type and a value of the same length.
+ */
+export const withExthRecord = (
+  bytes: Uint8Array,
+  {
+    type,
+    newType,
+    newValue,
+  }: { type: number; newType: number; newValue: string },
+) => {
+  const copy = bytes.slice()
+  const view = new DataView(copy.buffer)
+  const record0 = recordOffset(copy, 0)
+  const exthStart = record0 + 16 + view.getUint32(record0 + 20)
+  let offset = exthStart + 12
+
+  for (let index = 0; index < view.getUint32(exthStart + 8); index++) {
+    const length = view.getUint32(offset + 4)
+
+    if (view.getUint32(offset) === type) {
+      const value = new TextEncoder().encode(newValue)
+
+      if (value.length !== length - 8) {
+        throw new Error(`EXTH record ${type} holds ${length - 8} bytes`)
+      }
+
+      view.setUint32(offset, newType)
+      copy.set(value, offset + 8)
+
+      return copy
+    }
+
+    offset += length
+  }
+
+  throw new Error(`The fixture has no EXTH record ${type}`)
+}

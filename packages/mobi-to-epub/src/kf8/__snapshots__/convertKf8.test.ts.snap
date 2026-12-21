@@ -24,6 +24,10 @@ exports[`openMobi, KF8 > writes the package and navigation documents from the KF
     <item id="resource0" href="flows/0001.css" media-type="text/css"/>
     <item id="resource1" href="flows/0002.css" media-type="text/css"/>
     <item id="resource2" href="flows/0003.css" media-type="text/css"/>
+    <item id="resource3" href="images/00001.png" media-type="image/png" properties="cover-image"/>
+    <item id="resource4" href="images/00002.jpg" media-type="image/jpeg"/>
+    <item id="resource5" href="images/00003.png" media-type="image/png"/>
+    <item id="resource6" href="images/00004.png" media-type="image/png"/>
   </manifest>
   <spine>
     <itemref idref="document0"/>

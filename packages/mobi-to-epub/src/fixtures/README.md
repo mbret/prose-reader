@@ -12,7 +12,7 @@ that shows an image, and an inline SVG image.
 | --- | --- | --- |
 | `synthetic.mobi` | `--mobi-file-type old --mobi-keep-original-images` | MOBI 7 with PalmDOC compression, trailing entries, a flat NCX, EXTH metadata, a cover and image records |
 | `synthetic-uncompressed.mobi` | the same, with `--dont-compress` | The same book with no compression: the parts must be identical |
-| `synthetic-combo.mobi` | `--mobi-file-type both --mobi-keep-original-images` | A combo file: a MOBI 7 edition, then a KF8 edition after the EXTH 121 boundary |
+| `synthetic-combo.mobi` | `--mobi-file-type both --mobi-keep-original-images` | A combo file: a MOBI 7 edition, then a KF8 edition after the EXTH 121 boundary, with the images of the MOBI 7 edition |
 | `synthetic.azw3` | none | A KF8-only file: skeletons and fragments, `kindle:` links, the nested KF8 NCX |
 | `styles.azw3` | `--dont-compress --no-inline-toc` (from the styles EPUB) | KF8 flows: a stylesheet with a `kindle:embed` image, and an SVG image in a flow. A non-ASCII id in the table of contents. No compression, so that a test can change its text in place |
 
@@ -34,6 +34,9 @@ tests build them in code:
   each type.
 - Index tables with wide masks or broken structures:
   `src/tests/buildIndexTable.ts`.
+- KF8 fonts: `src/kf8/fontRecords.test.ts` builds FONT records, compressed
+  and obfuscated as Kindle writes them. A font in a Calibre fixture would
+  bring the font's own license.
 
 ## Regenerate the fixtures
 

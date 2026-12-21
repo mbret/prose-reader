@@ -157,6 +157,8 @@ export const EXTH_RIGHTS = 109
 export const EXTH_ASIN = 113
 /** In a file that holds both formats: the first record of the KF8 book. */
 export const EXTH_KF8_BOUNDARY = 121
+/** The number of resource records: images, fonts and the like. */
+export const EXTH_RESOURCE_COUNT = 125
 /** The cover, as an index among the resource records. */
 export const EXTH_COVER_OFFSET = 201
 export const EXTH_UPDATED_TITLE = 503

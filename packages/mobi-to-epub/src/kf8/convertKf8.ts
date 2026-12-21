@@ -1,4 +1,5 @@
 import { binaryStringToBytes, bytesToBinaryString } from "../container/bytes.ts"
+import { getCoverResourceIndex } from "../container/mobiHeader.ts"
 import { type NcxEntry, readEditionNcx } from "../container/ncx.ts"
 import type {
   MobiContainer,
@@ -9,6 +10,8 @@ import {
   type EpubFileSource,
   epubDocumentHref,
   epubFlowHref,
+  epubFontHref,
+  epubImageHref,
 } from "../epub/assembleEpub.ts"
 import type { NavEntry } from "../epub/epubFiles.ts"
 import { epubMetadataFromMobiHeader } from "../epub/epubMetadataFromMobiHeader.ts"
@@ -17,6 +20,7 @@ import { MobiError } from "../MobiError.ts"
 import { assembleKf8Part, type Kf8Part, readKf8Layout } from "./kf8Layout.ts"
 import { createKf8LinkResolver } from "./kf8Links.ts"
 import { renderKf8Markup } from "./kf8Markup.ts"
+import { readKf8Resources } from "./kf8Resources.ts"
 import { createKf8TextReader } from "./kf8Text.ts"
 
 const textEncoder = new TextEncoder()
@@ -38,15 +42,17 @@ const hrefToPackageFolder = (href: string) =>
 
 /**
  * Converts a KF8 (AZW3) edition. Opening reads the headers and the tables,
- * and the first bytes of each flow: no document. Each document is put
- * together from its skeleton and fragments when it is read.
+ * and the first bytes of each resource record and flow: no document. Each
+ * document is put together from its skeleton and fragments when it is read.
  */
 export const convertKf8 = async ({
   edition,
   database,
+  resourceRecords,
 }: {
   edition: MobiEdition
   database: MobiContainer["database"]
+  resourceRecords: MobiContainer["resourceRecords"]
 }): Promise<MobiEpub> => {
   const { header } = edition
 
@@ -57,13 +63,15 @@ export const convertKf8 = async ({
   const readText = createKf8TextReader(edition)
   const readBinaryText = async (start: number, end: number) =>
     bytesToBinaryString(await readText(start, end))
-  const [layout, ncxEntries] = await Promise.all([
+  const [layout, ncxEntries, resources] = await Promise.all([
     readKf8Layout(edition, header.kf8TableRecords),
     readEditionNcx(edition),
+    readKf8Resources(database, resourceRecords),
   ])
   const textDecoder = new TextDecoder(header.encoding)
   const decodeBinaryText = (binaryText: string) =>
     textDecoder.decode(binaryStringToBytes(binaryText))
+  const coverResourceIndex = getCoverResourceIndex(header)
 
   const flowFiles = await Promise.all(
     Array.from(layout.flows, async ([flowIndex, flow]) => {
@@ -85,6 +93,16 @@ export const convertKf8 = async ({
   const flowHrefByIndex = new Map(
     flowFiles.map(({ flowIndex, href }) => [flowIndex, href]),
   )
+  const resourceFiles = resources.map((resource) => ({
+    ...resource,
+    href:
+      resource.kind === "font"
+        ? epubFontHref(resource.resourceIndex, resource.extension)
+        : epubImageHref(resource.resourceIndex, resource.extension),
+  }))
+  const resourceHrefByIndex = new Map(
+    resourceFiles.map(({ resourceIndex, href }) => [resourceIndex, href]),
+  )
 
   const partHref = (partIndex: number) =>
     epubDocumentHref(partIndex, layout.parts.length, "xhtml")
@@ -103,6 +121,8 @@ export const convertKf8 = async ({
     const markup = await renderKf8Markup(source, {
       hrefOfKf8Position: async (position) =>
         `${prefix}${await hrefOfKf8Position(position)}`,
+      hrefOfResource: (resourceIndex) =>
+        withPrefix(resourceHrefByIndex.get(resourceIndex)),
       hrefOfFlow: (flowIndex) => withPrefix(flowHrefByIndex.get(flowIndex)),
     })
 
@@ -148,12 +168,25 @@ export const convertKf8 = async ({
       partDocument(firstPart, 0),
       ...otherParts.map((part, index) => partDocument(part, index + 1)),
     ],
-    resources: flowFiles.map(({ flow, href, mediaType }) => ({
-      href,
-      mediaType,
-      read: async () =>
-        convertMarkup(await readBinaryText(flow.start, flow.end), href),
-    })),
+    resources: [
+      ...flowFiles.map(({ flow, href, mediaType }) => ({
+        href,
+        mediaType,
+        read: async () =>
+          convertMarkup(await readBinaryText(flow.start, flow.end), href),
+      })),
+      ...resourceFiles.map(
+        ({ kind, resourceIndex, href, mediaType, read }) => ({
+          href,
+          mediaType,
+          properties:
+            kind === "image" && resourceIndex === coverResourceIndex
+              ? "cover-image"
+              : undefined,
+          read,
+        }),
+      ),
+    ],
     navEntrySources: [() => ncxToNavEntries(ncxEntries)],
   })
 }

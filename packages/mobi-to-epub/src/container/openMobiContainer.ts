@@ -6,6 +6,7 @@ import {
   COMPRESSION_NONE,
   COMPRESSION_PALMDOC,
   EXTH_KF8_BOUNDARY,
+  EXTH_RESOURCE_COUNT,
   getExthNumber,
   type MobiHeader,
   NO_RECORD,
@@ -29,6 +30,13 @@ import { removeTrailingEntries } from "./trailingEntries.ts"
  */
 export type MobiContainer = {
   database: PalmDatabase
+  /**
+   * The resource records, such as images and fonts: the record number of the
+   * first one, and how many there are, `undefined` when the file does not
+   * say. The KF8 edition of a combined file has none of its own: it uses
+   * those of the MOBI 7 edition.
+   */
+  resourceRecords: { first: number; count: number | undefined }
 } & (
   | { mobi7HeaderRecord: number; kf8HeaderRecord: number | undefined }
   | { mobi7HeaderRecord: undefined; kf8HeaderRecord: number }
@@ -125,8 +133,18 @@ export const openMobiContainer = async (
   // A DRM file is reported as such, also when its format is not supported.
   assertNotEncrypted(firstHeader)
 
+  const resourceRecords = {
+    first: firstHeader.firstResourceRecord,
+    count: getExthNumber(firstHeader, EXTH_RESOURCE_COUNT),
+  }
+
   if (firstHeader.version >= 8) {
-    return { database, mobi7HeaderRecord: undefined, kf8HeaderRecord: 0 }
+    return {
+      database,
+      mobi7HeaderRecord: undefined,
+      kf8HeaderRecord: 0,
+      resourceRecords,
+    }
   }
 
   const kf8Boundary = getExthNumber(firstHeader, EXTH_KF8_BOUNDARY)
@@ -138,5 +156,6 @@ export const openMobiContainer = async (
       kf8Boundary === undefined || kf8Boundary === NO_RECORD
         ? undefined
         : kf8Boundary,
+    resourceRecords,
   }
 }

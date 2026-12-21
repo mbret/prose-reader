@@ -6,6 +6,8 @@ import { renderKf8Markup } from "./kf8Markup.ts"
 const hrefs = {
   hrefOfKf8Position: async ({ fragmentIndex, offset }: Kf8Position) =>
     `part${fragmentIndex}.xhtml#at${offset}`,
+  hrefOfResource: (resourceIndex: number) =>
+    resourceIndex === 3 ? "images/00003.png" : undefined,
   hrefOfFlow: (flowIndex: number) =>
     flowIndex === 1 ? "flows/0001.css" : undefined,
 }
@@ -48,11 +50,11 @@ describe("renderKf8Markup", () => {
   it("turns kindle: URIs into the hrefs of their files, in markup and in CSS", async () => {
     expect(
       await renderKf8Markup(
-        '<link href="kindle:flow:0001?mime=text/css"/><a href="kindle:pos:fid:000A:off:000000001L">x</a><style>@import url(kindle:flow:0001?mime=text/css);</style>',
+        '<link href="kindle:flow:0001?mime=text/css"/><a href="kindle:pos:fid:000A:off:000000001L">x</a><img src="kindle:embed:0003?mime=image/png"/><style>p { background: url(kindle:embed:0003) }</style>',
         hrefs,
       ),
     ).toBe(
-      '<link href="flows/0001.css"/><a href="part10.xhtml#at53">x</a><style>@import url(flows/0001.css);</style>',
+      '<link href="flows/0001.css"/><a href="part10.xhtml#at53">x</a><img src="images/00003.png"/><style>p { background: url(images/00003.png) }</style>',
     )
   })
 
@@ -73,9 +75,9 @@ describe("renderKf8Markup", () => {
   it("keeps a kindle: URI whose file does not exist", async () => {
     expect(
       await renderKf8Markup(
-        '<link href="kindle:flow:0009?mime=text/css"/>',
+        '<img src="kindle:embed:0009?mime=image/png"/>',
         hrefs,
       ),
-    ).toBe('<link href="kindle:flow:0009?mime=text/css"/>')
+    ).toBe('<img src="kindle:embed:0009?mime=image/png"/>')
   })
 })

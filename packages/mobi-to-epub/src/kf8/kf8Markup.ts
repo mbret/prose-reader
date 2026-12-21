@@ -18,8 +18,8 @@ const KINDLE_POSITION_URI = new RegExp(
   `kindle:pos:fid:(${BASE_32_NUMBER}):off:(${BASE_32_NUMBER})`,
   "g",
 )
-const KINDLE_FLOW_URI = new RegExp(
-  `kindle:flow:(${BASE_32_NUMBER})(?:\\?mime=[^"'\\t\\n\\f\\r )]*)?`,
+const KINDLE_RESOURCE_URI = new RegExp(
+  `kindle:(embed|flow):(${BASE_32_NUMBER})(?:\\?mime=[^"'\\t\\n\\f\\r )]*)?`,
   "g",
 )
 
@@ -66,17 +66,20 @@ const replaceAidAttributes = (source: string) => {
 
 /**
  * Rewrites the markup of a KF8 document, stylesheet or SVG image for the
- * EPUB: each `kindle:pos` and `kindle:flow` URI becomes the href of its
- * file, and each `aid` attribute goes, as {@link replaceAidAttributes} says.
- * A URI whose flow is not in the EPUB stays as it is.
+ * EPUB: each `kindle:` URI becomes the href of its file, and each `aid`
+ * attribute goes, as {@link replaceAidAttributes} says. A URI whose resource
+ * or flow is not in the EPUB stays as it is.
  */
 export const renderKf8Markup = async (
   source: string,
   {
     hrefOfKf8Position,
+    hrefOfResource,
     hrefOfFlow,
   }: {
     hrefOfKf8Position: (position: Kf8Position) => Promise<string>
+    /** By resource index, counted from 1. */
+    hrefOfResource: (resourceIndex: number) => string | undefined
     hrefOfFlow: (flowIndex: number) => string | undefined
   },
 ) => {
@@ -107,7 +110,10 @@ export const renderKf8Markup = async (
   return markup
     .replace(KINDLE_POSITION_URI, (uri) => hrefByPositionUri.get(uri) ?? uri)
     .replace(
-      KINDLE_FLOW_URI,
-      (uri, index) => hrefOfFlow(parseBase32(index)) ?? uri,
+      KINDLE_RESOURCE_URI,
+      (uri, kind, index) =>
+        (kind === "embed"
+          ? hrefOfResource(parseBase32(index))
+          : hrefOfFlow(parseBase32(index))) ?? uri,
     )
 }

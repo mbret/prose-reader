@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { EXTH_RESOURCE_COUNT } from "../container/mobiHeader.ts"
 import type { MobiEpub } from "../epub/MobiEpub.ts"
 import { openMobi } from "../openMobi.ts"
 import {
@@ -7,7 +8,9 @@ import {
   type FixtureName,
   readFixture,
   recordOffset,
+  withExthRecord,
   withRecord0Uint16,
+  withRecordField,
 } from "../tests/fixtures.ts"
 
 const decoder = new TextDecoder()
@@ -65,6 +68,10 @@ describe("openMobi, KF8", () => {
       "OEBPS/flows/0001.css",
       "OEBPS/flows/0002.css",
       "OEBPS/flows/0003.css",
+      "OEBPS/images/00001.png",
+      "OEBPS/images/00002.jpg",
+      "OEBPS/images/00003.png",
+      "OEBPS/images/00004.png",
     ])
   })
 
@@ -93,12 +100,14 @@ describe("openMobi, KF8", () => {
 
   it.each<[FixtureName, number]>([
     // 7 stylesheet links, 5 links in the documents, 4 in the navigation
-    // document.
-    ["synthetic.azw3", 16],
-    // 2 stylesheet links, 1 SVG image, 2 links in the navigation document.
-    ["styles.azw3", 5],
+    // document, 2 images.
+    ["synthetic.azw3", 18],
+    ["synthetic-combo.mobi", 18],
+    // 2 stylesheet links, 1 SVG image, 1 image in a stylesheet, 2 links in
+    // the navigation document.
+    ["styles.azw3", 6],
   ])(
-    "points every link of %s to a file of the EPUB and an id in it",
+    "points every link and resource of %s to a file of the EPUB and an id in it",
     async (name, referenceCount) => {
       const epub = await openFixture(name)
       const markupPaths = epub.paths.filter((path) =>
@@ -110,13 +119,12 @@ describe("openMobi, KF8", () => {
         files.set(path, await readText(epub, path))
 
       const references = [...files].flatMap(([path, source]) =>
-        [...source.matchAll(/(?:href|src)="([^"]+)"|url\(([^)]+)\)/g)]
-          .map(([, attributeValue, url]) => ({
+        [...source.matchAll(/(?:href|src)="([^"]+)"|url\(([^)]+)\)/g)].map(
+          ([, attributeValue, url]) => ({
             path,
             reference: attributeValue ?? url ?? "",
-          }))
-          // Images are not converted yet.
-          .filter(({ reference }) => !reference.startsWith("kindle:embed:")),
+          }),
+        ),
       )
 
       expect(references).toHaveLength(referenceCount)
@@ -134,7 +142,7 @@ describe("openMobi, KF8", () => {
       }
 
       for (const source of files.values()) {
-        expect(source).not.toMatch(/kindle:(pos|flow):/)
+        expect(source).not.toContain("kindle:")
         expect(source).not.toMatch(/\said=/)
       }
     },
@@ -173,12 +181,16 @@ describe("openMobi, KF8", () => {
       "OEBPS/flows/0001.css",
       "OEBPS/flows/0002.css",
       "OEBPS/flows/0003.svg",
+      "OEBPS/images/00001.png",
     ])
     expect(await readText(epub, "OEBPS/content.opf")).toContain(
       '<item id="resource2" href="flows/0003.svg" media-type="image/svg+xml"/>',
     )
     expect(await readText(epub, "OEBPS/part0000.xhtml")).toContain(
       '<img src="flows/0003.svg"/>',
+    )
+    expect(await readText(epub, "OEBPS/flows/0002.css")).toContain(
+      "background-image: url(../images/00001.png);",
     )
     expect(await readText(epub, "OEBPS/flows/0003.svg")).toMatch(
       /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"[^>]*><rect width="40" height="20" fill="green"\/><\/svg>$/,
@@ -194,6 +206,28 @@ describe("openMobi, KF8", () => {
 
     expect((await openMobi(bytesReader(bytes))).paths).toContain(
       "OEBPS/flows/0002.css",
+    )
+  })
+
+  it("converts the KF8 edition of a combined file, with the images of its MOBI 7 edition", async () => {
+    const combined = await openFixture("synthetic-combo.mobi")
+    const kf8 = await openFixture("synthetic.azw3")
+    const documentsWithoutImageNames = async (epub: MobiEpub) =>
+      Promise.all(
+        documentPaths(epub).map(async (path) =>
+          (await readText(epub, path)).replace(/images\/\d+\.\w+/g, "image"),
+        ),
+      )
+
+    // Calibre writes GIF and JPEG images for the MOBI 7 edition.
+    expect(combined.paths.filter((path) => path.includes("images/"))).toEqual([
+      "OEBPS/images/00001.gif",
+      "OEBPS/images/00002.jpg",
+      "OEBPS/images/00003.gif",
+      "OEBPS/images/00004.gif",
+    ])
+    expect(await documentsWithoutImageNames(combined)).toEqual(
+      await documentsWithoutImageNames(kf8),
     )
   })
 
@@ -226,10 +260,42 @@ describe("openMobi, KF8", () => {
     await epub.getFile("OEBPS/part0002.xhtml")
 
     expect(recordsRead()).toEqual([5])
+
+    reads.length = 0
+    await epub.getFile("OEBPS/images/00003.png")
+
+    // Record 21: the third resource record.
+    expect(recordsRead()).toEqual([21])
+  })
+
+  it("finds the resources of a book that does not count them", async () => {
+    const bytes = withExthRecord(readFixture("synthetic.azw3"), {
+      type: EXTH_RESOURCE_COUNT,
+      newType: 0xffff,
+      newValue: "\u0000\u0000\u0000\u0000",
+    })
+
+    expect((await openMobi(bytesReader(bytes))).paths).toEqual(
+      (await openFixture("synthetic.azw3")).paths,
+    )
   })
 
   it("rejects an encrypted KF8 book", async () => {
     const bytes = withRecord0Uint16(readFixture("synthetic.azw3"), 12, 2)
+
+    await expect(openMobi(bytesReader(bytes))).rejects.toMatchObject({
+      reason: "drm",
+    })
+  })
+
+  it("rejects a combined file whose KF8 edition is encrypted, rather than read its MOBI 7 edition", async () => {
+    // Record 17 holds the headers of the KF8 edition.
+    const bytes = withRecordField(readFixture("synthetic-combo.mobi"), {
+      record: 17,
+      fieldOffset: 12,
+      value: 2,
+      size: 16,
+    })
 
     await expect(openMobi(bytesReader(bytes))).rejects.toMatchObject({
       reason: "drm",

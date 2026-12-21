@@ -160,7 +160,7 @@ describe("openMobi", () => {
     )
   })
 
-  it("converts the text alike whatever the compression, and from the MOBI 7 edition of a combined file", async () => {
+  it("converts the text alike whatever the compression", async () => {
     const documentsOf = async (name: FixtureName) => {
       const epub = await openFixture(name)
 
@@ -169,20 +169,37 @@ describe("openMobi", () => {
     const reference = await documentsOf("synthetic.mobi")
 
     expect(await documentsOf("synthetic-uncompressed.mobi")).toEqual(reference)
-    expect(await documentsOf("synthetic-combo.mobi")).toEqual(reference)
   })
 
-  it("converts the MOBI 7 edition of a combined file whose KF8 edition it cannot read", async () => {
+  describe("a combined file whose KF8 edition it cannot read", () => {
     // Record 17 holds the headers of the KF8 edition.
-    const bytes = withRecordField(readFixture("synthetic-combo.mobi"), {
-      record: 17,
-      fieldOffset: 0,
-      value: 3,
-      size: 16,
-    })
-    const epub = await openMobi(bytesReader(bytes))
+    const KF8_HEADER_RECORD = 17
+    const combo = readFixture("synthetic-combo.mobi")
+    const flowTableRecord =
+      KF8_HEADER_RECORD +
+      new DataView(combo.buffer).getUint32(
+        recordOffset(combo, KF8_HEADER_RECORD) + 192,
+      )
 
-    expect(partPaths(epub)).toHaveLength(4)
+    it.each<[string, Parameters<typeof withRecordField>[1]]>([
+      [
+        "an unknown compression",
+        { record: KF8_HEADER_RECORD, fieldOffset: 0, value: 3, size: 16 },
+      ],
+      [
+        "a flow table without its magic",
+        { record: flowTableRecord, fieldOffset: 0, value: 0, size: 32 },
+      ],
+    ])("converts its MOBI 7 edition, for %s", async (_, field) => {
+      const epub = await openMobi(bytesReader(withRecordField(combo, field)))
+
+      expect(partPaths(epub)).toEqual([
+        "OEBPS/part0000.html",
+        "OEBPS/part0001.html",
+        "OEBPS/part0002.html",
+        "OEBPS/part0003.html",
+      ])
+    })
   })
 
   it("reads the table of contents from the guide's HTML page when the NCX is not valid", async () => {
