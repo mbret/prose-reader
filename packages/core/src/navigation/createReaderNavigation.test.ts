@@ -1,6 +1,6 @@
 import { BehaviorSubject, Subject } from "rxjs"
 import { describe, expect, it, vi } from "vitest"
-import type { ReaderBook } from "../book/createReaderBook.ts"
+import type { BookSession } from "../book/createBookSession.ts"
 import { createReaderNavigation } from "./createReaderNavigation.ts"
 
 /** A navigator whose streams and commands the test drives and observes. */
@@ -20,7 +20,7 @@ const createNavigatorOfBook = () => {
   }
 
   // Cast: the reader's navigation only reads the navigator of a book.
-  const book = { navigator } as unknown as ReaderBook
+  const book = { book: { navigator } } as unknown as BookSession
 
   return { book, navigator }
 }
@@ -29,7 +29,7 @@ describe(`Given the navigation of a reader`, () => {
   it(`its streams follow the navigator of each book shown, and emit nothing of a previous one`, () => {
     const firstBook = createNavigatorOfBook()
     const secondBook = createNavigatorOfBook()
-    const book$ = new BehaviorSubject<ReaderBook | undefined>(firstBook.book)
+    const book$ = new BehaviorSubject<BookSession | undefined>(firstBook.book)
     const navigation = createReaderNavigation(book$)
     const readingPositions: unknown[] = []
 
@@ -51,7 +51,7 @@ describe(`Given the navigation of a reader`, () => {
   it(`its commands go to the navigator of the book shown`, () => {
     const firstBook = createNavigatorOfBook()
     const secondBook = createNavigatorOfBook()
-    const book$ = new BehaviorSubject<ReaderBook | undefined>(firstBook.book)
+    const book$ = new BehaviorSubject<BookSession | undefined>(firstBook.book)
     const navigation = createReaderNavigation(book$)
 
     book$.next(secondBook.book)
@@ -66,7 +66,7 @@ describe(`Given the navigation of a reader`, () => {
 
   it(`without a book, the viewport is free, nothing is locked and nothing navigates`, () => {
     const navigation = createReaderNavigation(
-      new BehaviorSubject<ReaderBook | undefined>(undefined),
+      new BehaviorSubject<BookSession | undefined>(undefined),
     )
     const navigationStates: string[] = []
     const lockStates: boolean[] = []
@@ -91,7 +91,7 @@ describe(`Given the navigation of a reader`, () => {
   it(`its streams follow the viewport state of the book shown`, () => {
     const firstBook = createNavigatorOfBook()
     const secondBook = createNavigatorOfBook()
-    const book$ = new BehaviorSubject<ReaderBook | undefined>(firstBook.book)
+    const book$ = new BehaviorSubject<BookSession | undefined>(firstBook.book)
     const navigation = createReaderNavigation(book$)
     const navigationStates: string[] = []
 
@@ -109,7 +109,7 @@ describe(`Given the navigation of a reader`, () => {
 
   it(`its streams complete once the reader is destroyed`, () => {
     const { book, navigator } = createNavigatorOfBook()
-    const book$ = new BehaviorSubject<ReaderBook | undefined>(book)
+    const book$ = new BehaviorSubject<BookSession | undefined>(book)
     const navigation = createReaderNavigation(book$)
     const onComplete = vi.fn()
 

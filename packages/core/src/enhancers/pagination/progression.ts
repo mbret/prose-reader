@@ -1,5 +1,5 @@
-import type { Manifest } from "@prose-reader/shared"
 import { first, map, withLatestFrom } from "rxjs"
+import type { ReaderBook } from "../../book/createBookSession.ts"
 import { getSpineItemProgression } from "../../pagination/progression.ts"
 import type { Reader } from "../../reader.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
@@ -15,13 +15,13 @@ const getTotalProgressFromPercentages = (
 
 const getScrollPercentageWithinItem = (
   reader: Reader,
+  book: ReaderBook,
   currentPosition: { x: number; y: number },
   currentItem: SpineItem,
 ) => {
   const { height, width } = currentItem.layoutInfo
 
-  const { top, left } =
-    reader.book.spine.getSpineItemSpineLayoutInfo(currentItem)
+  const { top, left } = book.spine.getSpineItemSpineLayoutInfo(currentItem)
 
   if (reader.settings.values.computedPageTurnDirection === `vertical`) {
     return Math.max(
@@ -45,12 +45,14 @@ const getScrollPercentageWithinItem = (
 
 export const getPercentageEstimate = (
   reader: Reader & LayoutEnhancerOutput,
+  book: ReaderBook,
   currentSpineIndex: number,
   pageIndex: number,
   currentPosition: { x: number; y: number },
   currentItem: SpineItem,
-  manifest: Manifest,
 ) => {
+  const { manifest } = book
+
   return currentItem.isReady$.pipe(
     first(),
     withLatestFrom(reader.layoutInfo$),
@@ -61,7 +63,7 @@ export const getPercentageEstimate = (
       const { start: estimateBeforeThisItem, weight: currentItemWeight } =
         getSpineItemProgression(manifest, currentSpineIndex)
       const itemIndexNumber =
-        reader.book.spineItemsManager.getSpineItemIndex(currentItem) ?? 0
+        book.spineItemsManager.getSpineItemIndex(currentItem) ?? 0
 
       const spineItemNumberOfPages =
         layout.pages.filter((page) => page.itemIndex === itemIndexNumber)
@@ -84,6 +86,7 @@ export const getPercentageEstimate = (
         if (itemIsReady) {
           progressWithinThisItem = getScrollPercentageWithinItem(
             reader,
+            book,
             currentPosition,
             currentItem,
           )

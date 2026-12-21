@@ -1,6 +1,6 @@
 import { BehaviorSubject } from "rxjs"
 import { describe, expect, it, vi } from "vitest"
-import type { ReaderBook } from "../book/createReaderBook.ts"
+import type { BookSession } from "../book/createBookSession.ts"
 import { createReaderPagination } from "./createReaderPagination.ts"
 import { createEmptyPaginationEdge } from "./edges.ts"
 import { Pagination } from "./Pagination.ts"
@@ -18,7 +18,7 @@ const createPaginatedBook = () => {
   const pagination = new Pagination()
 
   // Cast: the reader's pagination only reads the pagination of a book.
-  const book = { pagination } as unknown as ReaderBook
+  const book = { pagination } as unknown as BookSession
 
   return { book, pagination }
 }
@@ -27,7 +27,7 @@ describe(`Given the pagination of a reader`, () => {
   it(`follows the pagination of each book shown, and emits nothing of a previous one`, () => {
     const firstBook = createPaginatedBook()
     const secondBook = createPaginatedBook()
-    const book$ = new BehaviorSubject<ReaderBook | undefined>(firstBook.book)
+    const book$ = new BehaviorSubject<BookSession | undefined>(firstBook.book)
     const pagination = createReaderPagination(book$)
     const results: PaginationInfo[] = []
     const firstBookBeforeAResult = firstBook.pagination.value
@@ -51,7 +51,7 @@ describe(`Given the pagination of a reader`, () => {
 
   it(`without a book, gives the same unsettled pagination, synchronously and as a stream`, () => {
     const pagination = createReaderPagination(
-      new BehaviorSubject<ReaderBook | undefined>(undefined),
+      new BehaviorSubject<BookSession | undefined>(undefined),
     )
     const onResult = vi.fn()
 
@@ -64,7 +64,7 @@ describe(`Given the pagination of a reader`, () => {
 
   it(`completes once the reader is destroyed`, () => {
     const { book, pagination: paginationOfBook } = createPaginatedBook()
-    const book$ = new BehaviorSubject<ReaderBook | undefined>(book)
+    const book$ = new BehaviorSubject<BookSession | undefined>(book)
     const onComplete = vi.fn()
 
     createReaderPagination(book$).state$.subscribe({ complete: onComplete })

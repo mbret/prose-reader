@@ -23,6 +23,7 @@ export { createReader }
 export type Reader = ReturnType<typeof createReader>
 
 export * from "./book/BookContext.ts"
+export type { ReaderBook } from "./book/createBookSession.ts"
 export * from "./cfi/index.ts"
 export * from "./constants.ts"
 export * from "./context/Context.ts"

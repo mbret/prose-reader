@@ -51,18 +51,23 @@ export const hotkeysEnhancer =
       .pipe(takeUntil(reader.$.destroy$))
       .subscribe()
 
-    merge(
-      ...reader.book.spineItemsManager.items.map((item) =>
-        item.watch("loadStatus").pipe(
-          switchMap(() => {
-            const loadedDocument = item.loadedDocument
+    reader.book$
+      .pipe(
+        switchMap((book) =>
+          merge(
+            ...book.spineItemsManager.items.map((item) =>
+              item.watch("loadStatus").pipe(
+                switchMap(() => {
+                  const loadedDocument = item.loadedDocument
 
-            return loadedDocument ? navigateOnKey(loadedDocument) : EMPTY
-          }),
+                  return loadedDocument ? navigateOnKey(loadedDocument) : EMPTY
+                }),
+              ),
+            ),
+          ),
         ),
-      ),
-    )
-      .pipe(takeUntil(reader.$.destroy$))
+        takeUntil(reader.$.destroy$),
+      )
       .subscribe()
 
     return reader

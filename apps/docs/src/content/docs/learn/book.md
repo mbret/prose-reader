@@ -36,6 +36,18 @@ const firstSpineItem = reader.book.spineItemsManager.get(0)
 
 `reader.book.cfi` parses, generates and resolves the CFIs of the book. See [reader.book.cfi](/core-api/cfi).
 
+## Following the book
+
+`reader.book$` gives the book to a subscriber at once, then each new one, and completes when the reader is destroyed. An enhancer that watches the parts of the book, such as its spine items, reads them from the book it receives, so that its subscriptions end with that book:
+
+```typescript
+reader.book$
+  .pipe(switchMap((book) => book.spine.spineItemsObserver.itemStateChange$))
+  .subscribe(({ item, isReady }) => {
+    console.log(item.item.id, isReady)
+  })
+```
+
 ## Reader context
 
 `reader.context` holds the state of the reader itself, apart from its book:

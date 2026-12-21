@@ -1,5 +1,5 @@
 import type { Manifest } from "@prose-reader/shared"
-import { BehaviorSubject, firstValueFrom } from "rxjs"
+import { BehaviorSubject, firstValueFrom, of } from "rxjs"
 import { describe, expect, it } from "vitest"
 import { BookContext } from "../../book/BookContext.ts"
 import { createEmptyPaginationEdge } from "../../pagination/edges.ts"
@@ -39,7 +39,7 @@ const createTestReader = ({
   const reader = {
     pagination: { state$: pagination },
     settings,
-    book: { manifest: bookContext.manifest, isRTL: bookContext.isRTL },
+    book$: of({ manifest: bookContext.manifest, isRTL: bookContext.isRTL }),
   } as unknown as Reader
 
   return { reader, pagination }

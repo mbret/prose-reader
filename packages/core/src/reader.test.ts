@@ -227,3 +227,27 @@ describe("Given a destroyed reader", () => {
     expect(onDestroy).toHaveBeenCalledOnce()
   })
 })
+
+describe("Given a reader that shows a book", () => {
+  it("gives the book it shows to a subscriber of book$ at once", () => {
+    const reader = createTestReader()
+    const books: unknown[] = []
+
+    reader.book$.subscribe((book) => books.push(book))
+
+    expect(books).toEqual([reader.book])
+    expect(reader.book.manifest).toBe(MANIFEST)
+
+    reader.destroy()
+  })
+
+  it("completes book$ when it is destroyed", () => {
+    const reader = createTestReader()
+    const onComplete = vi.fn()
+
+    reader.book$.subscribe({ complete: onComplete })
+    reader.destroy()
+
+    expect(onComplete).toHaveBeenCalledOnce()
+  })
+})
