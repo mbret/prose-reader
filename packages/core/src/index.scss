@@ -17,6 +17,12 @@
   position: relative;
   height: 100%;
   width: 100%;
+  // The safe area insets of the screen, which only CSS can read. With the
+  // `safeAreaInsets` setting at "auto", each layout reads them back in pixels.
+  #{$css-var-safe-area-inset-top}: env(safe-area-inset-top, 0px);
+  #{$css-var-safe-area-inset-right}: env(safe-area-inset-right, 0px);
+  #{$css-var-safe-area-inset-bottom}: env(safe-area-inset-bottom, 0px);
+  #{$css-var-safe-area-inset-left}: env(safe-area-inset-left, 0px);
 }
 
 // Applied to the container the reader is mounted into (see wrapContainer). The

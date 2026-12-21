@@ -92,14 +92,7 @@ export class PdfRenderer extends DocumentRenderer {
           )
         }
 
-        // `createArchiveFromPdf` holds its package document, then one record
-        // per page in page order, so the record a page's spine item shows is
-        // at its page number.
-        const pageNumber = archive.records.findIndex(
-          (record) => record.uri === this.item.containerUri,
-        )
-
-        return from(archive.proxyDocument.getPage(pageNumber))
+        return from(archive.getPageByRecordUri(this.item.containerUri))
       }),
       tap((pageProxy) => {
         this.pageProxy = pageProxy

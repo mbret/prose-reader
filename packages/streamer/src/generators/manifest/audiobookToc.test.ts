@@ -39,14 +39,14 @@ describe("buildAudiobookToc", () => {
         {
           id: "0",
           index: 0,
-          href: "file://page.xhtml",
+          href: "https://book.invalid/page.xhtml",
           containerUri: "page.xhtml",
           mediaType: "application/xhtml+xml",
         },
         {
           id: "1",
           index: 1,
-          href: "file://track.mp3",
+          href: "https://book.invalid/track.mp3",
           containerUri: "track.mp3",
           mediaType: "audio/mpeg",
         },
@@ -125,7 +125,7 @@ describe("audiobook toc through manifest generation", () => {
       toc: [
         {
           title: "track 01",
-          href: "file://disc1/track_01.mp3",
+          href: "https://book.invalid/disc1/track_01.mp3",
           path: "disc1/track_01.mp3",
           contents: [],
         },

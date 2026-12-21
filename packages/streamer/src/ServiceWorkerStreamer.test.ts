@@ -108,7 +108,7 @@ describe("Given valid resource from archive", () => {
     const resource = await new Promise<Response>((resolve) => {
       streamer.fetchEventListener({
         request: new Request(
-          "https://foo.bar/streamer/foo/file%3A%2F%2Fbar%2Ffoo.jpg",
+          "https://foo.bar/streamer/foo/https%3A%2F%2Fbook.invalid%2Fbar%2Ffoo.jpg",
         ),
         respondWith: resolve,
       })

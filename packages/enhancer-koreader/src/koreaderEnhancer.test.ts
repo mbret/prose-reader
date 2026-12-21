@@ -240,7 +240,7 @@ describe("Given a PDF", () => {
     spineItems: [0, 1, 2].map((index) => ({
       id: `page-${index}`,
       index,
-      href: `file://${index}.pdf`,
+      href: `https://book.invalid/${index}.pdf`,
       containerUri: `${index}.pdf`,
     })),
   }
@@ -311,7 +311,7 @@ describe("Given a book prose has no KOReader progress for", () => {
         {
           id: "p01",
           index: 0,
-          href: "file://p01.txt",
+          href: "https://book.invalid/p01.txt",
           containerUri: "p01.txt",
         },
       ],
