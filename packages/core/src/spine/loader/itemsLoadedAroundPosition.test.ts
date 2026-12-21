@@ -39,7 +39,7 @@ describe("the items loaded around the position", () => {
     })
 
     const loadStatusChanges: string[] = []
-    reader.spineItemsObserver.itemLoadStatusChange$.subscribe(
+    reader.book.spine.spineItemsObserver.itemLoadStatusChange$.subscribe(
       ({ item, loadStatus }) => {
         loadStatusChanges.push(`${item.index} ${loadStatus}`)
       },

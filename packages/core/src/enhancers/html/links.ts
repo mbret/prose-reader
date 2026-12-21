@@ -3,7 +3,7 @@ import type { Reader } from "../../reader.ts"
 
 export const handleLinks = (reader: Reader) => {
   return merge(
-    ...reader.spine.spineItemsManager.items.map((item) => {
+    ...reader.book.spine.spineItemsManager.items.map((item) => {
       return item.watch("loadStatus").pipe(
         switchMap(() => {
           const loadedDocument = item.loadedDocument

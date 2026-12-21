@@ -188,7 +188,7 @@ export const trackPaginationEnrichment = (
   reader: Reader & LayoutEnhancerOutput,
 ) => {
   const pagination$ = reader.pagination.state$
-  const pagesState$ = reader.spine.pages.layout$
+  const pagesState$ = reader.book.spine.pages.layout$
   const chapterLookups = createChapterLookups(reader.book.manifest)
   const chapterPaginationInfo$ = pagination$.pipe(
     map(mapChapterPaginationInfo),

@@ -624,7 +624,7 @@ describe("Given a reader whose first layout has not ended", () => {
       ),
     )
 
-    expect(reader.spine.pages.value.pages).toEqual([])
+    expect(reader.book.spine.pages.value.pages).toEqual([])
 
     await drag({ x: viewport.width / 2, distance: 0 })
 

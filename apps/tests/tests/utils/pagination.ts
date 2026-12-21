@@ -66,7 +66,7 @@ export const readSettledBeginWithReadingPosition = async (page: Page) => {
     if (!isSettled || !readingPosition) return undefined
 
     const { position } = reader.navigation.getNavigation()
-    const { left, top } = reader.spine.getSpineItemSpineLayoutInfo(
+    const { left, top } = reader.book.spine.getSpineItemSpineLayoutInfo(
       begin.spineItemIndex,
     )
 
@@ -102,7 +102,7 @@ export const waitForSettledOnCurrentLayout = async (page: Page) => {
 
   await page.waitForFunction(
     (reader) =>
-      reader.pagination.state.isSettled && reader.spine.isLayoutCurrent(),
+      reader.pagination.state.isSettled && reader.book.spine.isLayoutCurrent(),
     reader,
   )
 }

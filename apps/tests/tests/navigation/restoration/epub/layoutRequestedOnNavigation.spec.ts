@@ -36,7 +36,8 @@ test.describe("Given an app that lays the book out again as soon as a page turn 
             if (!isTurning || turnNavigation) return
 
             turnNavigation = navigation
-            isLayoutCurrentWhenTurnReported = reader.spine.isLayoutCurrent()
+            isLayoutCurrentWhenTurnReported =
+              reader.book.spine.isLayoutCurrent()
             reader.layout()
             // Replays the current one, synchronously.
             reader.navigation.navigationAgainstCurrentLayout$
@@ -65,7 +66,7 @@ test.describe("Given an app that lays the book out again as soon as a page turn 
         const turnOnceSettledOnCurrentLayout = () => {
           if (
             !reader.pagination.state.isSettled ||
-            !reader.spine.isLayoutCurrent()
+            !reader.book.spine.isLayoutCurrent()
           ) {
             requestAnimationFrame(turnOnceSettledOnCurrentLayout)
 

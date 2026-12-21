@@ -73,9 +73,9 @@ describe("Given a layout that moves the spine item the navigation shows", () => 
       // The first page becomes two pages wide: the third one moves by a page.
       setSizeOfFirstPage({ width: 2 * pageWidth })
       reader.layout()
-      await firstValueFrom(reader.spine.itemsLayout$)
+      await firstValueFrom(reader.book.spine.itemsLayout$)
 
-      expect(reader.spine.isLayoutCurrent()).toBe(false)
+      expect(reader.book.spine.isLayoutCurrent()).toBe(false)
       expect(reader.navigation.getNavigation()).toMatchObject({
         position: { x: 3 * pageWidth, y: 0 },
         spineItem: 2,
@@ -97,7 +97,7 @@ describe("Given a layout that moves the spine item the navigation shows", () => 
       // The first page becomes two pages wide: the third one moves by a page.
       setSizeOfFirstPage({ width: 2 * pageWidth })
       reader.layout()
-      await firstValueFrom(reader.spine.layout$)
+      await firstValueFrom(reader.book.spine.layout$)
 
       // The position is the lock holder's until the release.
       expect(reader.navigation.getNavigation().position.x).toBe(2 * pageWidth)
@@ -123,9 +123,9 @@ describe("Given a layout that moves the spine item the navigation shows", () => 
       // The first page grows by 300: the third one moves down by as much.
       setSizeOfFirstPage({ height: pageHeight + 300 })
       reader.layout()
-      await firstValueFrom(reader.spine.itemsLayout$)
+      await firstValueFrom(reader.book.spine.itemsLayout$)
 
-      expect(reader.spine.isLayoutCurrent()).toBe(false)
+      expect(reader.book.spine.isLayoutCurrent()).toBe(false)
       expect(scrollElement?.scrollTop).toBe(2 * pageHeight + 300)
       expect(reader.navigation.getNavigation()).toMatchObject({
         position: { x: 0, y: 2 * pageHeight + 300 },
@@ -170,7 +170,7 @@ describe("Given a layout that moves the spine item the navigation shows", () => 
       // The first page grows by 300: the third one moves down by as much.
       setSizeOfFirstPage({ height: pageHeight + 300 })
       reader.layout()
-      await firstValueFrom(reader.spine.itemsLayout$)
+      await firstValueFrom(reader.book.spine.itemsLayout$)
 
       expect(await isNavigationLocked()).toBe(true)
       expect(scrollElement.scrollTop).toBe(
@@ -205,14 +205,14 @@ describe("Given a layout that moves the spine item the navigation shows", () => 
 
       setSizeOfFirstPage({ height: pageHeight + 300 })
       reader.layout()
-      await firstValueFrom(reader.spine.itemsLayout$)
+      await firstValueFrom(reader.book.spine.itemsLayout$)
 
       expect(scrollElement.scrollTop).toBe(scrollTopAfterItemsLayout)
 
       // The pages come some frames later: the user scrolls on meanwhile.
       scrollElement.scrollTop = scrollTopAfterItemsLayout + 40
       deliverScrollEvent(scrollElement)
-      await firstValueFrom(reader.spine.layout$)
+      await firstValueFrom(reader.book.spine.layout$)
 
       expect(scrollElement.scrollTop).toBe(scrollTopAfterItemsLayout + 40)
 
@@ -233,7 +233,7 @@ describe("Given a layout that moves the spine item the navigation shows", () => 
 
       setSizeOfFirstPage({ height: pageHeight + 300 })
       reader.layout()
-      await firstValueFrom(reader.spine.itemsLayout$)
+      await firstValueFrom(reader.book.spine.itemsLayout$)
 
       expect(scrollElement.scrollTop).toBe(
         2 * pageHeight + 300 + distanceUserScrolledIntoThirdPage,
@@ -261,7 +261,7 @@ describe("Given a layout that moves the spine item the navigation shows", () => 
        * layout stops. A browser takes the element's box away, and its offsets
        * with it. jsdom keeps them, so the test resets them.
        */
-      reader.spine.itemsLayoutStart$.pipe(first()).subscribe(() => {
+      reader.book.spine.itemsLayoutStart$.pipe(first()).subscribe(() => {
         setTestViewport({ width: 0, height: 0 })
         notifyResize()
         scrollElement.scrollTop = 0
@@ -269,10 +269,10 @@ describe("Given a layout that moves the spine item the navigation shows", () => 
 
       setSizeOfFirstPage({ height: pageHeight + 300 })
       reader.layout()
-      await firstValueFrom(reader.spine.itemsLayoutStart$)
+      await firstValueFrom(reader.book.spine.itemsLayoutStart$)
 
       // Shown again, the pass starts again: it measures, waits, then lays out.
-      const itemsLaidOut = firstValueFrom(reader.spine.itemsLayout$)
+      const itemsLaidOut = firstValueFrom(reader.book.spine.itemsLayout$)
 
       setTestViewport(defaultTestViewport)
       notifyResize()
@@ -302,12 +302,12 @@ describe("Given a layout that moves the spine item the navigation shows", () => 
       firstPage.unload()
       await vi.waitFor(() => {
         expect(firstPage.value.loadStatus).toBe("loading")
-        expect(reader.spine.isLayoutCurrent()).toBe(true)
+        expect(reader.book.spine.isLayoutCurrent()).toBe(true)
       })
 
       const wasNavigationLockedAsEachLayoutStarted: boolean[] = []
 
-      reader.spine.itemsLayoutStart$
+      reader.book.spine.itemsLayoutStart$
         .pipe(withLatestFrom(reader.navigation.isLocked$))
         .subscribe(([, isLocked]) => {
           wasNavigationLockedAsEachLayoutStarted.push(isLocked)
@@ -317,7 +317,7 @@ describe("Given a layout that moves the spine item the navigation shows", () => 
         2 * pageHeight + distanceUserScrolledIntoThirdPage
       deliverScrollEvent(scrollElement)
 
-      const spineItemsLaidOut = firstValueFrom(reader.spine.itemsLayout$)
+      const spineItemsLaidOut = firstValueFrom(reader.book.spine.itemsLayout$)
 
       // Loaded, the first page is taller by 300: the third one moves down.
       setSizeOfFirstPage({ height: pageHeight + 300 })
@@ -375,7 +375,7 @@ describe("Given a layout that moves the spine item the navigation shows", () => 
         2 * pageHeight + distanceUserScrolledIntoThirdPage + 10
       deliverScrollEvent(scrollElement)
 
-      const spineItemsLaidOut = firstValueFrom(reader.spine.itemsLayout$)
+      const spineItemsLaidOut = firstValueFrom(reader.book.spine.itemsLayout$)
 
       releaseLayoutOfSecondPage()
       await spineItemsLaidOut
@@ -394,7 +394,7 @@ describe("Given a layout that moves the spine item the navigation shows", () => 
        * start of a layout, so the reader restores the navigation that the
        * first move of the scroll made.
        */
-      reader.spine.itemsLayoutStart$.pipe(first()).subscribe(() => {
+      reader.book.spine.itemsLayoutStart$.pipe(first()).subscribe(() => {
         scrollElement.scrollTop =
           2 * pageHeight + distanceUserScrolledIntoThirdPage
         deliverScrollEvent(scrollElement)
@@ -410,7 +410,7 @@ describe("Given a layout that moves the spine item the navigation shows", () => 
       // The first page grows by 300: the third one moves down by as much.
       setSizeOfFirstPage({ height: pageHeight + 300 })
       reader.layout()
-      await firstValueFrom(reader.spine.itemsLayout$)
+      await firstValueFrom(reader.book.spine.itemsLayout$)
 
       expect(scrollElement.scrollTop, "where the book is").toBe(
         2 * pageHeight + 300 + distanceUserScrolledIntoThirdPage,
@@ -435,7 +435,7 @@ describe("Given a layout that moves the spine item the navigation shows", () => 
       // The first page becomes two pages tall: the third one moves by a page.
       setSizeOfFirstPage({ height: 2 * pageHeight })
       reader.layout()
-      await firstValueFrom(reader.spine.itemsLayout$)
+      await firstValueFrom(reader.book.spine.itemsLayout$)
 
       expect(scrollElement.scrollTop).toBe(3 * pageHeight)
 
@@ -471,7 +471,7 @@ describe("Given a layout that moves the spine item the navigation shows", () => 
 
       // The scroll element gets its box with the mode, at the top of the book.
       reader.settings.update({ pageTurnMode: "scrollable" })
-      await firstValueFrom(reader.spine.layout$)
+      await firstValueFrom(reader.book.spine.layout$)
       release()
       await settledOn(reader, 2)
 
@@ -490,7 +490,7 @@ describe("Given a layout that moves the spine item the navigation shows", () => 
 
       setSizeOfFirstPage({ height: pageHeight + 300 })
       reader.layout()
-      await firstValueFrom(reader.spine.itemsLayout$)
+      await firstValueFrom(reader.book.spine.itemsLayout$)
 
       expect(scrollElement?.scrollTop).toBe(2 * pageHeight + 300)
 
@@ -526,7 +526,7 @@ describe("Given a layout that keeps the place and size of the spine item the nav
     await settledOn(reader, 1)
 
     const getPlaceAndSizeOfSecondChapter = () =>
-      reader.spine.getSpineItemSpineLayoutInfo(1)
+      reader.book.spine.getSpineItemSpineLayoutInfo(1)
     const placeAndSizeOfSecondChapterBeforeLayout =
       getPlaceAndSizeOfSecondChapter()
 
@@ -535,9 +535,9 @@ describe("Given a layout that keeps the place and size of the spine item the nav
     // The text moves by a page, as with a larger font that keeps the page count.
     setPageIndexOfParagraph(2)
     reader.layout()
-    await firstValueFrom(reader.spine.itemsLayout$)
+    await firstValueFrom(reader.book.spine.itemsLayout$)
 
-    expect(reader.spine.isLayoutCurrent()).toBe(false)
+    expect(reader.book.spine.isLayoutCurrent()).toBe(false)
     expect(getPlaceAndSizeOfSecondChapter()).toEqual(
       placeAndSizeOfSecondChapterBeforeLayout,
     )
@@ -601,7 +601,7 @@ describe("Given a spine item of a book that scrolls, which changes height once a
 
     setItemSize(2, { height: pageHeight + 300 })
     reader.layout()
-    await firstValueFrom(reader.spine.itemsLayout$)
+    await firstValueFrom(reader.book.spine.itemsLayout$)
 
     return { scrollElement, scrollTopAtEndOfScroll }
   }

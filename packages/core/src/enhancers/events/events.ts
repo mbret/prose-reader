@@ -37,7 +37,7 @@ export const eventsEnhancer =
       const unregister = pointerEvents.map((event) => {
         const listener = (e: PointerEvent) => {
           reader.context.value.rootElement?.dispatchEvent(
-            normalizeEventForViewport(e, reader.spine.locator),
+            normalizeEventForViewport(e, reader.book.spine.locator),
           )
         }
 

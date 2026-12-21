@@ -63,7 +63,8 @@ const getPlaceOfSpineItem = async (page: Page, spineItemIndex: number) =>
       throw new Error(`no reader element or no spine item ${spineItemIndex}`)
     }
 
-    const { left, top } = reader.spine.getSpineItemSpineLayoutInfo(spineItem)
+    const { left, top } =
+      reader.book.spine.getSpineItemSpineLayoutInfo(spineItem)
     const readerBox = readerElement.getBoundingClientRect()
     const spineItemBox = spineItem.containerElement.getBoundingClientRect()
 
@@ -371,20 +372,22 @@ export const goToSpineItemWithOnesBeforeItStillLoading = async (
           },
         )
         const loadsFinishing =
-          reader.spineItemsObserver.itemLoadStatusChange$.subscribe(() => {
-            if (!haveAllLoaded()) return
+          reader.book.spine.spineItemsObserver.itemLoadStatusChange$.subscribe(
+            () => {
+              if (!haveAllLoaded()) return
 
-            loadsFinishing.unsubscribe()
-            stateOfNavigationLock.wasNavigationLockedAsLoadsFinished =
-              isNavigationLocked
+              loadsFinishing.unsubscribe()
+              stateOfNavigationLock.wasNavigationLockedAsLoadsFinished =
+                isNavigationLocked
 
-            if (duringUserScroll?.laysOutReaderOnceLoadsFinish) {
-              setTimeout(() => {
-                reader.layout()
-              })
-            }
-          })
-        const itemsLayout = reader.spine.itemsLayout$.subscribe(() => {
+              if (duringUserScroll?.laysOutReaderOnceLoadsFinish) {
+                setTimeout(() => {
+                  reader.layout()
+                })
+              }
+            },
+          )
+        const itemsLayout = reader.book.spine.itemsLayout$.subscribe(() => {
           itemsLayout.unsubscribe()
           lockOfNavigation.unsubscribe()
           stateOfNavigationLock.wasNavigationLockedAsSpineItemsWereLaidOut =
@@ -405,7 +408,7 @@ export const goToSpineItemWithOnesBeforeItStillLoading = async (
     await page.waitForFunction(
       ({ reader, loadsHeld }) =>
         loadsHeld.haveAllLoaded() &&
-        reader.spine.isLayoutCurrent() &&
+        reader.book.spine.isLayoutCurrent() &&
         reader.pagination.state.isSettled,
       { reader, loadsHeld },
     )

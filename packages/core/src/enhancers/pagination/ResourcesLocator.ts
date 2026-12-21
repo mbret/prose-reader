@@ -120,9 +120,10 @@ const getItemPageIndex = ({
     return 0
   }
 
-  if (!node || !reader.spine.isLayoutCurrentFor(spineItem)) return undefined
+  if (!node || !reader.book.spine.isLayoutCurrentFor(spineItem))
+    return undefined
 
-  return reader.spine.locator.getSpineItemPageIndexFromNode(
+  return reader.book.spine.locator.getSpineItemPageIndexFromNode(
     node,
     startOffset ?? 0,
     spineItem,
@@ -163,8 +164,10 @@ const readCfi = (
     absolutePageIndex:
       itemPageIndex === undefined
         ? undefined
-        : reader.spine.pages.fromSpineItemPageIndex(spineItem, itemPageIndex)
-            ?.absolutePageIndex,
+        : reader.book.spine.pages.fromSpineItemPageIndex(
+            spineItem,
+            itemPageIndex,
+          )?.absolutePageIndex,
   }
 }
 
@@ -223,8 +226,8 @@ export class ResourcesLocator {
 
   constructor(private reader: Reader) {
     this.relocation$ = merge(
-      reader.spine.layout$,
-      reader.spine.spineItemsObserver.itemLoadStatusChange$.pipe(
+      reader.book.spine.layout$,
+      reader.book.spine.spineItemsObserver.itemLoadStatusChange$.pipe(
         filter(({ previousLoadStatus }) => previousLoadStatus === "loaded"),
       ),
     ).pipe(
@@ -247,7 +250,7 @@ export class ResourcesLocator {
      */
     const consolidation$ = merge(this.nextIdle$, this.relocation$).pipe(
       scan<unknown, CfiReading, undefined>((previous) => {
-        const publishedPages = this.reader.spine.pages.value
+        const publishedPages = this.reader.book.spine.pages.value
         const document = getReadableDocument(spineItem)
 
         if (

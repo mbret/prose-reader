@@ -7,7 +7,7 @@ import { SpineItem } from "./SpineItem.tsx"
 export const Spine = memo(({ children }: { children: React.ReactNode }) => {
   const reader = useReader()
   const { data: spineElement } = useObserve(
-    () => reader?.spine.watch("element"),
+    () => reader?.book.spine.watch("element"),
     [reader],
   )
   const spineItems = reader?.book.spineItemsManager.items

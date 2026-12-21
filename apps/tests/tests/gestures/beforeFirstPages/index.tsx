@@ -52,7 +52,7 @@ async function run() {
   reader.gestures.hooks.register("beforeTapGesture", ({ event$ }) =>
     event$.pipe(
       tap(() => {
-        publishedPagesOnEachTap.push(reader.spine.pages.value.pages.length)
+        publishedPagesOnEachTap.push(reader.book.spine.pages.value.pages.length)
       }),
       withLatestFrom(reader.annotations.candidates$),
       map(() => true),

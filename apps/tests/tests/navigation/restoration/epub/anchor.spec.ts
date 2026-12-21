@@ -608,7 +608,7 @@ test.describe("Given the chapter after the one being read laid out again", () =>
         }>((resolve, reject) => {
           const turnOnceTheNextChapterLoads = () => {
             const subscription =
-              reader.spineItemsObserver.itemLoadStatusChange$.subscribe(
+              reader.book.spine.spineItemsObserver.itemLoadStatusChange$.subscribe(
                 ({ item, loadStatus }) => {
                   if (
                     item.index !== nextChapterIndex ||
@@ -621,7 +621,7 @@ test.describe("Given the chapter after the one being read laid out again", () =>
                   queueMicrotask(() => {
                     try {
                       const { firstItemIndexAwaitingLayout } =
-                        reader.spine.value
+                        reader.book.spine.value
 
                       reader.navigation.turnRight()
 
@@ -653,7 +653,7 @@ test.describe("Given the chapter after the one being read laid out again", () =>
           }
 
           const releaseOnceNoLayoutIsPending = () => {
-            if (reader.spine.isLayoutCurrent()) {
+            if (reader.book.spine.isLayoutCurrent()) {
               turnOnceTheNextChapterLoads()
             } else {
               requestAnimationFrame(releaseOnceNoLayoutIsPending)
@@ -1083,7 +1083,7 @@ test.describe("Given pages without a horizontal margin", () => {
         if (!title || !document) throw new Error("the title is not loaded")
 
         const getPageIndex = (node: Node) =>
-          reader.spine.locator.getSpineItemPageIndexFromNode(
+          reader.book.spine.locator.getSpineItemPageIndexFromNode(
             node,
             0,
             chapterIndex,
@@ -1165,7 +1165,7 @@ const hideMarkerBeforeParagraphPastFirstPage = async (
         (text): text is Text =>
           text?.nodeType === Node.TEXT_NODE &&
           !!text.textContent?.trim() &&
-          (reader.spine.locator.getSpineItemPageIndexFromNode(
+          (reader.book.spine.locator.getSpineItemPageIndexFromNode(
             text,
             0,
             chapterIndex,
@@ -1190,11 +1190,12 @@ const hideMarkerBeforeParagraphPastFirstPage = async (
     return {
       markerCfi: cfiOf(marker),
       paragraphCfi: cfiOf(paragraphText),
-      paragraphPageIndex: reader.spine.locator.getSpineItemPageIndexFromNode(
-        paragraphText,
-        0,
-        chapterIndex,
-      ),
+      paragraphPageIndex:
+        reader.book.spine.locator.getSpineItemPageIndexFromNode(
+          paragraphText,
+          0,
+          chapterIndex,
+        ),
     }
   }, chapterIndex)
 
@@ -1351,7 +1352,7 @@ test.describe("Given an element without text holding content over several pages"
         throw new Error("the chapter holds no gallery")
 
       const getPageIndex = (node: Node, offset: number) =>
-        reader.spine.locator.getSpineItemPageIndexFromNode(
+        reader.book.spine.locator.getSpineItemPageIndexFromNode(
           node,
           offset,
           chapterIndex,

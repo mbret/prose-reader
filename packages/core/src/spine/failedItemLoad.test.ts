@@ -189,12 +189,12 @@ describe("an item whose load fails", () => {
     await settledOn(reader, 0)
 
     const events: string[] = []
-    reader.spineItemsObserver.itemLoadStatusChange$.subscribe(
+    reader.book.spine.spineItemsObserver.itemLoadStatusChange$.subscribe(
       ({ item, loadStatus }) => {
         events.push(`${item.index} ${loadStatus}`)
       },
     )
-    reader.spine.layout$.subscribe(() => {
+    reader.book.spine.layout$.subscribe(() => {
       events.push("laid out")
     })
 

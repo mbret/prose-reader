@@ -46,7 +46,7 @@ export class ManualNavigator {
       position: navigation.position,
       spineItem,
       spineItemsManager: this.reader.book.spineItemsManager,
-      spineLocator: this.reader.spine.locator,
+      spineLocator: this.reader.book.spine.locator,
       viewport: this.reader.viewport,
       settings: this.reader.settings,
     })
@@ -97,7 +97,7 @@ export class ManualNavigator {
 
   /** The edges of what shows where the reader is, as pagination reports them. */
   private getVisiblePageEdges() {
-    return this.reader.spine.locator.getVisiblePageEdgesFromPosition(
+    return this.reader.book.spine.locator.getVisiblePageEdgesFromPosition(
       this.reader.navigation.getNavigation().position,
     )
   }
@@ -222,7 +222,7 @@ export class ManualNavigator {
     ...rest
   }: { absolutePageIndex: number } & Pick<UserNavigationEntry, "animation">) {
     const foundInfo =
-      this.reader.spine.pages.fromAbsolutePageIndex(absolutePageIndex)
+      this.reader.book.spine.pages.fromAbsolutePageIndex(absolutePageIndex)
 
     navigationReport.debug(`.goToAbsolutePageIndex()`, {
       absolutePageIndex,

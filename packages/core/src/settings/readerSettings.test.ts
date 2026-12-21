@@ -270,7 +270,7 @@ describe("the reader's settings", () => {
 
     mountTestReader(reader)
 
-    const spineLayout = vi.spyOn(reader.spine, `layout`)
+    const spineLayout = vi.spyOn(reader.book.spine, `layout`)
 
     reader.settings.update({ layoutLayerTransition: false, fontScale: 2 })
 

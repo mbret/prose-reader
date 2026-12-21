@@ -43,7 +43,7 @@ const goToChapterRecordingImages = async (page: Page, href: string) =>
           return
         }
 
-        reader.spineItemsObserver.itemLoadStatusChange$.subscribe(
+        reader.book.spine.spineItemsObserver.itemLoadStatusChange$.subscribe(
           ({ item, loadStatus }) => {
             if (loadStatus !== "loaded") return
 

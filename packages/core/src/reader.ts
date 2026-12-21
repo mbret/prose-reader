@@ -188,10 +188,8 @@ export const createReader = ({
   return {
     id,
     context,
-    spine,
     hookManager,
     navigation: navigator,
-    spineItemsObserver: spine.spineItemsObserver,
     layout,
     mount,
     destroy,
@@ -217,12 +215,14 @@ export const createReader = ({
       book.spineItemsLoader.keepLoaded(spineItem),
     /**
      * The book the reader shows: its manifest, what follows from it, its
-     * spine items and the cfis of its content.
+     * spine and its items, and the cfis of its content.
      */
     book: {
       manifest: bookContext.manifest,
       /** The spine items of the book, one for each item of the manifest's spine. */
       spineItemsManager,
+      /** The spine of the book: the layout of its items, one after the other. */
+      spine,
       /**
        * Parses, generates and resolves the cfis of the book. The `cfi.*`
        * hooks transform them.

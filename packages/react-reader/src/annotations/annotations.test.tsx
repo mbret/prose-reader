@@ -287,7 +287,7 @@ describe("the chapters react-reader loads for annotations", () => {
         annotations: annotationsAwayFromTheFirstChapter,
       })
 
-      expect(reader.spine.pages.value.pages).toHaveLength(numberOfChapters)
+      expect(reader.book.spine.pages.value.pages).toHaveLength(numberOfChapters)
 
       return vi.mocked(reader.locateResource).mock.calls.length
     }

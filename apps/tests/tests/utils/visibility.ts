@@ -34,7 +34,7 @@ const readSpineItemBoxes = async (
     if (settings) reader.settings.update(settings)
 
     return {
-      isLayoutCurrent: reader.spine.isLayoutCurrent(),
+      isLayoutCurrent: reader.book.spine.isLayoutCurrent(),
       spineItems: reader.book.spineItemsManager.items.map((spineItem) => {
         const { top, right, bottom, left } =
           spineItem.containerElement.getBoundingClientRect()
@@ -131,7 +131,7 @@ export const recordSpineItemsUnloadedOnScreen = async (page: Page) => {
     (reader) => {
       const unloads: ({ index: number } & BoxInWindow)[] = []
 
-      reader.spineItemsObserver.itemLoadStatusChange$.subscribe(
+      reader.book.spine.spineItemsObserver.itemLoadStatusChange$.subscribe(
         ({ item, loadStatus }) => {
           if (loadStatus !== "unloading") return
 

@@ -201,7 +201,7 @@ test.describe("Given a book that scrolls, and a scroll of the user's that is not
               })
 
             const { top } =
-              reader.spine.getSpineItemSpineLayoutInfo(chapterIndex)
+              reader.book.spine.getSpineItemSpineLayoutInfo(chapterIndex)
 
             // The reader cannot tell this scroll from one of the user's.
             scrollElement.scrollTo({ top })

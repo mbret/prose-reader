@@ -225,7 +225,7 @@ test.describe("Given cfis of a chapter that a change of font size lays out again
             pages.push({
               itemPageIndex,
               isChapterLayoutCurrent:
-                reader.spine.isLayoutCurrentFor(itemIndex),
+                reader.book.spine.isLayoutCurrentFor(itemIndex),
             })
           }
 
@@ -234,7 +234,7 @@ test.describe("Given cfis of a chapter that a change of font size lays out again
           .subscribe(record(located.before))
 
         // Located as the pass of the next layout starts.
-        reader.spine.itemsLayoutStart$.subscribe(() => {
+        reader.book.spine.itemsLayoutStart$.subscribe(() => {
           if (located.isChapterLayoutCurrentAsLocatedMeanwhile !== undefined)
             return
 
@@ -247,7 +247,7 @@ test.describe("Given cfis of a chapter that a change of font size lays out again
           }
 
           located.isChapterLayoutCurrentAsLocatedMeanwhile =
-            reader.spine.isLayoutCurrentFor(chapterLocatedMeanwhile)
+            reader.book.spine.isLayoutCurrentFor(chapterLocatedMeanwhile)
 
           reader
             .locateResource({ cfi: cfiLocatedMeanwhile }, { mode: "shallow" })

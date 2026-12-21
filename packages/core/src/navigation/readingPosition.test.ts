@@ -133,7 +133,7 @@ describe("reading position", () => {
      * sliver of it is left at the top: the navigation's item is still the
      * first, while the page that shows is the second's.
      */
-    const { height } = reader.spine.getSpineItemSpineLayoutInfo(0)
+    const { height } = reader.book.spine.getSpineItemSpineLayoutInfo(0)
 
     reader.navigation.navigate({
       target: {
@@ -871,7 +871,7 @@ describe("reading position of a cfi into a document", () => {
     expect(positions).toEqual([itemStart])
 
     reader.layout()
-    await firstValueFrom(reader.spine.layout$)
+    await firstValueFrom(reader.book.spine.layout$)
 
     expect(reader.book.spineItemsManager.get(1)?.value.loadStatus).toBe(
       "loading",
@@ -1004,7 +1004,7 @@ describe("reading position of a cfi into a document", () => {
         resolveCfiWhileDocumentIsSetUp: (reader) => {
           reader.layout()
 
-          return firstValueFrom(reader.spine.layout$)
+          return firstValueFrom(reader.book.spine.layout$)
         },
       },
     ],
@@ -1093,7 +1093,7 @@ describe("reading position while the spine is laid out again", () => {
     // The third item is laid out again, and the spine with it from there.
     await requestLayoutByUnloadingItem(reader, 2)
 
-    expect(reader.spine.isLayoutCurrentFor(0)).toBe(true)
+    expect(reader.book.spine.isLayoutCurrentFor(0)).toBe(true)
 
     const positions: ReadingPosition[] = []
     reader.navigation.readingPosition$
@@ -1128,7 +1128,7 @@ describe("reading position while the spine is laid out again", () => {
     // The second item is laid out again, and the spine with it from there.
     await requestLayoutByUnloadingItem(reader, 1)
 
-    expect(reader.spine.isLayoutCurrentFor(0)).toBe(true)
+    expect(reader.book.spine.isLayoutCurrentFor(0)).toBe(true)
 
     const positions: ReadingPosition[] = []
     reader.navigation.readingPosition$
@@ -1166,7 +1166,7 @@ describe("reading position while the spine is laid out again", () => {
      */
     await requestLayoutByUnloadingItem(reader, 1)
 
-    expect(reader.spine.isLayoutCurrentFor(2)).toBe(false)
+    expect(reader.book.spine.isLayoutCurrentFor(2)).toBe(false)
 
     reader.navigation.goToSpineItem({ indexOrId: 2, animation: false })
 
@@ -1198,7 +1198,7 @@ describe("reading position while the spine is laid out again", () => {
      */
     reader.layout()
 
-    expect(reader.spine.isLayoutCurrentFor(0)).toBe(false)
+    expect(reader.book.spine.isLayoutCurrentFor(0)).toBe(false)
 
     reader.navigation.turnLeft()
 

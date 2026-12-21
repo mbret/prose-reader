@@ -112,7 +112,7 @@ test.describe("Given no chapter preloaded", () => {
 
       const reader = await getReader(page)
       const thirdChapterTop = await reader.evaluate(
-        (reader) => reader.spine.getSpineItemSpineLayoutInfo(2).top,
+        (reader) => reader.book.spine.getSpineItemSpineLayoutInfo(2).top,
       )
       const getSpineItemsUnloadedOnScreen =
         await recordSpineItemsUnloadedOnScreen(page)

@@ -2,7 +2,7 @@ import { tap } from "rxjs"
 import type { Reader } from "../../reader.ts"
 
 export const flagSpineItems = (reader: Reader) => {
-  return reader.spineItemsObserver.itemStateChange$.pipe(
+  return reader.book.spine.spineItemsObserver.itemStateChange$.pipe(
     tap(({ item, isReady, isDirty }) => {
       // biome-ignore lint/complexity/useLiteralKeys: TS needs it
       item.containerElement.dataset["isDirty"] = isDirty.toString()

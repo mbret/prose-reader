@@ -38,7 +38,7 @@ export class UserScrollNavigation extends DestroyableClass {
     super()
 
     const { scrollNavigationController } = this.reader.navigation
-    const { spine } = this.reader
+    const { spine } = this.reader.book
 
     /**
      * A navigation that something other than the scroll asks for, as a link,

@@ -237,7 +237,7 @@ reader.navigation.position$.subscribe((position) => {
 
 The spine items it shows are the ones whose places overlap it. While a layout
 is pending, those places can still move:
-[`reader.spine.isLayoutCurrent()`](/core-api/spine#islayoutcurrent) says when
+[`reader.book.spine.isLayoutCurrent()`](/core-api/spine#islayoutcurrent) says when
 they won't.
 
 :::caution

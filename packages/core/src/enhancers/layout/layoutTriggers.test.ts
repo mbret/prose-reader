@@ -40,7 +40,7 @@ const secondItemAfterLayout = async (
 ) => {
   await firstValueFrom(reader.layout$.pipe(timeout(2000)))
 
-  const { left, top } = reader.spine.getSpineItemSpineLayoutInfo(1)
+  const { left, top } = reader.book.spine.getSpineItemSpineLayoutInfo(1)
 
   return { left, top }
 }
@@ -233,7 +233,7 @@ describe("Given a mounted reader whose container is hidden", () => {
     vi.advanceTimersByTime(RESIZE_DEBOUNCE * 2)
 
     expect(layouts()).toBe(0)
-    expect(reader.spine.isLayoutCurrent()).toBe(true)
+    expect(reader.book.spine.isLayoutCurrent()).toBe(true)
     expect(reader.pagination.state).toBe(settledBeforeHiding)
   })
 
@@ -280,7 +280,7 @@ describe("Given a mounted reader whose container is hidden", () => {
 
     expect(layouts()).toBe(0)
     expect(viewportSizesAtItemLayouts).toEqual([])
-    expect(reader.spine.isLayoutCurrent()).toBe(false)
+    expect(reader.book.spine.isLayoutCurrent()).toBe(false)
 
     setTestViewport({ width: 120, height: 200 })
     notifyResize()
@@ -288,7 +288,7 @@ describe("Given a mounted reader whose container is hidden", () => {
 
     expect(layouts()).toBe(1)
     expect(reader.viewport.value.width).toBe(120)
-    expect(reader.spine.isLayoutCurrent()).toBe(true)
+    expect(reader.book.spine.isLayoutCurrent()).toBe(true)
     expect(viewportSizesAtItemLayouts).not.toEqual([])
   })
 
@@ -306,7 +306,7 @@ describe("Given a mounted reader whose container is hidden", () => {
     await vi.advanceTimersByTimeAsync(RESIZE_DEBOUNCE * 2)
 
     expect(viewportSizesAtItemLayouts).toEqual([])
-    expect(reader.spine.isLayoutCurrent()).toBe(false)
+    expect(reader.book.spine.isLayoutCurrent()).toBe(false)
 
     setTestViewport(defaultTestViewport)
     notifyResize()
@@ -314,7 +314,7 @@ describe("Given a mounted reader whose container is hidden", () => {
 
     // the layout starts again from the measurement, and only it runs
     expect(layouts()).toBe(2)
-    expect(reader.spine.isLayoutCurrent()).toBe(true)
+    expect(reader.book.spine.isLayoutCurrent()).toBe(true)
     expect(viewportSizesAtItemLayouts).not.toEqual([])
   })
 
@@ -353,13 +353,16 @@ describe("Given a mounted reader whose container is hidden", () => {
     secondItem.release()
 
     await vi.waitFor(() => {
-      expect(reader.spine.isLayoutCurrent(), "the layout is current").toBe(true)
+      expect(reader.book.spine.isLayoutCurrent(), "the layout is current").toBe(
+        true,
+      )
     })
     expect(reader.viewport.value.width, "the width laid out at").toBe(150)
 
     const itemLayouts = () =>
       reader.book.spineItemsManager.items.map(({ index }) => {
-        const { left, width } = reader.spine.getSpineItemSpineLayoutInfo(index)
+        const { left, width } =
+          reader.book.spine.getSpineItemSpineLayoutInfo(index)
 
         return { left, width }
       })
@@ -378,7 +381,7 @@ describe("Given a mounted reader whose container is hidden", () => {
     const observersOfViewportBefore = resizeObservers(viewportElement).watching
     let layoutStarts = 0
 
-    reader.spine.itemsLayoutStart$.subscribe(() => {
+    reader.book.spine.itemsLayoutStart$.subscribe(() => {
       layoutStarts += 1
     })
 
@@ -417,7 +420,7 @@ describe("Given a mounted reader whose container is hidden", () => {
     })
     let layoutStarts = 0
 
-    reader.spine.itemsLayoutStart$.subscribe(() => {
+    reader.book.spine.itemsLayoutStart$.subscribe(() => {
       layoutStarts += 1
     })
 
@@ -453,7 +456,9 @@ describe("Given a mounted reader whose container is hidden", () => {
     release()
     secondItem.release()
     await vi.waitFor(() => {
-      expect(reader.spine.isLayoutCurrent(), "the layout is current").toBe(true)
+      expect(reader.book.spine.isLayoutCurrent(), "the layout is current").toBe(
+        true,
+      )
     })
   })
 
@@ -470,14 +475,14 @@ describe("Given a mounted reader whose container is hidden", () => {
     await vi.advanceTimersByTimeAsync(RESIZE_DEBOUNCE * 2)
 
     expect(viewportSizesAtItemLayouts).toEqual([])
-    expect(reader.spine.isLayoutCurrent()).toBe(false)
+    expect(reader.book.spine.isLayoutCurrent()).toBe(false)
 
     setTestViewport(defaultTestViewport)
     notifyResize()
     await vi.advanceTimersByTimeAsync(RESIZE_DEBOUNCE * 2)
 
     expect(layouts()).toBe(2)
-    expect(reader.spine.isLayoutCurrent()).toBe(true)
+    expect(reader.book.spine.isLayoutCurrent()).toBe(true)
     expect(viewportSizesAtItemLayouts).not.toEqual([])
   })
 
@@ -497,13 +502,13 @@ describe("Given a mounted reader whose container is hidden", () => {
       "loaded",
     )
     expect(viewportSizesAtItemLayouts).toEqual([])
-    expect(reader.spine.isLayoutCurrent()).toBe(false)
+    expect(reader.book.spine.isLayoutCurrent()).toBe(false)
 
     setTestViewport(defaultTestViewport)
     notifyResize()
     await vi.advanceTimersByTimeAsync(RESIZE_DEBOUNCE * 2)
 
-    expect(reader.spine.isLayoutCurrent()).toBe(true)
+    expect(reader.book.spine.isLayoutCurrent()).toBe(true)
     expect(viewportSizesAtItemLayouts).not.toEqual([])
   })
 
@@ -618,7 +623,7 @@ describe("Given a zoomed reader", () => {
     mountTestReader(reader)
     await settledOn(reader)
 
-    expect(reader.spine.getSpineItemSpineLayoutInfo(1).left).toBe(100)
+    expect(reader.book.spine.getSpineItemSpineLayoutInfo(1).left).toBe(100)
 
     vi.useFakeTimers()
     // still portrait, so the pages stay single
@@ -630,7 +635,7 @@ describe("Given a zoomed reader", () => {
     await vi.advanceTimersByTimeAsync(RESIZE_DEBOUNCE * 2)
 
     // the items were laid out for the new size
-    expect(reader.spine.getSpineItemSpineLayoutInfo(1).left).toBe(120)
+    expect(reader.book.spine.getSpineItemSpineLayoutInfo(1).left).toBe(120)
   })
 })
 
@@ -639,7 +644,7 @@ describe("Given a setting that changes how the items are placed", () => {
     const reader = await mountedAndSettled()
     const layouts = countLayouts(reader)
 
-    expect(reader.spine.getSpineItemSpineLayoutInfo(1).left).toBe(100)
+    expect(reader.book.spine.getSpineItemSpineLayoutInfo(1).left).toBe(100)
 
     reader.settings.update({ pageTurnDirection: "vertical" })
 

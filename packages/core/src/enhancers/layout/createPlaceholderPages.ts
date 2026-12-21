@@ -62,7 +62,7 @@ export const createPlaceholderPages = (reader: Reader) => {
    * and that it loads otherwise, such as once it loads again. It is written
    * from the item's state at each change of its load status.
    */
-  return reader.spineItemsObserver.itemLoadStatusChange$.pipe(
+  return reader.book.spine.spineItemsObserver.itemLoadStatusChange$.pipe(
     tap(({ item }) => {
       const detailsElement = loadingElements
         .get(item.containerElement)

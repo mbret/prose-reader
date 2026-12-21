@@ -213,16 +213,17 @@ export const layoutEnhancer =
       },
     )
 
-    const revealItemOnReady$ = reader.spineItemsObserver.itemStateChange$.pipe(
-      filter(({ isReady }) => isReady),
-      tap(({ item }) => {
-        const element = item.renderer.documentContainer
+    const revealItemOnReady$ =
+      reader.book.spine.spineItemsObserver.itemStateChange$.pipe(
+        filter(({ isReady }) => isReady),
+        tap(({ item }) => {
+          const element = item.renderer.documentContainer
 
-        if (element) {
-          setStylePropertyIfChanged(element.style, `opacity`, `1`)
-        }
-      }),
-    )
+          if (element) {
+            setStylePropertyIfChanged(element.style, `opacity`, `1`)
+          }
+        }),
+      )
 
     // @todo fix the pan-start issue
     // @todo maybe increasing the hammer distance before triggering pan as well
@@ -277,7 +278,7 @@ export const layoutEnhancer =
       )
       .subscribe()
 
-    const layoutInfo$ = reader.spine.pages.pipe(
+    const layoutInfo$ = reader.book.spine.pages.pipe(
       shareReplay({ refCount: true, bufferSize: 1 }),
     )
 
@@ -299,7 +300,7 @@ export const layoutEnhancer =
     return {
       ...reader,
       settings,
-      layout$: reader.spine.layout$,
+      layout$: reader.book.spine.layout$,
       layoutInfo$,
       coordinates: createCoordinatesApi(reader),
       getPageMargins,

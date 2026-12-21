@@ -45,7 +45,7 @@ const countFramesToPublishFirstPages = async (numberOfItems: number) => {
 
   let isFirstPagesPublished = false
 
-  reader.spine.pages.pipe(skip(1), first()).subscribe(() => {
+  reader.book.spine.pages.pipe(skip(1), first()).subscribe(() => {
     isFirstPagesPublished = true
   })
 

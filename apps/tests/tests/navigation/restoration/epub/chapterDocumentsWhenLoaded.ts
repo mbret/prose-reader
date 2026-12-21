@@ -15,7 +15,7 @@ export type ChapterDocumentWhenLoaded = {
 export const recordChapterDocumentsWhenLoaded = (reader: Reader) => {
   const chapterDocuments: ChapterDocumentWhenLoaded[] = []
 
-  reader.spineItemsObserver.itemLoadStatusChange$.subscribe(
+  reader.book.spine.spineItemsObserver.itemLoadStatusChange$.subscribe(
     ({ item, loadStatus }) => {
       if (loadStatus !== "loaded") return
 
