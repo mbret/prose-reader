@@ -263,10 +263,11 @@ describe("the next book", () => {
 
     await loadNextBook(reader, new BehaviorSubject([c1]))
 
+    // The next book starts with no annotation, then shows its own.
     expect(
       annotationIdsOfEachList,
       "the ids of each list of annotations, from the one shown before the load",
-    ).toEqual([["a0", "a1"], ["c1"]])
+    ).toEqual([["a0", "a1"], [], ["c1"]])
     expect(await firstValueFrom(reader.annotations.annotations$)).toEqual([
       { ...c1, parsedCfi: reader.book.cfi.parseCfi(c1.cfi) },
     ])
@@ -275,6 +276,28 @@ describe("the next book", () => {
       annotationsOfFirstBook$.observed,
       "whether the reader still observes the annotations of the previous book",
     ).toBe(false)
+  })
+
+  /** Its annotations can come later, from storage for example. */
+  it("shows no annotation of the previous book while its own have not come", async () => {
+    const { reader } = await mountReaderShowingTwoAnnotations()
+    const annotationsOfNextBook$ = new Subject<Annotation[]>()
+
+    await loadNextBook(reader, annotationsOfNextBook$)
+
+    expect(await firstValueFrom(reader.annotations.annotations$)).toEqual([])
+    expect(getHighlightedAnnotationIdsBySpineItem(reader)).toEqual([[], []])
+
+    const [, secondItemOfNextBook] = nextBookManifest.spineItems
+
+    if (!secondItemOfNextBook) throw new Error("the next book has no item 1")
+
+    annotationsOfNextBook$.next([
+      { id: "c1", cfi: reader.book.cfi.generateRootCfi(secondItemOfNextBook) },
+    ])
+    await vi.runAllTimersAsync()
+
+    expect(getHighlightedAnnotationIdsBySpineItem(reader)).toEqual([[], ["c1"]])
   })
 
   it("shows no annotation when it is loaded without annotations", async () => {

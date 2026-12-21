@@ -15,6 +15,7 @@ import {
   scan,
   share,
   shareReplay,
+  startWith,
   switchMap,
   takeUntil,
   tap,
@@ -87,8 +88,9 @@ export const annotationsEnhancer =
      * that did not change is shallowly equal to the one it replaces.
      * Annotations that share a cfi share its parsed cfi. The cfis are parsed
      * in the book the reader shows, and the list and its parsed cfis are kept
-     * for as long as it shows that book, whoever subscribes. The next book
-     * starts from its own annotations, with none of the previous book.
+     * for as long as it shows that book, whoever subscribes. Each book starts
+     * with no annotation, so none of the previous book is left while the
+     * annotations of the next one have not come.
      */
     const runtimeAnnotations$ = reader.book$.pipe(
       withLatestFrom(annotationsGivenWithLoad$),
@@ -114,6 +116,7 @@ export const annotationsEnhancer =
               }
             })
           }, []),
+          startWith([]),
         ),
       ),
       tap((annotations) => {

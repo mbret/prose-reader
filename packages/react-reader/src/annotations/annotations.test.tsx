@@ -591,10 +591,11 @@ describe("the annotations of the next book", () => {
     await letTimePass()
     subscription.unsubscribe()
 
+    // The next book starts with no annotation, then shows its own.
     expect(
       annotationIdsOfEachList,
       "the ids of each list of annotations, from the one shown before the next book",
-    ).toEqual([["highlight-7", "bookmark-8"], ["highlight-2"]])
+    ).toEqual([["highlight-7", "bookmark-8"], [], ["highlight-2"]])
     expect(reader.book?.manifest).toBe(nextBook.manifest)
   })
 })
