@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test"
 import { waitForSpineItemReady } from "../utils"
-import { waitForSettled } from "../utils/pagination"
+import { readSettledChapterTitles } from "../utils/pagination"
 import { getReader } from "../utils/reader"
 import { test } from "../utils/test"
 import { getSpineItemIndexesOnScreen } from "../utils/visibility"
@@ -57,21 +57,9 @@ test("the table of contents is the outline of the PDF, and an entry goes to its 
 
     reader.navigation.goToUrl(chapter4.href)
   })
-  await waitForSettled(page)
-
+  expect(await readSettledChapterTitles(page)).toEqual([
+    "Part two",
+    "Chapter 4",
+  ])
   expect(await getSpineItemIndexesOnScreen(page)).toEqual([10])
-
-  const chapterTitles = await reader.evaluate((reader) => {
-    const titles: string[] = []
-    let chapterInfo = reader.pagination.state.begin.chapterInfo
-
-    while (chapterInfo) {
-      titles.push(chapterInfo.title)
-      chapterInfo = chapterInfo.subChapter
-    }
-
-    return titles
-  })
-
-  expect(chapterTitles).toEqual(["Part two", "Chapter 4"])
 })

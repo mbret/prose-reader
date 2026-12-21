@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test"
 import { waitForSpineItemReady } from "../../utils"
-import { waitForSettled } from "../../utils/pagination"
+import { readSettledChapterTitles } from "../../utils/pagination"
 import { getReader } from "../../utils/reader"
 import { test } from "../../utils/test"
 import { getSpineItemIndexesOnScreen } from "../../utils/visibility"
@@ -14,19 +14,6 @@ import { getSpineItemIndexesOnScreen } from "../../utils/visibility"
  */
 
 const url = "http://localhost:3333/tests/navigation/toc/index.html"
-
-const getChapterTitles = async (page: Parameters<typeof getReader>[0]) =>
-  (await getReader(page)).evaluate((reader) => {
-    const titles: string[] = []
-    let chapterInfo = reader.pagination.state.begin.chapterInfo
-
-    while (chapterInfo) {
-      titles.push(chapterInfo.title)
-      chapterInfo = chapterInfo.subChapter
-    }
-
-    return titles
-  })
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 400, height: 600 })
@@ -54,9 +41,7 @@ test("an entry of the table of contents goes to its chapter", async ({
   })
 
   await expect.poll(() => getSpineItemIndexesOnScreen(page)).toEqual([2])
-  await waitForSettled(page)
-
-  expect(await getChapterTitles(page)).toEqual(["Chapter 3"])
+  expect(await readSettledChapterTitles(page)).toEqual(["Chapter 3"])
 })
 
 test("a link to another chapter goes to that chapter", async ({ page }) => {

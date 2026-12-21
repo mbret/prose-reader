@@ -3,8 +3,8 @@ import {
   resolveArchiveToc,
 } from "@prose-reader/archive-reader"
 import { getDocument } from "pdfjs-dist"
-import { describe, expect, it, onTestFinished, vi } from "vitest"
-import { createArchiveFromPdf } from "./createArchiveFromPdf.ts"
+import { describe, expect, it, vi } from "vitest"
+import { createArchiveFromPdf, isPdfJsArchive } from "./createArchiveFromPdf.ts"
 
 type PdfPageReference = { num: number; gen: number }
 
@@ -126,6 +126,27 @@ describe(`createArchiveFromPdf`, () => {
     ])
   })
 
+  it(`gives each untitled outline entry's place to its children, as EPUB requires a label on each entry`, async () => {
+    const archive = await openPdfArchive(
+      createPdfDocument({
+        outline: async () => [
+          outlineEntry(
+            ``,
+            [pageReference(0)],
+            [outlineEntry(`Lesson 1`, [pageReference(1)])],
+          ),
+          outlineEntry(` \n\u0001 `, [pageReference(3)]),
+          outlineEntry(`  Lesson\n  2 `, [pageReference(4)]),
+        ],
+      }),
+    )
+
+    expect(await resolveArchiveToc(archive)).toEqual([
+      tocItem(`Lesson 1`, `1.pdf`),
+      tocItem(`Lesson 2`, `4.pdf`),
+    ])
+  })
+
   it(`gives a PDF without an outline no table of contents entry`, async () => {
     const archive = await openPdfArchive(
       createPdfDocument({ outline: async () => null }),
@@ -144,6 +165,40 @@ describe(`createArchiveFromPdf`, () => {
     expect(await resolveArchiveToc(archive)).toEqual([])
   })
 
+  it(`gives each page record its own page of the PDF, and no page to the other records`, async () => {
+    const archive = await openPdfArchive({
+      ...createPdfDocument({
+        outline: async () => [outlineEntry(`Lesson 1`, [pageReference(0)])],
+      }),
+      getPage: async (pageNumber: number) => ({ pageNumber }),
+    })
+
+    if (!isPdfJsArchive(archive)) throw new Error(`No pdf.js archive`)
+
+    const pageNumberByRecordUri = Object.fromEntries(
+      await Promise.all(
+        archive.records.map(async ({ uri }) => [
+          uri,
+          await archive.getPageByRecordUri(uri).then(
+            ({ pageNumber }) => pageNumber,
+            () => undefined,
+          ),
+        ]),
+      ),
+    )
+
+    expect(pageNumberByRecordUri).toStrictEqual({
+      "content.opf": undefined,
+      "nav.xhtml": undefined,
+      ...Object.fromEntries(
+        Array.from({ length: 12 }, (_, pageIndex) => [
+          `${pageIndex}.pdf`,
+          pageIndex + 1,
+        ]),
+      ),
+    })
+  })
+
   it(`destroys the pdf.js loading task, and its worker, when the archive closes`, async () => {
     pdfjs.destroyLoadingTask.mockClear()
     const archive = await openPdfArchive(
@@ -160,9 +215,6 @@ describe(`createArchiveFromPdf`, () => {
   it(`destroys the pdf.js loading task, and its worker, when its document fails to load`, async () => {
     pdfjs.destroyLoadingTask.mockClear()
     pdfjs.loadDocument = () => Promise.reject(new Error(`not a pdf`))
-    onTestFinished(() => {
-      pdfjs.destroyLoadingTask.mockClear()
-    })
 
     await expect(
       createArchiveFromPdf(getDocument({ data: new Uint8Array() }), `book.pdf`),
