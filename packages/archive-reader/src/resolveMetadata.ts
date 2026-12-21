@@ -1,3 +1,4 @@
+import type { ArchiveStructure } from "./archives/types.ts"
 import type { AppleMetadata } from "./metadata/apple/parse.ts"
 import { resolveApple } from "./metadata/apple/resolve.ts"
 import type { ComicInfo } from "./metadata/comicInfo/parse.ts"
@@ -10,6 +11,7 @@ import type { ResolvedMetadata } from "./types/resolvedMetadata.ts"
 import { omitUndefined } from "./utils/omitUndefined.ts"
 
 export type ResolveMetadataSources = {
+  structure?: ArchiveStructure
   opf?: OpfMetadata
   comicInfo?: ComicInfo
   apple?: AppleMetadata
@@ -35,6 +37,9 @@ export type ResolveMetadataSources = {
  *   OPF/Apple" are equivalent ranks.
  * - `identifiers` concatenates (OPF first) — different identifier systems
  *   coexist rather than compete.
+ * - The `structure` the creator of the archive gives wins over every source
+ *   for the fields it sets (`readingDirection`, `renditionLayout`,
+ *   `renditionFlow`): the creator knows the book, the sources describe it.
  * - Format-scoped corners (`comicInfo`, `apple`, `kobo`) and single-source
  *   fields (`rights`, `properties`, `numberOfPages`, `aggregateRating`…) come
  *   from their only producer.
@@ -42,6 +47,7 @@ export type ResolveMetadataSources = {
 export const resolveMetadata = (
   sources: ResolveMetadataSources,
 ): ResolvedMetadata => {
+  const { structure } = sources
   const opf = sources.opf !== undefined ? resolveOpf(sources.opf) : undefined
   const comicInfo =
     sources.comicInfo !== undefined
@@ -80,10 +86,16 @@ export const resolveMetadata = (
     languages: opf?.languages ?? comicInfo?.languages,
     subjects: opf?.subjects ?? comicInfo?.subjects,
     contributors: opf?.contributors ?? comicInfo?.contributors,
-    readingDirection: comicInfo?.readingDirection ?? opf?.readingDirection,
+    readingDirection:
+      structure?.readingDirection ??
+      comicInfo?.readingDirection ??
+      opf?.readingDirection,
     renditionLayout:
-      opf?.renditionLayout ?? apple?.renditionLayout ?? kobo?.renditionLayout,
-    renditionFlow: opf?.renditionFlow,
+      structure?.renditionLayout ??
+      opf?.renditionLayout ??
+      apple?.renditionLayout ??
+      kobo?.renditionLayout,
+    renditionFlow: structure?.renditionFlow ?? opf?.renditionFlow,
     renditionSpread: opf?.renditionSpread,
     numberOfPages: comicInfo?.numberOfPages,
     aggregateRating: comicInfo?.aggregateRating,
