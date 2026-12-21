@@ -943,3 +943,96 @@ describe(`Given the numberOfPages in metadata`, () => {
     expect(resolved.metadata.numberOfPages).toBe(2)
   })
 })
+
+describe(`Given an archive whose creator gives its structure`, () => {
+  const pages = [`page-10.png`, `page-2.png`, `ComicInfo.xml`]
+  const archiveWithStructure = (
+    structure: Parameters<typeof createArchive>[0]["structure"],
+  ) =>
+    createArchive({
+      records: [
+        textRecord(`page-10.png`, `10`, { encodingFormat: `image/png` }),
+        textRecord(`page-2.png`, `2`, { encodingFormat: `image/png` }),
+        textRecord(
+          `ComicInfo.xml`,
+          `<ComicInfo><Title>From the sidecar</Title><Manga>YesAndRightToLeft</Manga></ComicInfo>`,
+        ),
+      ],
+      structure,
+      close: () => Promise.resolve(),
+    })
+
+  it(`reads the book in the order, with the ids and the layout of the structure`, async () => {
+    const { readingOrder, metadata } = await resolveArchive(
+      archiveWithStructure({
+        readingOrder: [
+          { uri: `page-10.png`, id: `first` },
+          { uri: `page-2.png`, id: `second` },
+        ],
+        renditionLayout: `reflowable`,
+        renditionFlow: `scrolled-continuous`,
+        readingDirection: `ltr`,
+      }),
+    )
+
+    expect(readingOrder).toEqual([
+      {
+        uri: `page-10.png`,
+        id: `first`,
+        mediaType: `image/png`,
+        size: 2,
+        renditionLayout: `reflowable`,
+        renditionFlow: `scrolled-continuous`,
+        progressionWeight: 0.5,
+      },
+      {
+        uri: `page-2.png`,
+        id: `second`,
+        mediaType: `image/png`,
+        size: 1,
+        renditionLayout: `reflowable`,
+        renditionFlow: `scrolled-continuous`,
+        progressionWeight: 0.5,
+      },
+    ])
+    expect(metadata).toMatchObject({
+      titles: [{ value: `From the sidecar` }],
+      renditionLayout: `reflowable`,
+      renditionFlow: `scrolled-continuous`,
+      readingDirection: `ltr`,
+    })
+  })
+
+  it(`gives the table of contents of the structure`, async () => {
+    const toc = [
+      {
+        title: `Chapter 1`,
+        path: `page-2.png`,
+        containerHref: `page-2.png`,
+        contents: [],
+      },
+    ]
+
+    expect(
+      (
+        await resolveArchive(
+          archiveWithStructure({
+            readingOrder: [{ uri: `page-2.png`, id: `page` }],
+            toc,
+          }),
+        )
+      ).toc,
+    ).toEqual(toc)
+  })
+
+  it(`reads from the records what the structure leaves out`, async () => {
+    const { metadata, toc } = await resolveArchive(
+      archiveWithStructure({
+        readingOrder: pages.slice(0, 2).map((uri) => ({ uri, id: uri })),
+      }),
+    )
+
+    expect(metadata.readingDirection).toBe(`rtl`)
+    expect(toc).toBeUndefined()
+  })
+})

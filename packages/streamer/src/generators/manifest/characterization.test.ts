@@ -839,18 +839,22 @@ describe(`Given a flat audiobook archive`, () => {
 })
 
 describe(`Given text content`, () => {
-  it(`should generate a reflowable single-item manifest through the generated OPF`, async () => {
+  it(`should generate a reflowable single-item manifest from the structure its creator gives`, async () => {
     const archive = await createArchiveFromText(`Hello world`)
 
     const manifest = await generateManifestFromArchive(archive)
 
+    // Until the text creator gave its structure as data, it wrote a package
+    // document, and the manifest also had `renditionFlow: auto`, an
+    // undefined `renditionSpread`, an empty `nav.toc` and the media type of
+    // each item: core reads each pair the same way. The filename was a made-up
+    // `content.txt`.
     expect(manifest).toEqual({
-      filename: `content.txt`,
+      filename: ``,
       mediaType: `text/plain`,
       title: ``,
       renditionLayout: `reflowable`,
-      renditionFlow: `auto`,
-      renditionSpread: undefined,
+      renditionSpread: `auto`,
       readingDirection: `ltr`,
       spineItems: [
         {
@@ -865,16 +869,16 @@ describe(`Given text content`, () => {
           mediaType: `text/plain`,
         },
       ],
-      items: [
-        {
-          id: `p01`,
-          href: `https://book.invalid/p01.txt`,
-          mediaType: `text/plain`,
-        },
-      ],
-      guide: undefined,
-      nav: { toc: [] },
+      items: [{ id: `p01`, href: `https://book.invalid/p01.txt` }],
     } satisfies Manifest)
+  })
+
+  it(`should read the text in the direction its creator gives`, async () => {
+    const archive = await createArchiveFromText(`مرحبا`, { direction: `rtl` })
+
+    const manifest = await generateManifestFromArchive(archive)
+
+    expect(manifest.readingDirection).toBe(`rtl`)
   })
 })
 

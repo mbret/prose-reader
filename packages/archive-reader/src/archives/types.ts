@@ -1,3 +1,6 @@
+import type { ArchiveReadingOrderItem } from "../readingOrder/resolveArchiveReadingOrder.ts"
+import type { ArchiveTocItem } from "../toc/types.ts"
+
 export type FileRecord = {
   dir: false
   basename: string
@@ -18,6 +21,27 @@ export type DirectoryRecord = {
 
 export type ArchiveRecord = FileRecord | DirectoryRecord
 
+/**
+ * What the creator of an archive knows about the book that its records cannot
+ * tell, such as the order of a list of urls or the outline of a PDF.
+ * `resolveArchive` takes it over what it would read from a package
+ * document or guess from the records.
+ */
+export type ArchiveStructure = {
+  /**
+   * The content records of the book, in reading order. `id` names the item
+   * in the manifest of the book, and in the cfis of its positions, so it has
+   * to stay the same from one opening to the next.
+   */
+  readingOrder: ReadonlyArray<{ uri: string; id: string }>
+  /** The layout of every item of the reading order. */
+  renditionLayout?: `reflowable` | `pre-paginated`
+  /** The flow of every item of the reading order. */
+  renditionFlow?: NonNullable<ArchiveReadingOrderItem["renditionFlow"]>
+  readingDirection?: `ltr` | `rtl`
+  toc?: ArchiveTocItem[]
+}
+
 export type Archive = {
   /**
    * Container-level filename when known (e.g. the originating `.cbz`/`.epub`
@@ -33,6 +57,7 @@ export type Archive = {
    */
   encodingFormat?: string
   records: ArchiveRecord[]
+  structure?: ArchiveStructure
   /**
    * `uri` → record index built once at construction (see `createArchive`).
    * Resource resolution is a per-fetched-file hot path, so prefer this (or

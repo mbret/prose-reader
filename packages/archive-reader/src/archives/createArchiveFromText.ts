@@ -1,62 +1,41 @@
-import { getUriBasename } from "@prose-reader/shared"
 import { createArchive } from "./createArchive.ts"
 import { blobFileAccessors } from "./fileAccessors.ts"
 
+const TEXT_RECORD_URI = `p01.txt`
+
 /**
- * Useful to create archive from txt content
+ * Opens a text as an archive: a reflowable book of one document.
  */
 export const createArchiveFromText = async (
   content: string | Blob,
   {
-    mimeType,
-    direction,
+    mimeType = `text/plain`,
+    direction = `ltr`,
   }: {
     direction?: `ltr` | `rtl`
     mimeType?: string
-  } = { mimeType: "text/plain" },
+  } = {},
 ) => {
-  const txtOpfContent = `
-      <?xml version="1.0" encoding="UTF-8"?>
-      <package xmlns="http://www.idpf.org/2007/opf" version="3.0" xml:lang="ja" prefix="rendition: http://www.idpf.org/vocab/rendition/#"
-        unique-identifier="ootuya-id">
-        <metadata xmlns:opf="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/"
-              xmlns:dcterms="http://purl.org/dc/terms/">
-              <meta property="rendition:layout">reflowable</meta>
-        </metadata>
-        <manifest>
-            <item id="p01" href="p01.txt" media-type="text/plain"/>
-        </manifest>
-        <spine page-progression-direction="${direction ?? `ltr`}">
-          <itemref idref="p01" />
-        </spine>
-      </package>
-    `
+  const contentBlob =
+    typeof content === "string" ? new Blob([content]) : content
 
-  const archive = createArchive({
-    filename: `content.txt`,
+  return createArchive({
     encodingFormat: mimeType,
     records: [
       {
         dir: false,
-        basename: getUriBasename(`generated.opf`),
-        uri: `generated.opf`,
-        size: 0,
-        ...blobFileAccessors(async () => new Blob([txtOpfContent])),
-      },
-      {
-        dir: false,
-        basename: getUriBasename(`p01.txt`),
-        uri: `p01.txt`,
-        size:
-          typeof content === "string" ? new Blob([content]).size : content.size,
+        basename: TEXT_RECORD_URI,
+        uri: TEXT_RECORD_URI,
+        size: contentBlob.size,
         encodingFormat: mimeType,
-        ...blobFileAccessors(async () =>
-          typeof content === "string" ? new Blob([content]) : content,
-        ),
+        ...blobFileAccessors(async () => contentBlob),
       },
     ],
+    structure: {
+      readingOrder: [{ uri: TEXT_RECORD_URI, id: `p01` }],
+      renditionLayout: `reflowable`,
+      readingDirection: direction,
+    },
     close: () => Promise.resolve(),
   })
-
-  return archive
 }

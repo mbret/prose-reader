@@ -14,6 +14,8 @@ import type { ArchiveTocItem } from "./types.ts"
  * deal with the underlying XML (EPUB nav document, NCX) or archive layout.
  *
  * Strategies, in order:
+ * - The table of contents the creator of the archive gives in
+ *   `archive.structure`
  * - EPUB nav document (`properties="nav"` manifest item)
  * - NCX (`spine@toc` idref)
  * - EPUB-like containers with neither resolve to an explicit empty TOC — the
@@ -28,6 +30,8 @@ export const resolveArchiveToc = async (
   archive: Archive,
   { opf }: { opf?: ArchiveOpfParsed } = {},
 ): Promise<ArchiveTocItem[] | undefined> => {
+  if (archive.structure?.toc) return archive.structure.toc
+
   const archiveOpf = opf ?? (await readArchiveOpf(archive))
 
   if (archiveOpf) {
