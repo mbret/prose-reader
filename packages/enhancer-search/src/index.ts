@@ -4,7 +4,17 @@ import {
   type Reader,
   type ReaderBook,
 } from "@prose-reader/core"
-import { catchError, defer, finalize, forkJoin, map, of, switchMap } from "rxjs"
+import {
+  catchError,
+  defer,
+  filter,
+  finalize,
+  forkJoin,
+  map,
+  of,
+  switchMap,
+  takeUntil,
+} from "rxjs"
 import { report } from "./report.ts"
 import { searchTextRangesInNode } from "./search.ts"
 import type { ResultItem, SearchEnhancerAPI, SearchResult } from "./types.ts"
@@ -33,7 +43,8 @@ export const searchEnhancer =
         return of([])
       }
 
-      return deferIdle(() => reader.renderHeadless(index)).pipe(
+      // The item of the book searched, which the reader may no longer show.
+      return deferIdle(() => item.renderer.renderHeadless()).pipe(
         switchMap((result) => {
           const { doc, release } = result || {}
 
@@ -63,7 +74,8 @@ export const searchEnhancer =
 
     const search = (text: string) =>
       defer(() => {
-        // One search reads one book, the one shown when it starts.
+        // One search reads one book, the one shown when it starts, and ends
+        // without a result when the reader shows another.
         const { book } = reader
 
         if (text === `` || !book) {
@@ -73,7 +85,9 @@ export const searchEnhancer =
           searchForItem(book, index, text),
         )
 
-        return forkJoin([...searches$, of([])])
+        return forkJoin([...searches$, of([])]).pipe(
+          takeUntil(reader.book$.pipe(filter((nextBook) => nextBook !== book))),
+        )
       }).pipe(
         map((results) => {
           const flattenedResults = results.flat()
