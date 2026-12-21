@@ -18,14 +18,6 @@ describe("layoutHintsFromItemrefProperties", () => {
     })
   })
 
-  it("pre-paginated wins over reflowable when both appear", () => {
-    expect(
-      layoutHintsFromItemrefProperties(
-        `rendition:layout-reflowable rendition:layout-pre-paginated`,
-      ),
-    ).toEqual({ renditionLayout: `pre-paginated` })
-  })
-
   it("parses rendition flow tokens", () => {
     expect(
       layoutHintsFromItemrefProperties(
@@ -37,11 +29,32 @@ describe("layoutHintsFromItemrefProperties", () => {
     })
   })
 
-  it("uses the last matching rendition flow token in parser precedence", () => {
-    expect(
-      layoutHintsFromItemrefProperties(
-        `rendition:flow-auto rendition:flow-scrolled-doc rendition:flow-scrolled-continuous`,
-      ),
-    ).toEqual({ renditionFlow: `scrolled-continuous` })
+  it.each([
+    [`page-spread-left`, { pageSpreadLeft: true }],
+    [`page-spread-right`, { pageSpreadRight: true }],
+    [`rendition:page-spread-left`, { pageSpreadLeft: true }],
+    [`rendition:page-spread-right`, { pageSpreadRight: true }],
+    [`rendition:page-spread-left page-spread-left`, { pageSpreadLeft: true }],
+  ])("parses the side of the spread in %s", (properties, hints) => {
+    expect(layoutHintsFromItemrefProperties(properties)).toEqual(hints)
+  })
+
+  it.each([
+    [
+      `rendition:layout-reflowable rendition:layout-pre-paginated`,
+      { renditionLayout: `reflowable` },
+    ],
+    [
+      `rendition:layout-pre-paginated rendition:layout-reflowable`,
+      { renditionLayout: `pre-paginated` },
+    ],
+    [
+      `rendition:flow-auto rendition:flow-scrolled-doc rendition:flow-scrolled-continuous`,
+      { renditionFlow: `auto` },
+    ],
+    [`page-spread-right rendition:page-spread-left`, { pageSpreadRight: true }],
+    [`rendition:page-spread-center page-spread-left`, {}],
+  ])("uses the first override of a property in %s", (properties, hints) => {
+    expect(layoutHintsFromItemrefProperties(properties)).toEqual(hints)
   })
 })

@@ -11,49 +11,62 @@ export type OpfItemrefLayoutHints = {
   readonly pageSpreadRight?: true
 }
 
+type HintsByOverride = ReadonlyMap<string, OpfItemrefLayoutHints>
+
+const HINTS_BY_LAYOUT_OVERRIDE: HintsByOverride = new Map([
+  [`rendition:layout-reflowable`, { renditionLayout: `reflowable` }],
+  [`rendition:layout-pre-paginated`, { renditionLayout: `pre-paginated` }],
+])
+
+const HINTS_BY_FLOW_OVERRIDE: HintsByOverride = new Map([
+  [`rendition:flow-auto`, { renditionFlow: `auto` }],
+  [`rendition:flow-paginated`, { renditionFlow: `paginated` }],
+  [`rendition:flow-scrolled-doc`, { renditionFlow: `scrolled-doc` }],
+  [
+    `rendition:flow-scrolled-continuous`,
+    { renditionFlow: `scrolled-continuous` },
+  ],
+])
+
+const HINTS_BY_PAGE_SPREAD_OVERRIDE: HintsByOverride = new Map([
+  [`page-spread-left`, { pageSpreadLeft: true }],
+  [`page-spread-right`, { pageSpreadRight: true }],
+  [`rendition:page-spread-left`, { pageSpreadLeft: true }],
+  [`rendition:page-spread-right`, { pageSpreadRight: true }],
+  [`rendition:page-spread-center`, {}],
+])
+
+const getHintsOfFirstOverride = (
+  itemrefProperties: readonly string[],
+  hintsByOverride: HintsByOverride,
+) => {
+  const firstOverride = itemrefProperties.find((property) =>
+    hintsByOverride.has(property),
+  )
+
+  return firstOverride === undefined
+    ? undefined
+    : hintsByOverride.get(firstOverride)
+}
+
 /**
- * EPUB `itemref` `properties` attribute (space-separated tokens).
+ * EPUB `itemref` `properties` attribute (space-separated tokens). When it
+ * overrides one property more than once, only the first value counts.
  *
- * @see https://www.w3.org/TR/epub/#attrdef-properties
+ * @see https://www.w3.org/TR/epub-33/#attrdef-properties
+ * @see https://www.w3.org/TR/epub-rs-33/#confreq-rs-pkg-spine-override-first
  */
 export const layoutHintsFromItemrefProperties = (
   properties: string | undefined,
 ): OpfItemrefLayoutHints => {
-  const tokens = tokenizeXmlSpaceSeparatedList(properties)
-  if (tokens.length === 0) {
-    return {}
-  }
-
-  let renditionLayout: `reflowable` | `pre-paginated` | undefined
-  if (tokens.includes(`rendition:layout-reflowable`)) {
-    renditionLayout = `reflowable`
-  }
-  if (tokens.includes(`rendition:layout-pre-paginated`)) {
-    renditionLayout = `pre-paginated`
-  }
-
-  let renditionFlow: OpfItemrefLayoutHints["renditionFlow"]
-  if (tokens.includes(`rendition:flow-auto`)) {
-    renditionFlow = `auto`
-  }
-  if (tokens.includes(`rendition:flow-paginated`)) {
-    renditionFlow = `paginated`
-  }
-  if (tokens.includes(`rendition:flow-scrolled-doc`)) {
-    renditionFlow = `scrolled-doc`
-  }
-  if (tokens.includes(`rendition:flow-scrolled-continuous`)) {
-    renditionFlow = `scrolled-continuous`
-  }
+  const itemrefProperties = tokenizeXmlSpaceSeparatedList(properties)
 
   return {
-    ...(renditionLayout !== undefined ? { renditionLayout } : {}),
-    ...(renditionFlow !== undefined ? { renditionFlow } : {}),
-    ...(tokens.includes(`page-spread-left`)
-      ? { pageSpreadLeft: true as const }
-      : {}),
-    ...(tokens.includes(`page-spread-right`)
-      ? { pageSpreadRight: true as const }
-      : {}),
+    ...getHintsOfFirstOverride(itemrefProperties, HINTS_BY_LAYOUT_OVERRIDE),
+    ...getHintsOfFirstOverride(itemrefProperties, HINTS_BY_FLOW_OVERRIDE),
+    ...getHintsOfFirstOverride(
+      itemrefProperties,
+      HINTS_BY_PAGE_SPREAD_OVERRIDE,
+    ),
   }
 }
