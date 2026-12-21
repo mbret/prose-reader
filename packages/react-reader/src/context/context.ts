@@ -51,6 +51,14 @@ export type ReactReaderReader = Register extends {
   ? NonNullable<RegisteredReader>
   : ReaderWithGestures
 
+type ReactReaderLoadParameters = Parameters<ReactReaderReader["load"]>
+
+/** The book that the reader's `load()` takes. */
+export type ReactReaderBook = ReactReaderLoadParameters[0]
+
+/** The options that the reader's `load()` takes. */
+export type ReactReaderLoadOptions = NonNullable<ReactReaderLoadParameters[1]>
+
 export type PrivateContextType = {
   reader: ReactReaderReader | undefined
   /** The element the view renders for the reader to mount in. */
@@ -77,6 +85,13 @@ export type PrivateContextType = {
 
 /** The props of `ReactReaderProvider` it copies into the context. */
 export type ProviderContextType = {
+  /**
+   * The book the reader shows, as the reader's `load()` takes it. The
+   * provider loads it into each reader it creates, and loads a book with
+   * another manifest into the reader as `book` changes. Pass `undefined`
+   * until you have the book.
+   */
+  book?: ReactReaderBook
   zoomMaxScale?: number
   /**
    * The global values of the reader settings react-reader manages. They apply
@@ -120,6 +135,10 @@ export type ProviderContextType = {
   onSettingsScopesChange?: (
     changes: Partial<Record<ManagedSettingName, ReactReaderSettingsScope>>,
   ) => void
+  /**
+   * The annotations of `book`. Give the annotations of the next book in the
+   * same render as the book: the provider loads them with it.
+   */
   annotations?: Annotation[]
   /**
    * Reports an annotation the user made, without an `id`. Give it an `id` of

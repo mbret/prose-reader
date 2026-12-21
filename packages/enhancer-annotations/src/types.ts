@@ -1,3 +1,4 @@
+import type { Reader } from "@prose-reader/core"
 import type { Observable } from "rxjs"
 import type { RuntimeAnnotation } from "./annotations/types.ts"
 
@@ -51,16 +52,39 @@ export type AnnotateAbsolutePageParams = {
   selection?: never
 }
 
-export type AnnotationsEnhancerOptions = {
+/** The options of `reader.load()` that the annotations enhancer adds. */
+export type AnnotationsLoadOptions = {
+  /**
+   * The annotations of the book loaded: the enhancer shows the list it emits
+   * last, until the reader loads another book. Without it, the book shows no
+   * annotation.
+   */
   annotations$?: Observable<Annotation[]>
 }
 
-export type AnnotationsEnhancerAPI = {
+type ReaderLoadParameters = Parameters<Reader["load"]>
+
+/**
+ * The API of the annotations enhancer, on a reader whose `load()` takes a
+ * book of type `InheritBook` and options of type `InheritLoadOptions`: those
+ * of core by default.
+ */
+export type AnnotationsEnhancerAPI<
+  InheritBook = ReaderLoadParameters[0],
+  InheritLoadOptions = NonNullable<ReaderLoadParameters[1]>,
+> = {
   readonly __PROSE_READER_ENHANCER_ANNOTATIONS: boolean
+  /**
+   * Shows a book as the reader it enhances does, with the annotations that
+   * `annotations$` gives.
+   */
+  load: (
+    book: InheritBook,
+    options?: InheritLoadOptions & AnnotationsLoadOptions,
+  ) => void
   annotations: {
-    update: (settings: Partial<AnnotationsEnhancerOptions>) => void
     /**
-     * The annotations the app gives, as the enhancer reads them. It keeps
+     * The annotations of the book shown, as the enhancer reads them. It keeps
      * an annotation whose cfi cannot be read, with `parsedCfi` `undefined`,
      * and logs a warning. Such an annotation shows nowhere in the book.
      */

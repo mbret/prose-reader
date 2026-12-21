@@ -29,15 +29,29 @@ export type KoreaderProgressNavigationTarget = {
   value: string
 }
 
-export type KoreaderEnhancerOutput<InheritTarget> = {
+/**
+ * What the koreader enhancer adds to a reader whose `load()` takes a book of
+ * type `InheritBook` and options of type `InheritLoadOptions`, and whose
+ * targets are of type `InheritTarget`.
+ */
+export type KoreaderEnhancerOutput<
+  InheritTarget,
+  InheritBook = Book,
+  InheritLoadOptions extends { target?: InheritTarget } = {
+    target?: InheritTarget
+  },
+> = {
   /**
    * Shows a book as the reader it enhances does, and opens it at a KOReader
    * `progress` too. A progress naming nothing in the book opens it at its
    * start, as any such target does.
    */
   load: (
-    book: Book,
-    options?: { target?: InheritTarget | KoreaderProgressNavigationTarget },
+    book: InheritBook,
+    options?: LoadOptionsWithKoreaderProgress<
+      InheritTarget,
+      InheritLoadOptions
+    >,
   ) => void
   navigation: {
     navigate: (
@@ -71,6 +85,15 @@ const isKoreaderProgressTarget = (target: {
   type: string
 }): target is KoreaderProgressNavigationTarget =>
   target.type === "koreaderProgress"
+
+/**
+ * The options of the `load()` of the reader the enhancer enhances, with a
+ * KOReader `progress` as a target too.
+ */
+type LoadOptionsWithKoreaderProgress<InheritTarget, InheritLoadOptions> = Omit<
+  InheritLoadOptions,
+  "target"
+> & { target?: InheritTarget | KoreaderProgressNavigationTarget }
 
 /** A page number as KOReader writes one, `"12"`. */
 const PAGE_PROGRESS_PATTERN = /^\s*\d+\s*$/
@@ -160,10 +183,12 @@ export const koreaderEnhancer =
   <
     InheritOptions,
     InheritTarget extends { type: string },
+    InheritBook extends Book,
+    InheritLoadOptions extends { target?: InheritTarget },
     InheritOutput extends EnhancerOutput<RootEnhancer>,
   >(
     next: (options: InheritOptions) => InheritOutput & {
-      load: (book: Book, options?: { target?: InheritTarget }) => void
+      load: (book: InheritBook, options?: InheritLoadOptions) => void
       navigation: {
         navigate: (to: UserNavigationEntry<InheritTarget>) => void
       }
@@ -171,19 +196,29 @@ export const koreaderEnhancer =
   ) =>
   (
     options: InheritOptions,
-  ): InheritOutput & KoreaderEnhancerOutput<InheritTarget> => {
+  ): InheritOutput &
+    KoreaderEnhancerOutput<InheritTarget, InheritBook, InheritLoadOptions> => {
     const reader = next(options)
 
-    const load: KoreaderEnhancerOutput<InheritTarget>["load"] = (
-      book,
-      { target } = {},
-    ) => {
-      if (!target || !isKoreaderProgressTarget(target))
-        return reader.load(book, { target })
+    const load: KoreaderEnhancerOutput<
+      InheritTarget,
+      InheritBook,
+      InheritLoadOptions
+    >["load"] = (book, options) => {
+      const target = options?.target
 
-      reader.load(book, {
-        target: koreaderProgressToOpeningTarget(book.manifest, target.value),
-      })
+      if (target && isKoreaderProgressTarget(target)) {
+        // Passes on the options it does not read.
+        return reader.load(book, {
+          ...options,
+          target: koreaderProgressToOpeningTarget(book.manifest, target.value),
+        })
+      }
+
+      // Cast: with a target that is not a KOReader progress, the options are
+      // those of the reader the enhancer enhances. TypeScript cannot rebuild
+      // `InheritLoadOptions` from its `Omit` and a target of its own type.
+      reader.load(book, options as InheritLoadOptions | undefined)
     }
 
     const navigate = (

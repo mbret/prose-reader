@@ -542,3 +542,59 @@ describe("a row of the Annotations dialog", () => {
     })
   })
 })
+
+describe("the annotations of the next book", () => {
+  it("are those the app gives with it, without one of the previous book on the way", async () => {
+    let reader: AppReader | undefined
+
+    const createBookReader = () => {
+      reader = createAppReader({
+        numberOfAdjacentSpineItemToPreLoad: 0,
+        getRenderer: () => (props) => new EmptyRenderer(props),
+      })
+
+      return reader
+    }
+
+    const firstBook = { manifest: createBook(10) }
+    const nextBook = { manifest: createBook(4) }
+
+    /** Renders the app with a book and its annotations, given together. */
+    const showBook = (book: typeof firstBook, annotations: Annotation[]) =>
+      act(async () => {
+        root.render(
+          <ChakraProvider value={defaultSystem}>
+            <ReactReaderProvider
+              createReader={createBookReader}
+              book={book}
+              annotations={annotations}
+            >
+              <ReactReader />
+            </ReactReaderProvider>
+          </ChakraProvider>,
+        )
+      })
+
+    await showBook(firstBook, [createHighlight(7), createPageBookmark(8)])
+    await letTimePass()
+
+    if (!reader) throw new Error("react-reader created no reader")
+
+    const annotationIdsOfEachList: string[][] = []
+    const subscription = reader.annotations.annotations$.subscribe(
+      (annotations) => {
+        annotationIdsOfEachList.push(annotations.map(({ id }) => id))
+      },
+    )
+
+    await showBook(nextBook, [createHighlight(2)])
+    await letTimePass()
+    subscription.unsubscribe()
+
+    expect(
+      annotationIdsOfEachList,
+      "the ids of each list of annotations, from the one shown before the next book",
+    ).toEqual([["highlight-7", "bookmark-8"], ["highlight-2"]])
+    expect(reader.book?.manifest).toBe(nextBook.manifest)
+  })
+})

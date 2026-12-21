@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import {
+  type Book,
   createReader,
   DocumentRenderer,
+  extendReader,
   type Manifest,
   type NavigationTarget,
   type ReadingPosition,
@@ -364,4 +366,64 @@ describe("where the reader opens", () => {
       standingInAtSpineItemStart(opened, 1),
     )
   })
+})
+
+describe("the options of load() it does not read", () => {
+  /**
+   * The reader of an enhancer below the koreader enhancer, whose `load()`
+   * takes an option of its own, as the annotations enhancer's takes
+   * `annotations$`. It records the options each `load()` gives it.
+   */
+  const createReaderWithLoadOptionOfItsOwn = () => {
+    const optionsOfEachLoad: unknown[] = []
+    const reader = createReader({})
+
+    readers.push(reader)
+
+    const readerWithLoadOptionOfItsOwn = extendReader(reader, {
+      load: (
+        book: Book,
+        options?: Parameters<typeof reader.load>[1] & { ownOption?: string },
+      ) => {
+        optionsOfEachLoad.push(options)
+        reader.load(book, options)
+      },
+    })
+
+    return {
+      reader: koreaderEnhancer(() => readerWithLoadOptionOfItsOwn)({}),
+      optionsOfEachLoad,
+    }
+  }
+
+  it.each<{
+    target: KoreaderProgressNavigationTarget | NavigationTarget<"spineItem">
+    targetOfReaderBelow: NavigationTarget<"spineItem">
+  }>([
+    {
+      target: { type: "koreaderProgress", value: "2" },
+      targetOfReaderBelow: { type: "spineItem", value: 1 },
+    },
+    {
+      target: { type: "spineItem", value: 1 },
+      targetOfReaderBelow: { type: "spineItem", value: 1 },
+    },
+  ])(
+    "reach the reader it enhances, with a $target.type target",
+    ({ target, targetOfReaderBelow }) => {
+      const { reader, optionsOfEachLoad } = createReaderWithLoadOptionOfItsOwn()
+
+      reader.load(
+        {
+          manifest: comicManifest,
+          getResource: () => of(new Response("", { status: 200 })),
+        },
+        { target, ownOption: "passed on" },
+      )
+
+      expect(optionsOfEachLoad).toEqual([
+        { target: targetOfReaderBelow, ownOption: "passed on" },
+      ])
+    },
+  )
 })

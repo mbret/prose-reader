@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { BehaviorSubject, firstValueFrom, Subject } from "rxjs"
+import type { Manifest } from "@prose-reader/core"
+import {
+  BehaviorSubject,
+  firstValueFrom,
+  type Observable,
+  of,
+  Subject,
+} from "rxjs"
 import { describe, expect, it, onTestFinished, vi } from "vitest"
 import { report } from "./report.ts"
 import {
@@ -12,6 +19,7 @@ import {
   giveRangesOfFrameOneRect,
   goToSpineItem,
   installAnnotationsReaderTestEnvironment,
+  manifest,
   mountAnnotationsReader,
   mountReaderHoldingOneDocument,
   subscriptions,
@@ -179,6 +187,107 @@ const tapHighlight = (
     new MouseEventOfElement("click", { bubbles: true }),
   )
 }
+
+/** A book of two single pages, other than the one the reader opens first. */
+const nextBookManifest: Manifest = {
+  ...manifest,
+  title: "next",
+  spineItems: manifest.spineItems.map((spineItem) => ({
+    ...spineItem,
+    href: `/next_${spineItem.index}.xhtml`,
+    containerUri: `next_${spineItem.index}.xhtml`,
+    id: `next-${spineItem.index}`,
+  })),
+}
+
+const loadNextBook = async (
+  reader: AnnotationsReader,
+  annotations$?: Observable<Annotation[]>,
+) => {
+  reader.load(
+    {
+      manifest: nextBookManifest,
+      getResource: () => of(new Response("", { status: 200 })),
+    },
+    { annotations$ },
+  )
+  await vi.runAllTimersAsync()
+}
+
+/** The ids of each list that `annotations$` emits from now on. */
+const recordAnnotationIdsOfEachList = (reader: AnnotationsReader) => {
+  const annotationIdsOfEachList: string[][] = []
+
+  subscriptions.push(
+    reader.annotations.annotations$.subscribe((annotations) => {
+      annotationIdsOfEachList.push(annotations.map(({ id }) => id))
+    }),
+  )
+
+  return annotationIdsOfEachList
+}
+
+describe("the next book", () => {
+  const mountReaderShowingTwoAnnotations = async () => {
+    const annotationsOfFirstBook$ = new BehaviorSubject<Annotation[]>([])
+    const reader = await mountAnnotationsReader({
+      annotations$: annotationsOfFirstBook$,
+    })
+
+    annotationsOfFirstBook$.next([
+      createAnnotationAtRootOfSpineItem(reader, 0, "a0"),
+      createAnnotationAtRootOfSpineItem(reader, 1, "a1"),
+    ])
+    await vi.runAllTimersAsync()
+
+    expect(getHighlightedAnnotationIdsBySpineItem(reader)).toEqual([
+      ["a0"],
+      ["a1"],
+    ])
+
+    return { reader, annotationsOfFirstBook$ }
+  }
+
+  it("shows the annotations given with it, read in it, and never those of the previous book", async () => {
+    const { reader, annotationsOfFirstBook$ } =
+      await mountReaderShowingTwoAnnotations()
+    const [, secondItemOfNextBook] = nextBookManifest.spineItems
+
+    if (!secondItemOfNextBook) throw new Error("the next book has no item 1")
+
+    const c1: Annotation = {
+      id: "c1",
+      cfi: reader.book.cfi.generateRootCfi(secondItemOfNextBook),
+    }
+    const annotationIdsOfEachList = recordAnnotationIdsOfEachList(reader)
+
+    await loadNextBook(reader, new BehaviorSubject([c1]))
+
+    expect(
+      annotationIdsOfEachList,
+      "the ids of each list of annotations, from the one shown before the load",
+    ).toEqual([["a0", "a1"], ["c1"]])
+    expect(await firstValueFrom(reader.annotations.annotations$)).toEqual([
+      { ...c1, parsedCfi: reader.book.cfi.parseCfi(c1.cfi) },
+    ])
+    expect(getHighlightedAnnotationIdsBySpineItem(reader)).toEqual([[], ["c1"]])
+    expect(
+      annotationsOfFirstBook$.observed,
+      "whether the reader still observes the annotations of the previous book",
+    ).toBe(false)
+  })
+
+  it("shows no annotation when it is loaded without annotations", async () => {
+    const { reader, annotationsOfFirstBook$ } =
+      await mountReaderShowingTwoAnnotations()
+
+    await loadNextBook(reader)
+
+    expect(await firstValueFrom(reader.annotations.annotations$)).toEqual([])
+    expect(getHighlightedAnnotationIdsBySpineItem(reader)).toEqual([[], []])
+    expect(annotationsOfFirstBook$.observed).toBe(false)
+  })
+})
 
 /**
  * The highlights do not depend on whether the app observes the taps on them:

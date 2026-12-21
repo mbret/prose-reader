@@ -1,7 +1,9 @@
 import { useEffect } from "react"
 import { useLiveRef } from "reactjrx"
 import { skip } from "rxjs"
+import { observeAnnotationsOfBook } from "./annotations/observeAnnotationsOfBook.ts"
 import type { ReaderContextType } from "./context/context.ts"
+import { hasAnnotationsEnhancer } from "./context/useReader.ts"
 import {
   useReaderContext,
   useReaderContextValue,
@@ -12,13 +14,13 @@ import { useScreenSettingsScopeReference } from "./settings/useScreenSettingsSco
 
 export function ReaderLifecycle({
   createReader,
-  book,
   target,
-}: Pick<ReactReaderProviderProps, "createReader" | "book" | "target">) {
+}: Pick<ReactReaderProviderProps, "createReader" | "target">) {
   const context = useReaderContext()
-  const { readerElement, reader } = useReaderContextValue([
+  const { readerElement, reader, book } = useReaderContextValue([
     "readerElement",
     "reader",
+    "book",
   ])
   const screen = useScreenSettingsScopeReference()
   const screenRef = useLiveRef(screen)
@@ -89,7 +91,16 @@ export function ReaderLifecycle({
         return
       }
 
-      reader.load(book, { target: targetRef.current })
+      const target = targetRef.current
+
+      if (hasAnnotationsEnhancer(reader)) {
+        return reader.load(book, {
+          target,
+          annotations$: observeAnnotationsOfBook(context, book.manifest),
+        })
+      }
+
+      reader.load(book, { target })
     },
     [reader, book, context, targetRef],
   )

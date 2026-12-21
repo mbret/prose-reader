@@ -94,12 +94,9 @@ async function run() {
         return of(archive)
       },
     },
-    annotations: {
-      annotations$,
-    },
   })
 
-  reader.load({ manifest })
+  reader.load({ manifest }, { annotations$ })
 
   // biome-ignore lint/style/noNonNullAssertion: TODO
   createRoot(document.getElementById("bookmarks")!).render(
