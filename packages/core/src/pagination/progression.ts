@@ -37,23 +37,19 @@ export const getSpineItemProgression = (manifest: Manifest, index: number) => {
 }
 
 /**
- * How far into the book a page of a spine item starts, from 0 to 1: the item's
- * start, and the share of its weight the pages before this one hold.
+ * How far into the book a place in a spine item is, from 0 to 1: the item's
+ * start, and the share of its weight that is before the place.
  */
-export const getPageStartProgression = ({
+export const getProgressionInSpineItem = ({
   manifest,
   spineItemIndex,
-  pageIndex,
-  numberOfPages,
+  shareOfSpineItem,
 }: {
   manifest: Manifest
   spineItemIndex: number
-  pageIndex: number
-  numberOfPages: number
+  shareOfSpineItem: number
 }) => {
   const { start, weight } = getSpineItemProgression(manifest, spineItemIndex)
 
-  return numberOfPages > 0
-    ? start + (weight * pageIndex) / numberOfPages
-    : start
+  return start + weight * shareOfSpineItem
 }

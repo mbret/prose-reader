@@ -3,17 +3,21 @@ import type { BookContext } from "../../book/BookContext.ts"
 import type { CfiManager } from "../../cfi/index.ts"
 import type { ProseParsedCfi } from "../../cfi/parse.ts"
 import {
-  getPageStartProgression,
+  getProgressionInSpineItem,
   getSpineItemProgression,
 } from "../../pagination/progression.ts"
-import type { SpineItemPage } from "../../spine/locator/SpineLocator.ts"
-import type { PageEntry } from "../../spine/Pages.ts"
 import type { Spine } from "../../spine/Spine.ts"
+import {
+  getScrollPositionInSpineItemFromNode,
+  isScrolledByLine,
+} from "../../spineItem/nodeLocation.ts"
+import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import type {
   InternalNavigationAnchor,
   InternalNavigationAnchorPlace,
   InternalNavigationEntry,
   InternalNavigationInput,
+  NodePosition,
 } from "../types.ts"
 
 type Navigation = {
@@ -26,11 +30,30 @@ type Navigation = {
   previousNavigation?: InternalNavigationEntry
 }
 
+type PlaceShown = {
+  spineItem: SpineItem
+  /** `undefined` for a page that shows no node. */
+  nodePosition: NodePosition | undefined
+  shareOfSpineItemBefore: number
+  scrollDistancePastPlace: InternalNavigationAnchorPlace["scrollDistancePastPlace"]
+}
+
+const getShareOfSpineItemBeforePage = (
+  { pageGeometry: { numberOfPages } }: SpineItem,
+  pageIndex: number,
+) => (numberOfPages > 0 ? pageIndex / numberOfPages : 0)
+
+/** None when the distance is above the item, where the item before it is. */
+const getShareOfSpineItemAbove = (
+  { layoutInfo: { height } }: SpineItem,
+  distanceDownSpineItem: number,
+) => (height > 0 ? Math.max(0, distanceDownSpineItem) / height : 0)
+
 /**
  * The navigation's anchor: where it takes the reader in the text, as a cfi,
  * and how far into the book that is, refined as the reader finds out. The
  * reader exposes it as its reading position. Once it is a place, restoration
- * in controlled page turn mode returns to it after a relayout.
+ * returns to it after a relayout.
  *
  * - A target that names a place in the text, a cfi or what a selector found,
  *   comes with it once its document shows the place: its resolver sets it,
@@ -40,8 +63,12 @@ type Navigation = {
  * - Otherwise it is the first character of the begin edge of what shows at
  *   the navigation's position, the page pagination reports first, final as
  *   soon as that page is laid out. That includes a target whose document
- *   shows it names nothing. Where no text shows first on that page, it is the element
- *   that does, which can start on an earlier page: `isPageElement` says so.
+ *   shows it names nothing. Where no text shows first on that page, it is the
+ *   element that does, which can start on an earlier page: `isPageElement`
+ *   says so.
+ * - In a book that scrolls, a page can start anywhere on screen or above it.
+ *   The first line on screen takes the place of the first character of the
+ *   page, for the items whose lines the reader scrolls to.
  * - Until then it stands in: the start of the item the navigation goes to.
  *   Restoration works from the navigation's position, and the first
  *   restoration that lands on a layout with the page finds it.
@@ -75,7 +102,14 @@ export const withAnchor =
     bookContext: BookContext
   }) =>
   <N extends Navigation>(stream: Observable<N>): Observable<N> => {
-    const getPageAtNavigationPosition = ({ position }: N["navigation"]) => {
+    /**
+     * What the reader shows first at the navigation's position: the first
+     * line on screen in a book that scrolls, and otherwise the page that
+     * pagination reports as the begin edge.
+     */
+    const getPlaceShown = ({
+      position,
+    }: N["navigation"]): PlaceShown | undefined => {
       if (!position) return undefined
 
       /**
@@ -99,29 +133,71 @@ export const withAnchor =
       )
         return undefined
 
+      const line = spine.locator.getFirstNodeShownAtPosition(position)
+
+      if (line) {
+        if (!spine.isLayoutCurrentFor(line.spineItem)) return undefined
+
+        const { spineItem, node, offset } = line
+        const { top } = spine.getSpineItemSpineLayoutInfo(spineItem)
+        const topOfScreenInSpineItem = position.y - top
+
+        return {
+          spineItem,
+          nodePosition: { node, offset },
+          shareOfSpineItemBefore: getShareOfSpineItemAbove(
+            spineItem,
+            topOfScreenInSpineItem,
+          ),
+          scrollDistancePastPlace:
+            topOfScreenInSpineItem -
+            getScrollPositionInSpineItemFromNode(node, offset ?? 0, spineItem)
+              .y,
+        }
+      }
+
       const page = spine.pages.fromSpineItemPageIndex(
         begin.spineItem,
         begin.pageIndex,
       )
 
-      return page && { spineItem: begin.spineItem, page }
+      return (
+        page && {
+          spineItem: begin.spineItem,
+          nodePosition: page.firstVisibleNode,
+          shareOfSpineItemBefore: getShareOfSpineItemBeforePage(
+            begin.spineItem,
+            page.pageIndex,
+          ),
+          scrollDistancePastPlace:
+            begin.spineItem.layoutInputs?.settings.computedPageTurnMode ===
+            "scrollable"
+              ? undefined
+              : 0,
+        }
+      )
     }
 
     /**
-     * The page holding a target's place, once its item is ready on a current
-     * layout. Its item is the one the read of the cfi names, which an
-     * enhancer can map onto another. Every node has a page, one that isn't
-     * rendered that of the content after it.
+     * How far into the book the place a target names is, once its item is
+     * ready on a current layout: where its line is in a book that scrolls, and
+     * otherwise where the page holding it starts. Its item is the one the read
+     * of the cfi names, which an enhancer can map onto another. Every node has
+     * a page, one that isn't rendered that of the content after it.
      */
-    const getPageHoldingTargetPlace = (
+    const getProgressionOfTargetPlace = (
       parsedTargetPlaceCfi: ProseParsedCfi,
-    ): SpineItemPage | undefined => {
-      const { node, offset, spineItem } = cfi.resolveCfi(parsedTargetPlaceCfi)
+    ): number | undefined => {
+      const {
+        node,
+        offset = 0,
+        spineItem,
+      } = cfi.resolveCfi(parsedTargetPlaceCfi)
 
       /**
-       * The page holding a node is measured in the item's document, which a
-       * pending layout lays out again only if it can change the item: one of
-       * items after it leaves the document as it is.
+       * A node is measured in the item's document, which a pending layout
+       * lays out again only if it can change the item: one of items after it
+       * leaves the document as it is.
        */
       if (
         !spineItem ||
@@ -130,26 +206,35 @@ export const withAnchor =
       )
         return undefined
 
-      const pageIndex = node
-        ? spine.locator.getSpineItemPageIndexFromNode(
-            node,
-            offset ?? 0,
-            spineItem,
-          )
-        : 0
+      const getShareOfSpineItemBefore = (node: Node) =>
+        isScrolledByLine(spineItem)
+          ? getShareOfSpineItemAbove(
+              spineItem,
+              getScrollPositionInSpineItemFromNode(node, offset, spineItem).y,
+            )
+          : getShareOfSpineItemBeforePage(
+              spineItem,
+              spine.locator.getSpineItemPageIndexFromNode(
+                node,
+                offset,
+                spineItem,
+              ),
+            )
 
-      return { spineItem, pageIndex }
+      return getProgression(
+        spineItem,
+        node ? getShareOfSpineItemBefore(node) : 0,
+      )
     }
 
-    const getAnchorPageStartProgression = ({
-      spineItem,
-      pageIndex,
-    }: SpineItemPage) =>
-      getPageStartProgression({
+    const getProgression = (
+      spineItem: SpineItem,
+      shareOfSpineItemBefore: number,
+    ) =>
+      getProgressionInSpineItem({
         manifest: bookContext.manifest,
         spineItemIndex: spineItem.index,
-        pageIndex,
-        numberOfPages: spineItem.pageGeometry.numberOfPages,
+        shareOfSpineItem: shareOfSpineItemBefore,
       })
 
     /**
@@ -174,19 +259,34 @@ export const withAnchor =
       }
     }
 
-    const getPagePlace = (
-      { firstVisibleNode }: PageEntry,
-      pageCfi: string,
-    ): InternalNavigationAnchorPlace | undefined => {
-      const parsedPageCfi = cfi.parseCfi(pageCfi)
+    const getAnchorOfPlaceShown = ({
+      spineItem,
+      nodePosition,
+      shareOfSpineItemBefore,
+      scrollDistancePastPlace,
+    }: PlaceShown): InternalNavigationAnchor => {
+      const placeCfi = cfi.generateCfiForPage(spineItem.item, {
+        firstVisibleNode: nodePosition,
+      })
+      const parsedCfi = cfi.parseCfi(placeCfi)
 
-      return parsedPageCfi && !parsedPageCfi.isRootCfi
-        ? {
-            parsedCfi: parsedPageCfi,
-            isPageElement:
-              firstVisibleNode?.node.nodeType === Node.ELEMENT_NODE,
-          }
-        : undefined
+      return {
+        cfi: placeCfi,
+        percentageEstimateOfBook: getProgression(
+          spineItem,
+          shareOfSpineItemBefore,
+        ),
+        state: "final",
+        place:
+          parsedCfi && !parsedCfi.isRootCfi
+            ? {
+                parsedCfi,
+                isPageElement:
+                  nodePosition?.node.nodeType === Node.ELEMENT_NODE,
+                scrollDistancePastPlace,
+              }
+            : undefined,
+      }
     }
 
     /**
@@ -212,38 +312,20 @@ export const withAnchor =
       if (anchor?.state === "final" || anchor?.state === "error") return anchor
 
       if (anchor?.state === "targetPlace") {
-        const targetPlacePage = getPageHoldingTargetPlace(
+        const percentageEstimateOfBook = getProgressionOfTargetPlace(
           anchor.place.parsedCfi,
         )
 
-        return targetPlacePage
-          ? {
-              ...anchor,
-              percentageEstimateOfBook:
-                getAnchorPageStartProgression(targetPlacePage),
-              state: "final",
-            }
-          : endInErrorOnLoadFailure(anchor, navigation)
+        return percentageEstimateOfBook === undefined
+          ? endInErrorOnLoadFailure(anchor, navigation)
+          : { ...anchor, percentageEstimateOfBook, state: "final" }
       }
 
-      const page = awaitsDocument
-        ? undefined
-        : getPageAtNavigationPosition(navigation)
+      const placeShown = awaitsDocument ? undefined : getPlaceShown(navigation)
 
-      if (!page)
-        return endInErrorOnLoadFailure(getStandInAnchor(navigation), navigation)
-
-      const pageCfi = cfi.generateCfiForPage(page.spineItem.item, page.page)
-
-      return {
-        cfi: pageCfi,
-        percentageEstimateOfBook: getAnchorPageStartProgression({
-          spineItem: page.spineItem,
-          pageIndex: page.page.pageIndex,
-        }),
-        state: "final",
-        place: getPagePlace(page.page, pageCfi),
-      }
+      return placeShown
+        ? getAnchorOfPlaceShown(placeShown)
+        : endInErrorOnLoadFailure(getStandInAnchor(navigation), navigation)
     }
 
     return stream.pipe(

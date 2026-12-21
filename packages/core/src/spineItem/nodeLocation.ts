@@ -1,4 +1,6 @@
+import type { NodePosition } from "../navigation/types.ts"
 import {
+  getFirstNodeInBox,
   getNextNodeInDocumentOrder,
   getRangeFromNode,
   isHtmlElement,
@@ -43,21 +45,26 @@ const getRenderedRectOfNode = (node: Node, offset: number) => {
   return isHtmlElement(node) ? node.getClientRects()[0] : undefined
 }
 
+/** The boxes that a node's contents lay out: none for an `img`. */
+const getRenderedRectsOfContents = (node: Node) => {
+  const contents = node.ownerDocument?.createRange()
+
+  contents?.selectNodeContents(node)
+
+  return contents?.getClientRects()
+}
+
 /**
  * The last box a node's contents lay out, or, when they lay out none, as a
  * `video`'s sources, the last of its own: where its contents end, pages
  * after where it starts when it spans several.
  */
 const getRenderedEndOfContents = (node: Node) => {
-  const contents = node.ownerDocument?.createRange()
-
-  contents?.selectNodeContents(node)
-
   const getLastBox = (boxes: DOMRectList | undefined) =>
     boxes?.item(boxes.length - 1) ?? undefined
 
   return (
-    getLastBox(contents?.getClientRects()) ??
+    getLastBox(getRenderedRectsOfContents(node)) ??
     (isHtmlElement(node) ? getLastBox(node.getClientRects()) : undefined)
   )
 }
@@ -174,6 +181,24 @@ export const getPagePositionInSpineItemFromNode = (
   )
 
 /**
+ * Whether the reader scrolls to the lines of an item, as it is laid out now.
+ * It goes to the pages of the item when pages turn, and in two kinds of
+ * document of a book that scrolls. The lines of vertical writing run down its
+ * pages. A page of fixed layout that fits on screen is shown whole.
+ */
+export const isScrolledByLine = (spineItem: SpineItem) => {
+  const isFixedPageThatFitsOnScreen =
+    spineItem.renditionLayout === `pre-paginated` &&
+    spineItem.pageGeometry.numberOfPages === 1
+
+  return (
+    spineItem.layoutInputs?.settings.computedPageTurnMode === `scrollable` &&
+    !isFixedPageThatFitsOnScreen &&
+    !spineItem.isUsingVerticalWriting()
+  )
+}
+
+/**
  * How far down its item to scroll to a node, from `offset` on: to its line,
  * less the margin that the document has before its first line. The line then
  * has that margin above it on screen, clear of what the margin makes room
@@ -183,22 +208,14 @@ export const getPagePositionInSpineItemFromNode = (
  * title does. The space is a part of the document, so that line scrolls to the
  * start of the item.
  *
- * Two kinds of document scroll to the start of the page instead. The lines of
- * vertical writing run down its pages. A page of fixed layout that fits on
- * screen is shown whole.
+ * It is for an item that {@link isScrolledByLine}.
  */
 export const getScrollPositionInSpineItemFromNode = (
   node: Node,
   offset: number,
   spineItem: SpineItem,
 ) => {
-  const isFixedPageThatFitsOnScreen =
-    spineItem.renditionLayout === `pre-paginated` &&
-    spineItem.pageGeometry.numberOfPages === 1
-  const renderedBox =
-    isFixedPageThatFitsOnScreen || spineItem.isUsingVerticalWriting()
-      ? undefined
-      : getRenderedRectAtNode(node, offset)
+  const renderedBox = getRenderedRectAtNode(node, offset)
 
   if (!renderedBox)
     return getPagePositionInSpineItemFromNode(node, offset, spineItem)
@@ -215,4 +232,70 @@ export const getScrollPositionInSpineItemFromNode = (
   })
 
   return new SpineItemPosition({ x: 0, y: Math.max(0, y) })
+}
+
+/**
+ * The first line that a screen shows of an item, from where the top margin of
+ * its document ends on, or the first element without contents, such as an
+ * image, when that comes before any text: the place that
+ * {@link getScrollPositionInSpineItemFromNode} scrolls the nearest to `top`
+ * for. `top` is where the screen starts, down the item.
+ *
+ * Two kinds of node on the screen are not its first line:
+ * - A line that is more than half above that point. A line can also reach into
+ *   the box of the line after it, so a screen that starts with a line has the
+ *   end of the line before it.
+ * - An element that shows only blank space there, as a chapter that ends with
+ *   some. Its contents can be far above the screen.
+ */
+export const getFirstNodeOnScreenOfSpineItem = ({
+  spineItem,
+  top,
+  height,
+}: {
+  spineItem: SpineItem
+  top: number
+  height: number
+}): NodePosition | undefined => {
+  const { loadedDocument } = spineItem
+
+  if (!loadedDocument?.body) return undefined
+
+  const screen = measureFramePlacement(spineItem).toFrameBox({
+    left: 0,
+    right: spineItem.layoutInfo.width,
+    top,
+    bottom: top + height,
+  })
+  const topOfFirstLine = screen.top + getTopMarginOfDocument(spineItem)
+
+  const getFirstNodeFrom = (top: number): NodePosition | undefined => {
+    if (top >= screen.bottom) return undefined
+
+    const firstNode = getFirstNodeInBox(loadedDocument, { ...screen, top })
+
+    if (!firstNode) return undefined
+
+    const { node, offset } = firstNode
+
+    if (offset === undefined) {
+      const showsOnlyBlankSpace = !!getRenderedRectsOfContents(node)?.length
+
+      return showsOnlyBlankSpace && isHtmlElement(node)
+        ? getFirstNodeFrom(node.getBoundingClientRect().bottom)
+        : firstNode
+    }
+
+    const line = getRenderedRectOfNode(node, offset)
+    const isMostlyAboveFirstLine =
+      line !== undefined &&
+      line.bottom > top &&
+      line.top + line.height / 2 < topOfFirstLine
+
+    return isMostlyAboveFirstLine
+      ? (getFirstNodeFrom(line.bottom) ?? firstNode)
+      : firstNode
+  }
+
+  return getFirstNodeFrom(topOfFirstLine)
 }

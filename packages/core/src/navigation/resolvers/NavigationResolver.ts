@@ -9,6 +9,7 @@ import { SpinePosition, type UnboundSpinePosition } from "../../spine/types.ts"
 import {
   getPagePositionInSpineItemFromNode,
   getScrollPositionInSpineItemFromNode,
+  isScrolledByLine,
 } from "../../spineItem/nodeLocation.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import { SpineItemPosition } from "../../spineItem/types.ts"
@@ -60,10 +61,9 @@ export const createNavigationResolver = ({
     node: Node | null
     offset?: number
   }): SpinePosition => {
-    const getPositionInSpineItemFromNode =
-      spine.layoutInputs.settings.computedPageTurnMode === `scrollable`
-        ? getScrollPositionInSpineItemFromNode
-        : getPagePositionInSpineItemFromNode
+    const getPositionInSpineItemFromNode = isScrolledByLine(spineItem)
+      ? getScrollPositionInSpineItemFromNode
+      : getPagePositionInSpineItemFromNode
     const spineItemNavigation = node
       ? getPositionInSpineItemFromNode(node, offset, spineItem)
       : new SpineItemPosition({ x: 0, y: 0 })

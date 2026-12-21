@@ -133,7 +133,11 @@ export const createTargetResolvers = ({
                 spineItem.index,
               ).start,
               state: "targetPlace",
-              place: { parsedCfi, isPageElement: false },
+              place: {
+                parsedCfi,
+                isPageElement: false,
+                scrollDistancePastPlace: 0,
+              },
             }
           : undefined,
         directionFromLastNavigation: "forward",

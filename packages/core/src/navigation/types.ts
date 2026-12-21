@@ -142,8 +142,10 @@ export type ReadingPosition = {
   /**
    * How far into the book `cfi` is, from 0 to 1: where the page holding it
    * starts, estimated from each spine item's `progressionWeight` and the pages
-   * of its own. A position on the last page is short of 1. While the value is
-   * not a `success`, the start of the spine item the navigation goes to.
+   * of its own. In a book that scrolls, it is how far down its spine item the
+   * top of the screen is. A position on the last page is short of 1. While the
+   * value is not a `success`, the start of the spine item the navigation goes
+   * to.
    */
   percentageEstimateOfBook: number
   /**
@@ -159,7 +161,8 @@ export type ReadingPosition = {
    *   before the page holding it is laid out.
    * - `success`: the place the target names, or otherwise the first character
    *   of the page the navigation lands on, or the element that page starts
-   *   with when no text does, and where the page holding it starts.
+   *   with when no text does, and where the page holding it starts. In a book
+   *   that scrolls, it is the first line on screen rather than on a page.
    * - `error`: the spine item the navigation goes to failed to load, so no
    *   place in it can be found. `cfi` is what the reader knew by then: that
    *   item's start, or the place the target names.
@@ -180,8 +183,9 @@ export type ReadingPosition = {
  *   holding it is not laid out yet.
  * - `final`: the place the target names, or otherwise the first character of
  *   the page the navigation lands on, or the element that page starts with
- *   when no text does, and where the page holding it starts. It stays until
- *   the next navigation.
+ *   when no text does, and where the page holding it starts. In a book that
+ *   scrolls, it is the first line on screen rather than on a page. It stays
+ *   until the next navigation.
  * - `error`: the spine item the navigation goes to failed to load while the
  *   anchor stood in or was the target's place, which it keeps. It stays until
  *   the next navigation.
@@ -209,8 +213,8 @@ export type InternalNavigationAnchorPlace = {
   /**
    * The read of `cfi`, made once when `cfi` is set: by the target's resolver,
    * or by `withAnchor` for a page. It keeps what the `cfi.beforeResolve` hooks
-   * gave then. Restoration in controlled page turn mode returns to it, and
-   * `withAnchor` finds the page holding a target's place from it.
+   * gave then. Restoration returns to it, and `withAnchor` finds the page
+   * holding a target's place from it.
    */
   parsedCfi: ProseParsedCfi
   /**
@@ -220,6 +224,19 @@ export type InternalNavigationAnchorPlace = {
    * target names is never one: the navigation went to where it starts.
    */
   isPageElement: boolean
+  /**
+   * In a book that scrolls, how far the navigation is past the position that
+   * shows the place at the top of the screen, in pixels: what has scrolled
+   * above of its line, or of an image. It is negative when the screen starts
+   * with space before the place. Restoration keeps it, so a layout that moves
+   * nothing on screen leaves the navigation where it is.
+   *
+   * It is 0 for a place that a target names, or that a page starts with where
+   * pages turn: the reader goes to the place itself. It is `undefined` for a
+   * page of a book that scrolls whose lines the reader does not scroll to: the
+   * navigation can be anywhere down that page.
+   */
+  scrollDistancePastPlace: number | undefined
 }
 
 /**
