@@ -1,4 +1,5 @@
 import { takeUntil } from "rxjs"
+import { extendReader } from "../extendReader.ts"
 import type {
   EnhancerOptions,
   EnhancerOutput,
@@ -38,8 +39,7 @@ export const htmlEnhancer =
 
     links$.pipe(takeUntil(reader.$.destroy$)).subscribe()
 
-    return {
-      ...reader,
+    return extendReader(reader, {
       links$,
-    }
+    })
   }

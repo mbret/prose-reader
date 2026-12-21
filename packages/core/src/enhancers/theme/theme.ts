@@ -11,6 +11,7 @@ import {
 } from "../../utils/dom.ts"
 import { upsertCSSToFrame } from "../../utils/frames.ts"
 import { isDefined } from "../../utils/isDefined.ts"
+import { extendReader } from "../extendReader.ts"
 import type { EnhancerOutput, RootEnhancer } from "../types/enhancer.ts"
 import type { EnhancerThemeInputSettings, Theme } from "./types.ts"
 
@@ -166,5 +167,5 @@ export const themeEnhancer =
       .pipe(takeUntil(reader.$.destroy$))
       .subscribe()
 
-    return { ...reader, settings }
+    return extendReader(reader, { settings })
   }
