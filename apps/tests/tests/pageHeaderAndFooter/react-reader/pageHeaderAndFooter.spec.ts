@@ -81,7 +81,7 @@ test.describe("Given a reflowable book whose page margins can hold a line, in re
     await waitForSettled(page)
     await goToLongChapter(page)
 
-    const footer = page.getByText(/ in chapter · \d+%$/)
+    const footer = page.getByText(/^\d+ pages left in chapter · \d+% of book$/)
     const progressInCorner = page.getByText(/^\d+ %$/)
 
     await expect(footer).toBeVisible()
@@ -101,7 +101,7 @@ test.describe("Given a reflowable book whose page margins can hold a line, in re
     await waitForSettled(page)
     await goToLongChapter(page)
 
-    const footer = page.getByText(/ in chapter · \d+%$/)
+    const footer = page.getByText(/^\d+ pages left in chapter · \d+% of book$/)
     const centerBetweenMargins = (8 + (windowSize.width - 56)) / 2
 
     await updateSettings({
