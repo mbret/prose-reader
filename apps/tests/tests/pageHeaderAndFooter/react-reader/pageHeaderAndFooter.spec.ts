@@ -4,7 +4,11 @@ import {
   navigateToPageOfSpineItem,
   updateSettings,
 } from "../../utils"
-import { readSettledPagination, waitForSettled } from "../../utils/pagination"
+import {
+  readSettledChapterTitles,
+  readSettledPagination,
+  waitForSettled,
+} from "../../utils/pagination"
 import { getReader } from "../../utils/reader"
 import { test } from "../../utils/test"
 import { readTextColumnOfPageShown } from "../../utils/visibility"
@@ -34,13 +38,8 @@ test.describe("Given a reflowable book whose page margins can hold a line, in re
       beginPageIndex: 2,
     })
 
-    const chapterTitle = await (await getReader(page)).evaluate((reader) => {
-      let chapterInfo = reader.pagination.state.begin.chapterInfo
-
-      while (chapterInfo?.subChapter) chapterInfo = chapterInfo.subChapter
-
-      return chapterInfo?.title
-    })
+    const chapterTitles = await readSettledChapterTitles(page)
+    const chapterTitle = chapterTitles[chapterTitles.length - 1]
 
     expect(chapterTitle, "the reader knows the page's chapter").toBeTruthy()
 
