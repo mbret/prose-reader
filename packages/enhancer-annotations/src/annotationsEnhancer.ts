@@ -1,4 +1,5 @@
 import {
+  extendReader,
   isShallowEqual,
   type Reader,
   type ReaderBook,
@@ -196,8 +197,7 @@ export const annotationsEnhancer =
       .pipe(takeUntil(reader.$.destroy$))
       .subscribe()
 
-    return {
-      ...reader,
+    return extendReader(reader, {
       __PROSE_READER_ENHANCER_ANNOTATIONS: true,
       annotations: {
         annotations$: runtimeAnnotations$,
@@ -211,5 +211,5 @@ export const annotationsEnhancer =
         createAnnotation,
         update: settings.update.bind(settings),
       },
-    }
+    })
   }

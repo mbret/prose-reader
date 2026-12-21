@@ -16,6 +16,7 @@ import {
 import { isSamePaginationResult } from "../../pagination/edges.ts"
 import type { PaginationEdge } from "../../pagination/types.ts"
 import { Report } from "../../report.ts"
+import { extendReader } from "../extendReader.ts"
 import type { LayoutEnhancerOutput } from "../layout/layoutEnhancer.ts"
 import type { EnhancerOutput, RootEnhancer } from "../types/enhancer.ts"
 import { ResourcesLocator } from "./ResourcesLocator.ts"
@@ -119,8 +120,7 @@ export const paginationEnhancer =
     )
     const paginationSub = enhancedPagination$.subscribe(enhancedPagination)
 
-    return {
-      ...reader,
+    return extendReader(reader, {
       locateResource: resourcesLocator.locateResource.bind(resourcesLocator),
       destroy: () => {
         paginationSub.unsubscribe()
@@ -133,5 +133,5 @@ export const paginationEnhancer =
         },
         state$: enhancedPagination.asObservable(),
       },
-    } as unknown as PaginationOutput
+    }) as unknown as PaginationOutput
   }
