@@ -1,22 +1,23 @@
 import { createReader } from "@prose-reader/core"
-import { streamerEnhancer } from "@prose-reader/enhancer-streamer"
+import { openBook } from "@prose-reader/inline-streamer"
 
 /**
- * Opens a fixture of `public/epubs` with the streamer enhancer, from its url,
- * or from a `File` that the page makes of it: `?book=<name>&from=file`.
+ * Opens a fixture of `public/epubs` with `openBook`, from its url, or from a
+ * `File` that the page makes of it: `?book=<name>&from=file`.
  */
 async function run() {
   const query = new URLSearchParams(window.location.search)
   const bookName = query.get("book") ?? "sample.cbz"
   const bookUrl = `/epubs/${encodeURIComponent(bookName)}`
-  const book =
+  const book = await openBook(
     query.get("from") === "file"
       ? new File([await (await fetch(bookUrl)).blob()], bookName)
-      : bookUrl
+      : bookUrl,
+  )
 
-  const createBookReader = streamerEnhancer(createReader)
-  const reader = await createBookReader({
-    book,
+  const reader = createReader({
+    manifest: book.manifest,
+    getResource: book.getResource,
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
   })

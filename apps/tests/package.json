@@ -25,7 +25,7 @@
     "@prose-reader/enhancer-narration": "workspace:*",
     "@prose-reader/enhancer-pdf": "workspace:*",
     "@prose-reader/enhancer-search": "workspace:*",
-    "@prose-reader/enhancer-streamer": "workspace:*",
+    "@prose-reader/inline-streamer": "workspace:*",
     "@prose-reader/koreader": "workspace:*",
     "@prose-reader/react-reader": "workspace:*",
     "@prose-reader/streamer": "workspace:*",

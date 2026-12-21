@@ -1,21 +1,20 @@
 {
-  "name": "@prose-reader/enhancer-streamer",
+  "name": "@prose-reader/inline-streamer",
   "version": "36.0.0",
-  "description": "Open a book for a prose reader when you create it: pass a url or a File of an EPUB, CBZ, zip or text file, with no service worker.",
+  "description": "Open a book in the page for a prose reader: a url or a File of an EPUB, CBZ, zip or text file, with no service worker.",
   "keywords": [
     "prose-reader",
     "epub",
     "cbz",
     "ebook",
     "reader",
-    "enhancer",
     "streamer"
   ],
-  "homepage": "https://doc.prose-reader.com/enhancers/streamer",
+  "homepage": "https://doc.prose-reader.com/inline-streamer",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mbret/prose-reader.git",
-    "directory": "packages/enhancer-streamer"
+    "directory": "packages/inline-streamer"
   },
   "type": "module",
   "main": "./dist/index.js",
@@ -45,11 +44,11 @@
     "@prose-reader/streamer": "workspace:^"
   },
   "peerDependencies": {
-    "@prose-reader/core": "workspace:^",
     "@zip.js/zip.js": "^2.8.33",
     "rxjs": "^7.5.5"
   },
   "devDependencies": {
+    "@prose-reader/core": "workspace:^",
     "@zip.js/zip.js": "^2.27.0"
   },
   "engines": {

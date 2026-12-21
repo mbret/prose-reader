@@ -141,7 +141,6 @@ export default defineConfig({
         {
           label: "Enhancers",
           items: [
-            "enhancers/streamer",
             "enhancers/pdf",
             "enhancers/gestures",
             "enhancers/gallery",
@@ -153,6 +152,10 @@ export default defineConfig({
             "enhancers/koreader",
             "enhancers/cbz-and-comics-archives",
           ],
+        },
+        {
+          label: "Inline Streamer",
+          items: ["inline-streamer"],
         },
         {
           label: "Archive Reader",
