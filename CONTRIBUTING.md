@@ -109,10 +109,9 @@ for every package. npm takes a trusted publisher only for a package that
 exists, so publish the first version of a new package by hand, then add its
 trusted publisher.
 
-The release commit lands on `master` only, so `develop` keeps the versions and
-changelogs of an earlier release. Nothing reads them there: lerna finds the
-last release from the tags on `master`, and the packages reference each other
-with `workspace:^`.
+After a release, CI merges the release commit into `develop`, so `develop`
+has the versions and changelogs of the last release. If that merge conflicts,
+merge `master` into `develop` in a pull request, merged with a merge commit.
 
 ## Commit messages
 

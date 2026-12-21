@@ -254,3 +254,64 @@ jobs:
           tags: ${{ steps.tags.outputs.list }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # The release commit lands on master. Merged into develop, it gives develop
+  # the versions and changelogs of the release. Without it, a change on
+  # develop next to a version line conflicts with the next release pull
+  # request, as #1069 did. With it, that conflict shows on the pull request
+  # that makes the change, and its author resolves it there.
+  #
+  # A push with the job's token starts no workflow, so develop's checks do not
+  # run on the merge. The release commit changes only versions and changelogs.
+  merge_release_into_develop:
+    needs: [publish]
+    if: needs.publish.outputs.outcome == 'released'
+    runs-on: ubuntu-latest
+    permissions:
+      # to push the merge to develop
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: develop
+          # The merge needs the history of both branches.
+          fetch-depth: 0
+
+      # A merge can land on develop between the fetch and the push, so the
+      # merge is made again on the new develop, a few times. A conflict needs
+      # a person: merge master into develop by hand, with a merge commit.
+      - name: Merge the release into develop
+        shell: bash
+        env:
+          SHA: ${{ needs.publish.outputs.sha }}
+          VERSION: ${{ needs.publish.outputs.version }}
+        run: |
+          git config --global user.email "bret.maxime@gmail.com"
+          git config --global user.name "Maxime Bret"
+
+          for attempt in 1 2 3; do
+            git fetch --quiet origin develop
+            develop=$(git rev-parse FETCH_HEAD)
+            git checkout --quiet --detach "$develop"
+
+            if ! git merge --no-edit -m "chore: merge v${VERSION} into develop" "$SHA"; then
+              echo "::error title=Release not merged into develop::v${VERSION} conflicts with develop. Merge master into develop by hand, with a merge commit."
+              exit 1
+            fi
+
+            if git push --no-verify origin HEAD:refs/heads/develop; then
+              echo "::notice title=Release merged into develop::v${VERSION} is on develop"
+              exit 0
+            fi
+
+            if [ "$(git ls-remote origin refs/heads/develop | cut -f1)" = "$develop" ]; then
+              echo "::error title=Release not merged into develop::The push to develop was refused, and develop has not moved"
+              exit 1
+            fi
+
+            echo "develop moved during attempt ${attempt}, so the merge is made again"
+          done
+
+          echo "::error title=Release not merged into develop::develop moved during each of the 3 attempts. Re-run this job."
+          exit 1
