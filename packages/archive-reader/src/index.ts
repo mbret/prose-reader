@@ -36,6 +36,7 @@ export { readRecordAsText } from "./archives/readRecordAsText.ts"
 export type {
   Archive,
   ArchiveRecord,
+  ArchiveStructure,
   DirectoryRecord,
   FileRecord,
 } from "./archives/types.ts"
