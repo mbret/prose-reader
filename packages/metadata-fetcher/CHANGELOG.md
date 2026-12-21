@@ -3,6 +3,202 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [52.0.0](https://github.com/mbret/prose-reader/compare/v51.0.0...v52.0.0) (2026-12-21)
+
+**Note:** Version bump only for package @prose-reader/metadata-fetcher
+
+
+
+
+
+## [51.0.0](https://github.com/mbret/prose-reader/compare/v50.1.0...v51.0.0) (2026-12-18)
+
+**Note:** Version bump only for package @prose-reader/metadata-fetcher
+
+
+
+
+
+## [50.1.0](https://github.com/mbret/prose-reader/compare/v50.0.0...v50.1.0) (2026-12-18)
+
+### Features
+
+* **metadata-fetcher:** fetch the full Google Books record of the best match ([e026d17](https://github.com/mbret/prose-reader/commit/e026d17a24d587ddffaa9a43415d4f264f138bd7))
+
+
+## [50.0.0](https://github.com/mbret/prose-reader/compare/v49.4.0...v50.0.0) (2026-12-18)
+
+**Note:** Version bump only for package @prose-reader/metadata-fetcher
+
+
+
+
+
+## [49.4.0](https://github.com/mbret/prose-reader/compare/v49.3.0...v49.4.0) (2026-12-18)
+
+**Note:** Version bump only for package @prose-reader/metadata-fetcher
+
+
+
+
+
+## [49.2.0](https://github.com/mbret/prose-reader/compare/v49.1.0...v49.2.0) (2026-12-17)
+
+**Note:** Version bump only for package @prose-reader/metadata-fetcher
+
+
+
+
+
+## [49.0.0](https://github.com/mbret/prose-reader/compare/v48.0.0...v49.0.0) (2026-12-16)
+
+**Note:** Version bump only for package @prose-reader/metadata-fetcher
+
+
+
+
+
+## [48.0.0](https://github.com/mbret/prose-reader/compare/v47.0.1...v48.0.0) (2026-12-16)
+
+**Note:** Version bump only for package @prose-reader/metadata-fetcher
+
+
+
+
+
+## [47.0.0](https://github.com/mbret/prose-reader/compare/v46.1.0...v47.0.0) (2026-11-22)
+
+**Note:** Version bump only for package @prose-reader/metadata-fetcher
+
+
+
+
+
+## [46.0.0](https://github.com/mbret/prose-reader/compare/v45.0.0...v46.0.0) (2026-11-21)
+
+### ⚠ BREAKING CHANGES
+
+* every `@prose-reader/*` package is published as an ES module only. The CommonJS builds (`dist/**/*.cjs`) are removed, and every package declares `engines.node >=22.12`.
+
+  - With `import` or a bundler, Metro included, no change is necessary.
+  - On Node.js 22.12 or later, `require()` loads the ES module build.
+  - On an older Node.js, use `await import()`, or convert the file to an ES module.
+  - In TypeScript, an ES module file resolves the types from TypeScript 5.0, with `bundler`, `node16` or `nodenext` resolution. A CommonJS file needs `"module": "nodenext"` and TypeScript 5.8 or later. Under `node16`, use `await import()`, or convert the file to an ES module.
+  - If a test runner loads modules with its own CommonJS loader, for example Jest without ES module support, transform `@prose-reader/*` or enable ES module support in the runner.
+  - The `module` field, and the `react-native` field of `@prose-reader/react-native`, are removed. Both named the same file as `main`, which tools read instead.
+
+### Bug Fixes
+
+* ship ES modules only, and check every published package's types ([88122a6](https://github.com/mbret/prose-reader/commit/88122a6393a41e8b55b775c5507443a0c0ca72e7))
+
+
+## [45.0.0](https://github.com/mbret/prose-reader/compare/v44.0.0...v45.0.0) (2026-11-16)
+
+**Note:** Version bump only for package @prose-reader/metadata-fetcher
+
+
+
+
+
+## [44.0.0](https://github.com/mbret/prose-reader/compare/v43.0.0...v44.0.0) (2026-11-14)
+
+**Note:** Version bump only for package @prose-reader/metadata-fetcher
+
+
+
+
+
+## [43.0.0](https://github.com/mbret/prose-reader/compare/v42.0.0...v43.0.0) (2026-11-11)
+
+**Note:** Version bump only for package @prose-reader/metadata-fetcher
+
+
+
+
+
+## [42.0.0](https://github.com/mbret/prose-reader/compare/v41.0.0...v42.0.0) (2026-11-10)
+
+**Note:** Version bump only for package @prose-reader/metadata-fetcher
+
+
+
+
+
+## [41.0.0](https://github.com/mbret/prose-reader/compare/v40.0.0...v41.0.0) (2026-11-10)
+
+**Note:** Version bump only for package @prose-reader/metadata-fetcher
+
+
+
+
+
+## [40.0.0](https://github.com/mbret/prose-reader/compare/v39.0.0...v40.0.0) (2026-11-05)
+
+### Features
+
+* **metadata-fetcher:** fetch the details of accepted matches ([72b835a](https://github.com/mbret/prose-reader/commit/72b835a3e8fd2055fba8728123146a25b6a7e38b))
+* **metadata-fetcher:** give Google Books matches the largest cover ([adbb121](https://github.com/mbret/prose-reader/commit/adbb121c925f4f62cb8c8c98ab742262e567504c))
+
+### Bug Fixes
+
+* **metadata-fetcher:** complete only the best accepted match, and mark its failure ([30894a6](https://github.com/mbret/prose-reader/commit/30894a6c1450c8e123f0845c4e064eab8291ca45))
+* **metadata-fetcher:** test the acceptance gate on details, and correct the docs ([9ae6f1f](https://github.com/mbret/prose-reader/commit/9ae6f1fa3d3be44a4b72a4d574273c9b7a19cb99))
+
+
+## [39.0.0](https://github.com/mbret/prose-reader/compare/v38.0.1...v39.0.0) (2026-11-04)
+
+**Note:** Version bump only for package @prose-reader/metadata-fetcher
+
+
+
+
+
+## [38.0.1](https://github.com/mbret/prose-reader/compare/v38.0.0...v38.0.1) (2026-11-03)
+
+**Note:** Version bump only for package @prose-reader/metadata-fetcher
+
+
+
+
+
+## [38.0.0](https://github.com/mbret/prose-reader/compare/v37.0.0...v38.0.0) (2026-11-02)
+
+### ⚠ BREAKING CHANGES
+
+* **metadata-fetcher:** `googleBooksLookupFromInput`, `GoogleBooksLookup` and
+  `projectGutenbergLookupFromInput` are removed; use
+  `identifierValue(input.identifiers, "GoogleBooks")` or
+  `identifierValue(input.identifiers, "ProjectGutenberg")` from
+  `@prose-reader/archive-reader`. The `matchedIdentifier` option of
+  `resolveGoogleBooksVolume` and `resolveProjectGutenbergRecord`, and the
+  `matchedProjectGutenbergIdentifier` option of `resolveOpenLibraryDoc`,
+  are removed, and candidates no longer carry the input's identifier
+  spelling.
+
+### Features
+
+* **metadata-fetcher:** retry rate limits, honouring Retry-After ([bc3cd75](https://github.com/mbret/prose-reader/commit/bc3cd7531de8327e609df2ef1be0fba791f8c32a))
+
+### Bug Fixes
+
+* **metadata-fetcher:** compare identifiers only within a shared namespace ([697b34f](https://github.com/mbret/prose-reader/commit/697b34f202ad12c180b435270570950a4205d2b9))
+* **metadata-fetcher:** compare UUIDs and URNs in their own namespace ([5595b91](https://github.com/mbret/prose-reader/commit/5595b9144e70755988b5e4b8a1a1869c191631e6))
+* **metadata-fetcher:** leave a blank-scheme URN unscoped, and compare URNs as RFC 8141 does ([dea0dff](https://github.com/mbret/prose-reader/commit/dea0dff6217f2ab943f68606386b9b9aa37f147d)), references [#623](https://github.com/mbret/prose-reader/issues/623)
+* **metadata-fetcher:** release the body of a response nobody reads ([2585fcf](https://github.com/mbret/prose-reader/commit/2585fcf88fb93a04836e0f38ef50ef9e5dbf4798))
+
+### Code Refactoring
+
+* **metadata-fetcher:** stop copying the input identifier onto candidates ([4dbc7e2](https://github.com/mbret/prose-reader/commit/4dbc7e2ccfa1186e7956711d7d9d12f7aabc184d))
+
+
+## [37.0.0](https://github.com/mbret/prose-reader/compare/v36.0.0...v37.0.0) (2026-11-02)
+
+**Note:** Version bump only for package @prose-reader/metadata-fetcher
+
+
+
+
+
 ## [36.0.0](https://github.com/mbret/prose-reader/compare/v35.0.1...v36.0.0) (2026-10-29)
 
 **Note:** Version bump only for package @prose-reader/metadata-fetcher

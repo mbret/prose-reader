@@ -3,6 +3,237 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [52.0.0](https://github.com/mbret/prose-reader/compare/v51.0.0...v52.0.0) (2026-12-21)
+
+**Note:** Version bump only for package @prose-reader/enhancer-gestures
+
+
+
+
+
+## [51.0.0](https://github.com/mbret/prose-reader/compare/v50.1.0...v51.0.0) (2026-12-18)
+
+**Note:** Version bump only for package @prose-reader/enhancer-gestures
+
+
+
+
+
+## [50.0.0](https://github.com/mbret/prose-reader/compare/v49.4.0...v50.0.0) (2026-12-18)
+
+**Note:** Version bump only for package @prose-reader/enhancer-gestures
+
+
+
+
+
+## [49.4.0](https://github.com/mbret/prose-reader/compare/v49.3.0...v49.4.0) (2026-12-18)
+
+**Note:** Version bump only for package @prose-reader/enhancer-gestures
+
+
+
+
+
+## [49.3.0](https://github.com/mbret/prose-reader/compare/v49.2.0...v49.3.0) (2026-12-17)
+
+**Note:** Version bump only for package @prose-reader/enhancer-gestures
+
+
+
+
+
+## [49.2.0](https://github.com/mbret/prose-reader/compare/v49.1.0...v49.2.0) (2026-12-17)
+
+**Note:** Version bump only for package @prose-reader/enhancer-gestures
+
+
+
+
+
+## [49.0.0](https://github.com/mbret/prose-reader/compare/v48.0.0...v49.0.0) (2026-12-16)
+
+### ⚠ BREAKING CHANGES
+
+* **enhancer-gestures:** @prose-reader/enhancer-gestures declares gesturx 14 as a peer dependency. Install it with `npm install gesturx@14`. The events on `gestures$` are gesturx 14 events:
+  - `delay` is `deltaTime`, `deltaPointersAngle` is `rotation` (from the start of the gesture), and `pointersAverageDistance` is `distance`.
+  - `velocityX` and `velocityY` of a pan, pinch or tap event are the speed over the last 100 ms. The average speed since the start is `overallVelocityX` and `overallVelocityY`.
+  - On a pinch event, `distance` is the average distance between the fingers, `deltaDistance` is its change since the start, `stepDistance` is its change since the previous event, and `stepScale` replaces `deltaDistanceScale`. `event` is typed `PointerEvent | WheelEvent`.
+  - The `angle` of a swipe event is the direction of the release speed.
+
+### Bug Fixes
+
+* **enhancer-gestures:** require gesturx 14 ([acda3c2](https://github.com/mbret/prose-reader/commit/acda3c288f939b816299e3d2b4cc76e6d239c777))
+
+
+## [48.0.0](https://github.com/mbret/prose-reader/compare/v47.0.1...v48.0.0) (2026-12-16)
+
+### ⚠ BREAKING CHANGES
+
+* **enhancer-gestures:** @prose-reader/enhancer-gestures declares gesturx 9 as a peer dependency. Install it with `npm install gesturx@9`. gesturx 9's types need TypeScript 5.0 or later.
+
+### Bug Fixes
+
+* **enhancer-gestures:** require gesturx 9 ([cb7a805](https://github.com/mbret/prose-reader/commit/cb7a805046039aa6b731da05abc383fcfa5f59ae))
+
+
+## [47.0.0](https://github.com/mbret/prose-reader/compare/v46.1.0...v47.0.0) (2026-11-22)
+
+**Note:** Version bump only for package @prose-reader/enhancer-gestures
+
+
+
+
+
+## [46.1.0](https://github.com/mbret/prose-reader/compare/v46.0.0...v46.1.0) (2026-11-21)
+
+**Note:** Version bump only for package @prose-reader/enhancer-gestures
+
+
+
+
+
+## [46.0.0](https://github.com/mbret/prose-reader/compare/v45.0.0...v46.0.0) (2026-11-21)
+
+### ⚠ BREAKING CHANGES
+
+* every `@prose-reader/*` package is published as an ES module only. The CommonJS builds (`dist/**/*.cjs`) are removed, and every package declares `engines.node >=22.12`.
+
+  - With `import` or a bundler, Metro included, no change is necessary.
+  - On Node.js 22.12 or later, `require()` loads the ES module build.
+  - On an older Node.js, use `await import()`, or convert the file to an ES module.
+  - In TypeScript, an ES module file resolves the types from TypeScript 5.0, with `bundler`, `node16` or `nodenext` resolution. A CommonJS file needs `"module": "nodenext"` and TypeScript 5.8 or later. Under `node16`, use `await import()`, or convert the file to an ES module.
+  - If a test runner loads modules with its own CommonJS loader, for example Jest without ES module support, transform `@prose-reader/*` or enable ES module support in the runner.
+  - The `module` field, and the `react-native` field of `@prose-reader/react-native`, are removed. Both named the same file as `main`, which tools read instead.
+
+### Bug Fixes
+
+* ship ES modules only, and check every published package's types ([88122a6](https://github.com/mbret/prose-reader/commit/88122a6393a41e8b55b775c5507443a0c0ca72e7))
+
+
+## [45.0.0](https://github.com/mbret/prose-reader/compare/v44.0.0...v45.0.0) (2026-11-16)
+
+**Note:** Version bump only for package @prose-reader/enhancer-gestures
+
+
+
+
+
+## [44.0.0](https://github.com/mbret/prose-reader/compare/v43.0.0...v44.0.0) (2026-11-14)
+
+### ⚠ BREAKING CHANGES
+
+* **deps:** @prose-reader/react-reader needs reactjrx 6: its
+  reactjrx peer is `6.x`. @prose-reader/react-native needs Expo SDK 58:
+  its expo-file-system peer is `^58.0.0`.
+
+### Bug Fixes
+
+* **enhancer-gestures:** keep gestures alive when a beforeTapGesture hook gives no verdict or fails ([d9d9160](https://github.com/mbret/prose-reader/commit/d9d9160829dfda978954e20e6156a9034522281f))
+
+### Build System
+
+* **deps:** upgrade reactjrx to 6, Expo to SDK 58 and the other dependencies ([8b41a66](https://github.com/mbret/prose-reader/commit/8b41a66f69c7d78924eea0ff8bf199a009ad3a47))
+
+
+## [43.0.0](https://github.com/mbret/prose-reader/compare/v42.0.0...v43.0.0) (2026-11-11)
+
+### ⚠ BREAKING CHANGES
+
+* **core:** `reader.utils.injectScopedCSS` no longer takes a
+  document. It injects into the reader's document: replace
+  `injectScopedCSS(document, scope, style)` with
+  `injectScopedCSS(scope, style)`. It also replaces every `${id}` in the
+  style, not only the first one.
+* **enhancer-gestures:** the enhancer needs gesturx 8 (`^8.0.0`) as a peer.
+  Install it with `npm install gesturx@^8.0.0`. While the reader is
+  mounted, its container has `touch-action: none !important` from the
+  enhancer's stylesheet, and every element in it inherits that value: it
+  wins over a `touch-action` that your app sets on the container without
+  `!important`. A swipe turns the page from the speed of the finger when it
+  lifts, not from the average speed of the gesture, and a gesture that
+  starts on the reader goes on until the release, also outside the reader.
+
+### Features
+
+* **enhancer-gestures:** move to gesturx 8, and set touch-action from the stylesheet ([e2d26f9](https://github.com/mbret/prose-reader/commit/e2d26f9113655cac2505dba6cf5d4ffc3593e24b))
+
+### Bug Fixes
+
+* **core:** inject an enhancer's scoped CSS into the reader's document, with every id replaced ([e38fd2e](https://github.com/mbret/prose-reader/commit/e38fd2e980f77a375c38037590cf3fd5dfe2eebb))
+
+
+## [42.0.0](https://github.com/mbret/prose-reader/compare/v41.0.0...v42.0.0) (2026-11-10)
+
+**Note:** Version bump only for package @prose-reader/enhancer-gestures
+
+
+
+
+
+## [41.0.0](https://github.com/mbret/prose-reader/compare/v40.0.0...v41.0.0) (2026-11-10)
+
+**Note:** Version bump only for package @prose-reader/enhancer-gestures
+
+
+
+
+
+## [40.0.0](https://github.com/mbret/prose-reader/compare/v39.0.0...v40.0.0) (2026-11-05)
+
+### ⚠ BREAKING CHANGES
+
+* **core:** SettingsManager.getDefaultSettings() is protected. Read
+  the defaults from settings.defaults instead, such as
+  reader.gestures.settings.defaults.
+
+### Features
+
+* **core:** expose each setting's declared default as settings.defaults ([77fa1fc](https://github.com/mbret/prose-reader/commit/77fa1fc3dd77c583a61af211f97811052ff201a5))
+
+
+## [39.0.0](https://github.com/mbret/prose-reader/compare/v38.0.1...v39.0.0) (2026-11-04)
+
+**Note:** Version bump only for package @prose-reader/enhancer-gestures
+
+
+
+
+
+## [38.0.1](https://github.com/mbret/prose-reader/compare/v38.0.0...v38.0.1) (2026-11-03)
+
+**Note:** Version bump only for package @prose-reader/enhancer-gestures
+
+
+
+
+
+## [38.0.0](https://github.com/mbret/prose-reader/compare/v37.0.0...v38.0.0) (2026-11-02)
+
+**Note:** Version bump only for package @prose-reader/enhancer-gestures
+
+
+
+
+
+## [37.0.0](https://github.com/mbret/prose-reader/compare/v36.0.0...v37.0.0) (2026-11-02)
+
+### ⚠ BREAKING CHANGES
+
+* **enhancer-gestures:** the gestures settings no longer have
+  `fontScalePinchEnabled`, `fontScalePinchThrottleTime`,
+  `fontScaleMinScale` and `fontScaleMaxScale`, and a pinch never changes
+  `fontScale`. Remove those settings from the options and the
+  `gestures.settings.update()` calls you pass. To resize text with a
+  pinch, set `zoomMaxScale` to `1`, so that a pinch never zooms, and
+  update `fontScale` from the pinch events of `reader.gestures.gestures$`.
+
+### Bug Fixes
+
+* **enhancer-gestures:** make a pinch only zoom ([c9d3f4b](https://github.com/mbret/prose-reader/commit/c9d3f4b6e9b7dc483ca48f632c0cf0f44189da7c)), closes [#654](https://github.com/mbret/prose-reader/issues/654)
+* **enhancer-gestures:** report a pinch's start and end on gestures$ ([ecb5bb7](https://github.com/mbret/prose-reader/commit/ecb5bb7d9049c4dd27a5c3bb7d0ae8b52acf2754)), references [#654](https://github.com/mbret/prose-reader/issues/654)
+
+
 ## [36.0.0](https://github.com/mbret/prose-reader/compare/v35.0.1...v36.0.0) (2026-10-29)
 
 ### ⚠ BREAKING CHANGES
