@@ -9,7 +9,7 @@ import { act, type ReactElement } from "react"
 import { createRoot } from "react-dom/client"
 import { renderToStaticMarkup } from "react-dom/server"
 import { LuPause, LuPlay } from "react-icons/lu"
-import { BehaviorSubject } from "rxjs"
+import { BehaviorSubject, of } from "rxjs"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { NarrationControlsSection } from "./NarrationControlsSection.tsx"
 
@@ -46,6 +46,7 @@ const createControlledNarration = (initialState: NarrationState) => {
       return stateSubject.value
     },
     hasNothingToNarrate: false,
+    hasNothingToNarrate$: of(false),
     play: vi.fn(),
     playFromCfi: vi.fn(),
     pause: vi.fn(),

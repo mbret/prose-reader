@@ -148,10 +148,12 @@ reader.narration.state$.subscribe(({ status, activeUnit }) => {
 
 ### `.hasNothingToNarrate`
 
-Whether no spine item of the book may contain text, as in a comic. It does not change for a reader: use it to disable a control of the narration.
+Whether no spine item of the book shown may contain text, as in a comic. Use it to disable a control of the narration. `hasNothingToNarrate$` gives it as soon as you subscribe, then each time the book shown changes it.
 
 ```typescript
-playButton.disabled = reader.narration.hasNothingToNarrate
+reader.narration.hasNothingToNarrate$.subscribe((hasNothingToNarrate) => {
+  playButton.disabled = hasNothingToNarrate
+})
 ```
 
 ## The active unit on the page

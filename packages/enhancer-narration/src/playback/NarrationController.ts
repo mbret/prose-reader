@@ -1,5 +1,6 @@
 import {
   type Reader,
+  type ReaderBook,
   reportRecoveredError,
   type SpineItem,
 } from "@prose-reader/core"
@@ -173,9 +174,12 @@ const getActiveUnitOfPlaybackState = (playbackState: PlaybackState) =>
  * It reports a cfi that cannot be read. The narration plays that unit, which
  * is not painted and not followed.
  */
-const readCfiOfActiveUnit = (reader: Reader, { cfi }: NarrationActiveUnit) => {
+const readCfiOfActiveUnit = (
+  book: ReaderBook,
+  { cfi }: NarrationActiveUnit,
+) => {
   try {
-    const readOfCfi = readCfi(reader, cfi)
+    const readOfCfi = readCfi(book, cfi)
 
     if (!readOfCfi) {
       reportRecoveredError(
@@ -199,7 +203,7 @@ const readCfiOfActiveUnit = (reader: Reader, { cfi }: NarrationActiveUnit) => {
  * on the active unit of `previousState` keeps the read of `previousState`.
  */
 const getPlaybackStateToDeliver = (
-  reader: Reader,
+  book: ReaderBook,
   previousState: DeliveredPlaybackState | undefined,
   countedPlaybackState: CountedPlaybackState,
 ): DeliveredPlaybackState => {
@@ -217,7 +221,7 @@ const getPlaybackStateToDeliver = (
     ...countedPlaybackState,
     readOfActiveUnitCfi: isOnActiveUnitOfPreviousState
       ? previousState.readOfActiveUnitCfi
-      : activeUnit && readCfiOfActiveUnit(reader, activeUnit),
+      : activeUnit && readCfiOfActiveUnit(book, activeUnit),
   }
 }
 
@@ -356,7 +360,7 @@ export class NarrationController {
       scan<CountedPlaybackState, DeliveredPlaybackState, undefined>(
         (previousState, countedPlaybackState) =>
           getPlaybackStateToDeliver(
-            this.reader,
+            this.book,
             previousState,
             countedPlaybackState,
           ),
@@ -399,16 +403,22 @@ export class NarrationController {
   )
 
   /**
-   * Worked out once: the spine items of a reader do not change, and neither
-   * do their renderers.
+   * Worked out once: the spine items of a book do not change, and neither do
+   * their renderers.
    */
   public readonly hasNothingToNarrate: boolean
 
+  /**
+   * Narrates `book`. The reader's narration builds one controller for each
+   * book it shows, with the sources it keeps whatever the book, and destroys
+   * it when the book changes.
+   */
   constructor(
     private readonly reader: Reader,
+    private readonly book: ReaderBook,
     private readonly sources: readonly NarrationSource[],
   ) {
-    this.hasNothingToNarrate = !reader.book.spineItemsManager.items.some(
+    this.hasNothingToNarrate = !book.spineItemsManager.items.some(
       (spineItem) => spineItem.renderer.mayContainText,
     )
 
@@ -470,8 +480,8 @@ export class NarrationController {
   }
 
   public playFromCfi(cfi: string) {
-    const readOfCfi = readCfi(this.reader, cfi)
-    const spineItem = this.reader.book.spineItemsManager.get(
+    const readOfCfi = readCfi(this.book, cfi)
+    const spineItem = this.book.spineItemsManager.get(
       readOfCfi?.parsedCfi.itemIndex,
     )
 
@@ -638,7 +648,7 @@ export class NarrationController {
 
     return range(
       spineItemIndex,
-      this.reader.book.spineItemsManager.items.length - spineItemIndex,
+      this.book.spineItemsManager.items.length - spineItemIndex,
     ).pipe(
       concatMap((indexOfSpineItemToNarrate) =>
         indexOfSpineItemToNarrate === spineItemIndex
@@ -710,9 +720,7 @@ export class NarrationController {
   ): Observable<PlaybackStep> {
     if (isPlaceOnUnit(place)) return this.playSpineItemNarrationFromUnit$(place)
 
-    const spineItem = this.reader.book.spineItemsManager.get(
-      place.spineItemIndex,
-    )
+    const spineItem = this.book.spineItemsManager.get(place.spineItemIndex)
 
     if (!spineItem) return EMPTY
 
