@@ -3,7 +3,6 @@ import {
   createArchiveFromText,
 } from "@prose-reader/archive-reader"
 import { createArchiveFromZipJs } from "@prose-reader/archive-reader/archives/createArchiveFromZipJs"
-import type { CreateReaderOptions, Reader } from "@prose-reader/core"
 import {
   detectMimeTypeFromName,
   getUriBasename,
@@ -12,28 +11,28 @@ import {
 import { Streamer } from "@prose-reader/streamer"
 import { BlobReader, HttpRangeReader, ZipReader } from "@zip.js/zip.js"
 
-export type StreamerEnhancerOptions = {
+export type OpenBookOptions = {
   /**
-   * The book to open: a url, or a `File` or `Blob` that the page holds. It
-   * reads an EPUB, a CBZ or a zip of images, and a text file: one typed
-   * `text/plain` or named `.txt`. The last segment of a url's path names the
-   * book, and a `File` keeps its own name.
-   *
-   * A zip at a url is read with range requests: only its index and the files
-   * that the reader reads are downloaded. A server that does not answer them
-   * with `Accept-Ranges: bytes`, exposed to the page when it is on another
-   * origin, gets the whole book downloaded once instead.
-   */
-  book: string | URL | Blob
-  /**
-   * Cancels the open. The creator then rejects with the signal's reason and
-   * creates no reader.
+   * Cancels the open. `openBook` then rejects with the signal's reason, and
+   * leaves no book open.
    */
   signal?: AbortSignal
 }
 
-/** The options of the reader that the enhancer gives in place of `book`. */
-type BookReaderOptions = Pick<CreateReaderOptions, "manifest" | "getResource">
+/**
+ * A book open in the page. Give its `manifest` and its `getResource` to
+ * `createReader`, and `close` it once no reader shows it.
+ */
+export type OpenedBook = {
+  manifest: Manifest
+  /** Gives a resource of the book, read from the book's file. */
+  getResource: (item: Manifest["items"][number]) => Promise<Response>
+  /**
+   * Closes the book's file. Call it after you destroy the last reader that
+   * shows the book.
+   */
+  close: () => Promise<void>
+}
 
 type BookFile = {
   file: Blob
@@ -63,7 +62,7 @@ const fetchBookFile = async (
 
   if (!response.ok) {
     throw new Error(
-      `streamerEnhancer could not fetch ${url}: the server answered ${response.status}.`,
+      `openBook could not fetch ${url}: the server answered ${response.status}.`,
     )
   }
 
@@ -93,7 +92,7 @@ const openBookArchive = async (bookFile: BookFile): Promise<Archive> => {
     )
   } catch (error) {
     throw new Error(
-      `streamerEnhancer could not read ${bookFile.name ?? `the book`}. It reads EPUB, CBZ, zip and text files. To open another format, such as a RAR or a PDF, create its archive with a createArchiveFrom* creator and serve it with a Streamer: https://doc.prose-reader.com/learn/streamer`,
+      `openBook could not read ${bookFile.name ?? `the book`}. It reads EPUB, CBZ, zip and text files. To open another format, such as a RAR or a PDF, create its archive with a createArchiveFrom* creator and serve it with a Streamer: https://doc.prose-reader.com/learn/streamer`,
       { cause: error },
     )
   }
@@ -149,7 +148,7 @@ const openUrlBookArchive = async (
 /**
  * A signal that aborts with `signal` until it is disconnected, then never
  * aborts. The requests of an open follow the caller's signal, and the reads
- * of the reader that come after the open carry it without being cancelled.
+ * that come after the open carry it without being cancelled.
  */
 const followSignalUntilDisconnected = (signal: AbortSignal | undefined) => {
   const controller = new AbortController()
@@ -173,7 +172,7 @@ const fetchBookManifest = async (
 
   if (!manifestResponse.ok) {
     throw new Error(
-      `streamerEnhancer could not generate the manifest of ${archive.filename ?? `the book`}: ${await manifestResponse.text()}`,
+      `openBook could not generate the manifest of ${archive.filename ?? `the book`}: ${await manifestResponse.text()}`,
     )
   }
 
@@ -181,71 +180,57 @@ const fetchBookManifest = async (
 }
 
 /**
- * Opens a book when the reader is created, with no server and no service
- * worker. Pass `book`, a url or a `File`, in place of `manifest` and
- * `getResource`: a `Streamer` in the page generates the manifest and serves
- * the resources from the book's file. Every other option goes to the reader.
+ * Opens a book in the page, with no server and no service worker: a url, or a
+ * `File` or `Blob` that the page holds. It reads an EPUB, a CBZ or a zip of
+ * images, and a text file: one typed `text/plain` or named `.txt`. The last
+ * segment of a url's path names the book, and a `File` keeps its own name.
  *
- * The creator it returns is async, since the reader needs the manifest when
- * it is created, so this enhancer wraps the others. The book stays open while
- * the reader lives, and `reader.destroy()` closes it.
+ * A zip at a url is read with range requests: only its index and the files
+ * that the reader reads are downloaded. A server that does not answer them
+ * with `Accept-Ranges: bytes`, exposed to the page when it is on another
+ * origin, gets the whole book downloaded once instead.
+ *
+ * A `Streamer` in the page generates the manifest and serves the resources
+ * from the book's file. The book stays open until `close`, so it can serve one
+ * reader after another, such as each reader that react-reader creates.
  */
-export const streamerEnhancer =
-  <InheritOptions extends BookReaderOptions, InheritOutput extends Reader>(
-    next: (options: InheritOptions) => InheritOutput,
-  ) =>
-  async ({
-    book,
-    signal,
-    ...readerOptions
-  }: Omit<InheritOptions, keyof BookReaderOptions> &
-    StreamerEnhancerOptions): Promise<InheritOutput> => {
-    const openRequests = followSignalUntilDisconnected(signal)
+export const openBook = async (
+  book: string | URL | Blob,
+  { signal }: OpenBookOptions = {},
+): Promise<OpenedBook> => {
+  const openRequests = followSignalUntilDisconnected(signal)
+
+  try {
+    const archive =
+      book instanceof Blob
+        ? await openBookArchive({
+            file: book,
+            name: book instanceof File ? book.name : undefined,
+          })
+        : await openUrlBookArchive(book, openRequests.signal)
+    const streamer = new Streamer({
+      getArchive: async () => archive,
+      // the opened book owns the archive: its `close` closes it
+      cleanArchiveAfter: Infinity,
+    })
 
     try {
-      const archive =
-        book instanceof Blob
-          ? await openBookArchive({
-              file: book,
-              name: book instanceof File ? book.name : undefined,
-            })
-          : await openUrlBookArchive(book, openRequests.signal)
-      const streamer = new Streamer({
-        getArchive: async () => archive,
-        // the enhancer owns the archive: it closes it with the reader
-        cleanArchiveAfter: Infinity,
-      })
+      const manifest = await fetchBookManifest(streamer, archive)
 
-      try {
-        const manifest = await fetchBookManifest(streamer, archive)
+      openRequests.signal.throwIfAborted()
 
-        openRequests.signal.throwIfAborted()
-
-        const bookReaderOptions: BookReaderOptions = {
-          manifest,
-          getResource: (item) =>
-            streamer.fetchResource({ resourcePath: item.href }),
-        }
-        const reader = next({
-          ...readerOptions,
-          ...bookReaderOptions,
-          // TypeScript cannot prove that the options without `manifest` and
-          // `getResource`, with both given back, are the options `next` takes.
-        } as InheritOptions)
-
-        return {
-          ...reader,
-          destroy: () => {
-            reader.destroy()
-            archive.close()
-          },
-        }
-      } catch (error) {
-        await archive.close()
-
-        throw error
+      return {
+        manifest,
+        getResource: (item) =>
+          streamer.fetchResource({ resourcePath: item.href }),
+        close: () => archive.close(),
       }
-    } finally {
-      openRequests.disconnect()
+    } catch (error) {
+      await archive.close()
+
+      throw error
     }
+  } finally {
+    openRequests.disconnect()
   }
+}

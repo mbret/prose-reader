@@ -470,9 +470,9 @@ importers:
       '@prose-reader/enhancer-search':
         specifier: workspace:*
         version: link:../../packages/enhancer-search
-      '@prose-reader/enhancer-streamer':
+      '@prose-reader/inline-streamer':
         specifier: workspace:*
-        version: link:../../packages/enhancer-streamer
+        version: link:../../packages/inline-streamer
       '@prose-reader/koreader':
         specifier: workspace:*
         version: link:../../packages/koreader
@@ -736,14 +736,20 @@ importers:
         specifier: ^7.5.5
         version: 7.8.2
 
-  packages/enhancer-streamer:
+  packages/highlight:
+    dependencies:
+      '@prose-reader/core':
+        specifier: workspace:^
+        version: link:../core
+      rxjs:
+        specifier: ^7.5.5
+        version: 7.8.2
+
+  packages/inline-streamer:
     dependencies:
       '@prose-reader/archive-reader':
         specifier: workspace:^
         version: link:../archive-reader
-      '@prose-reader/core':
-        specifier: workspace:^
-        version: link:../core
       '@prose-reader/shared':
         specifier: workspace:^
         version: link:../shared
@@ -754,18 +760,12 @@ importers:
         specifier: ^7.5.5
         version: 7.8.2
     devDependencies:
-      '@zip.js/zip.js':
-        specifier: ^2.27.0
-        version: 2.27.0
-
-  packages/highlight:
-    dependencies:
       '@prose-reader/core':
         specifier: workspace:^
         version: link:../core
-      rxjs:
-        specifier: ^7.5.5
-        version: 7.8.2
+      '@zip.js/zip.js':
+        specifier: ^2.27.0
+        version: 2.27.0
 
   packages/koreader:
     dependencies:

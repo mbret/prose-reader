@@ -3,11 +3,11 @@ import { waitForSettled } from "../utils/pagination"
 import { getReader } from "../utils/reader"
 import { test } from "../utils/test"
 
-const url = "http://localhost:3333/tests/enhancer-streamer/index.html"
+const url = "http://localhost:3333/tests/inline-streamer/index.html"
 
 /**
  * The book the reader shows: its name, and the protocol of each document it
- * loaded. A document served by the enhancer's `getResource` loads from a blob.
+ * loaded. A document served by the opened book's `getResource` loads from a blob.
  */
 const readOpenedBook = async (page: Parameters<typeof getReader>[0]) => {
   await waitForSettled(page)
@@ -21,7 +21,7 @@ const readOpenedBook = async (page: Parameters<typeof getReader>[0]) => {
   }))
 }
 
-test.describe("Given a reader created with the streamer enhancer", () => {
+test.describe("Given a reader of a book opened with openBook", () => {
   test("it shows a comic from its url, served from the page", async ({
     page,
   }) => {
