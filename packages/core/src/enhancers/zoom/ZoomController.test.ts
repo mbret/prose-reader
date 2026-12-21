@@ -9,10 +9,12 @@ const createControlledReader = () => {
 
   const reader = {
     layout,
-    navigation: {
-      scrollNavigationController: {
-        value: {
-          element: scrollElement,
+    book: {
+      navigator: {
+        scrollNavigationController: {
+          value: {
+            element: scrollElement,
+          },
         },
       },
     },

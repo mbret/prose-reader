@@ -100,7 +100,7 @@ test.describe("Given a book open on its sixth page", () => {
         await reader.evaluate(
           async (reader, { pageIndex, shareOfPageScrolledPast }) => {
             const scrollElement =
-              reader.navigation.scrollNavigationController.value.element
+              reader.book.navigator.scrollNavigationController.value.element
 
             if (!scrollElement)
               throw new Error("the reader has no scroll element")

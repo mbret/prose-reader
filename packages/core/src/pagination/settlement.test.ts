@@ -832,7 +832,8 @@ describe("pagination settlement", () => {
      * pages publish, before later listeners have heard of them, would let it
      * resolve its positions over the new layout.
      */
-    const releaseViewport = reader.navigation.internalNavigator.locker.lock()
+    const releaseViewport =
+      reader.book.navigator.internalNavigator.locker.lock()
     reader.book.spine.pages.state$.pipe(skip(1), first()).subscribe(() => {
       releaseViewport()
     })

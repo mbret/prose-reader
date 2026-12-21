@@ -262,7 +262,7 @@ export class ZoomController extends ReactiveEntity<ZoomControllerState> {
   }
 
   protected get scrollNavigationController() {
-    return this.reader.navigation.scrollNavigationController
+    return this.reader.book.navigator.scrollNavigationController
   }
 
   protected get viewport() {

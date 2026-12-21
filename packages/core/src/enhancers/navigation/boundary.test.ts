@@ -86,7 +86,7 @@ const createTestReader = ({
   // Cast: only the fields read by `outOfSpineBoundary` are wired up.
   const reader = {
     navigation: navigator,
-    book: { spineItemsManager, spine },
+    book: { spineItemsManager, spine, navigator },
     context,
     settings,
     viewport,

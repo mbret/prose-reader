@@ -37,7 +37,7 @@ export class UserScrollNavigation extends DestroyableClass {
   constructor(protected reader: Reader) {
     super()
 
-    const { scrollNavigationController } = this.reader.navigation
+    const { scrollNavigationController } = this.reader.book.navigator
     const { spine } = this.reader.book
 
     /**

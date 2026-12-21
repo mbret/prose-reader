@@ -116,7 +116,7 @@ describe("Given a layout that moves the spine item the navigation shows", () => 
       })
       const { height: pageHeight } = defaultTestViewport
       const scrollElement =
-        reader.navigation.scrollNavigationController.value.element
+        reader.book.navigator.scrollNavigationController.value.element
 
       expect(scrollElement?.scrollTop).toBe(2 * pageHeight)
 
@@ -147,7 +147,7 @@ describe("Given a layout that moves the spine item the navigation shows", () => 
         pageTurnMode: "scrollable",
       })
       const scrollElement =
-        reader.navigation.scrollNavigationController.value.element
+        reader.book.navigator.scrollNavigationController.value.element
 
       if (!scrollElement) throw new Error("the reader has no scroll element")
 
@@ -466,7 +466,7 @@ describe("Given a layout that moves the spine item the navigation shows", () => 
       const { reader } = await openOnThirdPage()
       const { height: pageHeight } = defaultTestViewport
       const scrollElement =
-        reader.navigation.scrollNavigationController.value.element
+        reader.book.navigator.scrollNavigationController.value.element
       const release = reader.navigation.lock()
 
       // The scroll element gets its box with the mode, at the top of the book.
@@ -485,7 +485,7 @@ describe("Given a layout that moves the spine item the navigation shows", () => 
       })
       const { height: pageHeight } = defaultTestViewport
       const scrollElement =
-        reader.navigation.scrollNavigationController.value.element
+        reader.book.navigator.scrollNavigationController.value.element
       const release = reader.navigation.lock()
 
       setSizeOfFirstPage({ height: pageHeight + 300 })
@@ -584,7 +584,7 @@ describe("Given a spine item of a book that scrolls, which changes height once a
     await settledOn(reader, fromPage)
 
     const scrollElement =
-      reader.navigation.scrollNavigationController.value.element
+      reader.book.navigator.scrollNavigationController.value.element
 
     if (!scrollElement) throw new Error("the reader has no scroll element")
 

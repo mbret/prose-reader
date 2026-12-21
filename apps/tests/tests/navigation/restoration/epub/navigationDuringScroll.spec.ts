@@ -118,7 +118,7 @@ test.describe("Given a book that scrolls, and a scroll of the user's that is not
       const isNavigationLockedAfterNavigation = await reader.evaluate(
         async (reader, cfi) => {
           const scrollElement =
-            reader.navigation.scrollNavigationController.value.element
+            reader.book.navigator.scrollNavigationController.value.element
 
           if (!scrollElement) throw new Error(`no scroll element`)
 
@@ -183,7 +183,7 @@ test.describe("Given a book that scrolls, and a scroll of the user's that is not
         reader.evaluate(
           async (reader, { chapterIndex, whenToGoToNextSpineItem }) => {
             const scrollElement =
-              reader.navigation.scrollNavigationController.value.element
+              reader.book.navigator.scrollNavigationController.value.element
 
             if (!scrollElement) throw new Error(`no scroll element`)
 
