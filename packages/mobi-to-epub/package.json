@@ -1,0 +1,46 @@
+{
+  "name": "@prose-reader/mobi-to-epub",
+  "version": "36.0.0",
+  "description": "Read a Kindle .mobi file as the files of an EPUB, one file at a time, without loading the whole book in memory. No dependencies.",
+  "keywords": [
+    "prose-reader",
+    "mobi",
+    "kindle",
+    "mobipocket",
+    "epub",
+    "ebook",
+    "converter"
+  ],
+  "homepage": "https://doc.prose-reader.com/mobi-to-epub",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mbret/prose-reader.git",
+    "directory": "packages/mobi-to-epub"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "license": "MIT",
+  "files": [
+    "/dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "sideEffects": false,
+  "scripts": {
+    "start": "node ../../config/watchLibraryBuild.mjs",
+    "build": "tsc && vite build && tsc -p tsconfig.build.json",
+    "test": "vitest run --coverage"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

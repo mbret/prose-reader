@@ -113,7 +113,7 @@ const createManifest = (
   spineItems: [0, 1].map((index) => ({
     id: `item-${index}`,
     index,
-    href: `file://item-${index}.${extension}`,
+    href: `https://book.invalid/item-${index}.${extension}`,
     containerUri: `item-${index}.${extension}`,
     mediaType: itemMediaType,
     progressionWeight: 0.5,

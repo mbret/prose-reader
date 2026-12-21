@@ -7,6 +7,10 @@ import {
 import { readSettledPagination, waitForSettled } from "../../utils/pagination"
 import { getReader } from "../../utils/reader"
 import {
+  emulateSafeAreaInsets,
+  SAFE_AREA_INSETS_EMULATION_SKIP_REASON,
+} from "../../utils/safeArea"
+import {
   TEXT_DIRECTION_BOOKS,
   type TextDirectionBook,
 } from "../../utils/scenarioBooks"
@@ -29,11 +33,12 @@ const windowSize = { width: 400, height: 800 }
  */
 const readSpaceAroundTextOfPageShown = async (page: Page) => {
   const column = await readTextColumnOfPageShown(page)
+  const { width, height } = page.viewportSize() ?? windowSize
 
   return {
     top: Math.round(column.top),
-    right: Math.round(windowSize.width - column.right),
-    bottom: Math.round(windowSize.height - column.bottom),
+    right: Math.round(width - column.right),
+    bottom: Math.round(height - column.bottom),
     left: Math.round(column.left),
   }
 }
@@ -45,6 +50,19 @@ const readPageMarginSettings = async (page: Page) =>
     bottom: values.pageMarginBottom,
     left: values.pageMarginLeft,
   }))
+
+/** No notch or system bars cover the edges of a desktop window. */
+const NO_SAFE_AREA_INSETS = { top: 0, right: 0, bottom: 0, left: 0 }
+
+type Sides = typeof NO_SAFE_AREA_INSETS
+
+/** `margins`, each grown by the safe area inset on its side. */
+const growMarginsBy = (margins: Sides, safeAreaInsets: Sides) => ({
+  top: margins.top + safeAreaInsets.top,
+  right: margins.right + safeAreaInsets.right,
+  bottom: margins.bottom + safeAreaInsets.bottom,
+  left: margins.left + safeAreaInsets.left,
+})
 
 /** The margins the reader reports for the page shown. */
 const readPageMarginsOfPageShown = async (page: Page) =>
@@ -76,7 +94,10 @@ test.describe("Given a reflowable book", () => {
     expect({
       reported: await readPageMarginsOfPageShown(page),
       onScreen: await readSpaceAroundTextOfPageShown(page),
-    }).toEqual({ reported: settings, onScreen: settings })
+    }).toEqual({
+      reported: { ...settings, safeAreaInsets: NO_SAFE_AREA_INSETS },
+      onScreen: settings,
+    })
   })
 
   test("a change of the top margin moves only the top of the text, and a change of the bottom margin only its bottom", async ({
@@ -102,7 +123,106 @@ test.describe("Given a reflowable book", () => {
       ...initialMargins,
       top: 60,
       bottom: 8,
+      safeAreaInsets: NO_SAFE_AREA_INSETS,
     })
+  })
+
+  test("with the safe area insets that the app gives, each side of the text moves by the inset on its side", async ({
+    page,
+  }) => {
+    await openBook(page, "ltr")
+    await goToLongChapter(page)
+
+    const safeAreaInsets = { top: 30, right: 0, bottom: 12, left: 20 }
+    const marginsGrownByInsets = growMarginsBy(
+      await readPageMarginSettings(page),
+      safeAreaInsets,
+    )
+
+    await updateSettings({ page, settings: { safeAreaInsets } })
+
+    await expect
+      .poll(() => readSpaceAroundTextOfPageShown(page))
+      .toEqual(marginsGrownByInsets)
+    expect(await readPageMarginsOfPageShown(page)).toEqual({
+      ...marginsGrownByInsets,
+      safeAreaInsets,
+    })
+  })
+})
+
+test.describe("Given a reflowable book on a phone whose notch and system bars cover the edges of the window", () => {
+  test.skip(
+    ({ browserName }) => browserName !== "chromium",
+    SAFE_AREA_INSETS_EMULATION_SKIP_REASON,
+  )
+
+  test("each side of the text keeps clear of the safe area inset on its side by the margin", async ({
+    page,
+  }) => {
+    const safeAreaInsets = { top: 48, right: 20, bottom: 34, left: 28 }
+
+    await emulateSafeAreaInsets(page, safeAreaInsets)
+    await openBook(page, "ltr")
+    await goToLongChapter(page)
+
+    const marginsGrownByInsets = growMarginsBy(
+      await readPageMarginSettings(page),
+      safeAreaInsets,
+    )
+
+    await expect
+      .poll(() => readSpaceAroundTextOfPageShown(page))
+      .toEqual(marginsGrownByInsets)
+    expect(await readPageMarginsOfPageShown(page)).toEqual({
+      ...marginsGrownByInsets,
+      safeAreaInsets,
+    })
+  })
+
+  test("once the phone turns from one landscape to the other, which resizes nothing, the text follows the notch to the other side", async ({
+    page,
+    isMobile,
+    deviceScaleFactor,
+  }) => {
+    const landscapeSize = { width: windowSize.height, height: windowSize.width }
+    const session = await page.context().newCDPSession(page)
+    /**
+     * Turns the screen of the page to `orientation`, at the same size, which
+     * fires a change of `screen.orientation` and no resize.
+     */
+    const turnScreen = (orientation: {
+      type: "landscapePrimary" | "landscapeSecondary"
+      angle: number
+    }) =>
+      session.send("Emulation.setDeviceMetricsOverride", {
+        ...landscapeSize,
+        deviceScaleFactor: deviceScaleFactor ?? 1,
+        mobile: isMobile ?? false,
+        screenOrientation: orientation,
+      })
+    const insetsWithNotchOnLeft = { top: 0, right: 0, bottom: 21, left: 48 }
+    const insetsWithNotchOnRight = { top: 0, right: 48, bottom: 21, left: 0 }
+
+    await emulateSafeAreaInsets(page, insetsWithNotchOnLeft)
+    await page.setViewportSize(landscapeSize)
+    await page.goto(`${url}?book=ltr`)
+    await waitForSettled(page)
+    await goToLongChapter(page)
+    await turnScreen({ type: "landscapePrimary", angle: 90 })
+
+    const margins = await readPageMarginSettings(page)
+
+    await expect
+      .poll(() => readSpaceAroundTextOfPageShown(page))
+      .toEqual(growMarginsBy(margins, insetsWithNotchOnLeft))
+
+    await emulateSafeAreaInsets(page, insetsWithNotchOnRight)
+    await turnScreen({ type: "landscapeSecondary", angle: 270 })
+
+    await expect
+      .poll(() => readSpaceAroundTextOfPageShown(page))
+      .toEqual(growMarginsBy(margins, insetsWithNotchOnRight))
   })
 })
 

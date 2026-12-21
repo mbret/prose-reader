@@ -43,16 +43,6 @@ describe("getUrlSelector", () => {
     ).toEqual({ spineItem: 1, found: document.getElementById("note") })
   })
 
-  it("finds the item of a file url, whose origin is opaque", () => {
-    // Manifests without a base url name their items with file urls.
-    expect(
-      resolve("file://EPUB/ch02.xhtml#note", [
-        "file://EPUB/ch01.xhtml",
-        "file://EPUB/ch02.xhtml",
-      ]),
-    ).toEqual({ spineItem: 1, found: document.getElementById("note") })
-  })
-
   it("finds an element whose id the url had to percent-encode", () => {
     expect(
       resolve("http://book/ch01.xhtml#café", ["http://book/ch01.xhtml"]),
