@@ -2,7 +2,7 @@
 
 # @prose-reader/mobi-to-epub
 
-Read a Kindle .mobi file as the files of an EPUB, one file at a time, without loading the whole book in memory. No dependencies.
+Read a Kindle .mobi or .azw3 file as the files of an EPUB, one file at a time, without loading the whole book in memory. No dependencies.
 
 ## Installation
 
