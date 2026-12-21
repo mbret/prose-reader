@@ -1,0 +1,57 @@
+{
+  "name": "@prose-reader/inline-streamer",
+  "version": "36.0.0",
+  "description": "Open a book in the page for a prose reader: a url or a File of an EPUB, CBZ, zip or text file, with no service worker.",
+  "keywords": [
+    "prose-reader",
+    "epub",
+    "cbz",
+    "ebook",
+    "reader",
+    "streamer"
+  ],
+  "homepage": "https://doc.prose-reader.com/inline-streamer",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mbret/prose-reader.git",
+    "directory": "packages/inline-streamer"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "license": "MIT",
+  "files": [
+    "/dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "start": "node ../../config/watchLibraryBuild.mjs",
+    "build": "tsc && vite build && tsc -p tsconfig.build.json",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@prose-reader/archive-reader": "workspace:^",
+    "@prose-reader/shared": "workspace:^",
+    "@prose-reader/streamer": "workspace:^"
+  },
+  "peerDependencies": {
+    "@zip.js/zip.js": "^2.8.33",
+    "rxjs": "^7.5.5"
+  },
+  "devDependencies": {
+    "@prose-reader/core": "workspace:^",
+    "@zip.js/zip.js": "^2.27.0"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

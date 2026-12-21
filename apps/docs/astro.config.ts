@@ -154,6 +154,10 @@ export default defineConfig({
           ],
         },
         {
+          label: "Inline Streamer",
+          items: ["inline-streamer"],
+        },
+        {
           label: "Archive Reader",
           items: [
             { label: "About", slug: "archive-reader" },
