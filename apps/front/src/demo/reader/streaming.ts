@@ -1,4 +1,5 @@
 import type { Book, Manifest } from "@prose-reader/core"
+import type { PdfEnhancerBook } from "@prose-reader/enhancer-pdf"
 import { useCallback } from "react"
 import { useSearchParams } from "react-router"
 import { from } from "rxjs"
@@ -47,7 +48,9 @@ const getBookResourceFromPageStreamer = (
   )
 }
 
-export const openBookInPage = async (bookKey: string): Promise<Book> => {
+export const openBookInPage = async (
+  bookKey: string,
+): Promise<Book & PdfEnhancerBook> => {
   const response = await webStreamer.fetchManifest({
     key: bookKey,
     baseUrl: getBookResourcesBaseUrl(bookKey),
@@ -59,7 +62,12 @@ export const openBookInPage = async (bookKey: string): Promise<Book> => {
 
   const manifest: Manifest = await response.json()
 
-  if (isPdfBook(bookKey)) return { manifest }
+  if (isPdfBook(bookKey)) {
+    return {
+      manifest,
+      getArchiveForItem: () => webStreamer.accessArchive(bookKey),
+    }
+  }
 
   return {
     manifest,

@@ -132,7 +132,7 @@ export const ReaderScreen = memo(() => {
     }),
   )
   const [_, __, bookSettingsSignal] = useBookSettings(bookKey)
-  const createReader = useCreateReader(bookKey)
+  const createReader = useCreateReader()
   const reactReaderSettingsProps =
     useReactReaderSettingsProps(bookSettingsSignal)
 

@@ -17,6 +17,8 @@ reader.load({ manifest, getResource })
 
 A second `load()` replaces the book: the reader destroys what it built for the book it showed, and fetches none of its resources again. The reader never closes a book: whoever opened it closes it, once the reader shows another book or is destroyed. The reader can be mounted before or after the load. The second argument takes the `target` to open the book at, see [Opening the book somewhere](/learn/navigation#opening-the-book-somewhere).
 
+An enhancer can take more with the book: the [PDF enhancer](/enhancers/pdf) reads `getArchiveForItem` on it, and the [Annotations enhancer](/enhancers/annotations#showing-highlights) takes `annotations$` in the second argument.
+
 ## What the reader knows about the book
 
 `reader.book` holds what the reader knows about the book it shows, and is `undefined` until `load()`. Each value below except `hasVerticalWriting$` comes from the manifest and stays the same for as long as the reader shows the book.

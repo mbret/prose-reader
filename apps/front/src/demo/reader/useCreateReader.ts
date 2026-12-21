@@ -16,7 +16,6 @@ import { BOOKMARK_AREA_DATA_ATTRIBUTE } from "@prose-reader/react-reader"
 import pdfjsViewerInlineCss from "pdfjs-dist/web/pdf_viewer.css?inline"
 import { useMemo } from "react"
 import { useSearchParams } from "react-router"
-import { webStreamer } from "../streamer/webStreamer"
 import { getReadingPositionKey } from "./usePersistReadingPosition"
 
 export type ReaderInstance = ReturnType<typeof createAppReader>
@@ -52,7 +51,7 @@ export const createAppReader = narrationEnhancer(
   ),
 )
 
-export const useCreateReader = (bookKey: string) => {
+export const useCreateReader = () => {
   const [searchParams] = useSearchParams()
 
   return useMemo(
@@ -70,10 +69,7 @@ export const useCreateReader = (bookKey: string) => {
               `[${BOOKMARK_AREA_DATA_ATTRIBUTE}]`,
             ],
           },
-          pdf: {
-            pdfjsViewerInlineCss,
-            getArchiveForItem: () => webStreamer.accessArchive(bookKey),
-          },
+          pdf: { pdfjsViewerInlineCss },
           narration: {
             sources: [
               speech({ engine: browserVoices({ includeRemoteVoices: true }) }),
@@ -83,7 +79,7 @@ export const useCreateReader = (bookKey: string) => {
 
         return createAppReader(readerOptions)
       },
-    [bookKey, searchParams],
+    [searchParams],
   )
 }
 

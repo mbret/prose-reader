@@ -18,16 +18,11 @@ async function run() {
     pageTurnAnimation: "none",
     pageTurnMode: "scrollable",
     layoutLayerTransition: false,
-    pdf: {
-      pdfjsViewerInlineCss,
-      getArchiveForItem: () => {
-        return of(archive)
-      },
-    },
+    pdf: { pdfjsViewerInlineCss },
   })
 
   reader.load(
-    { manifest },
+    { manifest, getArchiveForItem: () => of(archive) },
     { target: cfi ? { type: "cfi", value: cfi } : undefined },
   )
 

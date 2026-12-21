@@ -13,9 +13,9 @@ PDFs are incompatible with service workers due to the limitation from the librar
 
 ## Important
 
-The enhancer renders each spine item whose container path ends in `.pdf`, unless a `getRenderer` you pass gives a renderer for it. It reads the pages from the archive `getArchiveForItem` gives, so none of them is fetched through an HTTP request. The `getResource` you pass to the reader serves every other item.
+The enhancer renders each spine item whose container path ends in `.pdf`, unless a `getRenderer` you pass gives a renderer for it. It reads the pages from the archive that `getArchiveForItem` gives, so none of them is fetched through an HTTP request. Give `getArchiveForItem` with the book, next to `getResource`, which serves every other item: `reader.load({ manifest, getResource, getArchiveForItem })`. A book without pdf items needs none, so one reader can show an EPUB, then a PDF.
 
-The archive must stay open until the reader is destroyed. The enhancer calls `getArchiveForItem` and subscribes when it first reads a page of an item, and again on the next read after it errors. It unsubscribes when the reader is destroyed, so `Streamer.accessArchive` holds the archive exactly that long. Closing an archive made by `createArchiveFromPdf` destroys its pdf.js loading task and the worker pdf.js started for it.
+The archive must stay open while the reader shows the book. The enhancer calls `getArchiveForItem` and subscribes when it first reads a page of an item, and again on the next read after it errors. It unsubscribes when the reader shows another book or is destroyed, so `Streamer.accessArchive` holds the archive exactly that long. Closing an archive made by `createArchiveFromPdf` destroys its pdf.js loading task and the worker pdf.js started for it.
 
 ## Getting started
 
@@ -82,10 +82,7 @@ const run = async () => {
   )
 
   const reader = createAppReader({
-    pdf: {
-      pdfjsViewerInlineCss,
-      getArchiveForItem: () => of(archive),
-    },
+    pdf: { pdfjsViewerInlineCss },
   })
 
   reader.load({
@@ -93,6 +90,7 @@ const run = async () => {
     // archive files. If you let it by default, the
     // enhancer will be able to automatically retrieve the pages
     manifest: await generateManifestFromArchive(archive),
+    getArchiveForItem: () => of(archive),
   })
 
   const containerElement = document.getElementById(`reader`)
@@ -137,17 +135,17 @@ export default defineConfig({
 
 ## With a streamer
 
-`Streamer.accessArchive` holds an archive open until you unsubscribe, which is what `getArchiveForItem` asks for. Once the reader is destroyed, the streamer closes the archive `cleanArchiveAfter` milliseconds later, or at once if you called `prune()` or asked the streamer for another key in the meantime. A reader you create again for the same book before then uses the open archive.
+`Streamer.accessArchive` holds an archive open until you unsubscribe, which is what `getArchiveForItem` asks for. Once the reader shows another book or is destroyed, the streamer closes the archive `cleanArchiveAfter` milliseconds later, or at once if you called `prune()` or asked the streamer for another key in the meantime. The same book loaded again before then uses the open archive.
 
 ```typescript
 const reader = createAppReader({
-  pdf: {
-    pdfjsViewerInlineCss,
-    getArchiveForItem: () => streamer.accessArchive(bookKey),
-  },
+  pdf: { pdfjsViewerInlineCss },
 })
 
-reader.load({ manifest })
+reader.load({
+  manifest,
+  getArchiveForItem: () => streamer.accessArchive(bookKey),
+})
 ```
 
 Return the Observable from `accessArchive` as it is. An operator that ends it early, such as `take(1)` or `first()`, or a promise made from it, ends the hold while the reader still reads the archive, and the streamer can then close it.
