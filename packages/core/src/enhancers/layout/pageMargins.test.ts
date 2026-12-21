@@ -17,6 +17,7 @@ import {
   createTestManifest,
   createTestManifestSpineItems,
 } from "../../tests/utils.ts"
+import type { PageMargins } from "./layoutEnhancer.ts"
 
 installReaderTestEnvironment()
 
@@ -168,6 +169,73 @@ describe("getPageMargins", () => {
       },
       laidOut: { top: `40px`, right: `30px`, bottom: `56px`, left: `10px` },
     })
+  })
+})
+
+describe("getPageMargins between a change of a margin and its layout", () => {
+  const marginsOfSettings = {
+    top: 40,
+    right: 30,
+    bottom: 20,
+    left: 10,
+    safeAreaInsets: NO_SAFE_AREA_INSETS,
+  }
+  const marginsOfChange = { ...marginsOfSettings, left: 64 }
+
+  it("keeps the margins that the text has until the layout for the change lays it out", async () => {
+    const reader = createReaderOfReflowableAndFilledPages()
+
+    mountTestReader(reader)
+    await everyItemReady(reader)
+
+    const nextLayout = firstValueFrom(reader.layout$.pipe(timeout(2000)))
+
+    reader.settings.update({ pageMarginLeft: 64 })
+
+    const marginsBeforeLayout = getReportedPageMargins(reader, 0)
+
+    await nextLayout
+
+    expect({
+      beforeLayout: marginsBeforeLayout,
+      afterLayout: getReportedPageMargins(reader, 0),
+    }).toEqual({
+      beforeLayout: marginsOfSettings,
+      afterLayout: marginsOfChange,
+    })
+  })
+
+  it("gives a hook of the layout the margins of that layout, given its inputs", async () => {
+    const reader = createReaderOfReflowableAndFilledPages()
+
+    mountTestReader(reader)
+    await everyItemReady(reader)
+
+    const item = reader.book.spineItemsManager.get(0)
+
+    if (!item) throw new Error("the reader has no item 0")
+
+    const marginsInHook: { ofLayout: PageMargins; ofItem: PageMargins }[] = []
+
+    reader.hookManager.register(
+      "item.onBeforeLayout",
+      ({ spineItem, layoutInputs }) => {
+        if (spineItem !== item) return
+
+        marginsInHook.push({
+          ofLayout: reader.getPageMargins(spineItem, layoutInputs),
+          ofItem: reader.getPageMargins(spineItem),
+        })
+      },
+    )
+
+    await layOutAfter(reader, () =>
+      reader.settings.update({ pageMarginLeft: 64 }),
+    )
+
+    expect(marginsInHook).toEqual([
+      { ofLayout: marginsOfChange, ofItem: marginsOfSettings },
+    ])
   })
 })
 

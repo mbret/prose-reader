@@ -1,11 +1,9 @@
 import { detectMimeTypeFromUrl, isShallowEqual } from "@prose-reader/shared"
 import {
-  BehaviorSubject,
   debounceTime,
   distinctUntilChanged,
   EMPTY,
   filter,
-  map,
   merge,
   type Observable,
   type ObservedValueOf,
@@ -16,6 +14,7 @@ import {
   tap,
 } from "rxjs"
 import type { ExtendedSettings } from "../../settings/SettingsInterface.ts"
+import type { LayoutInputs } from "../../spine/LayoutInputs.ts"
 import type { Pages } from "../../spine/Pages.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import { setStylePropertyIfChanged } from "../../utils/dom.ts"
@@ -78,15 +77,24 @@ export type LayoutEnhancerOutput = {
   layoutInfo$: Observable<ObservedValueOf<Pages>>
   coordinates: ReturnType<typeof createCoordinatesApi>
   /**
-   * The margins of the pages of `spineItem`: for a reflowable document, the
-   * `pageMarginTop`, `pageMarginRight`, `pageMarginBottom` and
-   * `pageMarginLeft` settings, each grown by the inset on its side that the
-   * `safeAreaInsets` setting gives. None for a pre-paginated document or an
-   * image, which fill their page. The insets that the reader reads from the
-   * screen change only with a layout: read the margins again on `layout$`. Every page of a document has the same margins. A
-   * user interface drawn over the book, such as a running head, fits in them.
+   * The margins that a layout gives the pages of `spineItem`: for a
+   * reflowable document, the `pageMarginTop`, `pageMarginRight`,
+   * `pageMarginBottom` and `pageMarginLeft` settings of that layout, each
+   * grown by the inset on its side that its `safeAreaInsets` setting gives.
+   * None for a pre-paginated document or an image, which fill their page.
+   * Every page of a document has the same margins. A user interface drawn
+   * over the book, such as a running head, fits in them.
+   *
+   * By default, the layout is the last one of the item: the margins change
+   * only when the item is laid out again, so read them again on `layout$`.
+   * None before its first layout. In a hook of a layout, such as
+   * `item.onBeforeLayout`, give the `layoutInputs` that the hook receives to
+   * get the margins of that layout.
    */
-  getPageMargins: (spineItem: SpineItem) => PageMargins
+  getPageMargins: (
+    spineItem: SpineItem,
+    layoutInputs?: LayoutInputs,
+  ) => PageMargins
 }
 
 export const layoutEnhancer =
@@ -135,39 +143,27 @@ export const layoutEnhancer =
     }
 
     /**
-     * The safe area insets of the screen as the last layout read them. With
-     * the setting at "auto", each layout of the reader reads them as it
-     * starts to lay out the items, before it lays out any of them. A layout
-     * that the load of an item asks for keeps the inputs of the last one, and
-     * the insets read for them.
+     * The margins that a layout gives the pages laid out in columns, from its
+     * settings, and from the safe area insets of the screen when its
+     * `safeAreaInsets` setting is "auto".
      */
-    const safeAreaInsetsOfScreenAtLayout = new BehaviorSubject(
-      NO_SAFE_AREA_INSETS,
-    )
-
-    reader.book$
-      .pipe(
-        switchMap((book) => book.spine.itemsLayoutStart$),
-        distinctUntilChanged(),
-        filter(() => settings.values.safeAreaInsets === `auto`),
-        map(measureSafeAreaInsetsOfScreen),
-        takeUntil(reader.$.destroy$),
-      )
-      .subscribe(safeAreaInsetsOfScreenAtLayout)
-
-    const getPageMargins = (spineItem: SpineItem): PageMargins => {
-      if (!isLaidOutInColumns(spineItem)) return NO_PAGE_MARGINS
-
+    const computePageMarginsOfLayout = (
+      layoutInputs: LayoutInputs,
+    ): PageMargins => {
       const {
         pageMarginTop,
         pageMarginRight,
         pageMarginBottom,
         pageMarginLeft,
         safeAreaInsets: safeAreaInsetsSetting,
-      } = settings.values
+        // Cast: a layout of the reader takes the values of the reader's
+        // settings, which this enhancer extended with its own before the
+        // reader was mounted. The type of the inputs names only the settings
+        // of core.
+      } = layoutInputs.settings as typeof settings.values
       const safeAreaInsets =
         safeAreaInsetsSetting === `auto`
-          ? safeAreaInsetsOfScreenAtLayout.value
+          ? measureSafeAreaInsetsOfScreen()
           : safeAreaInsetsSetting || NO_SAFE_AREA_INSETS
 
       return {
@@ -177,6 +173,39 @@ export const layoutEnhancer =
         left: pageMarginLeft + safeAreaInsets.left,
         safeAreaInsets,
       }
+    }
+
+    /**
+     * The page margins of each layout of the reader, computed as it starts to
+     * lay out the items, before it lays out any of them: the safe area insets
+     * of the screen are read then. A layout that the load of an item asks for
+     * keeps the inputs of the last one, and its margins.
+     */
+    const pageMarginsByLayout = new WeakMap<LayoutInputs, PageMargins>()
+
+    reader.book$
+      .pipe(
+        switchMap((book) => book.spine.itemsLayoutStart$),
+        filter((layoutInputs) => !pageMarginsByLayout.has(layoutInputs)),
+        tap((layoutInputs) => {
+          pageMarginsByLayout.set(
+            layoutInputs,
+            computePageMarginsOfLayout(layoutInputs),
+          )
+        }),
+        takeUntil(reader.$.destroy$),
+      )
+      .subscribe()
+
+    const getPageMargins = (
+      spineItem: SpineItem,
+      layoutInputs = spineItem.layoutInputs,
+    ): PageMargins => {
+      if (!layoutInputs || !isLaidOutInColumns(spineItem)) {
+        return NO_PAGE_MARGINS
+      }
+
+      return pageMarginsByLayout.get(layoutInputs) ?? NO_PAGE_MARGINS
     }
 
     reader.hookManager.register(`onViewportOffsetAdjust`, () => {
@@ -221,7 +250,7 @@ export const layoutEnhancer =
       ({ spineItem, layoutInputs }) => {
         if (!isLaidOutInColumns(spineItem)) return
 
-        const margins = getPageMargins(spineItem)
+        const margins = getPageMargins(spineItem, layoutInputs)
         const { pageSize } = layoutInputs
         const width = pageSize.width - margins.left - margins.right
         const columnHeight = pageSize.height - margins.top - margins.bottom
@@ -352,7 +381,8 @@ export const layoutEnhancer =
           () =>
             !isShallowEqual(
               measureSafeAreaInsetsOfScreen(),
-              safeAreaInsetsOfScreenAtLayout.value,
+              pageMarginsByLayout.get(reader.book.spine.layoutInputs)
+                ?.safeAreaInsets ?? NO_SAFE_AREA_INSETS,
             ),
         ),
         tap(() => {

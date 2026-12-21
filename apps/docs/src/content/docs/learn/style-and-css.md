@@ -64,7 +64,7 @@ reader.settings.update({ safeAreaInsets: { top: 32, right: 0, bottom: 16, left: 
 
 With `"auto"`, the reader reads the insets each time it lays the book out, as it does when its element resizes, and when the phone turns from one landscape to the other. If your app moves the reader's element closer to an edge of the screen without a resize, call `reader.layout()`.
 
-`reader.getPageMargins(spineItem)` gives the margins of the pages of a spine item in the current layout, each grown by its inset, as `{ top, right, bottom, left }`, and `0` on every side when the item fills its pages. Its `safeAreaInsets` gives the part of each margin under the insets. Use them to fit an interface in the margins, such as a running head above the text, and read them again on `reader.layout$`:
+`reader.getPageMargins(spineItem)` gives the margins that the last layout of a spine item gave its pages, each grown by its inset, as `{ top, right, bottom, left }`, and `0` on every side when the item fills its pages. After a change of a margin setting, it keeps the margins that the text has until the layout for the change lays the item out. Its `safeAreaInsets` gives the part of each margin under the insets. Use them to fit an interface in the margins, such as a running head above the text, and read them again on `reader.layout$`:
 
 ```typescript
 const spineItem = reader.book.spineItemsManager.get(0)
@@ -76,6 +76,14 @@ reader.layout$.subscribe(() => {
 
   header.style.top = `${safeAreaInsets.top}px`
   header.style.height = `${top - safeAreaInsets.top}px`
+})
+```
+
+In a hook of a layout, such as `item.onBeforeLayout`, the item still has the margins of its last layout. Give the hook's `layoutInputs` to get the margins of the layout that runs:
+
+```typescript
+reader.hookManager.register("item.onBeforeLayout", ({ spineItem, layoutInputs }) => {
+  const margins = reader.getPageMargins(spineItem, layoutInputs)
 })
 ```
 
