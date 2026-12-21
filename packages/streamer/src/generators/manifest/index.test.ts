@@ -100,6 +100,20 @@ describe(`Given a list of urls with rendition flow archive`, () => {
   })
 })
 
+describe(`Given a list of urls with escapes`, () => {
+  it(`should give each page its url as given, so a signed query keeps its escapes`, async () => {
+    const imageUrl = `https://cdn.example.com/page%201.jpg?token=a%2Fb`
+    const archive = await createArchiveFromUrls([imageUrl])
+
+    const manifest = await generateManifestFromArchive(archive, {
+      baseUrl: `http://localhost:9000/streamer/book`,
+    })
+
+    expect(manifest.spineItems.map(({ href }) => href)).toEqual([imageUrl])
+    expect(manifest.items.map(({ href }) => href)).toEqual([imageUrl])
+  })
+})
+
 describe("Given archive with a folder containing a space", () => {
   const fakeContent = blobFileAccessors(() => Promise.resolve(new Blob([])))
 
