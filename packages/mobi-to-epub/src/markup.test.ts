@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { bytesToBinaryString } from "./container/bytes.ts"
-import { findTags, readAttributes } from "./markup.ts"
+import { attributesSourceWithout, findTags, readAttributes } from "./markup.ts"
 
 const binaryStringOf = (text: string) =>
   bytesToBinaryString(new TextEncoder().encode(text))
@@ -13,5 +13,15 @@ describe("readAttributes", () => {
       title: binaryStringOf("voilà"),
       href: "x",
     })
+  })
+})
+
+describe("attributesSourceWithout", () => {
+  it("keeps the bytes of a UTF-8 character before a removed attribute", () => {
+    const [tag] = findTags(binaryStringOf('<svg title=voilà id="map">'))
+
+    expect(tag && attributesSourceWithout(tag, ["id"])).toBe(
+      binaryStringOf(" title=voilà"),
+    )
   })
 })

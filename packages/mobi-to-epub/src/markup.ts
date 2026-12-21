@@ -206,3 +206,35 @@ export const findAttributeSpan = (tag: MarkupTag, name: string) => {
 
   return undefined
 }
+
+/** Where `tag.attributesSource` starts in the source of the tag. */
+export const attributesStartOf = (tag: MarkupTag) =>
+  tag.end - 1 - tag.attributesSource.length
+
+/**
+ * `tag.attributesSource` without the attributes whose lower-case names are
+ * in `names`.
+ */
+export const attributesSourceWithout = (
+  tag: MarkupTag,
+  names: readonly string[],
+) => {
+  const pieces: string[] = []
+  let copiedUntil = 0
+
+  for (const span of readAttributeSpans(tag)) {
+    if (!names.includes(span.name)) continue
+
+    // The space before the attribute goes with it.
+    pieces.push(
+      tag.attributesSource
+        .slice(copiedUntil, span.start)
+        .replace(/[\t\n\f\r ]+$/, ""),
+    )
+    copiedUntil = span.end
+  }
+
+  pieces.push(tag.attributesSource.slice(copiedUntil))
+
+  return pieces.join("")
+}

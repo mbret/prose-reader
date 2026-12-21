@@ -1,5 +1,10 @@
 import type { Kf8Position } from "../container/ncx.ts"
-import { findAttributeSpan, findTags, readAttributes } from "../markup.ts"
+import {
+  attributesStartOf,
+  findAttributeSpan,
+  findTags,
+  readAttributes,
+} from "../markup.ts"
 import { epubIdOfKf8Element } from "./kf8Anchors.ts"
 
 /**
@@ -18,12 +23,25 @@ const KINDLE_POSITION_URI = new RegExp(
   `kindle:pos:fid:(${BASE_32_NUMBER}):off:(${BASE_32_NUMBER})`,
   "g",
 )
+/** The `?mime=…` that may end a `kindle:embed` or `kindle:flow` URI. */
+const MIME_PARAMETER = `(?:\\?mime=[^"'\\t\\n\\f\\r )]*)?`
 const KINDLE_RESOURCE_URI = new RegExp(
-  `kindle:(embed|flow):(${BASE_32_NUMBER})(?:\\?mime=[^"'\\t\\n\\f\\r )]*)?`,
+  `kindle:(embed|flow):(${BASE_32_NUMBER})${MIME_PARAMETER}`,
   "g",
 )
 
 const parseBase32 = (value: string) => Number.parseInt(value, 32)
+
+const KINDLE_FLOW_URI = new RegExp(
+  `^kindle:flow:(${BASE_32_NUMBER})${MIME_PARAMETER}$`,
+)
+
+/** The flow index that a `kindle:flow` URI names, or `undefined` for another value. */
+export const parseKindleFlowUri = (value: string) => {
+  const flowIndex = KINDLE_FLOW_URI.exec(value)?.[1]
+
+  return flowIndex === undefined ? undefined : parseBase32(flowIndex)
+}
 
 /**
  * Takes the `aid` attribute out of each tag. An element without an `id`
@@ -46,10 +64,9 @@ const replaceAidAttributes = (source: string) => {
       ? undefined
       : epubIdOfKf8Element(attributes)
     const { attributesSource } = tag
-    const attributesStart = tag.end - 1 - attributesSource.length
 
     pieces.push(
-      source.slice(copiedUntil, attributesStart),
+      source.slice(copiedUntil, attributesStartOf(tag)),
       idFromAid === undefined
         ? attributesSource.slice(0, aidSpan.start).replace(/[\t\n\f\r ]+$/, "")
         : `${attributesSource.slice(0, aidSpan.start)}id="${idFromAid}"`,

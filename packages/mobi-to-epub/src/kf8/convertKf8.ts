@@ -25,20 +25,10 @@ import { assembleKf8Part, type Kf8Part, readKf8Layout } from "./kf8Layout.ts"
 import { createKf8LinkResolver } from "./kf8Links.ts"
 import { renderKf8Markup } from "./kf8Markup.ts"
 import { readKf8Resources } from "./kf8Resources.ts"
+import { findKf8SvgFlows, inlineSvgFlows } from "./kf8SvgFlows.ts"
 import { createKf8TextReader } from "./kf8Text.ts"
 
 const textEncoder = new TextEncoder()
-
-/** How many bytes of a flow tell a stylesheet from an SVG image. */
-const FLOW_START_LENGTH = 4096
-
-/**
- * Whether the start of a flow is an SVG image rather than a stylesheet. An
- * SVG image starts with a tag, and a stylesheet does not, unless it starts
- * with `<!--`, which CSS allows.
- */
-const isSvgFlowStart = (flowStart: string) =>
-  flowStart.trimStart().startsWith("<") && /<svg[\s>]/i.test(flowStart)
 
 /** The `../` that lead from the folder of `href` to the package folder. */
 const hrefToPackageFolder = (href: string) =>
@@ -48,7 +38,7 @@ const hrefToPackageFolder = (href: string) =>
  * Converts a KF8 (AZW3) edition. Opening reads the headers, the tables, the
  * first bytes of each resource record and flow, and the skeleton of the
  * first document: every document only when {@link scanKf8Documents} needs
- * them. Each document is put together from its skeleton and fragments when
+ * them, as for a book with SVG flows. Each document is put together from its skeleton and fragments when
  * it is read.
  */
 export const convertKf8 = async ({
@@ -78,29 +68,25 @@ export const convertKf8 = async ({
   const decodeBinaryText = (binaryText: string) =>
     textDecoder.decode(binaryStringToBytes(binaryText))
   const coverResourceIndex = getCoverResourceIndex(header)
+  const svgFlows = await findKf8SvgFlows(layout.flows, readBinaryText)
   const documentFacts = await scanKf8Documents({
     parts: layout.parts,
     declaredFixedLayout: getDeclaredFixedLayout(header),
+    svgFlows,
     readBinaryText,
   })
+  // An SVG flow keeps a file of its own also when documents show it inside
+  // them, for any other reference to it.
+  const flowFiles = Array.from(layout.flows, ([flowIndex, flow]) => {
+    const isSvg = svgFlows.has(flowIndex)
 
-  const flowFiles = await Promise.all(
-    Array.from(layout.flows, async ([flowIndex, flow]) => {
-      const isSvg = isSvgFlowStart(
-        await readBinaryText(
-          flow.start,
-          Math.min(flow.end, flow.start + FLOW_START_LENGTH),
-        ),
-      )
-
-      return {
-        flowIndex,
-        flow,
-        href: epubFlowHref(flowIndex, isSvg ? "svg" : "css"),
-        mediaType: isSvg ? "image/svg+xml" : "text/css",
-      }
-    }),
-  )
+    return {
+      flowIndex,
+      flow,
+      href: epubFlowHref(flowIndex, isSvg ? "svg" : "css"),
+      mediaType: isSvg ? "image/svg+xml" : "text/css",
+    }
+  })
   const flowHrefByIndex = new Map(
     flowFiles.map(({ flowIndex, href }) => [flowIndex, href]),
   )
@@ -152,11 +138,15 @@ export const convertKf8 = async ({
       renditionLayout: documentFacts[partIndex]?.isPrePaginated
         ? "pre-paginated"
         : undefined,
+      properties: documentFacts[partIndex]?.showsSvgFlow ? "svg" : undefined,
       read: async () =>
         convertMarkup(
-          assembleKf8Part(
-            part,
-            await readBinaryText(part.start, part.start + part.length),
+          await inlineSvgFlows(
+            assembleKf8Part(
+              part,
+              await readBinaryText(part.start, part.start + part.length),
+            ),
+            { svgFlows, readBinaryText },
           ),
           href,
         ),
