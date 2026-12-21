@@ -66,7 +66,8 @@ const openTableOfContents = async () => {
   let reader: AppReader | undefined
 
   const createBookReader = () => {
-    reader = createAppReader({
+    reader = createAppReader({})
+    reader.load({
       manifest: BOOK_WITH_ONE_CHAPTER_IN_ITS_TABLE_OF_CONTENTS,
       getResource: () => NEVER,
     })

@@ -11,7 +11,6 @@ async function run() {
   const manifest = await generateManifestFromArchive(archive)
 
   const reader = koreaderEnhancer(pdfEnhancer(createReader))({
-    manifest,
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
     pdf: {
@@ -21,6 +20,8 @@ async function run() {
       },
     },
   })
+
+  reader.load({ manifest })
 
   // biome-ignore lint/style/noNonNullAssertion: TODO
   reader.mount(document.getElementById(`app`)!)

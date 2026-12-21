@@ -58,8 +58,7 @@ export class ZoomController extends ReactiveEntity<ZoomControllerState> {
           "true",
         )
 
-        const scrollNavigationElement =
-          this.scrollNavigationController.value.element
+        const { scrollNavigationElement } = this
         if (scrollNavigationElement) {
           setAttributeIfChanged(
             scrollNavigationElement,
@@ -106,8 +105,7 @@ export class ZoomController extends ReactiveEntity<ZoomControllerState> {
           "false",
         )
 
-        const scrollNavigationElement =
-          this.scrollNavigationController.value.element
+        const { scrollNavigationElement } = this
         if (scrollNavigationElement) {
           removeAttributeIfPresent(
             scrollNavigationElement,
@@ -261,8 +259,9 @@ export class ZoomController extends ReactiveEntity<ZoomControllerState> {
     return this.reader.settings.values.computedPageTurnMode === "controlled"
   }
 
-  protected get scrollNavigationController() {
-    return this.reader.book.navigator.scrollNavigationController
+  /** The element the book scrolls in, without a book none. */
+  protected get scrollNavigationElement() {
+    return this.reader.book?.navigator.scrollNavigationController.value.element
   }
 
   protected get viewport() {

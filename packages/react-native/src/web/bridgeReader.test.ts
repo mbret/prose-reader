@@ -130,15 +130,14 @@ afterEach(() => {
   container.remove()
 })
 
+const getResource = () => of(new Response("", { status: 200 }))
+
 /**
  * The bridge destroys a reader only when the next `load` replaces it, which
  * leaves the last one of each test running.
  */
-const createTestReader = (options: ReaderLoadOptions) => {
-  const reader = createReader({
-    ...options,
-    getResource: () => of(new Response("", { status: 200 })),
-  })
+const createTestReader = () => {
+  const reader = createReader({})
   const { element } = reader.viewport.value
 
   // jsdom lays nothing out: the size the webview gives the viewport. Without
@@ -190,18 +189,23 @@ const linkNativeSide = () => {
 const setup = () => {
   const { bridge, native, load, reported } = linkNativeSide()
   const readers: Reader[] = []
-  const loadOptions: ReaderLoadOptions[] = []
-  let failNextReader = false
+  let failNextReaderLoad = false
 
   const controller = bridgeReader({
     bridge,
     containerElement: container,
-    createReader: (options) => {
-      loadOptions.push(options)
+    getResource,
+    createReader: () => {
+      const reader = createTestReader()
+      const load = vi.spyOn(reader, "load")
 
-      if (failNextReader) throw new Error("invalid book")
+      vi.spyOn(reader, "destroy")
 
-      const reader = createTestReader(options)
+      if (failNextReaderLoad) {
+        load.mockImplementation(() => {
+          throw new Error("invalid book")
+        })
+      }
 
       readers.push(reader)
 
@@ -218,7 +222,7 @@ const setup = () => {
   }
 
   const failNextLoad = () => {
-    failNextReader = true
+    failNextReaderLoad = true
   }
 
   return {
@@ -227,7 +231,6 @@ const setup = () => {
     load,
     reported,
     reader,
-    loadOptions,
     failNextLoad,
   }
 }
@@ -291,12 +294,15 @@ describe("Given a bridged webview", () => {
       value: secondChapterCfi,
     }
 
-    it("hands the book and the cfi to the factory", () => {
-      const { load, loadOptions } = setup()
+    it("loads the book in the reader, at the cfi", () => {
+      const { load, reader } = setup()
 
       load({ target })
 
-      expect(loadOptions).toEqual([{ manifest, target }])
+      expect(reader(0).load).toHaveBeenCalledExactlyOnceWith(
+        { manifest, getResource },
+        { target },
+      )
     })
 
     /**
@@ -387,6 +393,7 @@ describe("Given a bridged webview", () => {
       const previous = {
         book$: book,
         destroy: () => {},
+        load: () => {},
         mount: () => {},
         navigation: {
           readingPosition$: readingPosition,
@@ -400,8 +407,7 @@ describe("Given a bridged webview", () => {
       bridgeReader({
         bridge,
         containerElement: container,
-        createReader: (options) =>
-          loads++ === 0 ? previous : createTestReader(options),
+        createReader: () => (loads++ === 0 ? previous : createTestReader()),
       })
 
       load()
@@ -446,7 +452,7 @@ describe("Given a bridged webview", () => {
     })
   })
 
-  describe("when the reader for another book fails to build", () => {
+  describe("when another book fails to load", () => {
     it("leaves no reader behind, rather than the destroyed one", () => {
       const { controller, native, load, reader, failNextLoad } = setup()
 
@@ -460,6 +466,7 @@ describe("Given a bridged webview", () => {
       expect(load).toThrow("invalid book")
       expect(controller.getReader()).toBeUndefined()
       expect(container.children).toHaveLength(0)
+      expect(reader(1).destroy).toHaveBeenCalled()
 
       native.emit("turnRight")
 

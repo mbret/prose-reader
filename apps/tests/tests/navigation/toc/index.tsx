@@ -2,11 +2,14 @@ import { createReader } from "@prose-reader/core"
 import { openFixtureBook } from "../../fixtureBook"
 
 async function run() {
+  const book = await openFixtureBook("documents-at-root.epub")
+
   const reader = createReader({
-    ...(await openFixtureBook("documents-at-root.epub")),
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
   })
+
+  reader.load(book)
 
   const container = document.getElementById(`app`)
 

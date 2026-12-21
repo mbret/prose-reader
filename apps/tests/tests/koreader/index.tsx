@@ -13,17 +13,19 @@ async function run() {
   const preload = query.get("preload")
 
   const reader = koreaderEnhancer(createReader)({
-    ...book,
-    target: progress
-      ? { type: "koreaderProgress", value: progress }
-      : cfi
-        ? { type: "cfi", value: cfi }
-        : undefined,
     ...(preload !== null && {
       numberOfAdjacentSpineItemToPreLoad: Number(preload),
     }),
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
+  })
+
+  reader.load(book, {
+    target: progress
+      ? { type: "koreaderProgress", value: progress }
+      : cfi
+        ? { type: "cfi", value: cfi }
+        : undefined,
   })
 
   // Every reading position from the start, converted to KOReader's progress

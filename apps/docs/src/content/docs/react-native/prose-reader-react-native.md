@@ -51,26 +51,25 @@ const controller = bridgeReader({
   bridge,
   containerElement: document.getElementById("reader"),
   /**
-   * Invoked for every `load` event coming from the native side, with what it
-   * sent: the manifest, and where to open it. A reader renders a single
-   * book: a subsequent `load` destroys the previous reader and creates a
-   * fresh one.
+   * Invoked for every `load` event coming from the native side. The bridge
+   * loads the book that event sent in the reader: the manifest, and where to
+   * open it. A reader renders a single book: a subsequent `load` destroys
+   * the previous reader and creates a fresh one.
    */
-  createReader: (options) =>
+  createReader: () =>
     createReader({
-      ...options,
-      /**
-       * Here resources are served by the native side. Streaming over http or
-       * straight from a CDN works exactly as it does on the web — the
-       * introduction covers the options.
-       */
-      getResource: async (item) => {
-        const resource = await bridge.getResource(item)
-
-        return new Response(resource.data, { headers: resource.headers })
-      },
-      // …any other reader option, same as on the web
+      // …any reader option, same as on the web
     }),
+  /**
+   * Here resources are served by the native side. Streaming over http or
+   * straight from a CDN works exactly as it does on the web — the
+   * introduction covers the options.
+   */
+  getResource: async (item) => {
+    const resource = await bridge.getResource(item)
+
+    return new Response(resource.data, { headers: resource.headers })
+  },
 })
 ```
 
@@ -92,8 +91,8 @@ const turnRightFromTheWebSide = (controller: ReaderBridgeController) => {
 
 :::note
 `getReader()` returns `undefined` before the native side sends its first `load`,
-again while a reader is being replaced, and after a `load` whose reader failed
-to build: the previous reader is destroyed either way. Reach for it only when the bridge
+again while a reader is being replaced, and after a `load` that failed: the
+previous reader is destroyed either way. Reach for it only when the bridge
 has no equivalent; a method missing from the bridge is worth
 [raising an issue](https://github.com/mbret/prose-reader/issues) over.
 :::
@@ -104,8 +103,8 @@ has no equivalent; a method missing from the bridge is worth
 `null` until that bridge is ready, then `{ ReaderWebView, load, appBridge,
 webviewBridge }`. Pass the whole thing to `ReaderProvider` so the hooks below
 can reach it. `load` sends the book to the webview: its `manifest`, and the
-`target` to open it at, if any, the two reader options the factory above
-receives. Only a `cfi` or a `spineItem` target can cross the bridge.
+`target` to open it at, if any, which the bridge above loads in the reader.
+Only a `cfi` or a `spineItem` target can cross the bridge.
 
 <!-- npm-readme: @prose-reader/react-native usage -->
 ```tsx

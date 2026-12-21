@@ -763,7 +763,11 @@ export class NarrationController {
     return from(this.sources).pipe(
       concatMap((source) =>
         source
-          .getNarrationOfSpineItem({ reader: this.reader, spineItem })
+          .getNarrationOfSpineItem({
+            reader: this.reader,
+            book: this.book,
+            spineItem,
+          })
           .pipe(reportErrorOfTeardown(), take(1)),
       ),
       first(

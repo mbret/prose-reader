@@ -49,8 +49,9 @@ const readingPosition: ReadingPosition | undefined = saved
   ? JSON.parse(saved)
   : undefined
 
-const reader = createReader({
-  manifest,
+const reader = createReader({})
+
+reader.load({ manifest }, {
   target: readingPosition
     ? { type: "cfi", value: readingPosition.cfi }
     : undefined,

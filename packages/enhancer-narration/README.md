@@ -23,12 +23,13 @@ import {
 const createAppReader = narrationEnhancer(createReader)
 
 const reader = createAppReader({
-  manifest,
   narration: {
     // Speaks the text of the book with the voices of the browser.
     sources: [speech({ engine: browserVoices() })],
   },
 })
+
+reader.load({ manifest })
 
 // From a click or a tap: some browsers let a page make sound only from one.
 playButton.addEventListener("click", () => {

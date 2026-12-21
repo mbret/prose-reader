@@ -8,7 +8,9 @@ description: "Style a prose reader: its theme, its page margins and the safe are
 The `theme` setting sets the reader's colors, `bright` by default. Like the reader's other [settings](/learn/settings), you give it to `createReader`, change it with `reader.settings.update()`, and read it from `reader.settings.values`, or follow it with `reader.settings.watch(["theme"])`.
 
 ```typescript
-const reader = createReader({ manifest, theme: "night" })
+const reader = createReader({ theme: "night" })
+
+reader.load({ manifest })
 
 reader.settings.update({ theme: "sepia" })
 ```

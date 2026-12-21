@@ -94,7 +94,16 @@ const createTestReader = ({
     viewport,
   } as unknown as Reader
 
-  return { reader, navigator, spine, context, settings, viewport, items }
+  return {
+    reader,
+    navigator,
+    spine,
+    spineItemsManager,
+    context,
+    settings,
+    viewport,
+    items,
+  }
 }
 
 const collectBoundaries = (reader: Reader) => {
@@ -503,13 +512,14 @@ describe("outOfSpineBoundary", () => {
 
     it("emits 'end' when the requested x is strictly past layout.left", async () => {
       // 2 items × 100px in RTL → last item layout: [left=-100, right=0).
-      const { reader, navigator, spine, items } = createTestReader({
-        readingDirection: "rtl",
-      })
+      const { reader, navigator, spine, spineItemsManager, items } =
+        createTestReader({
+          readingDirection: "rtl",
+        })
       const { lastItemLeft } = setupRTLLayout(
         spine,
         items,
-        reader.book.spineItemsManager,
+        spineItemsManager,
         100,
       )
 
@@ -535,13 +545,14 @@ describe("outOfSpineBoundary", () => {
       // not past end. A bug here surfaces as a phantom "end" event when the
       // navigator legitimately resolves a forward turn into the last RTL
       // spine item, because the resolver returns exactly that left edge.
-      const { reader, navigator, spine, items } = createTestReader({
-        readingDirection: "rtl",
-      })
+      const { reader, navigator, spine, spineItemsManager, items } =
+        createTestReader({
+          readingDirection: "rtl",
+        })
       const { lastItemLeft } = setupRTLLayout(
         spine,
         items,
-        reader.book.spineItemsManager,
+        spineItemsManager,
         100,
       )
 
@@ -562,10 +573,11 @@ describe("outOfSpineBoundary", () => {
     })
 
     it("emits 'start' when the requested x is positive (past the right edge in RTL = before the start in reading order)", async () => {
-      const { reader, navigator, spine, items } = createTestReader({
-        readingDirection: "rtl",
-      })
-      setupRTLLayout(spine, items, reader.book.spineItemsManager, 100)
+      const { reader, navigator, spine, spineItemsManager, items } =
+        createTestReader({
+          readingDirection: "rtl",
+        })
+      setupRTLLayout(spine, items, spineItemsManager, 100)
 
       const { events, unsubscribe } = collectBoundaries(reader)
 
@@ -604,10 +616,11 @@ describe("outOfSpineBoundary", () => {
      * to a single check per user request.
      */
     it("emits 'start' on the FIRST back-past-start after a forward+back sequence even when settled navigation already has a prior subscriber", async () => {
-      const { reader, navigator, spine, items } = createTestReader({
-        readingDirection: "rtl",
-      })
-      setupRTLLayout(spine, items, reader.book.spineItemsManager, 100)
+      const { reader, navigator, spine, spineItemsManager, items } =
+        createTestReader({
+          readingDirection: "rtl",
+        })
+      setupRTLLayout(spine, items, spineItemsManager, 100)
 
       const priorSubscription = observeSettledNavigation(
         reader.navigation,

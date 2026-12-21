@@ -1,12 +1,10 @@
-import type { CreateReaderOptions, Manifest } from "@prose-reader/core"
+import type { Book, Manifest } from "@prose-reader/core"
 import { useCallback } from "react"
 import { useSearchParams } from "react-router"
 import { from } from "rxjs"
 import { SERVICE_WORKER_SUPPORTED } from "../serviceWorker/registerServiceWorker"
 import { getBookUrlFromKey, getStreamerBaseUrl } from "../streamer/utils.shared"
 import { webStreamer } from "../streamer/webStreamer"
-
-export type DemoBook = Pick<CreateReaderOptions, "manifest" | "getResource">
 
 const CLIENT_STREAMING_SEARCH_PARAMETER = `client-streaming`
 
@@ -49,7 +47,7 @@ const getBookResourceFromPageStreamer = (
   )
 }
 
-export const openBookInPage = async (bookKey: string): Promise<DemoBook> => {
+export const openBookInPage = async (bookKey: string): Promise<Book> => {
   const response = await webStreamer.fetchManifest({
     key: bookKey,
     baseUrl: getBookResourcesBaseUrl(bookKey),
@@ -71,7 +69,7 @@ export const openBookInPage = async (bookKey: string): Promise<DemoBook> => {
 
 export const openBookThroughServiceWorker = async (
   bookKey: string,
-): Promise<DemoBook> => {
+): Promise<Book> => {
   const response = await fetch(`${getBookResourcesBaseUrl(bookKey)}manifest`, {
     mode: `no-cors`,
   })

@@ -1,5 +1,5 @@
 import type { JSHandle, Page } from "@playwright/test"
-import type { Reader } from "@prose-reader/core"
+import type { Reader, ReaderBook } from "@prose-reader/core"
 
 /**
  * The reader a scenario's `index.tsx` exposes as `window.reader`, once it
@@ -26,11 +26,17 @@ export type SettingsSentIntoPage = Omit<
   "getRenderer"
 >
 
+/** A reader with its book loaded, as every scenario exposes it. */
+export type LoadedReader<ScenarioReader extends Reader> = ScenarioReader & {
+  readonly book: ReaderBook
+}
+
 export const getReader = <ScenarioReader extends Reader = Reader>(
   page: Page,
-): Promise<JSHandle<ScenarioReader>> =>
+): Promise<JSHandle<LoadedReader<ScenarioReader>>> =>
   page.waitForFunction(
     // The page's window is untyped: the scenario's index.tsx sets its reader,
-    // which this waits for.
-    () => (window as unknown as { reader: ScenarioReader }).reader,
+    // once it has loaded its book, which this waits for.
+    () =>
+      (window as unknown as { reader: LoadedReader<ScenarioReader> }).reader,
   )

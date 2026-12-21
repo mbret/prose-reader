@@ -4,6 +4,7 @@ import {
   type Manifest,
   type ProseParsedCfi,
   type Reader,
+  type ReaderBook,
 } from "@prose-reader/core"
 import { EMPTY, type Observable, of } from "rxjs"
 import { afterEach, beforeAll, vi } from "vitest"
@@ -154,12 +155,14 @@ export const mountReader = async ({
   vi.useFakeTimers()
 
   const reader = createReader({
-    manifest: createManifest(numberOfSpineItems),
     getRenderer: () => (props) => new TextDocumentRenderer(props),
-    getResource: () => of(new Response("", { status: 200 })),
     numberOfAdjacentSpineItemToPreLoad,
   })
   readers.push(reader)
+  reader.load({
+    manifest: createManifest(numberOfSpineItems),
+    getResource: () => of(new Response("", { status: 200 })),
+  })
 
   const container = document.createElement("div")
   document.body.appendChild(container)
@@ -169,8 +172,17 @@ export const mountReader = async ({
   return reader
 }
 
+/** The book the reader of a test shows: `mountReader` loads one. */
+export const getBook = (reader: Reader): ReaderBook => {
+  const { book } = reader
+
+  if (!book) throw new Error(`the reader shows no book`)
+
+  return book
+}
+
 export const getSpineItem = (reader: Reader, spineItemIndex: number) => {
-  const spineItem = reader.book.spineItemsManager.get(spineItemIndex)
+  const spineItem = getBook(reader).spineItemsManager.get(spineItemIndex)
 
   if (!spineItem) throw new Error(`no spine item ${spineItemIndex}`)
 
@@ -183,7 +195,7 @@ export const goToSpineItem = async (reader: Reader, indexOrId: number) => {
 }
 
 export const getLoadStatusOfEachSpineItem = (reader: Reader) =>
-  reader.book.spineItemsManager.items.map(
+  getBook(reader).spineItemsManager.items.map(
     (spineItem) => spineItem.value.loadStatus,
   )
 
@@ -209,8 +221,8 @@ export const parseCfiOfCharacters = (
   range.setStart(text, start)
   range.setEnd(text, end)
 
-  const parsedCfi = reader.book.cfi.parseCfi(
-    reader.book.cfi.generateCfiFromRange(range, spineItem.item),
+  const parsedCfi = getBook(reader).cfi.parseCfi(
+    getBook(reader).cfi.generateCfiFromRange(range, spineItem.item),
   )
 
   if (!parsedCfi) throw new Error("the cfi of the range cannot be parsed")

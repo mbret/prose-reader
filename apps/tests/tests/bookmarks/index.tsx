@@ -86,7 +86,6 @@ async function run() {
   const annotations$ = new BehaviorSubject<Annotation[]>([])
 
   const reader = createReaderWithEnhancers({
-    manifest,
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
     pdf: {
@@ -99,6 +98,8 @@ async function run() {
       annotations$,
     },
   })
+
+  reader.load({ manifest })
 
   // biome-ignore lint/style/noNonNullAssertion: TODO
   createRoot(document.getElementById("bookmarks")!).render(

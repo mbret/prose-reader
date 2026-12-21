@@ -27,7 +27,9 @@ const createAppReader = annotationsEnhancer(
   )
 )
 
-const reader = createAppReader({ manifest })
+const reader = createAppReader({})
+
+reader.load({ manifest })
 
 // enhancers have usually their own namespace by convention
 reader.search.search("whale").subscribe((results) => {
@@ -65,7 +67,9 @@ export const myEnhancer =
 // end user wrap its createReader with your enhancer
 const createAppReader = myEnhancer(createReader)
 
-const reader = createAppReader({ manifest })
+const reader = createAppReader({})
+
+reader.load({ manifest })
 ```
 
 This enhancer follows the minimal configuration to be functional. It is however pretty useless in this state.
@@ -209,11 +213,12 @@ export const myEnhancer =
 const createAppReader = myEnhancer(createReader)
 
 const reader = createAppReader({
-  manifest,
   myEnhancer: {
     confirmMessage: `You are going to be redirected to external link`,
   },
 })
+
+reader.load({ manifest })
 ```
 
 We extended the type of `options` to allow some customization. We then simply have to get it from the `options` passed to our enhancer.
@@ -280,11 +285,12 @@ export const myEnhancer =
 const createAppReader = myEnhancer(createReader)
 
 const reader = createAppReader({
-  manifest,
   myEnhancer: {
     confirmMessage: `You are going to be redirected to external link`,
   },
 })
+
+reader.load({ manifest })
 
 reader.myEnhancer.setConfirmMessage(`My new message`)
 ```
@@ -377,11 +383,12 @@ export const linkEnhancer =
 const createAppReader = linkEnhancer(dialogEnhancer(createReader))
 
 const reader = createAppReader({
-  manifest,
   dialog: {
     confirmMessage: `Do you want to continue with this link?`,
   },
 })
+
+reader.load({ manifest })
 ```
 
 Regarding this part, you are free to use a different strategy, especially if it feels cleaner to you. As long as your enhancer is correctly typed for end user, you are free to change the way you deal with dependencies.
@@ -389,8 +396,8 @@ Regarding this part, you are free to use a different strategy, especially if it 
 ### Adding a navigation target
 
 An enhancer can teach a reader a target of its own, both to `navigate` to and
-to open at. It widens `navigate` and `createReader`'s `target` option to take
-it, translates it into a target core knows, and hands every other target on
+to open a book at. It widens `navigate` and the `target` of `load` to take it,
+translates it into a target core knows, and hands every other target on
 unchanged. The type flows through the enhancers like any other output, so only
 a reader built with the enhancer takes the new target.
 
@@ -403,6 +410,7 @@ Core's own url support is built this way: its navigation enhancer turns
 
 ```typescript
 import {
+  type Book,
   extendReader,
   type NavigationTarget,
   type Reader,
@@ -412,6 +420,7 @@ import {
 type NoteTarget = { type: "note"; value: string }
 
 type NotesEnhancerOutput<InheritTarget> = {
+  load: (book: Book, options?: { target?: InheritTarget | NoteTarget }) => void
   navigation: {
     navigate: (to: UserNavigationEntry<InheritTarget | NoteTarget>) => void
   }
@@ -437,29 +446,28 @@ const noteToSelector = ({
 
 export const notesEnhancer =
   <
-    InheritOptions extends { target?: { type: string } },
+    InheritOptions,
     InheritTarget extends { type: string },
     InheritOutput extends Reader,
   >(
     next: (options: InheritOptions) => InheritOutput & {
+      load: (book: Book, options?: { target?: InheritTarget }) => void
       navigation: { navigate: (to: UserNavigationEntry<InheritTarget>) => void }
     },
   ) =>
   (
-    options: Omit<InheritOptions, "target"> & {
-      target?: InheritOptions["target"] | NoteTarget
-    },
+    options: InheritOptions,
   ): InheritOutput & NotesEnhancerOutput<InheritTarget> => {
-    const { target: openingTarget, ...rest } = options
-    const reader = next({
-      ...rest,
-      target:
-        openingTarget && isNoteTarget(openingTarget)
-          ? noteToSelector(openingTarget)
-          : openingTarget,
-      // Only `target` changed; TypeScript cannot rebuild generic options
-      // from `Omit`.
-    } as InheritOptions)
+    const reader = next(options)
+
+    const load: NotesEnhancerOutput<InheritTarget>["load"] = (
+      book,
+      { target } = {},
+    ) => {
+      if (!target || !isNoteTarget(target)) return reader.load(book, { target })
+
+      reader.load(book, { target: noteToSelector(target) })
+    }
 
     const navigate = (to: UserNavigationEntry<InheritTarget | NoteTarget>) => {
       const { target } = to
@@ -471,32 +479,25 @@ export const notesEnhancer =
     }
 
     return extendReader(reader, {
+      load,
       navigation: { ...reader.navigation, navigate },
     })
   }
 ```
 
-`InheritTarget` is read from the `navigate` of the reader `next` returns, so
+`InheritTarget` is read from the `navigate` and the `load` of the reader `next` returns, so
 enhancers that add targets stack in any order: each `navigate` takes its own
 target and every target of the readers below it. The target is told apart with a
 type guard, because a `target.type !== "note"` check cannot narrow a union that
 contains `InheritTarget`. The explicit return type keeps TypeScript from
 serializing the whole reader when the enhancer is exported.
 
-The `target` option is translated before the options reach `next`, as the
-navigation enhancer does for urls, so the reader opens at the selector the way
-it [opens at any target](/learn/navigation#opening-the-book-somewhere): once
-the book is laid out and every enhancer has added its hooks, without its
-reading position passing through the start of the book. Navigating to the note
-once `next` has returned would run before the enhancers applied after yours
-have added theirs. A translation that needs the book reads `options.manifest`:
-the reader does not exist yet.
-
-The option takes what the options of the reader below take,
-`InheritOptions["target"]`, and notes. Widened options no longer satisfy a
-constraint on the narrower ones, so an enhancer applied after yours should
-constrain its options only to what it reads, such as
-`{ target?: { type: string } }` here, or `Pick<CreateReaderOptions, "getRenderer">`.
+The `target` of `load` is translated before it reaches the reader below, as
+the navigation enhancer does for urls, so the reader opens at the selector the
+way it [opens at any target](/learn/navigation#opening-the-book-somewhere):
+once the book is laid out, without its reading position passing through the
+start of the book. A translation that needs the book reads the book that
+`load` receives.
 
 ### Adding reader settings
 
@@ -543,9 +544,10 @@ export const confirmLinksEnhancer =
 const createAppReader = confirmLinksEnhancer(createReader)
 
 const reader = createAppReader({
-  manifest,
   confirmMessage: `Do you want to leave the book?`,
 })
+
+reader.load({ manifest })
 
 reader.settings.update({ confirmMessage: `Voulez-vous quitter le livre ?` })
 ```

@@ -24,11 +24,11 @@ export const eventsEnhancer =
       cleanupByItemId.get(itemId)?.()
       cleanupByItemId.delete(itemId)
 
-      const item = reader.book.spineItemsManager.get(itemId)
-
+      const book = reader.book
+      const item = book?.spineItemsManager.get(itemId)
       const frame = item?.renderer.getDocumentFrame()
 
-      if (!frame || !item) return
+      if (!book || !frame || !item) return
 
       /**
        * Pass the pointer events of the item's document through to the main
@@ -37,7 +37,7 @@ export const eventsEnhancer =
       const unregister = pointerEvents.map((event) => {
         const listener = (e: PointerEvent) => {
           reader.context.value.rootElement?.dispatchEvent(
-            normalizeEventForViewport(e, reader.book.spine.locator),
+            normalizeEventForViewport(e, book.spine.locator),
           )
         }
 
