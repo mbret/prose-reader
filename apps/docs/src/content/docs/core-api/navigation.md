@@ -370,7 +370,8 @@ reader.navigation.outOfSpineBoundary$
 Drives a pan from the deltas of a gesture: `start()` when it begins, then
 `panMoveTo()` for each move, and `stop()` when the user lets go. It holds a
 `lock()` from `start()` to `stop()`. Controlled page turn mode only: in
-scrollable mode it warns and does nothing.
+scrollable mode it warns and does nothing. Loading another book ends the pan:
+the next book does not move until the next `start()`.
 
 ## Holding the navigation
 
