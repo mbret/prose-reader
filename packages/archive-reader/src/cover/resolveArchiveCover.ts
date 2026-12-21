@@ -1,4 +1,4 @@
-import { detectMimeTypeFromName, parseContentType } from "@prose-reader/shared"
+import { detectFileRecordMediaType } from "../archives/detectFileRecordMediaType.ts"
 import type { Archive } from "../archives/types.ts"
 import { getArchiveFileRecordByUri } from "../archives/types.ts"
 import type { ArchiveOpfParsed } from "../metadata/opf/readArchiveOpf.ts"
@@ -12,12 +12,7 @@ import { toContainerUri } from "../utils/toContainerUri.ts"
 const mediaTypeForUri = (archive: Archive, uri: string): string | undefined => {
   const record = getArchiveFileRecordByUri(archive, uri)
 
-  if (record === undefined) return undefined
-
-  return (
-    parseContentType(record.encodingFormat ?? "") ||
-    detectMimeTypeFromName(record.basename)
-  )
+  return record && detectFileRecordMediaType(record)
 }
 
 /**
@@ -72,9 +67,9 @@ export const resolveArchiveCover = async (
   // EPUB has a text spine with no image items, so it stays undefined rather
   // than promoting an interior illustration (a manifest resource, not a spine
   // item); only image-content publications resolve a cover here — comics,
-  // image archives, and synthetic image-spine OPFs (e.g. createArchiveFromUrls
-  // lists, whose generated OPF carries no cover marker). Audio/video are
-  // pre-paginated discrete media but not images, so they are skipped too.
+  // image archives, URL lists and image-spine OPFs without a cover marker.
+  // Audio/video are pre-paginated discrete media but not images, so they are
+  // skipped too.
   const order =
     readingOrder ??
     (await resolveArchiveReadingOrder(archive, { opf: archiveOpf }))

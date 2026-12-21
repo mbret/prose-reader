@@ -138,9 +138,17 @@ const recordsManifest = (
 
   const files = archive.records.filter((file) => !file.dir)
   const createSafeId = createXmlSafeIdFactory()
+  // the ids the creator of the archive gives its reading order first, so a
+  // file id never takes one of them
   const idByUri = new Map(
-    files.map((file) => [file.uri, createSafeId(file.uri)]),
+    readingOrder.flatMap((item) =>
+      item.id === undefined ? [] : [[item.uri, createSafeId(item.id)]],
+    ),
   )
+
+  for (const file of files) {
+    if (!idByUri.has(file.uri)) idByUri.set(file.uri, createSafeId(file.uri))
+  }
 
   const manifest: Manifest = {
     filename: archive.filename ?? ``,
@@ -151,6 +159,9 @@ const recordsManifest = (
       archive.filename ||
       ``,
     renditionLayout: metadata.renditionLayout,
+    ...(metadata.renditionFlow !== undefined
+      ? { renditionFlow: metadata.renditionFlow }
+      : {}),
     renditionSpread: `auto`,
     readingDirection: metadata.readingDirection,
     spineItems: readingOrder.map((item, index) => ({
@@ -159,6 +170,9 @@ const recordsManifest = (
       href: toSpineItemHref(baseUrl, item),
       containerUri: item.uri,
       renditionLayout: item.renditionLayout,
+      ...(item.renditionFlow !== undefined
+        ? { renditionFlow: item.renditionFlow }
+        : {}),
       progressionWeight: item.progressionWeight,
       pageSpreadLeft: undefined,
       pageSpreadRight: undefined,

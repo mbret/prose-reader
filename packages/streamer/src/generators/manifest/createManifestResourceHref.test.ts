@@ -37,11 +37,15 @@ describe("createManifestResourceHref", () => {
     ).toBe("https://book.invalid/who%3F.jpg")
   })
 
-  it("should keep absolute resource paths absolute without a base URL", () => {
+  it("should keep a remote resource's url as given, escapes included", () => {
+    const url = "https://cdn.example.com/page%201.jpg?token=a%2Fb"
+
+    expect(createManifestResourceHref({ resourcePath: url })).toBe(url)
     expect(
       createManifestResourceHref({
-        resourcePath: "https://example.com/Chapter 1/page.jpg",
+        baseUrl: "http://localhost:9000/streamer/book",
+        resourcePath: url,
       }),
-    ).toBe("https://example.com/Chapter%201/page.jpg")
+    ).toBe(url)
   })
 })
