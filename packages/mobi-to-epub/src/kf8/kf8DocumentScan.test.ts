@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { scanKf8Documents } from "./kf8DocumentScan.ts"
-import type { Kf8Part } from "./kf8Layout.ts"
+import type { Kf8Flow, Kf8Part } from "./kf8Layout.ts"
 
 const VIEWPORT = '<meta name="viewport" content="width=600, height=800"/>'
 
@@ -11,7 +11,11 @@ const documentWithHead = (head: string) =>
  * Scans documents whose skeletons follow each other in one text, and records
  * the ranges it read.
  */
-const scan = async (skeletons: string[], declaredFixedLayout?: boolean) => {
+const scan = async (
+  skeletons: string[],
+  declaredFixedLayout?: boolean,
+  svgFlows: ReadonlyMap<number, Kf8Flow> = new Map(),
+) => {
   let start = 0
   const parts = skeletons.map((skeleton): Kf8Part => {
     const part = {
@@ -30,6 +34,7 @@ const scan = async (skeletons: string[], declaredFixedLayout?: boolean) => {
   const documentFacts = await scanKf8Documents({
     parts,
     declaredFixedLayout,
+    svgFlows,
     readBinaryText: async (from, to) => {
       reads.push([from, to])
 
@@ -39,6 +44,7 @@ const scan = async (skeletons: string[], declaredFixedLayout?: boolean) => {
 
   return {
     isPrePaginated: documentFacts.map(({ isPrePaginated }) => isPrePaginated),
+    showsSvgFlow: documentFacts.map(({ showsSvgFlow }) => showsSvgFlow),
     reads,
     textLength: text.length,
   }
@@ -97,5 +103,23 @@ describe("scanKf8Documents", () => {
       isPrePaginated: [false, false],
       reads: [],
     })
+  })
+
+  it("reads every document once in a book with SVG flows, and finds those that show one", async () => {
+    const svgImage = '<img src="kindle:flow:0003?mime=image/svg+xml"/>'
+    const skeletons = [
+      `<html><head></head><body>${svgImage}</body></html>`,
+      `<html><head>${VIEWPORT}</head><body></body></html>`,
+    ]
+    const { isPrePaginated, showsSvgFlow, reads, textLength } = await scan(
+      skeletons,
+      undefined,
+      new Map([[3, { start: 0, end: 0 }]]),
+    )
+
+    expect(showsSvgFlow).toEqual([true, false])
+    // The first document has no viewport, so the second one does not count.
+    expect(isPrePaginated).toEqual([false, false])
+    expect(reads).toEqual([[0, textLength]])
   })
 })

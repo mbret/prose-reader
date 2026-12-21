@@ -110,9 +110,9 @@ describe("openMobi, KF8", () => {
     // document, 2 images.
     ["synthetic.azw3", 18],
     ["synthetic-combo.mobi", 18],
-    // 2 stylesheet links, 1 SVG image, 1 image in a stylesheet, 2 links in
-    // the navigation document.
-    ["styles.azw3", 6],
+    // 2 stylesheet links, 1 image in a stylesheet, 2 links in the navigation
+    // document. The SVG image is inside its document.
+    ["styles.azw3", 5],
   ])(
     "points every link and resource of %s to a file of the EPUB and an id in it",
     async (name, referenceCount) => {
@@ -180,7 +180,7 @@ describe("openMobi, KF8", () => {
     )
   })
 
-  it("moves stylesheets and SVG images to files of their own", async () => {
+  it("moves stylesheets and SVG images to files of their own, and puts an SVG image inside the document that shows it", async () => {
     const epub = await openFixture("styles.azw3")
 
     expect(epub.paths.slice(4)).toEqual([
@@ -191,10 +191,13 @@ describe("openMobi, KF8", () => {
       "OEBPS/images/00001.png",
     ])
     expect(await readText(epub, "OEBPS/content.opf")).toContain(
+      '<item id="document0" href="part0000.xhtml" media-type="application/xhtml+xml" properties="svg"/>',
+    )
+    expect(await readText(epub, "OEBPS/content.opf")).toContain(
       '<item id="resource2" href="flows/0003.svg" media-type="image/svg+xml"/>',
     )
     expect(await readText(epub, "OEBPS/part0000.xhtml")).toContain(
-      '<img src="flows/0003.svg"/>',
+      '<p class="calibre2" id="aid-3">Un dessin :</p>\n<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" viewBox="0 0 40 20" class="calibre3"><rect width="40" height="20" fill="green"/></svg>\n<h2',
     )
     expect(await readText(epub, "OEBPS/flows/0002.css")).toContain(
       "background-image: url(../images/00001.png);",
@@ -202,6 +205,44 @@ describe("openMobi, KF8", () => {
     expect(await readText(epub, "OEBPS/flows/0003.svg")).toMatch(
       /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"[^>]*><rect width="40" height="20" fill="green"\/><\/svg>$/,
     )
+  })
+
+  it("keeps an image of an SVG file as an image", async () => {
+    // styles.azw3 is not compressed. Its <img> gets an alt text in place of
+    // the end of its source, padded to the same length.
+    const bytes = readFixture("styles.azw3")
+    const sourceEnd = '?mime=image/svg+xml"'
+
+    bytes.set(
+      new TextEncoder().encode('" alt="dessin"'.padEnd(sourceEnd.length)),
+      indexOf(bytes, sourceEnd),
+    )
+
+    const epub = await openMobi(bytesReader(bytes))
+
+    expect(await readText(epub, "OEBPS/part0000.xhtml")).toContain(
+      '<img src="flows/0003.svg" alt="dessin"',
+    )
+    expect(await readText(epub, "OEBPS/content.opf")).toContain(
+      '<item id="document0" href="part0000.xhtml" media-type="application/xhtml+xml"/>',
+    )
+  })
+
+  it("points an image inside an SVG image to its file, from the document", async () => {
+    // styles.azw3 is not compressed. The SVG image gets an <image> in place
+    // of its <rect>, padded to the same length.
+    const bytes = readFixture("styles.azw3")
+    const rect = '<rect width="40" height="20" fill="green"/>'
+    const image = '<image href="kindle:embed:0001"/>'.padEnd(rect.length)
+
+    bytes.set(new TextEncoder().encode(image), indexOf(bytes, rect))
+
+    expect(
+      await readText(
+        await openMobi(bytesReader(bytes)),
+        "OEBPS/part0000.xhtml",
+      ),
+    ).toContain('<image href="images/00001.png"/>')
   })
 
   it("tells a stylesheet that starts with a comment from an SVG image", async () => {
@@ -321,6 +362,20 @@ describe("openMobi, KF8", () => {
       expect(
         await readText(await openFixture("styles.azw3"), "OEBPS/content.opf"),
       ).not.toContain("rendition:layout")
+    })
+
+    it("is pre-paginated from the heads of its documents when it has no SVG image", async () => {
+      // The SVG image of styles.azw3 becomes a flow without an <svg> tag.
+      const bytes = readFixtureWithViewport()
+
+      bytes.set(new TextEncoder().encode("<svq"), indexOf(bytes, "<svg"))
+
+      const epub = await openMobi(bytesReader(bytes))
+
+      expect(epub.paths).toContain("OEBPS/flows/0003.css")
+      expect(await readText(epub, "OEBPS/content.opf")).toContain(
+        '<meta property="rendition:layout">pre-paginated</meta>',
+      )
     })
 
     it("stays reflowable when its header declares it reflowable", async () => {

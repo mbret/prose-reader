@@ -66,7 +66,7 @@ const book = await openMobi({
 })
 ```
 
-Opening a book reads its headers, its indexes and the first bytes of each image, font and stylesheet. A MOBI 7 book is also read whole once, to find its chapters and the targets of its links: only their offsets are kept. A KF8 book has them in its indexes, so opening it reads only the head of its first chapter. When that chapter gives a page size, as in a fixed-layout book from Calibre, opening reads every chapter once. Converting a file then reads only the records of that file. Keep the source readable until you are done with the book.
+Opening a book reads its headers, its indexes and the first bytes of each image, font and stylesheet. A MOBI 7 book is also read whole once, to find its chapters and the targets of its links: only their offsets are kept. A KF8 book has them in its indexes, so opening it reads only the head of its first chapter. When that chapter gives a page size, as in a fixed-layout book from Calibre, or when the book has SVG images, opening reads every chapter once. Converting a file then reads only the records of that file. Keep the source readable until you are done with the book.
 
 ## Strict XHTML
 
