@@ -3,11 +3,11 @@ import {
   blobFileAccessors,
   createArchive,
 } from "@prose-reader/archive-reader"
-import * as pdfjsLib from "pdfjs-dist"
+import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist"
 
 type PdfJsArchive = Archive & {
   _symbol: symbol
-  proxyDocument: pdfjsLib.PDFDocumentProxy
+  proxyDocument: PDFDocumentProxy
 }
 
 const PDF_SYMBOL = Symbol(`pdfjs`)
@@ -16,21 +16,30 @@ export const isPdfJsArchive = (archive: Archive): archive is PdfJsArchive =>
   "_symbol" in archive && archive._symbol === PDF_SYMBOL
 
 /**
- * @important
- * Make sure the urls are on the same origin or the cors header is set otherwise
- * the resource cannot be consumed as it is on the web.
+ * Opens the document of a pdf.js loading task as an archive, one record per
+ * page.
+ *
+ * The app starts the task with `getDocument` from `pdfjs-dist`, so it sets
+ * every pdf.js option. A scanned PDF needs `wasmUrl`: pdf.js decodes JBIG2,
+ * CCITT fax and JPEG 2000 images only with the decoders it loads from there.
+ *
+ * The archive owns the task: closing the archive destroys it, and the worker
+ * pdf.js started for it. A task whose document fails to load is destroyed
+ * before the error reaches the caller.
  */
 export const createArchiveFromPdf = async (
-  file: Blob,
+  loadingTask: PDFDocumentLoadingTask,
   filename: string,
 ): Promise<Archive> => {
-  const loadingTask = pdfjsLib.getDocument({
-    data: new Uint8Array(await file.arrayBuffer()),
-  })
+  const pdfDocument = await loadingTask.promise.catch(
+    async (error: unknown) => {
+      await loadingTask.destroy()
 
-  const pdf = await loadingTask.promise
+      throw error
+    },
+  )
 
-  const pages = Array.from({ length: pdf.numPages })
+  const pages = Array.from({ length: pdfDocument.numPages })
   const pageEntries = pages.map((_, index) => ({
     id: `page-${index}`,
     resourcePath: `${index}.pdf`,
@@ -78,7 +87,7 @@ export const createArchiveFromPdf = async (
 
   const pdfArchive: PdfJsArchive = {
     ...archive,
-    proxyDocument: pdf,
+    proxyDocument: pdfDocument,
     _symbol: PDF_SYMBOL,
   }
 

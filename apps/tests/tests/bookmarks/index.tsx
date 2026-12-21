@@ -4,19 +4,13 @@ import {
   annotationsEnhancer,
 } from "@prose-reader/enhancer-annotations"
 import { gesturesEnhancer } from "@prose-reader/enhancer-gestures"
-import { createArchiveFromPdf, pdfEnhancer } from "@prose-reader/enhancer-pdf"
+import { pdfEnhancer } from "@prose-reader/enhancer-pdf"
 import { generateManifestFromArchive } from "@prose-reader/streamer"
-import * as pdfjsLib from "pdfjs-dist"
-import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url"
 import pdfjsViewerInlineCss from "pdfjs-dist/web/pdf_viewer.css?inline"
 import { createRoot } from "react-dom/client"
 import { useObserve } from "reactjrx"
 import { BehaviorSubject, of } from "rxjs"
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-  pdfWorkerUrl,
-  import.meta.url,
-).toString()
+import { openPdfFixtureArchive } from "../pdfFixture"
 
 const createReaderWithEnhancers = gesturesEnhancer(
   pdfEnhancer(annotationsEnhancer(createReader)),
@@ -87,9 +81,7 @@ function Bookmarks({
 }
 
 async function run() {
-  const response = await fetch("http://localhost:3333/epubs/sample-3.pdf")
-  const pdfBlob = await response.blob()
-  const archive = await createArchiveFromPdf(pdfBlob, "sample.pdf")
+  const archive = await openPdfFixtureArchive("sample-3.pdf")
   const manifest = await generateManifestFromArchive(archive)
   const annotations$ = new BehaviorSubject<Annotation[]>([])
 
