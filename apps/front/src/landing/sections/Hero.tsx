@@ -118,10 +118,10 @@ export const Hero = () => (
           engine for building EPUB, comic and PDF readers in the browser
         </PageTitle>
         <PageLead mt="6">
-          Render any format: EPUB 3, comics and PDF are ready, and you can
-          extend it to more. Serve books from anywhere, entirely in the browser
-          or from your server. One framework-agnostic SDK to ship your own
-          reader, your way.
+          Render any format: EPUB 3, comics, Kindle books and PDF are ready, and
+          you can extend it to more. Serve books from anywhere, entirely in the
+          browser or from your server. One framework-agnostic SDK to ship your
+          own reader, your way.
         </PageLead>
         <Flex wrap="wrap" gap="3" mt="8">
           <Button asChild size="xl" rounded="xl" fontWeight="semibold">

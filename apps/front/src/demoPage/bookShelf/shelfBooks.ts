@@ -1,5 +1,6 @@
 import { getReaderHrefOfSampleBook } from "../demoReader"
 import accessibleEpub3Cover from "./covers/accessible-epub-3.webp"
+import aliceInWonderlandCover from "./covers/alice-in-wonderland.webp"
 import eyesOfTheBirdCover from "./covers/eyes-of-the-bird.webp"
 import garibanNoHanashiCover from "./covers/gariban-no-hanashi.webp"
 import harukoCover from "./covers/haruko.webp"
@@ -49,6 +50,14 @@ export const SHELVES: Shelf[] = [
         highlight: "A classic novel, paginated like a printed book.",
         cover: { kind: "image", src: prideAndPrejudiceCover },
         href: getReaderHrefOfSampleBook("pride-and-prejudice.epub"),
+      },
+      {
+        title: "Alice’s Adventures in Wonderland",
+        author: "Lewis Carroll",
+        format: "Kindle MOBI",
+        highlight: "A Kindle book, converted to EPUB in the browser.",
+        cover: { kind: "image", src: aliceInWonderlandCover },
+        href: getReaderHrefOfSampleBook("alice-in-wonderland.mobi"),
       },
       {
         title: "Accessible EPUB 3",

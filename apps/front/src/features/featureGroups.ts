@@ -39,6 +39,12 @@ export const featureGroups = [
         guideUrl: docsUrl("/enhancers/cbz-and-comics-archives"),
       },
       {
+        title: "Kindle books",
+        description:
+          "MOBI and AZW3 books without DRM, converted to EPUB in the browser one chapter at a time, with no server and no Calibre.",
+        guideUrl: docsUrl("/learn/contents-supports#mobi"),
+      },
+      {
         title: "PDF",
         description:
           "PDF documents rendered with pdf.js, page by page, through an optional enhancer that a reader without PDF does not ship.",

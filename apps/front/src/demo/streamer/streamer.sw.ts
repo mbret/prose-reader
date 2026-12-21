@@ -2,7 +2,7 @@ import { streamerHooks } from "@prose-reader/cbz"
 import { ServiceWorkerStreamer } from "@prose-reader/streamer"
 import { STREAMER_URL_PREFIX } from "../constants.shared"
 import {
-  createArchiveFromTextOrZipBookFile,
+  createArchiveFromBookFile,
   getBookFileFromKey,
   getStreamerBaseUrl,
 } from "./utils.shared"
@@ -23,5 +23,5 @@ export const swStreamer = new ServiceWorkerStreamer({
     return { baseUrl: getStreamerBaseUrl(url) }
   },
   getArchive: async (key) =>
-    createArchiveFromTextOrZipBookFile(await getBookFileFromKey(key)),
+    createArchiveFromBookFile(await getBookFileFromKey(key)),
 })
