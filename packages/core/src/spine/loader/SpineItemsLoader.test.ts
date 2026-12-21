@@ -48,15 +48,16 @@ const createHarness = ({
 }) => {
   const context = new Context()
   const bookContext = new BookContext({ manifest: createTestManifest() })
+  const bookContext$ = new BehaviorSubject(bookContext)
 
   // the loader only runs once mounted
   context.update({ rootElement: document.createElement("div") })
 
   const settings = new ReaderSettingsManager(
     { numberOfAdjacentSpineItemToPreLoad: 0 },
-    bookContext,
+    bookContext$,
   )
-  const viewport = new Viewport(context, bookContext, settings)
+  const viewport = new Viewport(context, bookContext$, settings)
 
   vi.spyOn(viewport.value.element, "clientWidth", "get").mockReturnValue(100)
   vi.spyOn(viewport.value.element, "clientHeight", "get").mockReturnValue(100)

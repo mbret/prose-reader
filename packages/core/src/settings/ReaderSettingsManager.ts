@@ -1,5 +1,5 @@
-import { takeUntil, tap } from "rxjs"
-import type { BookContext } from "../book/BookContext.ts"
+import { of, switchMap, takeUntil, tap } from "rxjs"
+import type { CurrentBookContext } from "../book/BookContext.ts"
 import { Report } from "../report.ts"
 import type { SettingsInterface } from "./SettingsInterface.ts"
 import { SettingsManager } from "./SettingsManager.ts"
@@ -19,13 +19,16 @@ export class ReaderSettingsManager
 {
   constructor(
     initialSettings: Partial<CoreInputSettings>,
-    protected bookContext: BookContext,
+    protected bookContext$: CurrentBookContext,
   ) {
     super(initialSettings)
 
-    bookContext
-      .watch(["hasVerticalWriting"])
+    bookContext$
       .pipe(
+        switchMap(
+          (bookContext) =>
+            bookContext?.watch("hasVerticalWriting") ?? of(undefined),
+        ),
         tap(() => this.recompute()),
         takeUntil(this.destroy$),
       )
@@ -35,9 +38,8 @@ export class ReaderSettingsManager
   protected getComputedSettings(
     settings: CoreInputSettings,
   ): ComputedCoreSettings {
-    const manifest = this.bookContext.manifest
-    const hasVerticalWriting =
-      this.bookContext.value.hasVerticalWriting ?? false
+    const bookContext = this.bookContext$.value
+    const hasVerticalWriting = bookContext?.value.hasVerticalWriting ?? false
     const computedSettings: ComputedCoreSettings = {
       computedPageTurnDirection: settings.pageTurnDirection,
       computedPageTurnAnimation: settings.pageTurnAnimation,
@@ -46,7 +48,7 @@ export class ReaderSettingsManager
     }
 
     // We force scroll mode for some books
-    if (manifest.renditionFlow === `scrolled-continuous`) {
+    if (bookContext?.manifest.renditionFlow === `scrolled-continuous`) {
       computedSettings.computedPageTurnMode = `scrollable`
     }
 

@@ -1,3 +1,4 @@
+import { BehaviorSubject } from "rxjs"
 import { describe, expect, it } from "vitest"
 import { BookContext } from "../book/BookContext.ts"
 import { Context } from "../context/Context.ts"
@@ -17,9 +18,10 @@ const createManager = (numberOfItems: number, ownerDocument?: Document) => {
       spineItems: createTestManifestSpineItems(numberOfItems),
     }),
   })
-  const settings = new ReaderSettingsManager({}, bookContext)
+  const bookContext$ = new BehaviorSubject(bookContext)
+  const settings = new ReaderSettingsManager({}, bookContext$)
   const hookManager = new HookManager()
-  const viewport = new Viewport(context, bookContext, settings)
+  const viewport = new Viewport(context, bookContext$, settings)
   const spineItemsManager = new SpineItemsManager(
     context,
     bookContext,

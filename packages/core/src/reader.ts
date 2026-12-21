@@ -1,5 +1,6 @@
 import type { Manifest } from "@prose-reader/shared"
 import {
+  BehaviorSubject,
   distinctUntilChanged,
   map,
   merge,
@@ -121,9 +122,10 @@ export const createReader = ({
   const hookManager = new HookManager()
   const context = new Context(ownerDocument)
   const bookContext = new BookContext({ manifest, getResource })
-  const settingsManager = new ReaderSettingsManager(inputSettings, bookContext)
-  const features = new Features(bookContext, settingsManager)
-  const viewport = new Viewport(context, bookContext, settingsManager)
+  const bookContext$ = new BehaviorSubject<BookContext | undefined>(bookContext)
+  const settingsManager = new ReaderSettingsManager(inputSettings, bookContext$)
+  const features = new Features(bookContext$, settingsManager)
+  const viewport = new Viewport(context, bookContext$, settingsManager)
   const book = createReaderBook({
     context,
     bookContext,
@@ -215,6 +217,7 @@ export const createReader = ({
     subs.unsubscribe()
     book.destroy()
     settingsManager.destroy()
+    bookContext$.complete()
     bookContext.destroy()
     context.destroy()
     features.destroy()

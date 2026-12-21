@@ -1,3 +1,4 @@
+import { BehaviorSubject } from "rxjs"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { BookContext } from "../book/BookContext.ts"
 import { Context } from "../context/Context.ts"
@@ -10,10 +11,11 @@ import { Viewport } from "./Viewport.ts"
 const laidOutViewport = () => {
   const context = new Context()
   const bookContext = new BookContext({ manifest: createTestManifest() })
+  const bookContext$ = new BehaviorSubject(bookContext)
   const viewport = new Viewport(
     context,
-    bookContext,
-    new ReaderSettingsManager({}, bookContext),
+    bookContext$,
+    new ReaderSettingsManager({}, bookContext$),
   )
   const { element } = viewport.value
   const clientWidth = vi
@@ -66,9 +68,10 @@ describe("Given a viewport asked what a size would show", () => {
   const createViewport = (manifest = createTestManifest()) => {
     const context = new Context()
     const bookContext = new BookContext({ manifest: manifest })
-    const settings = new ReaderSettingsManager({}, bookContext)
+    const bookContext$ = new BehaviorSubject(bookContext)
+    const settings = new ReaderSettingsManager({}, bookContext$)
 
-    return { viewport: new Viewport(context, bookContext, settings), settings }
+    return { viewport: new Viewport(context, bookContext$, settings), settings }
   }
 
   it("answers for the book and the current spreadMode setting", () => {
@@ -268,10 +271,11 @@ describe("Given a viewport whose element is hidden, then shown", () => {
     const { reportResize } = stubResizeObserver()
     const context = new Context()
     const bookContext = new BookContext({ manifest: createTestManifest() })
+    const bookContext$ = new BehaviorSubject(bookContext)
     const viewport = new Viewport(
       context,
-      bookContext,
-      new ReaderSettingsManager({}, bookContext),
+      bookContext$,
+      new ReaderSettingsManager({}, bookContext$),
     )
     const { element } = viewport.value
     let size = { width: 100, height: 100 }
@@ -308,10 +312,11 @@ describe("Given a viewport whose element is hidden, then shown", () => {
     const { observing } = stubResizeObserver()
     const context = new Context()
     const bookContext = new BookContext({ manifest: createTestManifest() })
+    const bookContext$ = new BehaviorSubject(bookContext)
     const viewport = new Viewport(
       context,
-      bookContext,
-      new ReaderSettingsManager({}, bookContext),
+      bookContext$,
+      new ReaderSettingsManager({}, bookContext$),
     )
     const { runAnimationFrame } = holdAnimationFrames(window)
     let isComplete = false
