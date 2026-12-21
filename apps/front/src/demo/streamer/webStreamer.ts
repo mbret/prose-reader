@@ -3,7 +3,11 @@ import { createArchiveFromPdf } from "@prose-reader/enhancer-pdf"
 import { Streamer } from "@prose-reader/streamer"
 import * as pdfjsLib from "pdfjs-dist"
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url"
-import { createArchiveFromBookFile, getBookFileFromKey } from "./utils.shared"
+import {
+  createArchiveFromBookFile,
+  getBookFileFromKey,
+  hasExtension,
+} from "./utils.shared"
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   pdfWorkerUrl,
@@ -27,7 +31,7 @@ export const webStreamer = new Streamer({
   getArchive: async (key: string) => {
     const bookFile = await getBookFileFromKey(key)
 
-    if (bookFile.url.endsWith(`.pdf`)) {
+    if (hasExtension(bookFile.url, `.pdf`)) {
       return createArchiveFromPdf(
         pdfjsLib.getDocument({
           data: new Uint8Array(await bookFile.blob.arrayBuffer()),
