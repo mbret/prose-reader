@@ -3,8 +3,10 @@ import {
   getRangeFromNode,
   isHtmlElement,
 } from "../utils/dom.ts"
+import { isDefined } from "../utils/isDefined.ts"
 import { DocumentFramePlacement } from "./DocumentFramePlacement.ts"
 import type { SpineItem } from "./SpineItem.ts"
+import { SpineItemPosition } from "./types.ts"
 
 /**
  * The first box a node lays out, from `offset` on: where it starts, on the
@@ -87,88 +89,82 @@ const getRenderedRectAfterNode = (node: Node) => {
 }
 
 /**
- * Gives the page of an item that a box rendered in its document starts on.
- * It measures where the frame of that document sits in the item once, for
- * all the boxes it is then asked about.
+ * The first box rendered for a node, from `offset` on.
+ *
+ * A node that isn't rendered, `display: none` or inside it, is where the
+ * content after it is: a hidden page-break marker is on the page it breaks
+ * to. `undefined` with nothing rendered after it: the node is past everything
+ * shown.
  */
-const createPageIndexLookupForRenderedBoxes = (spineItem: SpineItem) => {
-  const framePlacement = DocumentFramePlacement.measure({
+const getRenderedRectAtNode = (node: Node, offset: number) =>
+  getRenderedRectOfNode(node, offset) ?? getRenderedRectAfterNode(node)
+
+/** The first box that the contents of a document lay out. */
+const getRenderedRectOfFirstContent = ({ loadedDocument }: SpineItem) =>
+  loadedDocument && getRenderedRectAfterNode(loadedDocument.head)
+
+/** The margin of its body, which the reader and the enhancers set. */
+const getTopMarginOfDocument = ({ loadedDocument }: SpineItem) => {
+  const body = loadedDocument?.body
+  const style = body && loadedDocument.defaultView?.getComputedStyle(body)
+
+  return Number.parseFloat(style?.marginTop ?? ``) || 0
+}
+
+const measureFramePlacement = (spineItem: SpineItem) =>
+  DocumentFramePlacement.measure({
     itemElement: spineItem.containerElement,
     frameElement: spineItem.renderer.getDocumentFrame(),
   })
 
-  return (renderedBox: DOMRect) =>
-    spineItem.pageGeometry.getPageIndexFromPosition(
-      framePlacement.toSpineItemPosition(renderedBox),
-    )
-}
-
 /**
- * The page of its item a node starts on, from `offset` on.
- *
- * A node that isn't rendered, `display: none` or inside it, is where the
- * content after it is: a hidden page-break marker is on the page it breaks
- * to. With nothing rendered after it, it is past everything shown, on the
- * item's last page.
+ * The page of its item a node starts on, from `offset` on: the last one for a
+ * node past everything shown.
  */
 export const getSpineItemPageIndexFromNode = (
   node: Node,
   offset: number,
   spineItem: SpineItem,
 ) => {
-  const renderedBox =
-    getRenderedRectOfNode(node, offset) ?? getRenderedRectAfterNode(node)
+  const renderedBox = getRenderedRectAtNode(node, offset)
 
   if (!renderedBox) return spineItem.pageGeometry.numberOfPages - 1
 
-  return createPageIndexLookupForRenderedBoxes(spineItem)(renderedBox)
+  return spineItem.pageGeometry.getPageIndexFromPosition(
+    measureFramePlacement(spineItem).toSpineItemPosition(renderedBox),
+  )
 }
 
 /**
- * The indexes of the pages of its item that a range starts and ends on, as
- * the document of the item is laid out now: the pages of the first and of the
- * last box that its contents lay out.
+ * The boxes that a range lays out, in its item, as the document of the item
+ * is laid out now.
  *
  * A box without an area holds no content of the range, as the one of a text
  * node that the range only reaches the edge of: it does not count. A range
- * that lays out no box with an area, such as a collapsed one, is on one page:
- * the one {@link getSpineItemPageIndexFromNode} finds for the point it starts
- * at.
+ * that lays out no box with an area, such as a collapsed one, has the box of
+ * the content at the point it starts at. It has none when nothing is rendered
+ * from there on.
  */
-export const getSpineItemPageIndexesFromRange = (
+export const getBoxesInSpineItemFromRange = (
   range: Range,
   spineItem: SpineItem,
 ) => {
   const boxesWithContent = Array.from(range.getClientRects()).filter(
     ({ width, height }) => width > 0 && height > 0,
   )
-  const firstBoxWithContent = boxesWithContent[0]
-  const lastBoxWithContent = boxesWithContent[boxesWithContent.length - 1]
+  const renderedBoxes =
+    boxesWithContent.length > 0
+      ? boxesWithContent
+      : [getRenderedRectAtNode(range.startContainer, range.startOffset)].filter(
+          isDefined,
+        )
+  const framePlacement = measureFramePlacement(spineItem)
 
-  if (!firstBoxWithContent || !lastBoxWithContent) {
-    const pageIndexOfStartPoint = getSpineItemPageIndexFromNode(
-      range.startContainer,
-      range.startOffset,
-      spineItem,
-    )
-
-    return {
-      beginPageIndex: pageIndexOfStartPoint,
-      endPageIndex: pageIndexOfStartPoint,
-    }
-  }
-
-  const getPageIndexOfRenderedBox =
-    createPageIndexLookupForRenderedBoxes(spineItem)
-
-  return {
-    beginPageIndex: getPageIndexOfRenderedBox(firstBoxWithContent),
-    endPageIndex: getPageIndexOfRenderedBox(lastBoxWithContent),
-  }
+  return renderedBoxes.map((box) => framePlacement.toSpineItemBox(box))
 }
 
 /** Where the page a node starts on, from `offset` on, starts in its item. */
-export const getSpineItemPositionFromNode = (
+export const getPagePositionInSpineItemFromNode = (
   node: Node,
   offset: number,
   spineItem: SpineItem,
@@ -176,3 +172,47 @@ export const getSpineItemPositionFromNode = (
   spineItem.pageGeometry.getPositionFromPageIndex(
     getSpineItemPageIndexFromNode(node, offset, spineItem),
   )
+
+/**
+ * How far down its item to scroll to a node, from `offset` on: to its line,
+ * less the margin that the document has before its first line. The line then
+ * has that margin above it on screen, clear of what the margin makes room
+ * for.
+ *
+ * The first line of a document can have more space than that above it, as a
+ * title does. The space is a part of the document, so that line scrolls to the
+ * start of the item.
+ *
+ * Two kinds of document scroll to the start of the page instead. The lines of
+ * vertical writing run down its pages. A page of fixed layout that fits on
+ * screen is shown whole.
+ */
+export const getScrollPositionInSpineItemFromNode = (
+  node: Node,
+  offset: number,
+  spineItem: SpineItem,
+) => {
+  const isFixedPageThatFitsOnScreen =
+    spineItem.renditionLayout === `pre-paginated` &&
+    spineItem.pageGeometry.numberOfPages === 1
+  const renderedBox =
+    isFixedPageThatFitsOnScreen || spineItem.isUsingVerticalWriting()
+      ? undefined
+      : getRenderedRectAtNode(node, offset)
+
+  if (!renderedBox)
+    return getPagePositionInSpineItemFromNode(node, offset, spineItem)
+
+  const boxOfFirstContent = getRenderedRectOfFirstContent(spineItem)
+  const isOnFirstLineOfDocument =
+    boxOfFirstContent !== undefined && renderedBox.y <= boxOfFirstContent.y
+
+  if (isOnFirstLineOfDocument) return new SpineItemPosition({ x: 0, y: 0 })
+
+  const { y } = measureFramePlacement(spineItem).toSpineItemPosition({
+    x: renderedBox.x,
+    y: renderedBox.y - getTopMarginOfDocument(spineItem),
+  })
+
+  return new SpineItemPosition({ x: 0, y: Math.max(0, y) })
+}

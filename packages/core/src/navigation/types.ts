@@ -267,6 +267,13 @@ export type InternalNavigationEntry = {
   requestedVisibleArea?: NavigationVisibleArea
   type: `api` | `scroll`
   animation?: boolean | `turn` | `snap`
+  /**
+   * Whether `lock()` was held when the navigation was made, as by a pan, the
+   * user's scrolling or the app, and is still held. The navigation is then
+   * unfinished: it is not snapped to a page, its anchor is the one of the
+   * navigation it replaced, and it lands once the lock is released.
+   */
+  awaitsLockRelease: boolean
   /** The spine item the navigation resolved to. */
   spineItem?: string | number
   /**

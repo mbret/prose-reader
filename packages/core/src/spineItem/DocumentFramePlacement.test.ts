@@ -110,6 +110,14 @@ describe("DocumentFramePlacement", () => {
     expect(
       placement.toFrameBox({ left: 250, right: 450, top: 150, bottom: 550 }),
     ).toEqual({ left: 100, right: 500, top: 100, bottom: 900 })
+    expect(
+      placement.toSpineItemBox({
+        left: 100,
+        right: 500,
+        top: 100,
+        bottom: 900,
+      }),
+    ).toEqual({ left: 250, right: 450, top: 150, bottom: 550 })
   })
 
   /**

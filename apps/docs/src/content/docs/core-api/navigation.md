@@ -69,7 +69,8 @@ type Animation = boolean | "turn" | "snap"
 (cfi: string, options?: { animate: boolean }) => void
 ```
 
-Goes to the page holding `cfi`. Animates unless `animate` is `false`. Does
+Goes to the page holding `cfi`, or to its line in a book that
+[scrolls](/learn/page-turn-mode#scrollable-mode). Animates unless `animate` is `false`. Does
 nothing when the cfi names nothing in the book: when it can't be read, or names
 a spine item the book does not have. A cfi whose path leads to nothing in its
 spine item goes to the start of the item.

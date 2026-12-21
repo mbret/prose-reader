@@ -94,76 +94,56 @@ type SettledPagination = Extract<
 >
 
 /**
- * The pages of its spine item that a unit starts and ends on, as the
- * document of that spine item is laid out now. `undefined` when the unit is
- * not found in a document: the spine item has none, or the cfi leads to
- * nothing in it.
+ * The range of a unit in its document. A unit whose cfi is a point has a
+ * range that starts and ends there. `undefined` when the unit is not found in
+ * a document: its spine item has none, or the cfi leads to nothing in it.
  */
-const getPagesOfUnitInSpineItem = (
-  book: ReaderBook,
-  parsedCfi: ProseParsedCfi,
-) => {
+const resolveRangeOfUnit = (book: ReaderBook, parsedCfi: ProseParsedCfi) => {
   const { node, offset, range, spineItem } = book.cfi.resolveCfi(parsedCfi)
 
   if (!node || !spineItem) return undefined
 
-  const { getSpineItemPageIndexFromNode, getSpineItemPageIndexesFromRange } =
-    book.spine.locator
+  if (range) return { range, spineItem }
 
-  if (range) return getSpineItemPageIndexesFromRange(range, spineItem)
+  const point = node.ownerDocument?.createRange()
 
-  // A unit whose cfi is a point starts and ends on the page of that point.
-  const pageIndexOfPoint = getSpineItemPageIndexFromNode(
-    node,
-    offset,
-    spineItem,
-  )
+  point?.setStart(node, offset ?? 0)
 
-  return { beginPageIndex: pageIndexOfPoint, endPageIndex: pageIndexOfPoint }
+  return point && { range: point, spineItem }
 }
 
 /**
- * Whether the pages that a settled pagination shows have text of the unit.
- * A unit that starts on the page before the first one shown is shown: a
- * reader that opens on the end of a sentence stays there.
+ * Whether the reader shows text of the unit. A unit that starts before what
+ * the reader shows is shown: a reader that opens on the end of a sentence
+ * stays there. The reader shows a unit that is not found in its document when
+ * it shows the spine item of that unit.
  *
- * It reads where the unit is in its document, so it is called while that
- * pagination is the current one: the document is then laid out as the
- * pagination describes it. A unit that is not found in its document is on
- * every page of its spine item.
+ * It reads where the unit is in its document, so it is called while the
+ * settled pagination is the current one: the document is then laid out as the
+ * reader shows it, at the position of its navigation.
  */
-const isUnitOnShownPages = (
+const isUnitShown = (
+  { navigation }: Reader,
   book: ReaderBook,
   { begin, end }: SettledPagination,
   { spineItemIndex }: NarrationActiveUnit,
   parsedCfiOfUnit: ProseParsedCfi,
 ) => {
-  if (
-    begin.spineItemIndex === undefined ||
-    end.spineItemIndex === undefined ||
-    spineItemIndex < begin.spineItemIndex ||
-    spineItemIndex > end.spineItemIndex
-  ) {
-    return false
+  const unitInDocument = resolveRangeOfUnit(book, parsedCfiOfUnit)
+
+  if (unitInDocument) {
+    return book.spine.locator.isRangeShownAtPosition({
+      ...unitInDocument,
+      position: navigation.getNavigation().position,
+    })
   }
 
-  // The shown pages of the spine item of the unit: from its first page when
-  // the reader shows the spine item before it too, to its last one when the
-  // reader shows the one after.
-  const firstPageShown =
-    spineItemIndex === begin.spineItemIndex
-      ? (begin.pageIndexInSpineItem ?? 0)
-      : 0
-  const lastPageShown =
-    spineItemIndex === end.spineItemIndex
-      ? (end.pageIndexInSpineItem ?? Number.POSITIVE_INFINITY)
-      : Number.POSITIVE_INFINITY
-  const {
-    beginPageIndex: firstPageOfUnit = 0,
-    endPageIndex: lastPageOfUnit = Number.POSITIVE_INFINITY,
-  } = getPagesOfUnitInSpineItem(book, parsedCfiOfUnit) ?? {}
-
-  return lastPageOfUnit >= firstPageShown && firstPageOfUnit <= lastPageShown
+  return (
+    begin.spineItemIndex !== undefined &&
+    end.spineItemIndex !== undefined &&
+    spineItemIndex >= begin.spineItemIndex &&
+    spineItemIndex <= end.spineItemIndex
+  )
 }
 
 /**
@@ -194,6 +174,7 @@ type PaginationOfSizedReader = ReturnType<typeof watchPaginationOfSizedReader>
  * reader landed.
  */
 const watchIsUnitShown = (
+  reader: Reader,
   book: ReaderBook,
   paginationOfSizedReader$: PaginationOfSizedReader,
   unit: NarrationActiveUnit,
@@ -204,7 +185,7 @@ const watchIsUnitShown = (
       (pagination): pagination is SettledPagination => !!pagination?.isSettled,
     ),
     map((pagination) =>
-      isUnitOnShownPages(book, pagination, unit, parsedCfiOfUnit),
+      isUnitShown(reader, book, pagination, unit, parsedCfiOfUnit),
     ),
   )
 
@@ -237,6 +218,7 @@ const watchFollowEventsAtPlace = (
     // taken to it, and the narration plays on.
     unit && readOfUnitCfi
       ? watchIsUnitShown(
+          reader,
           book,
           paginationOfSizedReader$,
           unit,
@@ -257,17 +239,14 @@ const watchFollowEventsAtPlace = (
 
 /**
  * Makes the reader follow the narration: when the narration reaches a unit
- * that has no text on the pages the reader shows, the reader goes to the
- * page that unit starts on.
+ * that the reader shows no text of, the reader goes to the start of that
+ * unit, as `goToCfi` does: to its page, or to its line in a book that scrolls.
  *
  * It follows a reader that is with the narration. A reader that is asked to
  * go elsewhere is left there, and is followed again once it shows the active
  * unit, or once a command starts a playback. A layout that moves the active
- * unit to another page is not a request to go elsewhere: the reader is taken
- * to that page.
- *
- * It follows by the page, as `goToCfi` goes to a page. In scrollable mode,
- * the pages of a spine item go down it, each as tall as the viewport.
+ * unit out of view is not a request to go elsewhere: the reader is taken to
+ * that unit.
  */
 export const followActiveUnitOfNarration = (
   reader: Reader,

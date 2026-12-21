@@ -23,8 +23,8 @@ import {
   openBook,
   readFirstShownNode,
   readFrameSizeOfShownChapter,
-  readPagesOfRangeInShownChapter,
   readPagesOfShownSpineItem,
+  readPagesShowingRangeInShownChapter,
   readStartOfFirstShownPage,
   splitTextNodeOfShownChapter,
   startShownChapterWithBlankLinesOfPreformattedText,
@@ -309,7 +309,7 @@ for (const {
      * not. A text node that a range only reaches the edge of holds none of
      * its content, and some engines still give the range a box there.
      */
-    test("finds the pages that hold the content of a range, around the start of a page", async ({
+    test("shows a range on the pages that hold its content, around the start of a page", async ({
       page,
     }) => {
       // Each word has three characters or more.
@@ -346,19 +346,19 @@ for (const {
         "the first page ends after a word of the text",
       ).toBeGreaterThanOrEqual(3)
       expect(
-        await readPagesOfRangeInShownChapter(page, {
+        await readPagesShowingRangeInShownChapter(page, {
           start: lastCharactersOfFirstPage,
           end: { textNode, offset: endOfFirstPage },
         }),
         "the pages of a range that ends with the last character of the first page",
-      ).toEqual({ beginPageIndex: 0, endPageIndex: 0 })
+      ).toEqual([0])
       expect(
-        await readPagesOfRangeInShownChapter(page, {
+        await readPagesShowingRangeInShownChapter(page, {
           start: lastCharactersOfFirstPage,
           end: { textNode, offset: offsetOfSecondPage + 3 },
         }),
         "the pages of a range that goes from the first page to the second",
-      ).toEqual({ beginPageIndex: 0, endPageIndex: 1 })
+      ).toEqual([0, 1])
 
       const textOfSecondPage = await splitTextNodeOfShownChapter(
         textNode,
@@ -366,19 +366,19 @@ for (const {
       )
 
       expect(
-        await readPagesOfRangeInShownChapter(page, {
+        await readPagesShowingRangeInShownChapter(page, {
           start: lastCharactersOfFirstPage,
           end: { textNode: textOfSecondPage, offset: 0 },
         }),
         "the pages of a range that ends at the edge of the text of the second page",
-      ).toEqual({ beginPageIndex: 0, endPageIndex: 0 })
+      ).toEqual([0])
       expect(
-        await readPagesOfRangeInShownChapter(page, {
+        await readPagesShowingRangeInShownChapter(page, {
           start: { textNode, offset: offsetOfSecondPage },
           end: { textNode: textOfSecondPage, offset: 3 },
         }),
         "the pages of a range that starts at the edge of the text of the first page",
-      ).toEqual({ beginPageIndex: 1, endPageIndex: 1 })
+      ).toEqual([1])
     })
 
     /**

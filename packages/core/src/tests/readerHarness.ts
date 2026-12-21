@@ -444,6 +444,64 @@ export const renderTextDocumentsWithParagraphOnSetPage = () => {
 }
 
 /**
+ * A renderer of text documents of one column, each with a title at
+ * `/4/2/1` and a paragraph at `/4/4/1`. Both are a line of 20 pixels, at the
+ * height a test gives. jsdom measures nothing, so a node has no place there.
+ */
+export const createRendererOfOneColumn = ({
+  height,
+  topMargin,
+  topOfTitle,
+  topOfParagraph,
+}: {
+  height: number
+  topMargin: number
+  topOfTitle: number
+  topOfParagraph: number
+}) =>
+  class OneColumnRenderer extends TextDocumentRenderer {
+    onLoadDocument() {
+      const loading = super.onLoadDocument()
+      const frameDocument = this.getDocumentFrame()?.contentDocument
+
+      if (!frameDocument) throw new Error("the frame has no document")
+
+      const title = frameDocument.createElement("h1")
+
+      title.textContent = "A title"
+      frameDocument.body.prepend(title)
+      frameDocument.body.style.marginTop = `${topMargin}px`
+
+      const rangePrototype: Range = Object.getPrototypeOf(
+        frameDocument.createRange(),
+      )
+
+      rangePrototype.getClientRects = function getRectOfLine(this: Range) {
+        const isInTitle = title.contains(this.startContainer)
+        const rect = new DOMRect(
+          0,
+          isInTitle ? topOfTitle : topOfParagraph,
+          viewport.width,
+          20,
+        )
+
+        return {
+          length: 1,
+          item: (index: number) => (index === 0 ? rect : null),
+          0: rect,
+          [Symbol.iterator]: () => [rect][Symbol.iterator](),
+        }
+      }
+
+      return loading
+    }
+
+    onLayout() {
+      return of({ width: viewport.width, height })
+    }
+  }
+
+/**
  * Unloads an item once the reader has loaded it and no layout is pending, and
  * resolves once the layout the unload ends with is requested, before that
  * layout is done. An item's load ending, whichever way, lays out that item and
