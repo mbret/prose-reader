@@ -1,90 +1,105 @@
 import { getUriBasePath } from "@prose-reader/shared"
-import { XmlDocument, XmlElement, type XmlNodeBase } from "xmldoc"
+import {
+  XmlCDataNode,
+  XmlDocument,
+  type XmlElement,
+  type XmlNodeBase,
+  XmlTextNode,
+} from "xmldoc"
 import { readRecordAsText } from "../archives/readRecordAsText.ts"
 import { type Archive, getArchiveFileRecordByUri } from "../archives/types.ts"
 import type { OpfMetadata } from "../metadata/opf/parse.ts"
-import { getXmlElementInnerText } from "../utils/getXmlElementInnerText.ts"
 import { toContainerHref, toContainerUri } from "../utils/toContainerUri.ts"
 import { tokenizeXmlSpaceSeparatedList } from "../utils/tokenizeXmlSpaceSeparatedList.ts"
+import {
+  childNamedLocal,
+  childrenNamedLocal,
+  isXmlElement,
+  localNameEq,
+} from "../utils/xmlLocalNames.ts"
 import type { ArchiveTocItem } from "./types.ts"
 
 const manifestItemIsNavDocument = (item: {
   readonly properties?: string
 }): boolean => tokenizeXmlSpaceSeparatedList(item.properties).includes(`nav`)
 
+const isTocNav = (nav: XmlElement): boolean =>
+  tokenizeXmlSpaceSeparatedList(nav.attr[`epub:type`]).includes(`toc`)
+
+const getDescendantNavs = (element: XmlElement): XmlElement[] =>
+  element.children
+    .filter(isXmlElement)
+    .flatMap((child) =>
+      localNameEq(child.name, `nav`) ? [child] : getDescendantNavs(child),
+    )
+
+/**
+ * The text of a node and of what is inside it, with the text alternative of
+ * each element that has no text, such as an image.
+ */
+const getTextOrAlternative = (node: XmlNodeBase): string => {
+  if (node instanceof XmlTextNode) return node.text
+  if (node instanceof XmlCDataNode) return node.cdata
+  if (!isXmlElement(node)) return ``
+  if (localNameEq(node.name, `br`)) return ` `
+
+  const text = node.children.map(getTextOrAlternative).join(``)
+
+  return text.trim() ? text : (node.attr.alt ?? node.attr.title ?? text)
+}
+
+/**
+ * The label of an `a` or a `span`. The title of the element itself is the
+ * alternative of a whole label with no text, so what is inside comes first.
+ */
+const getLabel = (element: XmlElement): string =>
+  getTextOrAlternative(element).replace(/\s+/g, ` `).trim()
+
 /**
  * @see https://www.w3.org/TR/epub-33/#sec-nav-def-model
  */
-const extractNavChapter = (
-  li: XmlElement,
+const mapNavListItem = (
+  listItem: XmlElement,
   { basePath }: { basePath: string },
-) => {
-  const chp: ArchiveTocItem = {
-    contents: [],
-    path: ``,
-    containerHref: ``,
-    title: ``,
+): ArchiveTocItem => {
+  const labelElement =
+    childNamedLocal(listItem, `a`) ?? childNamedLocal(listItem, `span`)
+  const link =
+    labelElement && localNameEq(labelElement.name, `span`)
+      ? childNamedLocal(labelElement, `a`)
+      : labelElement
+  const path = link?.attr.href ? toContainerHref(link.attr.href, basePath) : ``
+
+  return {
+    title: labelElement ? getLabel(labelElement) : ``,
+    path,
+    containerHref: path,
+    contents: mapNavList(listItem, { basePath }),
   }
+}
 
-  let contentNode = li.childNamed(`span`) || li.childNamed(`a`)
+/** The entries of the list that a `nav`, or an entry of its list, holds. */
+const mapNavList = (
+  parent: XmlElement,
+  { basePath }: { basePath: string },
+): ArchiveTocItem[] => {
+  const list = childNamedLocal(parent, `ol`)
 
-  chp.title =
-    (contentNode?.attr.title ||
-      contentNode?.val.trim() ||
-      getXmlElementInnerText(contentNode)) ??
-    ``
-
-  let node = contentNode?.name
-
-  if (node !== `a`) {
-    contentNode = li.descendantWithPath(`${node}.a`)
-    if (contentNode) {
-      node = contentNode.name.toLowerCase()
-    }
-  }
-
-  if (node === `a` && contentNode?.attr.href) {
-    chp.path = toContainerHref(contentNode.attr.href, basePath)
-    chp.containerHref = chp.path
-  }
-  const sublistNode = li.childNamed(`ol`)
-  if (sublistNode) {
-    const children = sublistNode.childrenNamed(`li`)
-    if (children && children.length > 0) {
-      chp.contents = children.map((child) =>
-        extractNavChapter(child, { basePath }),
+  return list
+    ? childrenNamedLocal(list, `li`).map((listItem) =>
+        mapNavListItem(listItem, { basePath }),
       )
-    }
-  }
-
-  return chp
+    : []
 }
 
 const buildTocFromNavDocument = (
-  doc: XmlDocument,
+  navDocument: XmlDocument,
   { basePath }: { basePath: string },
-) => {
-  const toc: ArchiveTocItem[] = []
+): ArchiveTocItem[] => {
+  const navs = getDescendantNavs(navDocument)
+  const tocNav = navs.find(isTocNav) ?? navs[0]
 
-  let navDataChildren: XmlNodeBase[] | undefined
-
-  if (doc.descendantWithPath(`body.nav.ol`)) {
-    navDataChildren = doc.descendantWithPath(`body.nav.ol`)?.children
-  } else if (doc.descendantWithPath(`body.section.nav.ol`)) {
-    navDataChildren = doc.descendantWithPath(`body.section.nav.ol`)?.children
-  }
-
-  if (navDataChildren && navDataChildren.length > 0) {
-    navDataChildren
-      .filter(
-        (li): li is XmlElement => li instanceof XmlElement && li.name === `li`,
-      )
-      .forEach((li) => {
-        toc.push(extractNavChapter(li, { basePath }))
-      })
-  }
-
-  return toc
+  return tocNav ? mapNavList(tocNav, { basePath }) : []
 }
 
 export const resolveTocFromNav = async ({
