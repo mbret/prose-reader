@@ -2,13 +2,16 @@ import { ReactiveEntity } from "../utils/ReactiveEntity.ts"
 import { createEmptyPaginationEdge, isSamePaginationResult } from "./edges.ts"
 import type { PaginationInfo } from "./types.ts"
 
+/** The pagination before a first result: nothing is paginated yet. */
+export const createUnpaginatedInfo = (): PaginationInfo => ({
+  isSettled: false,
+  begin: createEmptyPaginationEdge(),
+  end: createEmptyPaginationEdge(),
+})
+
 export class Pagination extends ReactiveEntity<PaginationInfo> {
   constructor() {
-    super({
-      isSettled: false,
-      begin: createEmptyPaginationEdge(),
-      end: createEmptyPaginationEdge(),
-    })
+    super(createUnpaginatedInfo())
   }
 
   /**

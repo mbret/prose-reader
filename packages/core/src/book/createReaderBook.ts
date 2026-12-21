@@ -1,3 +1,4 @@
+import type { Observable } from "rxjs"
 import { CfiManager } from "../cfi/index.ts"
 import type { Context } from "../context/Context.ts"
 import type { HookManager } from "../hooks/HookManager.ts"
@@ -108,3 +109,12 @@ export const createReaderBook = ({
 }
 
 export type ReaderBook = ReturnType<typeof createReaderBook>
+
+/**
+ * The book the reader shows, undefined while it shows none. It emits the
+ * current one as soon as you subscribe, then each new one, and completes when
+ * the reader is destroyed.
+ */
+export type CurrentReaderBook = Observable<ReaderBook | undefined> & {
+  readonly value: ReaderBook | undefined
+}
