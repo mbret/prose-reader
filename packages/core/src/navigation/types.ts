@@ -1,4 +1,5 @@
 import type { ProseParsedCfi } from "../cfi/parse.ts"
+import type { LayoutInputs } from "../spine/LayoutInputs.ts"
 import type { SpinePosition, UnboundSpinePosition } from "../spine/types.ts"
 import type {
   SpineItemPosition,
@@ -92,6 +93,11 @@ export type NavigationModeControllerNavigationEntry = {
 }
 
 export type NavigationConsolidation = {
+  /**
+   * The inputs of the layout that the size and the place of the spine item
+   * come from: the page size its pages had at the navigation.
+   */
+  layoutInputs?: LayoutInputs
   spineItemHeight?: number
   spineItemWidth?: number
   spineItemTop?: number

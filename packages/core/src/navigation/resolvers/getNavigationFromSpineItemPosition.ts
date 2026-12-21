@@ -1,19 +1,20 @@
+import type { LayoutInputs } from "../../spine/LayoutInputs.ts"
 import type { SpineLocator } from "../../spine/locator/SpineLocator.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import type { SpineItemPosition } from "../../spineItem/types.ts"
-import type { Viewport } from "../../viewport/Viewport.ts"
 import { getAdjustedPositionForSpread } from "./getAdjustedPositionForSpread.ts"
 
 export const getNavigationFromSpineItemPosition = ({
   spineItem,
   spineItemPosition,
   spineLocator,
-  viewport,
+  layoutInputs,
 }: {
   spineItemPosition: SpineItemPosition
   spineItem: SpineItem
   spineLocator: SpineLocator
-  viewport: Viewport
+  /** The inputs the items were laid out for. */
+  layoutInputs: LayoutInputs
 }) => {
   const navigationInSpineItem =
     spineItem.pageGeometry.snapPositionToPageGrid(spineItemPosition)
@@ -25,7 +26,6 @@ export const getNavigationFromSpineItemPosition = ({
 
   return getAdjustedPositionForSpread({
     position: spinePosition,
-    pageSizeWidth: viewport.pageSize.width,
-    visibleAreaRectWidth: viewport.absoluteViewport.width,
+    layoutInputs,
   })
 }

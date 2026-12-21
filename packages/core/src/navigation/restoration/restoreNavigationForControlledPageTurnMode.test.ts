@@ -5,6 +5,7 @@ import { CfiManager } from "../../cfi/index.ts"
 import { Context } from "../../context/Context.ts"
 import { HookManager } from "../../hooks/HookManager.ts"
 import { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
+import type { LayoutInputs } from "../../spine/LayoutInputs.ts"
 import { Spine } from "../../spine/Spine.ts"
 import { SpineItemsManager } from "../../spine/SpineItemsManager.ts"
 import { SpinePosition } from "../../spine/types.ts"
@@ -66,7 +67,6 @@ const createLaidOutTwoPageItems = async ({
     settings,
     spineItemsManager,
     spine,
-    viewport,
   })
 
   vi.spyOn(viewport.value.element, "clientWidth", "get").mockReturnValue(50)
@@ -98,7 +98,7 @@ const createLaidOutTwoPageItems = async ({
       }),
     )
 
-  return { navigationResolver, restore }
+  return { layoutInputs: spine.layoutInputs, navigationResolver, restore }
 }
 
 describe(`Given a backward navigation to a new item`, () => {
@@ -155,8 +155,10 @@ describe(`Given a navigation on the second page of an item whose size did not ch
 
   const createNavigationOnSecondPage = (
     anchor: AnchorOnSecondPage,
+    layoutInputs: LayoutInputs,
     { spineItemWidthAtNavigation = 100 } = {},
   ): InternalNavigationEntry & NavigationConsolidation => ({
+    layoutInputs,
     target: { type: "cfi", value: anchor.cfi },
     position: new SpinePosition({ x: 50, y: 0 }),
     requestedPosition: new SpinePosition({ x: 50, y: 0 }),
@@ -184,16 +186,19 @@ describe(`Given a navigation on the second page of an item whose size did not ch
       spineItemWidthAtNavigation?: number
     } = {},
   ) => {
-    const { navigationResolver, restore } = await createLaidOutTwoPageItems({
-      isFirstItemReady: isItemReady,
-    })
+    const { layoutInputs, navigationResolver, restore } =
+      await createLaidOutTwoPageItems({
+        isFirstItemReady: isItemReady,
+      })
 
     vi.spyOn(navigationResolver, "getNavigationForCfi").mockReturnValue(
       new SpinePosition({ x: 0, y: 0 }),
     )
 
     return restore(
-      createNavigationOnSecondPage(anchor, { spineItemWidthAtNavigation }),
+      createNavigationOnSecondPage(anchor, layoutInputs, {
+        spineItemWidthAtNavigation,
+      }),
     )
   }
 
@@ -243,16 +248,49 @@ describe(`Given a navigation on the second page of an item whose size did not ch
 
   it(`restores to the read of its anchor's place that the anchor holds, rather than reading its cfi`, async () => {
     const anchor = createAnchorAtPlace("epubcfi(/6/2!/4/2/1:12)")
-    const { navigationResolver, restore } = await createLaidOutTwoPageItems({
-      isFirstItemReady: true,
-    })
+    const { layoutInputs, navigationResolver, restore } =
+      await createLaidOutTwoPageItems({
+        isFirstItemReady: true,
+      })
     const getNavigationForCfi = vi
       .spyOn(navigationResolver, "getNavigationForCfi")
       .mockReturnValue(new SpinePosition({ x: 0, y: 0 }))
 
-    await restore(createNavigationOnSecondPage(anchor))
+    await restore(createNavigationOnSecondPage(anchor, layoutInputs))
 
     expect(getNavigationForCfi).toHaveBeenCalledTimes(1)
     expect(getNavigationForCfi.mock.calls[0]?.[0]).toBe(anchor.place?.parsedCfi)
+  })
+})
+
+describe(`Given a navigation made on a layout with another page size`, () => {
+  it(`restores to the page of the same index, found at the page size of that layout`, async () => {
+    const { layoutInputs, restore } = await createLaidOutTwoPageItems()
+
+    // The second of four pages 25 wide, in an item that is still 100 wide.
+    const position = await restore({
+      layoutInputs: {
+        ...layoutInputs,
+        viewportSize: { width: 25, height: 100 },
+        pageSize: { width: 25, height: 100 },
+      },
+      target: { type: "position", value: new SpinePosition({ x: 25, y: 0 }) },
+      position: new SpinePosition({ x: 25, y: 0 }),
+      requestedPosition: new SpinePosition({ x: 25, y: 0 }),
+      positionInSpineItem: new SpineItemPosition({ x: 25, y: 0 }),
+      spineItem: 0,
+      spineItemWidth: 100,
+      spineItemHeight: 100,
+      spineItemLeft: 0,
+      spineItemTop: 0,
+      spineItemIsReady: false,
+      directionFromLastNavigation: "forward",
+      meta: { triggeredBy: `user` },
+      type: `api`,
+      id: Symbol(),
+    })
+
+    // The second of the two pages 50 wide that the item has now.
+    expect(position).toMatchObject(new SpinePosition({ x: 50, y: 0 }))
   })
 })

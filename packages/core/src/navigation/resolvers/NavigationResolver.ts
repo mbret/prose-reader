@@ -9,7 +9,6 @@ import { SpinePosition, type UnboundSpinePosition } from "../../spine/types.ts"
 import { getSpineItemPositionFromNode } from "../../spineItem/nodeLocation.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import { SpineItemPosition } from "../../spineItem/types.ts"
-import type { Viewport } from "../../viewport/Viewport.ts"
 import type { NavigationVisibleArea } from "../types.ts"
 import {
   clampRectInSpine,
@@ -30,7 +29,6 @@ export const createNavigationResolver = ({
   locator,
   settings,
   spine,
-  viewport,
   cfi: cfiManager,
 }: {
   cfi: CfiManager
@@ -39,7 +37,6 @@ export const createNavigationResolver = ({
   locator: SpineLocator
   settings: ReaderSettingsManager
   spine: Spine
-  viewport: Viewport
 }) => {
   const arePositionsDifferent = (
     a: { x: number; y: number },
@@ -69,8 +66,7 @@ export const createNavigationResolver = ({
 
     return getAdjustedPositionForSpread({
       position: readingPosition,
-      pageSizeWidth: viewport.pageSize.width,
-      visibleAreaRectWidth: viewport.absoluteViewport.width,
+      layoutInputs: spine.layoutInputs,
     })
   }
 
@@ -102,7 +98,7 @@ export const createNavigationResolver = ({
       spineItemId: spineItem,
       spineItemsManager,
       spineLocator: locator,
-      viewport,
+      layoutInputs: spine.layoutInputs,
     })
 
   const getNavigationForSpineIndexOrId = (
@@ -115,8 +111,7 @@ export const createNavigationResolver = ({
 
       return getAdjustedPositionForSpread({
         position,
-        pageSizeWidth: viewport.pageSize.width,
-        visibleAreaRectWidth: viewport.absoluteViewport.width,
+        layoutInputs: spine.layoutInputs,
       })
     }
 
@@ -135,29 +130,30 @@ export const createNavigationResolver = ({
     // const movingForward = navigator.isNavigationGoingForwardFrom(navigation, currentNavigationPosition)
     // const triggerPercentage = movingForward ? 0.7 : 0.3
     const triggerPercentage = 0.5
+    const { layoutInputs } = spine
     const triggerXPosition =
       pageTurnDirection === `horizontal`
         ? viewportPosition.x +
-          viewport.absoluteViewport.width * triggerPercentage
+          layoutInputs.viewportSize.width * triggerPercentage
         : 0
     const triggerYPosition =
       pageTurnDirection === `horizontal`
         ? 0
         : viewportPosition.y +
-          viewport.absoluteViewport.height * triggerPercentage
+          layoutInputs.viewportSize.height * triggerPercentage
     const midScreenPositionSafePosition = clampRectInSpine({
       position: new SpinePosition({
         x: triggerXPosition,
         y: triggerYPosition,
       }),
-      size: viewport.absoluteViewport,
+      size: layoutInputs.viewportSize,
       spine,
     })
 
     return getNavigationForPosition({
       spineLocator: locator,
       viewportPosition: midScreenPositionSafePosition,
-      viewport,
+      layoutInputs,
     })
   }
 
@@ -178,14 +174,14 @@ export const createNavigationResolver = ({
     getNavigationForSpineItemPage: (
       params: Omit<
         Parameters<typeof getNavigationForSpineItemPage>[0],
-        "spineItemsManager" | "spineLocator" | "viewport"
+        "spineItemsManager" | "spineLocator" | "layoutInputs"
       >,
     ) =>
       getNavigationForSpineItemPage({
         ...params,
         spineItemsManager,
         spineLocator: locator,
-        viewport,
+        layoutInputs: spine.layoutInputs,
       }),
     getNavigationFromSpineItemPosition: (params: {
       spineItemPosition: SpineItemPosition
@@ -194,7 +190,7 @@ export const createNavigationResolver = ({
       getNavigationFromSpineItemPosition({
         ...params,
         spineLocator: locator,
-        viewport,
+        layoutInputs: spine.layoutInputs,
       }),
     getNavigationForNode,
     getNavigationForCfi,
@@ -206,7 +202,7 @@ export const createNavigationResolver = ({
       getNavigationForPosition({
         viewportPosition,
         spineLocator: locator,
-        viewport,
+        layoutInputs: spine.layoutInputs,
       }),
     getMostPredominantNavigationForPosition,
     clampPositionInSpine: (
@@ -215,7 +211,7 @@ export const createNavigationResolver = ({
     ) => clampRectInSpine({ position, size, spine }),
     getBoundaryForPosition: (
       position: SpinePosition | UnboundSpinePosition,
-      size: NavigationVisibleArea = viewport.absoluteViewport,
+      size: NavigationVisibleArea = spine.layoutInputs.viewportSize,
     ) =>
       getBoundaryForRectInSpine({
         position,
@@ -230,8 +226,7 @@ export const createNavigationResolver = ({
     ) =>
       getAdjustedPositionForSpread({
         position,
-        pageSizeWidth: viewport.pageSize.width,
-        visibleAreaRectWidth: viewport.absoluteViewport.width,
+        layoutInputs: spine.layoutInputs,
       }),
   }
 }

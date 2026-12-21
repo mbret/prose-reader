@@ -1,8 +1,8 @@
+import type { LayoutInputs } from "../../spine/LayoutInputs.ts"
 import type { SpineLocator } from "../../spine/locator/SpineLocator.ts"
 import type { SpineItemsManager } from "../../spine/SpineItemsManager.ts"
 import { SpinePosition } from "../../spine/types.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
-import type { Viewport } from "../../viewport/Viewport.ts"
 import { getAdjustedPositionForSpread } from "./getAdjustedPositionForSpread.ts"
 import { getNavigationForPosition } from "./getNavigationForPosition.ts"
 
@@ -11,24 +11,25 @@ export const getNavigationForSpineItemPage = ({
   spineItemsManager,
   spineItemId,
   spineLocator,
-  viewport,
+  layoutInputs,
 }: {
   pageIndex: number
   spineItemId: SpineItem | number | string
   spineItemsManager: SpineItemsManager
   spineLocator: SpineLocator
-  viewport: Viewport
+  /** The inputs the items were laid out for. */
+  layoutInputs: LayoutInputs
 }): SpinePosition => {
   const spineItem = spineItemsManager.get(spineItemId)
 
   // lookup for entire book
   // This is reliable for pre-paginated, do not use it for reflowable book
   if (!spineItem) {
-    const xPositionForPageIndex = pageIndex * viewport.pageSize.width
+    const xPositionForPageIndex = pageIndex * layoutInputs.pageSize.width
     return getNavigationForPosition({
       viewportPosition: new SpinePosition({ x: xPositionForPageIndex, y: 0 }),
       spineLocator,
-      viewport,
+      layoutInputs,
     })
   }
 
@@ -42,7 +43,6 @@ export const getNavigationForSpineItemPage = ({
 
   return getAdjustedPositionForSpread({
     position: readingOffset,
-    pageSizeWidth: viewport.pageSize.width,
-    visibleAreaRectWidth: viewport.absoluteViewport.width,
+    layoutInputs,
   })
 }

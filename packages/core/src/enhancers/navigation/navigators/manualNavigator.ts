@@ -47,7 +47,7 @@ export class ManualNavigator {
       spineItem,
       spineItemsManager: this.reader.book.spineItemsManager,
       spineLocator: this.reader.book.spine.locator,
-      viewport: this.reader.viewport,
+      layoutInputs: this.reader.book.spine.layoutInputs,
       settings: this.reader.settings,
     })
 

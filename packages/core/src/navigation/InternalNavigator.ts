@@ -432,9 +432,8 @@ export class InternalNavigator extends DestroyableClass {
       .pipe(
         withFallbackPosition({
           navigationResolver,
-          spineItemsManager: spine.spineItemsManager,
           settings,
-          viewport,
+          spine,
         }),
         withSnappedPosition({
           navigationResolver,

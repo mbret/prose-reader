@@ -177,6 +177,13 @@ export class SpineLayout extends DestroyableClass {
     layoutInputs: undefined,
   })
 
+  /**
+   * The inputs until the first pass completes, which no item was laid out
+   * for: a viewport of 1 by 1 without spread, and the settings when the spine
+   * was created.
+   */
+  private readonly layoutInputsBeforeFirstPass: LayoutInputs
+
   private boundingBoxOfLaidOutItems:
     | {
         laidOutItems: readonly LaidOutSpineItem[]
@@ -236,6 +243,13 @@ export class SpineLayout extends DestroyableClass {
     protected viewport: Viewport,
   ) {
     super()
+
+    this.layoutInputsBeforeFirstPass = {
+      viewportSize: { width: 1, height: 1 },
+      isSpread: false,
+      pageSize: { width: 1, height: 1 },
+      settings: settings.values,
+    }
 
     /**
      * A layout is also what restores the navigation and settles pagination,
@@ -743,6 +757,16 @@ export class SpineLayout extends DestroyableClass {
         x: 0,
         y: 0,
       })
+    )
+  }
+
+  /**
+   * The inputs the last completed pass laid the items out for, which
+   * `getSpineItemSpineLayoutInfo` and `boundingBox` describe.
+   */
+  get layoutInputs() {
+    return (
+      this.stateSubject.value.layoutInputs ?? this.layoutInputsBeforeFirstPass
     )
   }
 

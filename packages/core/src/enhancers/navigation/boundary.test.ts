@@ -7,6 +7,7 @@ import { HookManager } from "../../hooks/HookManager.ts"
 import { createNavigator } from "../../navigation/Navigator.ts"
 import { observeSettledNavigation } from "../../navigation/operators.ts"
 import {
+  mockLayoutInputsOfViewport,
   mockSpineItemsLayout,
   mockSpineLayout,
 } from "../../navigation/tests/utils.ts"
@@ -79,7 +80,7 @@ const createTestReader = ({
   vi.spyOn(viewport.value.element, "clientHeight", "get").mockReturnValue(
     itemSize,
   )
-  viewport.layout()
+  mockLayoutInputsOfViewport(spine, viewport, settings)
 
   const items = mockSpineItemsLayout(itemSize, spine, spineItemsManager)
 

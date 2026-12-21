@@ -79,7 +79,6 @@ export class Spine extends ReactiveEntity<SpineState> {
     this.locator = createSpineLocator({
       spineItemsManager,
       spineLayout: this.spineLayout,
-      viewport,
     })
 
     this.pages = new Pages(
@@ -199,6 +198,19 @@ export class Spine extends ReactiveEntity<SpineState> {
     spineItemOrIndex: SpineItem | number | string | undefined,
   ) {
     return this.spineLayout.getSpineItemSpineLayoutInfo(spineItemOrIndex)
+  }
+
+  /**
+   * What the spine items were laid out for: the inputs of the last completed
+   * layout, as `getSpineItemSpineLayoutInfo` and the pages describe them. Read
+   * these to work with the places of the items, not the values the viewport
+   * or the settings have now. They change at `itemsLayout$`.
+   *
+   * Before the first layout, they hold a viewport of 1 by 1 without spread,
+   * and the settings when the book was loaded.
+   */
+  public get layoutInputs() {
+    return this.spineLayout.layoutInputs
   }
 
   /**

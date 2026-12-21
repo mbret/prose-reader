@@ -1,8 +1,7 @@
 import { map, type Observable } from "rxjs"
 import type { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
-import type { SpineItemsManager } from "../../spine/SpineItemsManager.ts"
+import type { Spine } from "../../spine/Spine.ts"
 import { UnboundSpinePosition } from "../../spine/types.ts"
-import type { Viewport } from "../../viewport/Viewport.ts"
 import type { NavigationResolver } from "../resolvers/NavigationResolver.ts"
 import type {
   InternalNavigationEntry,
@@ -11,15 +10,13 @@ import type {
 
 export const withFallbackPosition =
   ({
-    spineItemsManager,
     navigationResolver,
     settings,
-    viewport,
+    spine,
   }: {
-    spineItemsManager: SpineItemsManager
     navigationResolver: NavigationResolver
     settings: ReaderSettingsManager
-    viewport: Viewport
+    spine: Spine
   }) =>
   <
     Navigation extends {
@@ -35,7 +32,7 @@ export const withFallbackPosition =
   > => {
     return stream.pipe(
       map(({ navigation, ...rest }) => {
-        const spineItem = spineItemsManager.get(navigation.spineItem)
+        const spineItem = spine.spineItemsManager.get(navigation.spineItem)
 
         if (navigation.position) {
           /**
@@ -53,16 +50,17 @@ export const withFallbackPosition =
 
           /**
            * We have been given position, we just make sure to prevent navigation
-           * in outer edges. Controlled mode clamps against the absolute (page-
-           * aligned) viewport — pages are atomic and navigation targets must
-           * stay reachable independently of zoom.
+           * in outer edges. Controlled mode clamps against the viewport the
+           * items were laid out for, page-aligned and without zoom: pages are
+           * atomic and navigation targets must stay reachable independently of
+           * zoom.
            */
           return {
             navigation: {
               ...navigation,
               position: navigationResolver.clampPositionInSpine(
                 navigation.position,
-                viewport.absoluteViewport,
+                spine.layoutInputs.viewportSize,
               ),
             },
             ...rest,
@@ -97,7 +95,7 @@ export const withFallbackPosition =
               })
             : navigationResolver.clampPositionInSpine(
                 position,
-                viewport.absoluteViewport,
+                spine.layoutInputs.viewportSize,
               )
 
         return {

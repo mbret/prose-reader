@@ -76,7 +76,6 @@ const createSpineLocatorOverLaidOutItems = async ({
   const spineLocator = createSpineLocator({
     spineItemsManager,
     spineLayout,
-    viewport,
   })
   const firstSpineItem = spineItemsManager.get(0)
 

@@ -78,9 +78,7 @@ export class PanNavigator extends ReactiveEntity<{
       this.reader.navigation.getNavigation().position
 
     if (delta) {
-      const viewportScale =
-        this.reader.viewport.absoluteViewport.width /
-        this.reader.viewport.relativeViewport.width
+      const viewportScale = this.reader.viewport.scaleFactor
       /**
        * We floor the delta to avoid having wrong direction derived because of
        * some sub pixel difference due to gesture precision

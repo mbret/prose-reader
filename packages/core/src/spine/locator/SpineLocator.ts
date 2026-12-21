@@ -1,8 +1,7 @@
 import * as nodeLocation from "../../spineItem/nodeLocation.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
 import { SpineItemPosition } from "../../spineItem/types.ts"
-import { ViewportSlicePosition } from "../../viewport/types.ts"
-import type { Viewport } from "../../viewport/Viewport.ts"
+import type { ViewportSlicePosition } from "../../viewport/types.ts"
 import type { SpineItemsManager } from "../SpineItemsManager.ts"
 import type { SpineLayout } from "../SpineLayout.ts"
 import { type SpinePosition, UnboundSpinePosition } from "../types.ts"
@@ -10,6 +9,7 @@ import { getItemVisibilityForPosition } from "./getItemVisibilityForPosition.ts"
 import { getSpineItemFromPosition } from "./getSpineItemFromPosition.ts"
 import { getSpinePositionFromSpineItemPosition } from "./getSpinePositionFromSpineItemPosition.ts"
 import {
+  getLaidOutViewportSliceAt,
   getVisibleSpineItemsFromPosition,
   getVisibleSpineItemsFromSlice,
 } from "./getVisibleSpineItemsFromPosition.ts"
@@ -36,11 +36,9 @@ const VISIBILITY_THRESHOLD: { type: "percentage"; value: number } = {
 export const createSpineLocator = ({
   spineItemsManager,
   spineLayout,
-  viewport,
 }: {
   spineItemsManager: SpineItemsManager
   spineLayout: SpineLayout
-  viewport: Viewport
 }) => {
   const getSpineItemPositionFromSpinePosition = (
     position: SpinePosition | UnboundSpinePosition,
@@ -164,10 +162,7 @@ export const createSpineLocator = ({
       },
     )
 
-    const viewportPosition = ViewportSlicePosition.from(
-      position,
-      viewport.absoluteViewport,
-    )
+    const viewportPosition = getLaidOutViewportSliceAt(position, spineLayout)
 
     const pagesVisible = pages.reduce<number[]>(
       (acc, { absolutePosition, index }) => {
@@ -209,9 +204,9 @@ export const createSpineLocator = ({
     position: SpinePosition | UnboundSpinePosition,
     spineItem: SpineItem,
   ) => {
-    const { x, y, width, height } = ViewportSlicePosition.from(
+    const { x, y, width, height } = getLaidOutViewportSliceAt(
       position,
-      viewport.absoluteViewport,
+      spineLayout,
     )
     const getPageIndexUnderPixel = (pixel: { x: number; y: number }) =>
       spineItem.pageGeometry.getPageIndexFromPosition(
@@ -258,7 +253,6 @@ export const createSpineLocator = ({
         threshold: VISIBILITY_THRESHOLD,
         spineItemsManager,
         spineLayout,
-        viewport,
       }) ?? {}
     const beginSpineItem = spineItemsManager.get(beginIndex)
     const endSpineItem = spineItemsManager.get(endIndex)
@@ -366,13 +360,12 @@ export const createSpineLocator = ({
     getVisibleSpineItemsFromPosition: (
       params: Omit<
         Parameters<typeof getVisibleSpineItemsFromPosition>[0],
-        "spineItemsManager" | "spineLayout" | "viewport"
+        "spineItemsManager" | "spineLayout"
       >,
     ) =>
       getVisibleSpineItemsFromPosition({
         spineItemsManager,
         spineLayout,
-        viewport,
         ...params,
       }),
     getVisibleSpineItemsFromSlice: (
