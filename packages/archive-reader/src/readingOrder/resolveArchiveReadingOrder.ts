@@ -1,9 +1,8 @@
 import {
-  detectMimeTypeFromName,
   isMediaContentMimeType,
-  parseContentType,
   sortByTitleComparator,
 } from "@prose-reader/shared"
+import { detectFileRecordMediaType } from "../archives/detectFileRecordMediaType.ts"
 import type {
   Archive,
   ArchiveStructure,
@@ -128,10 +127,6 @@ const isSidecarOrLitterRecord = (record: FileRecord): boolean => {
   )
 }
 
-const mediaTypeOfRecord = (record: FileRecord) =>
-  parseContentType(record.encodingFormat ?? "") ||
-  detectMimeTypeFromName(record.basename)
-
 /**
  * The layout of a record no package document describes: an image, an audio or
  * a video is a page of its own.
@@ -147,7 +142,7 @@ const readingOrderFromStructure = (
 ): ArchiveReadingOrderItem[] =>
   structure.readingOrder.map(({ uri, id }) => {
     const record = getArchiveFileRecordByUri(archive, uri)
-    const mediaType = record && mediaTypeOfRecord(record)
+    const mediaType = record && detectFileRecordMediaType(record)
 
     return omitUndefined({
       uri,
@@ -172,7 +167,7 @@ const readingOrderFromRecords = (
     .sort((a, b) => sortByTitleComparator(a.uri, b.uri))
 
   return files.map((record) => {
-    const mediaType = mediaTypeOfRecord(record)
+    const mediaType = detectFileRecordMediaType(record)
 
     return omitUndefined({
       uri: record.uri,

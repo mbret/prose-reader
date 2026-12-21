@@ -479,7 +479,6 @@ describe(`Given the file a book was opened from`, () => {
         }),
       ),
     ).toBe(`application/vnd.comicbook+zip`)
-    // Its package document, which prose writes, makes it no EPUB.
     expect(await resolveMediaType(await createArchiveFromUrls(urls))).toBe(
       `application/octet-stream`,
     )

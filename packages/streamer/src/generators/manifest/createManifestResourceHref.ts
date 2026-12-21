@@ -41,6 +41,11 @@ export const toManifestHref = ({
 const encodeResourcePath = (resourcePath: string) =>
   encodeURI(resourcePath).replace(/#/g, `%23`).replace(/\?/g, `%3F`)
 
+/**
+ * The manifest href of the archive record at `resourcePath`. A remote
+ * resource's url is already escaped: it stays as given, so a signed query
+ * keeps its escapes and the href still names the record.
+ */
 export const createManifestResourceHref = ({
   baseUrl = ``,
   resourcePath,
@@ -51,6 +56,6 @@ export const createManifestResourceHref = ({
   toManifestHref({
     baseUrl,
     containerHref: isHttpUrl(resourcePath)
-      ? encodeURI(resourcePath)
+      ? resourcePath
       : encodeResourcePath(resourcePath),
   })
