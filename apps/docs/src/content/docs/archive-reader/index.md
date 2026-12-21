@@ -347,6 +347,21 @@ const fallback =
 // { id: "star-png", href: "star.png", mediaType: "image/png" } | undefined
 ```
 
+## Restoring an obfuscated font
+
+A book can [obfuscate its fonts](https://www.w3.org/TR/epub-33/#sec-font-obfuscation), as Adobe InDesign does, and no browser can use them as they are. The [streamer](/learn/streamer) serves them restored. If you serve the files of a book yourself, `readObfuscatedFont` gives the restored font, or `undefined` for any other file:
+
+```typescript
+import {
+  getArchiveFileRecordByUri,
+  readObfuscatedFont,
+} from "@prose-reader/archive-reader"
+
+const body =
+  (await readObfuscatedFont(archive, uri)) ??
+  (await getArchiveFileRecordByUri(archive, uri)?.blob())
+```
+
 ## Resolving the cover
 
 `resolveArchiveCover(archive, options?)` is the standalone building block behind `metadata.cover`: the OPF-declared cover image rebased to a container-relative `uri` (`confidence: "derived"`), else the first image of the reading order for image-content containers — comics, image archives, `createArchiveFromUrls` lists (`confidence: "assumed"`). It returns `undefined` when no cover is derivable: an authored reflowable EPUB (text spine, so an interior illustration is never promoted) or an audiobook/video archive has none.

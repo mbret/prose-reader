@@ -1,20 +1,11 @@
 import { XmlDocument, type XmlElement } from "xmldoc"
-import {
-  type Archive,
-  type FileRecord,
-  isFileRecord,
-} from "../../archives/types.ts"
+import type { Archive, FileRecord } from "../../archives/types.ts"
 import { childrenNamedLocal } from "../../utils/xmlLocalNames.ts"
 import {
   type XmlNamespaceScope,
   xmlNamespaceScope,
 } from "../../utils/xmlNamespaceScope.ts"
-
-/**
- * The OCF container file. Every EPUB holds it (EPUB 3.3, OCF, "Container
- * file"), and no archive prose synthesizes does.
- */
-const OCF_CONTAINER_FILE_URI = "meta-inf/container.xml"
+import { getMetaInfRecord } from "./getMetaInfRecord.ts"
 
 /** The media type a `rootfile` gives a package document. */
 const PACKAGE_DOCUMENT_MEDIA_TYPE = "application/oebps-package+xml"
@@ -70,13 +61,13 @@ const containerChildrenNamed = (
       : []
   })
 
-/** The archive's OCF container file, its path matched ASCII case-insensitively. */
+/**
+ * The archive's OCF container file. Every EPUB holds it (EPUB 3.3, OCF,
+ * "Container file"), and no archive prose synthesizes does.
+ */
 export const getArchiveOcfContainerRecord = (
   archive: Archive,
-): FileRecord | undefined =>
-  archive.records
-    .filter(isFileRecord)
-    .find((record) => record.uri.toLowerCase() === OCF_CONTAINER_FILE_URI)
+): FileRecord | undefined => getMetaInfRecord(archive, `container.xml`)
 
 /**
  * The `full-path` of each package document an OCF container file lists, in its

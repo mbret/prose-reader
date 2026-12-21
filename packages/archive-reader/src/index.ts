@@ -46,6 +46,7 @@ export {
   isFileRecord,
 } from "./archives/types.ts"
 export { resolveArchiveCover } from "./cover/resolveArchiveCover.ts"
+export { readObfuscatedFont } from "./fonts/readObfuscatedFont.ts"
 export { readingOrderDocumentsAllHaveViewport } from "./layout/scanReadingOrderDocumentsViewport.ts"
 export type {
   AppleDisplayOption,

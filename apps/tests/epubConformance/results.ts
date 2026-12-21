@@ -290,7 +290,7 @@ export const resultsOfDeprecatedTests: W3cResults = {
   "lay-rendition-flow-pre-pag": fails(
     "Fixed layout pages scroll with the rest of a book that scrolls",
   ),
-  "ocf-font_obfuscation": fails("Obfuscated fonts are not restored"),
+  "ocf-font_obfuscation": "pass",
   "ocf-font_obfuscation_bis": "pass",
   "pkg-collections-unknown": "pass",
   "scr-support_scrolled-continuous": "pass",

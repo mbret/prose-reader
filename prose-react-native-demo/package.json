@@ -19,6 +19,7 @@
     "uuid": "^11.1.1"
   },
   "dependencies": {
+    "@noble/hashes": "^2.5.1",
     "@prose-reader/archive-reader": "file:../packages/archive-reader",
     "@prose-reader/core": "file:../packages/core",
     "@prose-reader/react-native": "file:../packages/react-native",

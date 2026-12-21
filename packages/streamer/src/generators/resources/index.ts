@@ -3,6 +3,7 @@ import {
   type ArchiveOpfParsed,
   getArchiveFileRecordByUri,
   readArchiveOpf,
+  readObfuscatedFont,
   resolveManifestFallbacks,
   toContainerUri,
 } from "@prose-reader/archive-reader"
@@ -79,9 +80,13 @@ export const generateResourceFromArchive = async (
       throw new Error(`no file found for resourcePath:${resourcePath}`)
     }
 
+    const restoredFont =
+      archiveOpf &&
+      (await readObfuscatedFont(archive, resourcePath, { opf: archiveOpf }))
+
     return {
       ...resource,
-      body: await file.blob(),
+      body: restoredFont ?? (await file.blob()),
     }
   } catch (e) {
     Report.error(e)
