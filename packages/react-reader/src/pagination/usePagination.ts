@@ -1,6 +1,6 @@
 import type { Reader } from "@prose-reader/core"
 import { useObserve } from "reactjrx"
-import { map, NEVER } from "rxjs"
+import { map, NEVER, switchMap } from "rxjs"
 import { useReader } from "../context/useReader.ts"
 
 export const usePagination = ():
@@ -12,16 +12,16 @@ export const usePagination = ():
     () =>
       !reader
         ? NEVER
-        : reader.pagination.state$.pipe(
-            map((state) => {
-              const isOnlyImages = reader.book.manifest.spineItems.every(
-                (item) => item.mediaType?.startsWith("image/"),
+        : reader.book$.pipe(
+            switchMap((book) => {
+              const isOnlyImages = book.manifest.spineItems.every((item) =>
+                item.mediaType?.startsWith("image/"),
               )
+              const hasChapters = !book.isFullyPrePaginated && !isOnlyImages
 
-              return {
-                ...state,
-                hasChapters: !reader.book.isFullyPrePaginated && !isOnlyImages,
-              }
+              return reader.pagination.state$.pipe(
+                map((state) => ({ ...state, hasChapters })),
+              )
             }),
           ),
     [reader],

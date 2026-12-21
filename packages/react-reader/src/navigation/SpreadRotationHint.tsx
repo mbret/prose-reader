@@ -1,4 +1,5 @@
 import { Box, Presence } from "@chakra-ui/react"
+import type { ReaderBook } from "@prose-reader/core"
 import { isShallowEqual } from "@prose-reader/shared"
 import { memo } from "react"
 import { MdScreenRotation } from "react-icons/md"
@@ -61,16 +62,16 @@ const observeHintPagination = (reader: ReaderWithSpreadHintStreams) =>
  */
 const observeBeginSpineItem = ({
   pagination$,
-  reader,
+  book,
 }: {
   pagination$: Observable<HintPagination>
-  reader: ReaderWithSpreadHintStreams
+  book: ReaderBook
 }) =>
   pagination$.pipe(
     map(({ beginSpineItemIndex }) =>
       beginSpineItemIndex === undefined
         ? undefined
-        : reader.book.spineItemsManager.items[beginSpineItemIndex],
+        : book.spineItemsManager.items[beginSpineItemIndex],
     ),
     distinctUntilChanged(),
     switchMap((spineItem) =>
@@ -92,10 +93,9 @@ const observeSpreadRotationHintTargetKey = (
   if (!hasCbzEnhancer(reader)) return of(undefined)
 
   const pagination$ = observeHintPagination(reader)
-  const beginSpineItem$ = observeBeginSpineItem({
-    pagination$,
-    reader,
-  })
+  const beginSpineItem$ = reader.book$.pipe(
+    switchMap((book) => observeBeginSpineItem({ pagination$, book })),
+  )
 
   return combineLatest([
     pagination$,

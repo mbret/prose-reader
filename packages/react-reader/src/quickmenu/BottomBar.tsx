@@ -13,6 +13,7 @@ import { AudioControlsSection } from "../audio/AudioControlsSection.tsx"
 import { useHasVisibleAudioTracks } from "../audio/useHasVisibleAudioTracks.ts"
 import { LabelledIconButton } from "../components/LabelledIconButton.tsx"
 import type { ReaderViewProps } from "../context/ReaderViewContext.ts"
+import { useBook } from "../context/useBook.ts"
 import { hasNarrationEnhancer, useReader } from "../context/useReader.ts"
 import { useReaderContextValue } from "../context/useReaderContext.ts"
 import { NarrationControlsSection } from "../narration/NarrationControlsSection.tsx"
@@ -35,6 +36,7 @@ export const BottomBar = memo(
   }) => {
     const boxRef = useRef<HTMLDivElement>(null)
     const reader = useReader()
+    const book = useBook()
     const { quickMenuBottomBarBoundingBoxSignal } = useReaderContextValue([
       "quickMenuBottomBarBoundingBoxSignal",
     ])
@@ -48,16 +50,20 @@ export const BottomBar = memo(
     )
     const isVerticalDirection =
       settings?.computedPageTurnDirection === "vertical"
-    const isPreviousChapterOnLeftOrTop =
-      isVerticalDirection || !reader?.book.isRTL
+    const isPreviousChapterOnLeftOrTop = isVerticalDirection || !book?.isRTL
     const hasAudioControls = useHasVisibleAudioTracks()
     const [areNarrationControlsToggledOn, setAreNarrationControlsToggledOn] =
       useState(false)
     const narration = hasNarrationEnhancer(reader)
       ? reader.narration
       : undefined
+    const { data: hasNothingToNarrate } = useObserve(
+      () => narration?.hasNothingToNarrate$,
+      { defaultValue: narration?.hasNothingToNarrate ?? true },
+      [narration],
+    )
     const areNarrationControlsShown =
-      areNarrationControlsToggledOn && !narration?.hasNothingToNarrate
+      areNarrationControlsToggledOn && !hasNothingToNarrate
 
     useEffect(() => {
       if (!boxRef.current) return
@@ -171,6 +177,7 @@ export const BottomBar = memo(
           {narration && (
             <NarrationControlsToggle
               narration={narration}
+              disabled={hasNothingToNarrate}
               areControlsShown={areNarrationControlsShown}
               onAreControlsShownChange={setAreNarrationControlsToggledOn}
             />

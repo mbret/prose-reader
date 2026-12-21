@@ -1,8 +1,12 @@
 import { Box, Flex, Presence, Text } from "@chakra-ui/react"
-import { getThemeForegroundColor, type PageMargins } from "@prose-reader/core"
+import {
+  getThemeForegroundColor,
+  type PageMargins,
+  type ReaderBook,
+} from "@prose-reader/core"
 import { memo, type ReactNode } from "react"
 import { useObserve } from "reactjrx"
-import { combineLatest, map, NEVER, startWith } from "rxjs"
+import { combineLatest, map, NEVER, startWith, switchMap } from "rxjs"
 import { useReaderViewContext } from "../../context/ReaderViewContext.ts"
 import { useReader } from "../../context/useReader.ts"
 import { FloatingProgress } from "../FloatingProgress.tsx"
@@ -22,7 +26,10 @@ type ReactReaderReader = NonNullable<ReturnType<typeof useReader>>
  * next layout. The lines read them again at each layout, so they end where
  * the text is, even when the pagination stays the same.
  */
-const observePageHeadersAndFooters = (reader: ReactReaderReader) =>
+const observePageHeadersAndFooters = (
+  reader: ReactReaderReader,
+  book: ReaderBook,
+) =>
   combineLatest([
     reader.pagination.state$,
     reader.settings.watch([`computedPageTurnMode`, `theme`]),
@@ -33,13 +40,13 @@ const observePageHeadersAndFooters = (reader: ReactReaderReader) =>
 
       const pages = getPageHeadersAndFooters({
         pagination,
-        bookTitle: reader.book.manifest.title,
-        isRightToLeft: reader.book.isRTL,
+        bookTitle: book.manifest.title,
+        isRightToLeft: book.isRTL,
         getPageMarginsOfEdge: ({ spineItemIndex }) => {
           const spineItem =
             spineItemIndex === undefined
               ? undefined
-              : reader.book.spineItemsManager.get(spineItemIndex)
+              : book.spineItemsManager.get(spineItemIndex)
 
           return spineItem ? reader.getPageMargins(spineItem) : undefined
         },
@@ -122,7 +129,9 @@ export const PageHeadersAndFooters = memo(function PageHeadersAndFooters() {
   const { data: pageHeadersAndFooters } = useObserve(
     () =>
       reader && enablePageHeaderAndFooter
-        ? observePageHeadersAndFooters(reader)
+        ? reader.book$.pipe(
+            switchMap((book) => observePageHeadersAndFooters(reader, book)),
+          )
         : NEVER,
     [reader, enablePageHeaderAndFooter],
   )

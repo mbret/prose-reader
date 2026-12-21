@@ -7,6 +7,7 @@ import {
   LuTriangleAlert,
 } from "react-icons/lu"
 import { useObserve } from "reactjrx"
+import { useBook } from "../context/useBook.ts"
 import { useReader } from "../context/useReader.ts"
 import { useReaderContextValue } from "../context/useReaderContext.ts"
 
@@ -27,9 +28,10 @@ export const AnnotationListItem = ({
   const reader = useReader()
   const { onAnnotationDelete } = useReaderContextValue(["onAnnotationDelete"])
   const { cfi, parsedCfi } = annotation
+  const book = useBook()
   const isNotFoundInBook = useMemo(
-    () => !!reader && !reader.book.spineItemsManager.get(parsedCfi?.itemIndex),
-    [reader, parsedCfi],
+    () => !!book && !book.spineItemsManager.get(parsedCfi?.itemIndex),
+    [book, parsedCfi],
   )
   const { data: locatedAnnotation } = useObserve(
     () => reader?.locateResource({ cfi }),

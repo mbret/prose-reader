@@ -1,6 +1,7 @@
 import { Box } from "@chakra-ui/react"
 import { type ComponentProps, useCallback, useEffect } from "react"
 import { signal, useSignalState, useSubscribe } from "reactjrx"
+import { useBook } from "../context/useBook.ts"
 import { useReader } from "../context/useReader.ts"
 import { useNavigationContext } from "../navigation/useNavigationContext.ts"
 import { usePagination } from "../pagination/usePagination.ts"
@@ -56,7 +57,7 @@ const useSliderValues = () => {
 
 export const Scrubber = (props: ComponentProps<typeof ThemedSlider>) => {
   const reader = useReader()
-  const reverse = reader?.book.isRTL ?? false
+  const reverse = useBook()?.isRTL ?? false
   const { value, valueSignal, min, max, goToSliderValue } = useSliderValues()
 
   const onChange: NonNullable<ComponentProps<typeof ThemedSlider>["onChange"]> =

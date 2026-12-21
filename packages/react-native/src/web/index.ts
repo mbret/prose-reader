@@ -1,6 +1,6 @@
 import type { Reader } from "@prose-reader/core"
 import { linkBridge } from "@webview-bridge/web"
-import { map, merge, Subscription } from "rxjs"
+import { map, merge, Subscription, switchMap } from "rxjs"
 import type {
   ProseBridgeStore,
   ProsePostMessageSchema,
@@ -64,17 +64,21 @@ export const bridgeReader = ({
       reader.pagination.state$.pipe(
         map((pagination): Partial<ReaderState> => ({ pagination })),
       ),
-      reader.book.hasVerticalWriting$.pipe(
-        map(
-          (hasVerticalWriting): Partial<ReaderState> => ({
-            book: {
-              manifest: reader.book.manifest,
-              isRTL: reader.book.isRTL,
-              isFullyPrePaginated: reader.book.isFullyPrePaginated,
-              isSpreadAllowed: reader.book.isSpreadAllowed,
-              hasVerticalWriting,
-            },
-          }),
+      reader.book$.pipe(
+        switchMap((book) =>
+          book.hasVerticalWriting$.pipe(
+            map(
+              (hasVerticalWriting): Partial<ReaderState> => ({
+                book: {
+                  manifest: book.manifest,
+                  isRTL: book.isRTL,
+                  isFullyPrePaginated: book.isFullyPrePaginated,
+                  isSpreadAllowed: book.isSpreadAllowed,
+                  hasVerticalWriting,
+                },
+              }),
+            ),
+          ),
         ),
       ),
       reader.navigation.readingPosition$.pipe(

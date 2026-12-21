@@ -6,7 +6,7 @@ import {
   type Reader,
   type ReadingPosition,
 } from "@prose-reader/core"
-import { of, Subject } from "rxjs"
+import { BehaviorSubject, of, Subject } from "rxjs"
 import {
   afterAll,
   afterEach,
@@ -377,12 +377,15 @@ describe("Given a bridged webview", () => {
       const { bridge, load, reported } = linkNativeSide()
       const pagination = new Subject<Record<string, unknown>>()
       const hasVerticalWriting = new Subject<boolean | undefined>()
+      const book = new BehaviorSubject({
+        hasVerticalWriting$: hasVerticalWriting,
+      })
       const readingPosition = new Subject<ReadingPosition>()
       // Only the members bridgeReader touches. A destroyed core reader does
       // not complete its pagination stream, and none of these streams
       // completes here, so only unsubscribing can release them.
       const previous = {
-        book: { hasVerticalWriting$: hasVerticalWriting },
+        book$: book,
         destroy: () => {},
         mount: () => {},
         navigation: {
@@ -404,12 +407,14 @@ describe("Given a bridged webview", () => {
       load()
 
       expect(pagination.observed).toBe(true)
+      expect(book.observed).toBe(true)
       expect(hasVerticalWriting.observed).toBe(true)
       expect(readingPosition.observed).toBe(true)
 
       load()
 
       expect(pagination.observed).toBe(false)
+      expect(book.observed).toBe(false)
       expect(hasVerticalWriting.observed).toBe(false)
       expect(readingPosition.observed).toBe(false)
 
