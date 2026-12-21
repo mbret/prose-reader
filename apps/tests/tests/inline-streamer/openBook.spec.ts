@@ -34,6 +34,24 @@ test.describe("Given a reader of a book opened with openBook", () => {
     expect(new Set(documentProtocols)).toEqual(new Set(["blob:"]))
   })
 
+  test("it reads a comic at a url with range requests, and never downloads it whole", async ({
+    page,
+  }) => {
+    const bookResponseStatuses: number[] = []
+
+    page.on("response", (response) => {
+      if (new URL(response.url()).pathname === "/epubs/sample.cbz") {
+        bookResponseStatuses.push(response.status())
+      }
+    })
+
+    await page.goto(`${url}?book=sample.cbz`)
+    await readOpenedBook(page)
+
+    expect(bookResponseStatuses).not.toHaveLength(0)
+    expect(new Set(bookResponseStatuses)).toEqual(new Set([206]))
+  })
+
   test("it shows an EPUB from a File, served from the page", async ({
     page,
   }) => {
