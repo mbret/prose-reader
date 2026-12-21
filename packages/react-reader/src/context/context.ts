@@ -60,7 +60,7 @@ export type PrivateContextType = {
    * or set on the reader directly while the app gave none with that scope in
    * effect. The app's value for a scope hides it, and picking Default or Same
    * as global clears it. They last while the provider is mounted, and the book
-   * scope's go when the provider destroys its reader.
+   * scope's go when the reader shows another book or the provider destroys it.
    */
   uncontrolledSettingsByScope: Partial<
     Record<ReactReaderSettingsScopeReference, ReactReaderSettings>

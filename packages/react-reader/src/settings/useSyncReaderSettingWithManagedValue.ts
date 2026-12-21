@@ -11,8 +11,7 @@ import type {
 } from "./managedSettings.ts"
 import {
   changeManagedSettingValue,
-  getManagedSettingValuesForScope,
-  getSettingScopeReferenceInEffect,
+  getManagedSettingInEffect,
   MANAGED_SETTING_SOURCE_KEYS,
 } from "./settingValues.ts"
 import { useScreenSettingsScopeReference } from "./useScreenSettingsScopeReference.ts"
@@ -26,6 +25,11 @@ import { useScreenSettingsScopeReference } from "./useScreenSettingsScopeReferen
  * `reader.settings.update()`, is reported to the app as `"internal"`. While the
  * app gives a value with the scope in effect, the reader keeps it until the
  * value in effect changes.
+ *
+ * The value in effect is read from the context as it is when the reader
+ * takes a value, which can be ahead of the last render: when the reader loads
+ * the next book, react-reader drops the book values from the context and gives
+ * the reader its new values in one go, before React renders again.
  */
 export const useSyncReaderSettingWithManagedValue = <
   Name extends ManagedSettingName,
@@ -36,26 +40,27 @@ export const useSyncReaderSettingWithManagedValue = <
   const settingSources = useReaderContextValue([...MANAGED_SETTING_SOURCE_KEYS])
   const { reader } = settingSources
   const screen = useScreenSettingsScopeReference()
-  const scopeInEffect = getSettingScopeReferenceInEffect(
+  const screenRef = useLiveRef(screen)
+  const { value: valueInEffect } = getManagedSettingInEffect(
     settingSources,
     name,
     screen,
   )
-  const { appliedValue: valueInEffect } = getManagedSettingValuesForScope(
-    settingSources,
-    name,
-    scopeInEffect,
-  )
-  const scopeInEffectRef = useLiveRef(scopeInEffect)
-  const valueInEffectRef = useLiveRef(valueInEffect)
 
   // Declared before the subscription below: the reader holds the value in
   // effect by the time it subscribes, so the value it meets is not reported.
   useEffect(
     function writeValueInEffectIntoReader() {
+      const isStillInEffect =
+        valueInEffect ===
+        getManagedSettingInEffect(context.value, name, screenRef.current).value
+
+      // A value in effect newer than this render's is written by the render
+      // it starts.
       if (
         !reader ||
         valueInEffect === undefined ||
+        !isStillInEffect ||
         reader.settings.values[name] === valueInEffect
       ) {
         return
@@ -66,7 +71,7 @@ export const useSyncReaderSettingWithManagedValue = <
       readerSettings[name] = valueInEffect
       reader.settings.update(readerSettings)
     },
-    [reader, name, valueInEffect],
+    [reader, name, valueInEffect, context, screenRef],
   )
 
   useEffect(
@@ -75,15 +80,23 @@ export const useSyncReaderSettingWithManagedValue = <
         .pipe(
           map((settings) => settings[name]),
           distinctUntilChanged(),
-          filter(function isOtherThanValueInEffect(readerValue) {
-            return readerValue !== valueInEffectRef.current
+          map((readerValue) => ({
+            readerValue,
+            inEffect: getManagedSettingInEffect(
+              context.value,
+              name,
+              screenRef.current,
+            ),
+          })),
+          filter(function isOtherThanValueInEffect({ readerValue, inEffect }) {
+            return readerValue !== inEffect.value
           }),
         )
-        .subscribe(function reportInternalChange(readerValue) {
+        .subscribe(function reportInternalChange({ readerValue, inEffect }) {
           changeManagedSettingValue(
             context,
             name,
-            scopeInEffectRef.current,
+            inEffect.scope,
             readerValue,
             "internal",
           )
@@ -93,6 +106,6 @@ export const useSyncReaderSettingWithManagedValue = <
         subscription?.unsubscribe()
       }
     },
-    [reader, name, context, scopeInEffectRef, valueInEffectRef],
+    [reader, name, context, screenRef],
   )
 }
