@@ -48,12 +48,36 @@ export const fetchW3cBooks = () => {
   git("checkout", "--quiet", "--force", "--detach", "FETCH_HEAD")
 }
 
-/** The ids of the W3C tests. The directories in `xx-` are their templates. */
-export const readW3cTestIds = async () =>
-  (await readdir(W3C_BOOKS_DIRECTORY, { withFileTypes: true }))
+const isW3cTestDeprecated = async (testId: string) => {
+  const bookDirectory = resolve(W3C_BOOKS_DIRECTORY, testId)
+  const packageDocuments = (
+    await readdir(bookDirectory, { recursive: true })
+  ).filter((file) => file.endsWith(".opf"))
+  const contents = await Promise.all(
+    packageDocuments.map((file) =>
+      readFile(resolve(bookDirectory, file), "utf8"),
+    ),
+  )
+
+  return contents.some((content) =>
+    /"belongs-to-collection">\s*deprecated\s*</.test(content),
+  )
+}
+
+/** The W3C tests. The directories in `xx-` are their templates. */
+export const readW3cTests = async () => {
+  const testIds = (await readdir(W3C_BOOKS_DIRECTORY, { withFileTypes: true }))
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith("xx-"))
     .map((entry) => entry.name)
     .sort()
+
+  return Promise.all(
+    testIds.map(async (id) => ({
+      id,
+      isDeprecated: await isW3cTestDeprecated(id),
+    })),
+  )
+}
 
 const zipW3cBook = async (testId: string) => {
   const bookDirectory = resolve(W3C_BOOKS_DIRECTORY, testId)

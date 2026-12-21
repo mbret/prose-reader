@@ -7,6 +7,8 @@ description: "The book formats prose reads: EPUB, comics, plain text, Kindle MOB
 
 The [Streamer](/learn/streamer) exposes a few methods to help integrate it.
 
+[EPUB conformance](/learn/epub-conformance) lists the parts of EPUB that do not work yet, from the test books of the W3C.
+
 ## ✅ Comics { #comics }
 
 The [Streamer](/learn/streamer) exposes a few methods to help integrate it.

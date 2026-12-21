@@ -1,0 +1,58 @@
+---
+import {
+  ENGINES,
+  getReason,
+  isTestNotApplicable,
+  isTestPassedIn,
+  results,
+} from "../../../tests/epubConformance/results.ts"
+
+type Props = {
+  /** Which tests to list. */
+  tests: "failed" | "not applicable"
+}
+
+const { tests } = Astro.props
+
+const isTestFailed = (testId: string) =>
+  !isTestNotApplicable(testId) &&
+  !ENGINES.every((engine) => isTestPassedIn(testId, engine))
+
+const testIds = Object.keys(results).filter(
+  tests === "failed" ? isTestFailed : isTestNotApplicable,
+)
+const testIdsByReason = [...Map.groupBy(testIds, getReason)].sort(
+  ([, testIds], [, otherTestIds]) => otherTestIds.length - testIds.length,
+)
+
+const getTestUrl = (testId: string) =>
+  `https://github.com/w3c/epub-tests/tree/main/tests/${testId}`
+
+/** A reason writes the names of code between backticks. */
+const splitCode = (reason = "") =>
+  reason
+    .split("`")
+    .map((text, position) => ({ text, isCode: position % 2 === 1 }))
+---
+
+<ul>
+  {
+    testIdsByReason.map(([reason, testIds]) => (
+      <li>
+        <p>
+          {splitCode(reason).map(({ text, isCode }) =>
+            isCode ? <code>{text}</code> : text,
+          )}
+        </p>
+        <p>
+          {testIds.map((testId, position) => (
+            <Fragment>
+              {position > 0 && ", "}
+              <a href={getTestUrl(testId)}>{testId}</a>
+            </Fragment>
+          ))}
+        </p>
+      </li>
+    ))
+  }
+</ul>
