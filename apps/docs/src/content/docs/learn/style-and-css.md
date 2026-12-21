@@ -1,6 +1,6 @@
 ---
 title: "Style & CSS"
-description: "Style a prose reader: its theme, its page margins, the stable data attributes, rules scoped to one reader instance, and injecting an enhancer's styles with injectScopedCSS."
+description: "Style a prose reader: its theme, its page margins and the safe area of a phone, the stable data attributes, rules scoped to one reader instance, and injecting an enhancer's styles with injectScopedCSS."
 ---
 
 ## Theme
@@ -50,15 +50,22 @@ reader.settings.update({ pageMarginTop: 48, pageMarginBottom: 32 })
 
 Each side is the side of the page on screen, whatever the direction of the text: `pageMarginLeft` is on the left of a right-to-left page too. Every page of a document gets the same margins, both pages of a spread included. There is no shorthand setting. To give every side the same margin, set all four.
 
-`reader.getPageMargins(spineItem)` gives the margins of the pages of a spine item, as `{ top, right, bottom, left }`, and `0` on every side when the item fills its pages. Use it to fit an interface in the margins, such as a running head above the text:
+On a phone, the notch, the system bars and the rounded corners can cover the edges of the reader. Give the `safeAreaInsets` setting how far they reach over each edge, in pixels, and each margin grows by the inset on its side. `false`, the default, gives none. A browser reports these [safe area insets](https://developer.mozilla.org/docs/Web/CSS/env#safe-area-inset-top) in CSS only, and only to a page with `viewport-fit=cover` in its viewport meta tag.
+
+```typescript
+reader.settings.update({ safeAreaInsets: { top: 32, right: 0, bottom: 16, left: 0 } })
+```
+
+`reader.getPageMargins(spineItem)` gives the margins of the pages of a spine item, each grown by its inset, as `{ top, right, bottom, left }`, and `0` on every side when the item fills its pages. Its `safeAreaInsets` gives the part of each margin under the insets. Use them to fit an interface in the margins, such as a running head above the text:
 
 ```typescript
 const spineItem = reader.spineItemsManager.get(0)
 
 if (spineItem) {
-  const { top } = reader.getPageMargins(spineItem)
+  const { top, safeAreaInsets } = reader.getPageMargins(spineItem)
 
-  header.style.height = `${top}px`
+  header.style.top = `${safeAreaInsets.top}px`
+  header.style.height = `${top - safeAreaInsets.top}px`
 }
 ```
 

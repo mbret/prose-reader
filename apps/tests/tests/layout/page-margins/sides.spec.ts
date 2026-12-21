@@ -46,6 +46,19 @@ const readPageMarginSettings = async (page: Page) =>
     left: values.pageMarginLeft,
   }))
 
+/** No notch or system bars cover the edges of a desktop window. */
+const NO_SAFE_AREA_INSETS = { top: 0, right: 0, bottom: 0, left: 0 }
+
+type Sides = typeof NO_SAFE_AREA_INSETS
+
+/** `margins`, each grown by the safe area inset on its side. */
+const growMarginsBy = (margins: Sides, safeAreaInsets: Sides) => ({
+  top: margins.top + safeAreaInsets.top,
+  right: margins.right + safeAreaInsets.right,
+  bottom: margins.bottom + safeAreaInsets.bottom,
+  left: margins.left + safeAreaInsets.left,
+})
+
 /** The margins the reader reports for the page shown. */
 const readPageMarginsOfPageShown = async (page: Page) =>
   (await getReader(page)).evaluate((reader) => {
@@ -76,7 +89,10 @@ test.describe("Given a reflowable book", () => {
     expect({
       reported: await readPageMarginsOfPageShown(page),
       onScreen: await readSpaceAroundTextOfPageShown(page),
-    }).toEqual({ reported: settings, onScreen: settings })
+    }).toEqual({
+      reported: { ...settings, safeAreaInsets: NO_SAFE_AREA_INSETS },
+      onScreen: settings,
+    })
   })
 
   test("a change of the top margin moves only the top of the text, and a change of the bottom margin only its bottom", async ({
@@ -102,6 +118,30 @@ test.describe("Given a reflowable book", () => {
       ...initialMargins,
       top: 60,
       bottom: 8,
+      safeAreaInsets: NO_SAFE_AREA_INSETS,
+    })
+  })
+
+  test("with the safe area insets that the app gives, each side of the text moves by the inset on its side", async ({
+    page,
+  }) => {
+    await openBook(page, "ltr")
+    await goToLongChapter(page)
+
+    const safeAreaInsets = { top: 30, right: 0, bottom: 12, left: 20 }
+    const marginsGrownByInsets = growMarginsBy(
+      await readPageMarginSettings(page),
+      safeAreaInsets,
+    )
+
+    await updateSettings({ page, settings: { safeAreaInsets } })
+
+    await expect
+      .poll(() => readSpaceAroundTextOfPageShown(page))
+      .toEqual(marginsGrownByInsets)
+    expect(await readPageMarginsOfPageShown(page)).toEqual({
+      ...marginsGrownByInsets,
+      safeAreaInsets,
     })
   })
 })
