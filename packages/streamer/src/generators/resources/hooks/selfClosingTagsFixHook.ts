@@ -61,7 +61,7 @@ const invalidSelfClosingTags = [
  * the full replace regex empty.
  */
 export const selfClosingTagsFixHook = createTextResourceHook(
-  ".xhtml",
+  [".xhtml"],
   (bodyToParse) => {
     const tagCheckPattern = new RegExp(
       `<(${invalidSelfClosingTags.join("|")})[\\s/>]`,

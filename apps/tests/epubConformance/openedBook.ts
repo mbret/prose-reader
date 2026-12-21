@@ -6,6 +6,7 @@ const TEST_APP_ORIGIN = "http://localhost:3333"
 
 /** A W3C test book, in the reader that a check looks at. */
 export type OpenedBook = {
+  testId: string
   page: Page
   /** The urls out of the test app that the page asked for, so far. */
   externalRequests: string[]
@@ -51,6 +52,6 @@ export const openW3cBook = async (page: Page, testId: string) => {
 
   return {
     opening: await waitForOpening(page),
-    book: { page, externalRequests } satisfies OpenedBook,
+    book: { testId, page, externalRequests } satisfies OpenedBook,
   }
 }
