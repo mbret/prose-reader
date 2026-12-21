@@ -12,7 +12,7 @@ import {
   takeUntil,
   tap,
 } from "rxjs"
-import { CfiManager } from "./cfi/index.ts"
+import { createReaderBook } from "./book/createReaderBook.ts"
 import {
   HTML_ATTRIBUTE_DATA_READER_ID,
   HTML_PREFIX,
@@ -22,17 +22,11 @@ import { Context } from "./context/Context.ts"
 import { Features } from "./features/Features.ts"
 import { HookManager } from "./hooks/HookManager.ts"
 import styles from "./index.scss?inline"
-import { createNavigator } from "./navigation/Navigator.ts"
 import type { NavigationTarget } from "./navigation/types.ts"
-import { Pagination } from "./pagination/Pagination.ts"
-import { PaginationController } from "./pagination/PaginationController.ts"
 import { Report } from "./report.ts"
 import { ReaderSettingsManager } from "./settings/ReaderSettingsManager.ts"
 import type { SettingsInterface } from "./settings/SettingsInterface.ts"
 import type { CoreInputSettings } from "./settings/types.ts"
-import { SpineItemsLoader } from "./spine/loader/SpineItemsLoader.ts"
-import { Spine } from "./spine/Spine.ts"
-import { SpineItemsManager } from "./spine/SpineItemsManager.ts"
 import type { SpineItemReference } from "./spineItem/SpineItem.ts"
 import { injectCSS, removeCSS, setAttributeIfChanged } from "./utils/dom.ts"
 import { isDefined } from "./utils/isDefined.ts"
@@ -90,44 +84,14 @@ export const createReader = ({
   const settingsManager = new ReaderSettingsManager(inputSettings, context)
   const features = new Features(context, settingsManager)
   const viewport = new Viewport(context, settingsManager)
-  const spineItemsManager = new SpineItemsManager(
+  const book = createReaderBook({
     context,
-    settingsManager,
-    hookManager,
-    viewport,
-  )
-  const cfi = new CfiManager(hookManager, spineItemsManager)
-  const pagination = new Pagination(context, spineItemsManager)
-  const spine = new Spine(context, spineItemsManager, settingsManager, viewport)
-  const navigator = createNavigator({
-    cfi,
-    context,
-    spineItemsManager,
-    hookManager,
-    spine,
     settings: settingsManager,
+    hookManager,
     viewport,
     target,
   })
-  const spineItemsLoader = new SpineItemsLoader(
-    context,
-    spineItemsManager,
-    spine,
-    settingsManager,
-    viewport,
-    navigator.navigationAgainstCurrentLayout$,
-  )
-  const paginationController = new PaginationController(
-    context,
-    pagination,
-    spine,
-    navigator.navigationAgainstCurrentLayout$,
-    navigator.isLocked$,
-    cfi,
-  )
-
-  // The spine items, built before the navigator, wait on its viewport state.
-  navigator.navigationState$.subscribe(context.bridgeEvent.viewportStateSubject)
+  const { spineItemsManager, cfi, pagination, spine, navigator } = book
 
   const layout = (options: ReaderLayoutOptions = {}) => {
     layoutSubject.next(options)
@@ -208,14 +172,9 @@ export const createReader = ({
     }
 
     subs.unsubscribe()
-    spineItemsLoader.destroy()
-    spineItemsManager.destroy()
-    paginationController.destroy()
+    book.destroy()
     settingsManager.destroy()
-    pagination.destroy()
     context.destroy()
-    navigator.destroy()
-    spine.destroy()
     features.destroy()
     destroy$.next()
     destroy$.complete()
@@ -253,7 +212,7 @@ export const createReader = ({
       )
     },
     keepSpineItemLoaded: (spineItem: SpineItemReference) =>
-      spineItemsLoader.keepLoaded(spineItem),
+      book.spineItemsLoader.keepLoaded(spineItem),
     viewport,
     viewportState$: context.bridgeEvent.viewportState$,
     viewportFree$: context.bridgeEvent.viewportFree$,
