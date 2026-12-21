@@ -46,7 +46,9 @@ const archive = await createArchiveFromText("Hello world")
 const streamer = new Streamer({ getArchive: async () => archive })
 const manifest = await generateManifestFromArchive(archive)
 
-const reader = createReader({
+const reader = createReader({})
+
+reader.load({
   manifest,
   getResource: (item) => streamer.fetchResource({ resourcePath: item.href }),
 })
