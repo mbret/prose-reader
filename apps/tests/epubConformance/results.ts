@@ -35,8 +35,6 @@ const EPUBCHECK = "The test is for EPUBCheck, not for a reader"
 const FOOTNOTE_POPUPS = "react-reader shows no footnote popups"
 const FRAME_SCRIPT =
   "A script in a frame can change the document around the frame"
-const IMAGE_LINK =
-  "A link of the table of contents that is an image does not get the text of its `alt`"
 const MEDIA_OVERLAYS = "prose does not play Media Overlays"
 const ORIGIN = "Every book runs on the origin of the app"
 const PREFIXED_CSS =
@@ -126,8 +124,8 @@ export const results: W3cResults = {
   "mol-tts_single": notApplicable(MEDIA_OVERLAYS),
   "nav-access": "pass",
   "nav-activation": "pass",
-  "nav-non-text_img": fails(IMAGE_LINK),
-  "nav-non-text_img_title": fails(IMAGE_LINK),
+  "nav-non-text_img": "pass",
+  "nav-non-text_img_title": "pass",
   "nav-spine_in-spine": "pass",
   "nav-spine_in-spine-hidden-toc-css": "pass",
   "nav-spine_in-spine-hidden-toc-html": "pass",
