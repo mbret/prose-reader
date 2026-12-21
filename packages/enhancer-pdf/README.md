@@ -52,10 +52,7 @@ const run = async () => {
   )
 
   const reader = createAppReader({
-    pdf: {
-      pdfjsViewerInlineCss,
-      getArchiveForItem: () => of(archive),
-    },
+    pdf: { pdfjsViewerInlineCss },
   })
 
   reader.load({
@@ -63,6 +60,7 @@ const run = async () => {
     // archive files. If you let it by default, the
     // enhancer will be able to automatically retrieve the pages
     manifest: await generateManifestFromArchive(archive),
+    getArchiveForItem: () => of(archive),
   })
 
   const containerElement = document.getElementById(`reader`)

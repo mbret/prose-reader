@@ -13,15 +13,10 @@ async function run() {
   const reader = koreaderEnhancer(pdfEnhancer(createReader))({
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
-    pdf: {
-      pdfjsViewerInlineCss,
-      getArchiveForItem: () => {
-        return of(archive)
-      },
-    },
+    pdf: { pdfjsViewerInlineCss },
   })
 
-  reader.load({ manifest })
+  reader.load({ manifest, getArchiveForItem: () => of(archive) })
 
   // biome-ignore lint/style/noNonNullAssertion: TODO
   reader.mount(document.getElementById(`app`)!)

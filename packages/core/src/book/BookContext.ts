@@ -91,6 +91,12 @@ export class BookContext extends ReactiveEntity<BookContextState> {
    */
   public readonly isSpreadAllowed: boolean
 
+  /**
+   * The book as `load()` was given it, with the fields that the enhancers
+   * add to it, such as the pdf enhancer's `getArchiveForItem`.
+   */
+  public readonly book: Book
+
   public readonly manifest: Manifest
 
   /**
@@ -99,9 +105,12 @@ export class BookContext extends ReactiveEntity<BookContextState> {
    */
   public readonly getResource: GetResource | undefined
 
-  constructor({ manifest, getResource }: Book) {
+  constructor(book: Book) {
     super({})
 
+    const { manifest, getResource } = book
+
+    this.book = book
     this.manifest = manifest
     this.getResource = getResource
 

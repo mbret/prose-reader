@@ -88,15 +88,13 @@ async function run() {
   const reader = createReaderWithEnhancers({
     pageTurnAnimation: "none",
     layoutLayerTransition: false,
-    pdf: {
-      pdfjsViewerInlineCss,
-      getArchiveForItem: () => {
-        return of(archive)
-      },
-    },
+    pdf: { pdfjsViewerInlineCss },
   })
 
-  reader.load({ manifest }, { annotations$ })
+  reader.load(
+    { manifest, getArchiveForItem: () => of(archive) },
+    { annotations$ },
+  )
 
   // biome-ignore lint/style/noNonNullAssertion: TODO
   createRoot(document.getElementById("bookmarks")!).render(

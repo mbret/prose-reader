@@ -70,10 +70,10 @@ const createReaderRecordingArchiveHolds = (
       }),
   )
   const reader = pdfEnhancer(createReader)({
-    pdf: { pdfjsViewerInlineCss: ``, getArchiveForItem },
+    pdf: { pdfjsViewerInlineCss: `` },
   })
 
-  reader.load({ manifest: pdfManifest })
+  reader.load({ manifest: pdfManifest, getArchiveForItem })
 
   return { reader, archiveHolds, getArchiveForItem }
 }
@@ -158,5 +158,77 @@ describe(`pdfEnhancer`, () => {
     reader.destroy()
 
     expect(archiveHolds).toEqual([`hold`, `release`, `hold`, `release`])
+  })
+
+  it(`reads a page of the next book from the archive of that book, and releases the archive of the previous book`, async () => {
+    const archive = await createPdfArchive()
+    const holdsByBook: Record<string, string[]> = { first: [], next: [] }
+    const createArchiveGetterRecordingHolds = (bookName: string) => () =>
+      new Observable<Archive>((subscriber) => {
+        holdsByBook[bookName]?.push(`hold`)
+        subscriber.next(archive)
+
+        return function recordRelease() {
+          holdsByBook[bookName]?.push(`release`)
+        }
+      })
+    const reader = pdfEnhancer(createReader)({
+      pdf: { pdfjsViewerInlineCss: `` },
+    })
+
+    reader.load({
+      manifest: pdfManifest,
+      getArchiveForItem: createArchiveGetterRecordingHolds(`first`),
+    })
+    reader.renderHeadless(0).subscribe()
+    reader.load({
+      manifest: { ...pdfManifest, title: `next book` },
+      getArchiveForItem: createArchiveGetterRecordingHolds(`next`),
+    })
+
+    expect(holdsByBook).toEqual({ first: [`hold`, `release`], next: [] })
+
+    reader.renderHeadless(0).subscribe()
+
+    expect(holdsByBook).toEqual({
+      first: [`hold`, `release`],
+      next: [`hold`],
+    })
+
+    reader.destroy()
+
+    expect(holdsByBook.next).toEqual([`hold`, `release`])
+  })
+
+  it(`fails to load a pdf item of a book without getArchiveForItem, and says why`, async () => {
+    const container = document.createElement(`div`)
+
+    vi.spyOn(HTMLElement.prototype, `clientWidth`, `get`).mockReturnValue(100)
+    vi.spyOn(HTMLElement.prototype, `clientHeight`, `get`).mockReturnValue(200)
+    document.body.appendChild(container)
+    onTestFinished(() => {
+      container.remove()
+      vi.restoreAllMocks()
+    })
+
+    const reader = pdfEnhancer(createReader)({
+      pdf: { pdfjsViewerInlineCss: `` },
+    })
+
+    onTestFinished(() => reader.destroy())
+    reader.load({ manifest: pdfManifest })
+    reader.mount(container)
+
+    await vi.waitFor(() =>
+      expect(
+        reader.book?.spineItemsManager.get(0)?.value.loadError,
+      ).toBeDefined(),
+    )
+
+    expect(
+      String(reader.book?.spineItemsManager.get(0)?.value.loadError),
+    ).toContain(
+      `The book has no getArchiveForItem to read the pdf of item page-0`,
+    )
   })
 })
