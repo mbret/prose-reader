@@ -59,14 +59,18 @@ Use `executeIsolated` for hooks whose results nothing reads, so that one hook th
 
 ## Layout hooks
 
-`item.onBeforeLayout` runs each time a layout lays out a spine item, before its renderer does. `item.onAfterLayout` runs once the renderer gave the item its size. Both get the `spineItem` that the layout lays out, the `blankPagePosition` next to it in a spread, and its `minimumWidth`. A change to the document in `item.onBeforeLayout`, such as a stylesheet, counts in the size of the item:
+`item.onBeforeLayout` runs each time a layout lays out a spine item, before its renderer does. `item.onAfterLayout` runs once the renderer gave the item its size. Both get the `spineItem` that the layout lays out, the `layoutInputs` it lays the item out for, the `blankPagePosition` next to it in a spread, and its `minimumWidth`. The `layoutInputs` hold the `pageSize` and the `settings` of the layout, as a [renderer](/learn/renderers#writing-a-renderer) gets them. A change to the document in `item.onBeforeLayout`, such as a stylesheet, counts in the size of the item:
 
 ```typescript
-reader.hookManager.register(`item.onBeforeLayout`, ({ spineItem }) => {
-  const frame = spineItem.renderer.getDocumentFrame()
+reader.hookManager.register(
+  `item.onBeforeLayout`,
+  ({ spineItem, layoutInputs }) => {
+    const frame = spineItem.renderer.getDocumentFrame()
+    const gap = layoutInputs.pageSize.width / 10
 
-  frame && upsertCSSToFrame(frame, `wide-gaps`, `body { column-gap: 48px; }`)
-})
+    frame && upsertCSSToFrame(frame, `wide-gaps`, `body { column-gap: ${gap}px; }`)
+  },
+)
 ```
 
 ## A layout hook that throws

@@ -212,30 +212,32 @@ export const layoutEnhancer =
     /**
      * @todo move to theming
      */
-    reader.hookManager.register(`item.onBeforeLayout`, ({ spineItem }) => {
-      if (!isLaidOutInColumns(spineItem)) return
+    reader.hookManager.register(
+      `item.onBeforeLayout`,
+      ({ spineItem, layoutInputs }) => {
+        if (!isLaidOutInColumns(spineItem)) return
 
-      const margins = getPageMargins(spineItem)
-      const pageSize = reader.viewport.pageSize
-      const width = pageSize.width - margins.left - margins.right
-      const columnHeight = pageSize.height - margins.top - margins.bottom
-      const isUsingVerticalWriting = spineItem.isUsingVerticalWriting()
-      const columnWidth = isUsingVerticalWriting ? columnHeight : width
-      /**
-       * A column and the gap after it fill a page: the gap holds the end
-       * margin of the column's page and the start margin of the next one.
-       */
-      const columnGap = isUsingVerticalWriting
-        ? margins.top + margins.bottom
-        : margins.left + margins.right
+        const margins = getPageMargins(spineItem)
+        const { pageSize } = layoutInputs
+        const width = pageSize.width - margins.left - margins.right
+        const columnHeight = pageSize.height - margins.top - margins.bottom
+        const isUsingVerticalWriting = spineItem.isUsingVerticalWriting()
+        const columnWidth = isUsingVerticalWriting ? columnHeight : width
+        /**
+         * A column and the gap after it fill a page: the gap holds the end
+         * margin of the column's page and the start margin of the next one.
+         */
+        const columnGap = isUsingVerticalWriting
+          ? margins.top + margins.bottom
+          : margins.left + margins.right
 
-      const frame = spineItem.renderer.getDocumentFrame()
+        const frame = spineItem.renderer.getDocumentFrame()
 
-      if (frame) {
-        upsertCSSToFrame(
-          frame,
-          `prose-layout-enhancer-css`,
-          `
+        if (frame) {
+          upsertCSSToFrame(
+            frame,
+            `prose-layout-enhancer-css`,
+            `
             body {
               width: ${width}px !important;
               margin: ${margins.top}px ${margins.right}px ${margins.bottom}px ${margins.left}px !important;
@@ -254,9 +256,10 @@ export const layoutEnhancer =
               max-width: ${columnWidth}px;
             }
           `,
-        )
-      }
-    })
+          )
+        }
+      },
+    )
 
     fixReflowable(reader)
     fixIframeScrollbar(reader)

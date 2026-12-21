@@ -1,5 +1,6 @@
 import type { Manifest } from "@prose-reader/shared"
 import type { Observable } from "rxjs"
+import type { LayoutInputs } from "../spine/LayoutInputs.ts"
 import type { SpineItem } from "../spineItem/SpineItem.ts"
 
 /** What the `item.onBeforeLayout` and `item.onAfterLayout` hooks get. */
@@ -9,6 +10,12 @@ export type SpineItemLayoutHookParams = {
    * needs no lookup that could find an item of another book.
    */
   spineItem: SpineItem
+  /**
+   * What the layout lays the item out for, such as the page size and the
+   * settings. Read these, not the values the viewport or the settings have
+   * when the hook runs.
+   */
+  layoutInputs: LayoutInputs
   /** Where the layout puts a blank page next to the item, in a spread. */
   blankPagePosition: "before" | "after" | "none"
   /** The width the layout gives the item at least, in pixels. */

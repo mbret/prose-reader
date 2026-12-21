@@ -5,6 +5,7 @@ import { HTML_PREFIX_SPINE_ITEM } from "../constants.ts"
 import type { Context } from "../context/Context.ts"
 import type { HookManager } from "../hooks/HookManager.ts"
 import type { ReaderSettingsManager } from "../settings/ReaderSettingsManager.ts"
+import type { LayoutInputs } from "../spine/LayoutInputs.ts"
 import { ReactiveEntity } from "../utils/ReactiveEntity.ts"
 import type { Viewport } from "../viewport/Viewport.ts"
 import { DefaultRenderer } from "./renderer/DefaultRenderer.ts"
@@ -17,7 +18,7 @@ import {
   SpineItemLayout,
   type SpineItemLayoutParams,
 } from "./SpineItemLayout.ts"
-import { createSpineItemPageGeometry } from "./SpineItemPageGeometry.ts"
+import { SpineItemPageGeometry } from "./SpineItemPageGeometry.ts"
 
 export type SpineItemReference = string | SpineItem | number
 
@@ -103,13 +104,7 @@ export class SpineItem extends ReactiveEntity<SpineItemState> {
       ? rendererFactory(rendererParams)
       : new DefaultRenderer(rendererParams)
 
-    this._layout = new SpineItemLayout(
-      this,
-      bookContext,
-      hookManager,
-      this.settings,
-      this.viewport,
-    )
+    this._layout = new SpineItemLayout(this, bookContext, hookManager)
 
     const updateStateOnLoadStatus$ = this.renderer.state$.pipe(
       tap(({ documentContainer: _documentContainer, ...load }) => {
@@ -248,38 +243,53 @@ export class SpineItem extends ReactiveEntity<SpineItemState> {
   }
 
   /**
-   * How the item divides into pages: its size at its last layout, at the
-   * viewport's current page size and with the current settings.
+   * The inputs that the last layout of the item was for, which `layoutInfo`
+   * is the size for. `undefined` before its first layout.
+   */
+  get layoutInputs() {
+    return this._layout.layoutInputs
+  }
+
+  /**
+   * How the item divides into pages: its size at its last layout, with the
+   * page size and the settings of that layout. Before its first layout, the
+   * item has no size, at the viewport's page size and the current settings.
    */
   get pageGeometry() {
-    return createSpineItemPageGeometry({
+    const { layoutInputs } = this
+
+    return new SpineItemPageGeometry({
       itemSize: this.layoutInfo,
+      viewportPageSize: layoutInputs?.pageSize ?? this.viewport.pageSize,
       isUsingVerticalWriting: () => this.isUsingVerticalWriting(),
-      bookContext: this.bookContext,
-      settings: this.settings,
-      viewport: this.viewport,
+      isRTL: this.bookContext.isRTL,
+      pageTurnDirection: (layoutInputs?.settings ?? this.settings.values)
+        .computedPageTurnDirection,
     })
   }
 
   /**
-   * Lays the item out once per subscription. The item is dirty from the
-   * subscription until the layout completes, and stays dirty if it does not.
+   * Lays the item out for the inputs, once per subscription. The item is
+   * dirty from the subscription until the layout completes, and stays dirty
+   * if it does not.
    */
-  public layout: SpineItemLayout["layout"] = (params) =>
+  public layout: SpineItemLayout["layout"] = (params, layoutInputs) =>
     defer(() => {
       this.markDirty()
 
-      return this._layout.layout(params)
+      return this._layout.layout(params, layoutInputs)
     })
 
   /**
-   * Whether laying the item out with these parameters would change nothing:
-   * it is not dirty, and its last layout had these parameters, at the page
-   * size the viewport has now. Its container is then where and what that
-   * layout would make it.
+   * Whether laying the item out with these parameters and inputs would
+   * change nothing: it is not dirty, and its last layout had these
+   * parameters, at the page size of these inputs. Its container is then
+   * where and what that layout would make it.
    */
-  public isLaidOutWith = (params: SpineItemLayoutParams) =>
-    !this.value.isDirty && this._layout.isLaidOutWith(params)
+  public isLaidOutWith = (
+    params: SpineItemLayoutParams,
+    layoutInputs: LayoutInputs,
+  ) => !this.value.isDirty && this._layout.isLaidOutWith(params, layoutInputs)
 }
 
 const createContainerElement = (

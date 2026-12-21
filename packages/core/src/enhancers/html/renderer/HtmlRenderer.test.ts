@@ -19,6 +19,7 @@ import { BookContext, type GetResource } from "../../../book/BookContext.ts"
 import { Context } from "../../../context/Context.ts"
 import { HookManager } from "../../../hooks/HookManager.ts"
 import { ReaderSettingsManager } from "../../../settings/ReaderSettingsManager.ts"
+import type { LayoutInputs } from "../../../spine/LayoutInputs.ts"
 import { ResourceHandler } from "../../../spineItem/resources/ResourceHandler.ts"
 import { createTestManifest } from "../../../tests/utils.ts"
 import { Viewport } from "../../../viewport/Viewport.ts"
@@ -392,6 +393,13 @@ const createHarness = ({
   return {
     requestedResourceHrefs,
     renderer,
+    /** The inputs of a layout of the reader at the viewport's size. */
+    createLayoutInputs: (): LayoutInputs => ({
+      viewportSize,
+      isSpread: false,
+      pageSize: viewportSize,
+      settings: settings.values,
+    }),
     getDocument,
     waitForFrameLoaded: () =>
       vi.waitFor(() => expect(hasFrameLoaded).toBe(true)),
@@ -1214,7 +1222,13 @@ describe(`HtmlRenderer`, () => {
     } as const
 
     it(`gives no size until the document has loaded`, async () => {
-      const { load, waitForImageRequests, waitForLoaded, renderer } = setup({
+      const {
+        load,
+        waitForImageRequests,
+        waitForLoaded,
+        renderer,
+        createLayoutInputs,
+      } = setup({
         documentHref,
         resources,
         holdsImages: true,
@@ -1226,7 +1240,10 @@ describe(`HtmlRenderer`, () => {
       const [image] = await waitForImageRequests(1)
       const loadStatusWhenLaidOut = renderer.value.loadStatus
       const sizeWhileLoading = await firstValueFrom(
-        renderer.layout(layoutParams),
+        renderer.layout({
+          ...layoutParams,
+          layoutInputs: createLayoutInputs(),
+        }),
       )
 
       image?.load()
@@ -1235,7 +1252,12 @@ describe(`HtmlRenderer`, () => {
       expect({
         loadStatusWhenLaidOut,
         sizeWhileLoading,
-        sizeOnceLoaded: await firstValueFrom(renderer.layout(layoutParams)),
+        sizeOnceLoaded: await firstValueFrom(
+          renderer.layout({
+            ...layoutParams,
+            layoutInputs: createLayoutInputs(),
+          }),
+        ),
       }).toEqual({
         loadStatusWhenLaidOut: `loading`,
         sizeWhileLoading: undefined,
@@ -1247,7 +1269,13 @@ describe(`HtmlRenderer`, () => {
     })
 
     it(`gives no size once an unload has cancelled the load, while the frame waits for its release`, async () => {
-      const { load, waitForImageRequests, setViewportState, renderer } = setup({
+      const {
+        load,
+        waitForImageRequests,
+        setViewportState,
+        renderer,
+        createLayoutInputs,
+      } = setup({
         documentHref,
         resources,
         holdsImages: true,
@@ -1260,13 +1288,24 @@ describe(`HtmlRenderer`, () => {
 
       expect({
         loadStatusWhenLaidOut: renderer.value.loadStatus,
-        size: await firstValueFrom(renderer.layout(layoutParams)),
+        size: await firstValueFrom(
+          renderer.layout({
+            ...layoutParams,
+            layoutInputs: createLayoutInputs(),
+          }),
+        ),
       }).toEqual({ loadStatusWhenLaidOut: `unloading`, size: undefined })
     })
 
     // The item then keeps the size of its last layout, as an unloaded one.
     it(`gives no size once the loaded document unloads, while the frame waits for its release`, async () => {
-      const { load, waitForLoaded, setViewportState, renderer } = setup({
+      const {
+        load,
+        waitForLoaded,
+        setViewportState,
+        renderer,
+        createLayoutInputs,
+      } = setup({
         documentHref,
         resources,
       })
@@ -1278,7 +1317,12 @@ describe(`HtmlRenderer`, () => {
 
       expect({
         loadStatusWhenLaidOut: renderer.value.loadStatus,
-        size: await firstValueFrom(renderer.layout(layoutParams)),
+        size: await firstValueFrom(
+          renderer.layout({
+            ...layoutParams,
+            layoutInputs: createLayoutInputs(),
+          }),
+        ),
       }).toEqual({ loadStatusWhenLaidOut: `unloading`, size: undefined })
     })
   })

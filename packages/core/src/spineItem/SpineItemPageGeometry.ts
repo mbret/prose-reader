@@ -1,7 +1,4 @@
-import type { BookContext } from "../book/BookContext.ts"
-import type { ReaderSettingsManager } from "../settings/ReaderSettingsManager.ts"
 import { getNumberOfPagesAlongAxis } from "../utils/numberOfPages.ts"
-import type { Viewport } from "../viewport/Viewport.ts"
 import { SpineItemPosition, UnboundSpineItemPagePosition } from "./types.ts"
 
 type Size = { width: number; height: number }
@@ -229,24 +226,3 @@ export class SpineItemPageGeometry {
     })
   }
 }
-
-export const createSpineItemPageGeometry = ({
-  itemSize,
-  isUsingVerticalWriting,
-  bookContext,
-  settings,
-  viewport,
-}: {
-  itemSize: Size
-  isUsingVerticalWriting: () => boolean
-  bookContext: BookContext
-  settings: ReaderSettingsManager
-  viewport: Viewport
-}) =>
-  new SpineItemPageGeometry({
-    itemSize,
-    viewportPageSize: viewport.pageSize,
-    isUsingVerticalWriting,
-    isRTL: bookContext.isRTL,
-    pageTurnDirection: settings.values.computedPageTurnDirection,
-  })

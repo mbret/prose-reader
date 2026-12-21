@@ -4,8 +4,11 @@ import { describe, expect, it, vi } from "vitest"
 import { getPageStartProgression } from "../pagination/progression.ts"
 import { SpinePosition } from "../spine/types.ts"
 import { DefaultRenderer } from "../spineItem/renderer/DefaultRenderer.ts"
-import type { DocumentLoadStatus } from "../spineItem/renderer/DocumentRenderer.ts"
-import { DocumentRenderer } from "../spineItem/renderer/DocumentRenderer.ts"
+import {
+  type DocumentLoadStatus,
+  DocumentRenderer,
+  type DocumentRendererLayoutParams,
+} from "../spineItem/renderer/DocumentRenderer.ts"
 import {
   createEnhancedTestReader,
   createPrePaginatedManifest,
@@ -700,8 +703,8 @@ describe("reading position and settled pagination", () => {
         return EMPTY
       }
 
-      onLayout() {
-        const { width, height } = this.viewport.pageSize
+      onLayout({ layoutInputs }: DocumentRendererLayoutParams) {
+        const { width, height } = layoutInputs.pageSize
 
         return of({ width: width * 3, height })
       }

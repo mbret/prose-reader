@@ -27,7 +27,7 @@ export const fixReflowable = (reader: Reader) => {
    */
   reader.hookManager.register(
     `item.onAfterLayout`,
-    ({ spineItem, blankPagePosition, minimumWidth }) => {
+    ({ spineItem, layoutInputs, blankPagePosition, minimumWidth }) => {
       const frameElement = spineItem.renderer.getDocumentFrame()
 
       if (
@@ -37,7 +37,7 @@ export const fixReflowable = (reader: Reader) => {
         return
 
       const { hasViewport } = getFrameViewportInfo(frameElement)
-      const { width: pageWidth } = reader.viewport.pageSize
+      const { width: pageWidth } = layoutInputs.pageSize
 
       if (hasViewport) {
         const spineManagerWantAFullWidthItem = pageWidth < minimumWidth

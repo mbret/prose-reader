@@ -4,7 +4,7 @@ import type { SpineLocator } from "../../spine/locator/SpineLocator.ts"
 import type { Spine } from "../../spine/Spine.ts"
 import { SpinePosition } from "../../spine/types.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
-import { createSpineItemPageGeometry } from "../../spineItem/SpineItemPageGeometry.ts"
+import { SpineItemPageGeometry } from "../../spineItem/SpineItemPageGeometry.ts"
 import type { NavigationResolver } from "../resolvers/NavigationResolver.ts"
 import type { InternalNavigationEntry } from "../types.ts"
 
@@ -33,16 +33,16 @@ export const getSnappedPosition = ({
     navigation.spineItemHeight &&
     navigation.spineItemWidth
   ) {
-    const pageGeometryOfNavigatedLayout = createSpineItemPageGeometry({
+    const pageGeometryOfNavigatedLayout = new SpineItemPageGeometry({
       itemSize: {
         width: navigation.spineItemWidth,
         height: navigation.spineItemHeight,
       },
+      viewportPageSize: spineItem.viewport.pageSize,
       isUsingVerticalWriting: () =>
         !!navigation.spineItemIsUsingVerticalWriting,
-      bookContext: spineItem.bookContext,
-      settings: spineItem.settings,
-      viewport: spineItem.viewport,
+      isRTL: spineItem.bookContext.isRTL,
+      pageTurnDirection: spineItem.settings.values.computedPageTurnDirection,
     })
     const pageIndex = pageGeometryOfNavigatedLayout.getPageIndexFromPosition(
       navigation.positionInSpineItem,

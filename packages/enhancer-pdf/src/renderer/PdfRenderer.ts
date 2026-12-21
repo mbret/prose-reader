@@ -1,6 +1,7 @@
 import type { Archive } from "@prose-reader/archive-reader"
 import {
   DocumentRenderer,
+  type DocumentRendererLayoutParams,
   injectCSSToFrame,
   setAttributeIfChanged,
   setStylePropertyIfChanged,
@@ -202,22 +203,17 @@ export class PdfRenderer extends DocumentRenderer {
     )
   }
 
-  onLayout({
-    spreadPosition,
-  }: {
-    minPageSpread: number
-    blankPagePosition: `before` | `after` | `none`
-    spreadPosition: `none` | `left` | `right`
-  }) {
+  onLayout({ layoutInputs, spreadPosition }: DocumentRendererLayoutParams) {
     const frameElement = this.getFrameElement()
     const canvas = this.getCanvas()
 
     if (!frameElement || !canvas) return of(undefined)
 
     // first we try to get the desired viewport for a comfortable reading based on the current page size
-    const { height: pageHeight, width: pageWidth } = this.viewport.pageSize
+    const { pageSize } = layoutInputs
+    const { height: pageHeight, width: pageWidth } = pageSize
 
-    layoutContainer(this.documentContainer, spreadPosition, this.viewport)
+    layoutContainer(this.documentContainer, spreadPosition, pageSize)
 
     const context = canvas.getContext("2d")
     // Support HiDPI-screens.
@@ -230,7 +226,7 @@ export class PdfRenderer extends DocumentRenderer {
       this.renderTask = undefined
     }
 
-    layoutCanvas(this.pageProxy, canvas, this.viewport)
+    layoutCanvas(this.pageProxy, canvas, pageSize)
 
     const { width: viewportWidth, height: viewportHeight } =
       this.pageProxy.getViewport({ scale: 1 })

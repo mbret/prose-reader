@@ -7,13 +7,12 @@ import { catchError, defer, map, type Observable, of, Subject, tap } from "rxjs"
 import type { BookContext } from "../book/BookContext.ts"
 import type { HookManager } from "../hooks/HookManager.ts"
 import { reportRecoveredError } from "../report.ts"
-import type { ReaderSettingsManager } from "../settings/ReaderSettingsManager.ts"
+import type { LayoutInputs } from "../spine/LayoutInputs.ts"
 import { DestroyableClass } from "../utils/DestroyableClass.ts"
 import {
   removeStylePropertyIfPresent,
   setStylePropertyIfChanged,
 } from "../utils/dom.ts"
-import type { Viewport } from "../viewport/Viewport.ts"
 import type { SpineItem } from "./SpineItem.ts"
 
 /** Where the spine lays an item out, which `SpineItem.layout` takes. */
@@ -41,14 +40,14 @@ export class SpineItemLayout extends DestroyableClass {
   }>()
 
   /**
-   * The size that the last layout gave the item's container, with the page
-   * size and the parameters it was laid out with. Only that layout writes the
+   * The size that the last layout gave the item's container, with the inputs
+   * and the parameters it was laid out with. Only that layout writes the
    * container's size and position.
    */
   private lastLayout: {
     width: number
     height: number
-    pageSize: { width: number; height: number }
+    layoutInputs: LayoutInputs
     params: SpineItemLayoutParams
   } | null = null
 
@@ -59,8 +58,6 @@ export class SpineItemLayout extends DestroyableClass {
     private readonly spineItem: SpineItem,
     public bookContext: BookContext,
     public hookManager: HookManager,
-    public settings: ReaderSettingsManager,
-    public viewport: Viewport,
   ) {
     super()
   }
@@ -82,20 +79,22 @@ export class SpineItemLayout extends DestroyableClass {
     return Math.max(adjustedValue, pageSize)
   }
 
-  private computeLayoutInformation = ({
-    isLastItem,
-    horizontalOffset,
-    spreadPosition,
-  }: {
-    isLastItem: boolean
-    horizontalOffset: number
-    spreadPosition: SpreadPosition
-  }) => {
-    let minimumWidth = this.viewport.value.pageSize.width
+  private computeLayoutInformation = (
+    {
+      isLastItem,
+      horizontalOffset,
+      spreadPosition,
+    }: {
+      isLastItem: boolean
+      horizontalOffset: number
+      spreadPosition: SpreadPosition
+    },
+    { pageSize, viewportSize, isSpread }: LayoutInputs,
+  ) => {
+    let minimumWidth = pageSize.width
     let blankPagePosition: `none` | `before` | `after` = `none`
-    const isScreenStartItem =
-      horizontalOffset % this.viewport.absoluteViewport.width === 0
-    if (this.viewport.value.isSpread) {
+    const isScreenStartItem = horizontalOffset % viewportSize.width === 0
+    if (isSpread) {
       const isGloballyPrePaginated = this.bookContext.isFullyPrePaginated
 
       /**
@@ -121,7 +120,7 @@ export class SpineItemLayout extends DestroyableClass {
         this.spineItem.renderer.renditionLayout === `reflowable` &&
         !isLastItem
       ) {
-        minimumWidth = this.viewport.value.pageSize.width * 2
+        minimumWidth = pageSize.width * 2
       }
 
       // mainly to make loading screen looks good
@@ -131,7 +130,7 @@ export class SpineItemLayout extends DestroyableClass {
         isLastItem &&
         isScreenStartItem
       ) {
-        minimumWidth = this.viewport.value.pageSize.width * 2
+        minimumWidth = pageSize.width * 2
       }
 
       const lastItemStartOnNewScreenInAPrepaginatedBook =
@@ -143,7 +142,7 @@ export class SpineItemLayout extends DestroyableClass {
         requestedSpreadPosition !== spreadPosition
       ) {
         blankPagePosition = `before`
-        minimumWidth = this.viewport.value.pageSize.width * 2
+        minimumWidth = pageSize.width * 2
       } else if (lastItemStartOnNewScreenInAPrepaginatedBook) {
         if (this.bookContext.isRTL) {
           blankPagePosition = `before`
@@ -151,7 +150,7 @@ export class SpineItemLayout extends DestroyableClass {
           blankPagePosition = `after`
         }
 
-        minimumWidth = this.viewport.value.pageSize.width * 2
+        minimumWidth = pageSize.width * 2
       }
     }
 
@@ -209,16 +208,18 @@ export class SpineItemLayout extends DestroyableClass {
     ({
       minimumWidth,
       params,
+      layoutInputs,
     }: {
       minimumWidth: number
       params: SpineItemLayoutParams
+      layoutInputs: LayoutInputs
     }) =>
     (stream: Observable<{ width: number; height: number } | undefined>) =>
       stream.pipe(
         map((dims) => {
           const trustableLastLayout = isShallowEqual(
-            this.lastLayout?.pageSize,
-            this.viewport.pageSize,
+            this.lastLayout?.layoutInputs.pageSize,
+            layoutInputs.pageSize,
           )
             ? this.lastLayout
             : undefined
@@ -227,7 +228,8 @@ export class SpineItemLayout extends DestroyableClass {
             trustableLastLayout ?? {}
           const { width = previousWidth, height = previousHeight } = dims ?? {}
           const { width: pageSizeWidth, height: pageSizeHeight } =
-            this.viewport.pageSize
+            layoutInputs.pageSize
+          const { settings } = layoutInputs
 
           const safeWidth = this.validateDimension(
             width ?? pageSizeWidth,
@@ -235,7 +237,7 @@ export class SpineItemLayout extends DestroyableClass {
             minimumWidth,
           )
           const safeHeight =
-            this.settings.values.computedPageTurnMode === "scrollable"
+            settings.computedPageTurnMode === "scrollable"
               ? (height ?? pageSizeHeight)
               : this.validateDimension(
                   height ?? pageSizeHeight,
@@ -246,7 +248,7 @@ export class SpineItemLayout extends DestroyableClass {
           this.lastLayout = {
             width: safeWidth,
             height: safeHeight,
-            pageSize: this.viewport.pageSize,
+            layoutInputs,
             params,
           }
 
@@ -263,7 +265,7 @@ export class SpineItemLayout extends DestroyableClass {
             `${safeHeight}px`,
           )
 
-          if (this.settings.values.computedPageTurnDirection === `vertical`) {
+          if (settings.computedPageTurnDirection === `vertical`) {
             this.adjustPositionOfElement({
               top: edgeY,
               left: edgeX,
@@ -286,12 +288,12 @@ export class SpineItemLayout extends DestroyableClass {
       )
 
   /**
-   * Lays the item out once per subscription. Without a subscriber, nothing
-   * happens. If the pass is cancelled, the layout stops, and the item stays
-   * dirty as `SpineItem.layout` marked it. A hook of the layout that throws is
-   * reported, and the layout goes on without it.
+   * Lays the item out for the inputs, once per subscription. Without a
+   * subscriber, nothing happens. If the pass is cancelled, the layout stops,
+   * and the item stays dirty as `SpineItem.layout` marked it. A hook of the
+   * layout that throws is reported, and the layout goes on without it.
    */
-  public layout = (params: SpineItemLayoutParams) =>
+  public layout = (params: SpineItemLayoutParams, layoutInputs: LayoutInputs) =>
     defer(() => {
       const { spreadPosition, horizontalOffset, isLastItem } = params
       const { blankPagePosition, minimumWidth } = this.computeLayoutInformation(
@@ -300,9 +302,11 @@ export class SpineItemLayout extends DestroyableClass {
           isLastItem,
           spreadPosition,
         },
+        layoutInputs,
       )
       const hookParams = {
         blankPagePosition,
+        layoutInputs,
         minimumWidth,
         spineItem: this.spineItem,
       }
@@ -312,12 +316,13 @@ export class SpineItemLayout extends DestroyableClass {
       return this.spineItem.renderer
         .layout({
           blankPagePosition,
-          minPageSpread: minimumWidth / this.viewport.pageSize.width,
+          layoutInputs,
+          minPageSpread: minimumWidth / layoutInputs.pageSize.width,
           minimumWidth,
           spreadPosition,
         })
         .pipe(
-          this.updateContainerLayout({ minimumWidth, params }),
+          this.updateContainerLayout({ minimumWidth, params, layoutInputs }),
           tap(() => {
             this.hookManager.executeIsolated(`item.onAfterLayout`, hookParams)
           }),
@@ -333,8 +338,9 @@ export class SpineItemLayout extends DestroyableClass {
 
         return of(undefined).pipe(
           this.updateContainerLayout({
-            minimumWidth: this.viewport.pageSize.width,
+            minimumWidth: layoutInputs.pageSize.width,
             params,
+            layoutInputs,
           }),
         )
       }),
@@ -353,12 +359,23 @@ export class SpineItemLayout extends DestroyableClass {
 
   /**
    * Whether the last layout of the item was given these parameters, at the
-   * page size the viewport has now. Its container then holds what a layout
-   * with them would give it, unless its document changed since.
+   * page size of these inputs. Its container then holds what a layout with
+   * them would give it, unless its document changed since.
    */
-  public isLaidOutWith = (params: SpineItemLayoutParams) =>
+  public isLaidOutWith = (
+    params: SpineItemLayoutParams,
+    layoutInputs: LayoutInputs,
+  ) =>
     isShallowEqual(this.lastLayout?.params, params) &&
-    isShallowEqual(this.lastLayout?.pageSize, this.viewport.pageSize)
+    isShallowEqual(
+      this.lastLayout?.layoutInputs.pageSize,
+      layoutInputs.pageSize,
+    )
+
+  /** The inputs of the last layout, or `undefined` before the first one. */
+  get layoutInputs() {
+    return this.lastLayout?.layoutInputs
+  }
 
   /** The size of the item, or 0 by 0 before its first layout. */
   get layoutInfo() {

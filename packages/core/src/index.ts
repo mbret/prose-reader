@@ -14,6 +14,7 @@ export { SettingsManager } from "./settings/SettingsManager.ts"
 export {
   type DocumentLoadStatus,
   DocumentRenderer,
+  type DocumentRendererLayoutParams,
 } from "./spineItem/renderer/DocumentRenderer.ts"
 export { ResourceHandler } from "./spineItem/resources/ResourceHandler.ts"
 
@@ -48,6 +49,7 @@ export * from "./navigation/types.ts"
 export * from "./pagination/index.ts"
 export * from "./settings/SettingsInterface.ts"
 export * from "./settings/types.ts"
+export type { LayoutInputs } from "./spine/LayoutInputs.ts"
 export type {
   SpineItemPage,
   VisiblePageEdges,

@@ -13,9 +13,21 @@ import {
   waitFor,
 } from "../tests/utils.ts"
 import { Viewport } from "../viewport/Viewport.ts"
+import type { LayoutInputs } from "./LayoutInputs.ts"
 import { SpineItemsManager } from "./SpineItemsManager.ts"
 import { SpineItemsObserver } from "./SpineItemsObserver.ts"
 import { SpineLayout } from "./SpineLayout.ts"
+
+/** Gives the element of the viewport a new size, as a resize does. */
+const resizeViewport = (
+  viewport: Viewport,
+  { width, height }: { width: number; height: number },
+) => {
+  vi.spyOn(viewport.value.element, "clientWidth", "get").mockReturnValue(width)
+  vi.spyOn(viewport.value.element, "clientHeight", "get").mockReturnValue(
+    height,
+  )
+}
 
 /**
  * A spine layout of `items`, and what it is built on, in a viewport of
@@ -59,12 +71,7 @@ const createTestSpineLayout = ({
     viewport,
   )
 
-  vi.spyOn(viewport.value.element, "clientWidth", "get").mockReturnValue(
-    viewportSize.width,
-  )
-  vi.spyOn(viewport.value.element, "clientHeight", "get").mockReturnValue(
-    viewportSize.height,
-  )
+  resizeViewport(viewport, viewportSize)
   viewport.layout()
 
   const destroy = () => {
@@ -81,6 +88,7 @@ const createTestSpineLayout = ({
     bookContext,
     destroy,
     hookManager,
+    settings,
     spineItemsManager,
     spineLayout,
     viewport,
@@ -147,6 +155,7 @@ const createDeferredSpineLayout = (numberOfItems: number) => {
     bookContext,
     destroy,
     hookManager,
+    settings,
     spineItemsManager,
     spineLayout,
     viewport,
@@ -159,16 +168,21 @@ const createDeferredSpineLayout = (numberOfItems: number) => {
   const pendingLayouts: (Subject<ItemSize> | undefined)[] =
     spineItemsManager.items.map(() => undefined)
   const layoutsStarted = spineItemsManager.items.map(() => 0)
+  const layoutInputsOfLastLayouts: (LayoutInputs | undefined)[] =
+    spineItemsManager.items.map(() => undefined)
 
   spineItemsManager.items.forEach((item, itemIndex) => {
-    vi.spyOn(item.renderer, "onLayout").mockImplementation(() => {
-      const result = new Subject<ItemSize>()
+    vi.spyOn(item.renderer, "onLayout").mockImplementation(
+      ({ layoutInputs }) => {
+        const result = new Subject<ItemSize>()
 
-      pendingLayouts[itemIndex] = result
-      layoutsStarted[itemIndex] = (layoutsStarted[itemIndex] ?? 0) + 1
+        pendingLayouts[itemIndex] = result
+        layoutsStarted[itemIndex] = (layoutsStarted[itemIndex] ?? 0) + 1
+        layoutInputsOfLastLayouts[itemIndex] = layoutInputs
 
-      return result
-    })
+        return result
+      },
+    )
   })
 
   const takePendingLayout = (itemIndex: number) => {
@@ -213,6 +227,15 @@ const createDeferredSpineLayout = (numberOfItems: number) => {
       (_, itemIndex) => spineLayout.getSpineItemSpineLayoutInfo(itemIndex).left,
     )
 
+  const tops = () =>
+    spineItemsManager.items.map(
+      (_, itemIndex) => spineLayout.getSpineItemSpineLayoutInfo(itemIndex).top,
+    )
+
+  /** The page size the renderer of each item last laid it out for. */
+  const pageSizesOfLastLayouts = () =>
+    layoutInputsOfLastLayouts.map((layoutInputs) => layoutInputs?.pageSize)
+
   /** Where each item's container is, which its last layout wrote. */
   const containerLefts = () =>
     spineItemsManager.items.map(({ element }) =>
@@ -250,7 +273,10 @@ const createDeferredSpineLayout = (numberOfItems: number) => {
     items: spineItemsManager.items,
     layOutSpine,
     lefts,
+    pageSizesOfLastLayouts,
+    settings,
     spineLayout,
+    tops,
     viewport,
     widths,
   }
@@ -925,6 +951,135 @@ describe("SpineLayout", () => {
       } finally {
         destroy()
         vi.useRealTimers()
+      }
+    })
+
+    it("gives each item, its hooks and its renderer the inputs of the viewport it measured and of the settings", () => {
+      const { destroy, hookManager, settings, spineItemsManager, spineLayout } =
+        createTestSpineLayout({ items: 2 })
+      const layoutInputsReceived: LayoutInputs[] = []
+
+      hookManager.register("item.onBeforeLayout", ({ layoutInputs }) => {
+        layoutInputsReceived.push(layoutInputs)
+      })
+      hookManager.register("item.onAfterLayout", ({ layoutInputs }) => {
+        layoutInputsReceived.push(layoutInputs)
+      })
+      spineItemsManager.items.forEach((item) => {
+        vi.spyOn(item.renderer, "onLayout").mockImplementation(
+          ({ layoutInputs }) => {
+            layoutInputsReceived.push(layoutInputs)
+
+            return of(undefined)
+          },
+        )
+      })
+
+      try {
+        spineLayout.layout({ immediate: true })
+
+        const [layoutInputsOfPass] = layoutInputsReceived
+
+        expect(
+          layoutInputsReceived,
+          "two hooks and a renderer for each item",
+        ).toHaveLength(6)
+        expect(
+          layoutInputsReceived.every(
+            (layoutInputs) => layoutInputs === layoutInputsOfPass,
+          ),
+          "one inputs object for the pass",
+        ).toBe(true)
+        expect(layoutInputsOfPass).toEqual({
+          viewportSize: { width: 100, height: 100 },
+          isSpread: false,
+          pageSize: { width: 100, height: 100 },
+          settings: settings.values,
+        })
+        expect(layoutInputsOfPass?.settings).toBe(settings.values)
+      } finally {
+        destroy()
+      }
+    })
+
+    it("places every item of its pass for the settings that the pass started with", async () => {
+      const {
+        completeItemLayout,
+        destroy,
+        lefts,
+        settings,
+        spineLayout,
+        tops,
+      } = createDeferredSpineLayout(2)
+
+      try {
+        const passDone = firstValueFrom(spineLayout.layout$)
+
+        spineLayout.layout({ immediate: true })
+        // A change that requests no layout, while the pass lays out the first item.
+        settings.update({ pageTurnDirection: "vertical" })
+        completeItemLayout(0, { height: 100, width: 100 })
+        completeItemLayout(1, { height: 100, width: 100 })
+        await passDone
+
+        expect({ lefts: lefts(), tops: tops() }).toEqual({
+          lefts: [0, 100],
+          tops: [0, 0],
+        })
+      } finally {
+        destroy()
+      }
+    })
+
+    it("lays the items out for the viewport it measured, when the load of an item cancels it before its pass starts", async () => {
+      vi.useFakeTimers()
+      const {
+        completePendingItemLayouts,
+        destroy,
+        items,
+        layOutSpine,
+        pageSizesOfLastLayouts,
+        spineLayout,
+        viewport,
+      } = createDeferredSpineLayout(2)
+
+      try {
+        await layOutSpine({ height: 100, width: 100 })
+
+        resizeViewport(viewport, { height: 200, width: 100 })
+        spineLayout.layout()
+        items[1]?.load()
+        await vi.advanceTimersByTimeAsync(50)
+
+        const passDone = firstValueFrom(spineLayout.layout$)
+
+        completePendingItemLayouts({ height: 200, width: 100 })
+        await passDone
+
+        expect(pageSizesOfLastLayouts()).toEqual([
+          { height: 200, width: 100 },
+          { height: 200, width: 100 },
+        ])
+      } finally {
+        destroy()
+        vi.useRealTimers()
+      }
+    })
+
+    it("leaves each item divided into pages at the page size of its last layout until its pass lays it out", async () => {
+      const { destroy, items, layOutSpine, spineLayout, viewport } =
+        createDeferredSpineLayout(1)
+
+      try {
+        await layOutSpine({ height: 100, width: 300 })
+
+        // The request measures the viewport, and its pass waits.
+        resizeViewport(viewport, { height: 200, width: 150 })
+        spineLayout.layout()
+
+        expect(items[0]?.pageGeometry.numberOfPages).toBe(3)
+      } finally {
+        destroy()
       }
     })
   })
