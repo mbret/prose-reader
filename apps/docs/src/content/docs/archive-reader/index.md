@@ -90,7 +90,7 @@ A few rules of thumb:
 | `createArchiveFromArrayBufferList` | `@prose-reader/archive-reader` | a list of `{ name, size, isDir, data() }` | environment-agnostic |
 | `createArchiveFromText` | `@prose-reader/archive-reader` | a `string` or `Blob` of text | wraps plain text as a single-page reflowable book |
 | `createArchiveFromUrls` | `@prose-reader/archive-reader` | a list of image URLs | pre-paginated; URLs must be same-origin or CORS-enabled; declare the type of book the list stands for as `encodingFormat` |
-| `createArchiveFromPdf` | `@prose-reader/enhancer-pdf` | a PDF `Blob` | see [PDF enhancer](/enhancers/pdf) |
+| `createArchiveFromPdf` | `@prose-reader/enhancer-pdf` | a `pdfjs-dist` loading task, from `getDocument` | see [PDF enhancer](/enhancers/pdf) |
 | `createArchiveFromExpoFileSystemNext` | `@prose-reader/react-native` | an `expo-file-system` `Directory` | see [React Native](/learn/streamer/react-native) |
 
 The `jszip`, `zip.js`, `libarchive.js`, `unzipper` and `node-unrar-js` creators ship as **subpath exports** so the underlying library stays an *optional* peer dependency — you only install (and bundle) the one you use.

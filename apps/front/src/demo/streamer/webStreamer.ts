@@ -13,6 +13,15 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   import.meta.url,
 ).toString()
 
+/**
+ * Where pdf.js loads its JBIG2, CCITT fax and JPEG 2000 decoders from, which
+ * `vite.config.ts` copies from `pdfjs-dist/wasm`. Scanned PDFs need them.
+ */
+const pdfjsWasmUrl = new URL(
+  `${import.meta.env.BASE_URL}pdfjs-dist/wasm/`,
+  window.location.origin,
+).href
+
 export const webStreamer = new Streamer({
   hooks: {
     manifest: streamerHooks.manifest,
@@ -22,7 +31,13 @@ export const webStreamer = new Streamer({
     const bookFile = await getBookFileFromKey(key)
 
     if (bookFile.url.endsWith(`.pdf`)) {
-      return createArchiveFromPdf(bookFile.blob, bookFile.filename)
+      return createArchiveFromPdf(
+        pdfjsLib.getDocument({
+          data: new Uint8Array(await bookFile.blob.arrayBuffer()),
+          wasmUrl: pdfjsWasmUrl,
+        }),
+        bookFile.filename,
+      )
     }
 
     return createArchiveFromTextOrZipBookFile(bookFile)

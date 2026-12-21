@@ -42,7 +42,14 @@ const run = async () => {
   // Once you have an archive, you can use it to
   // generate manifest and or provide it to the enhancer.
   // It is not required per se but will blend better with prose flow
-  const archive = await createArchiveFromPdf(pdfBlob, `myPdf.pdf`)
+  const archive = await createArchiveFromPdf(
+    pdfjsLib.getDocument({
+      data: new Uint8Array(await pdfBlob.arrayBuffer()),
+      // The folder that serves the files of `pdfjs-dist/wasm`
+      wasmUrl: new URL(`/pdfjs-dist/wasm/`, window.location.origin).href,
+    }),
+    `myPdf.pdf`,
+  )
 
   const reader = createAppReader({
     // The generated manifest will have uri that matches the

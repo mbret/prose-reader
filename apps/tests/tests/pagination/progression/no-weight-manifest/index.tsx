@@ -1,14 +1,7 @@
 import { createReader, type Manifest, type Reader } from "@prose-reader/core"
-import * as pdfjsLib from "pdfjs-dist"
-import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url"
 import { createRoot } from "react-dom/client"
 import { useObserve } from "reactjrx"
 import { of } from "rxjs"
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-  pdfWorkerUrl,
-  import.meta.url,
-).toString()
 
 function Progression({ reader }: { reader: Reader }) {
   const { data: pagination } = useObserve(reader.pagination.state$)
