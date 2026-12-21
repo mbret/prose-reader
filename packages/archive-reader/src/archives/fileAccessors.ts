@@ -26,3 +26,24 @@ export const arrayBufferFileAccessors = (
   arrayBuffer,
   blob: () => arrayBuffer().then((value) => new Blob([value], { type })),
 })
+
+/**
+ * Derives the content accessors of a {@link FileRecord} from a `Uint8Array`
+ * source. The bytes are copied only when they are a view into a larger
+ * buffer, such as a pooled Node `Buffer` or a range of a whole file.
+ */
+export const uint8ArrayFileAccessors = (
+  uint8Array: () => Promise<Uint8Array>,
+  type = ``,
+): FileContentAccessors =>
+  arrayBufferFileAccessors(async () => {
+    const bytes = await uint8Array()
+    const { buffer } = bytes
+
+    return buffer instanceof ArrayBuffer &&
+      bytes.byteOffset === 0 &&
+      bytes.byteLength === buffer.byteLength
+      ? buffer
+      : // Not `bytes.slice()`: on a Node `Buffer`, it is a view, not a copy.
+        new Uint8Array(bytes).buffer
+  }, type)

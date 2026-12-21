@@ -7,7 +7,7 @@ describe("createManifestResourceHref", () => {
       createManifestResourceHref({
         resourcePath: "Chapter 1/page [1].jpg",
       }),
-    ).toBe("file://Chapter%201/page%20%5B1%5D.jpg")
+    ).toBe("https://book.invalid/Chapter%201/page%20%5B1%5D.jpg")
   })
 
   it("should create encoded hrefs with a normalized base URL", () => {
@@ -34,7 +34,7 @@ describe("createManifestResourceHref", () => {
       createManifestResourceHref({
         resourcePath: "who?.jpg",
       }),
-    ).toBe("file://who%3F.jpg")
+    ).toBe("https://book.invalid/who%3F.jpg")
   })
 
   it("should keep absolute resource paths absolute without a base URL", () => {

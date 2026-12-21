@@ -1,5 +1,9 @@
 import { expect, type Locator, type Page } from "@playwright/test"
 import { readSettledPagination } from "../../utils/pagination"
+import {
+  emulateSafeAreaInsets,
+  SAFE_AREA_INSETS_EMULATION_SKIP_REASON,
+} from "../../utils/safeArea"
 import { test } from "../../utils/test"
 
 const scenarioUrl =
@@ -22,11 +26,7 @@ const openScenarioOnScreenWithNotch = async (
   page: Page,
   { isQuickMenuOpen }: { isQuickMenuOpen: boolean },
 ) => {
-  const session = await page.context().newCDPSession(page)
-
-  await session.send("Emulation.setSafeAreaInsetsOverride", {
-    insets: safeAreaInsets,
-  })
+  await emulateSafeAreaInsets(page, safeAreaInsets)
   await page.setViewportSize(windowSize)
   await page.goto(
     isQuickMenuOpen ? `${scenarioUrl}?quickMenu=open` : scenarioUrl,
@@ -109,7 +109,7 @@ const getButton = (page: Page, name: string) =>
 test.describe("Given a phone whose notch and system bars cover the edges of the page, in react-reader", () => {
   test.skip(
     ({ browserName }) => browserName !== "chromium",
-    "Only Chromium can emulate the safe area insets of a screen.",
+    SAFE_AREA_INSETS_EMULATION_SKIP_REASON,
   )
 
   test("the quick menu keeps its controls clear of them, and its bars reach the edges", async ({

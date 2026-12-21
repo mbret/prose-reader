@@ -17,7 +17,8 @@ export type ReaderViewProps = {
    * margins: the chapter title above the text, and the pages left in the
    * chapter and the progress in the book below it. A page needs top and
    * bottom margins (`pageMarginTop` and `pageMarginBottom`) of 32 pixels or
-   * more to hold them. `true` by default.
+   * more to hold them, past the part under a notch or the system bars. `true`
+   * by default.
    */
   enablePageHeaderAndFooter?: boolean
   onItemClick?: (

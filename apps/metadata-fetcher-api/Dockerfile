@@ -12,7 +12,7 @@ ARG NODE_VERSION=26-alpine
 # ---------------------------------------------------------------------------
 # deps — manifests only, so editing source doesn't invalidate the slow install
 # layer. pnpm resolves the `pnpm-workspace.yaml` globs against what is present
-# and installs only those projects from the lockfile, so four workspaces out of
+# and installs only those projects from the lockfile, so five workspaces out of
 # twenty is enough.
 # ---------------------------------------------------------------------------
 FROM node:${NODE_VERSION} AS deps
@@ -27,6 +27,7 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml lerna.json nx.json ./
 COPY tsconfig.node.json tsconfig.web.json ./
 COPY config config
 COPY packages/shared/package.json packages/shared/
+COPY packages/mobi-to-epub/package.json packages/mobi-to-epub/
 COPY packages/archive-reader/package.json packages/archive-reader/
 COPY packages/metadata-fetcher/package.json packages/metadata-fetcher/
 COPY apps/metadata-fetcher-api/package.json apps/metadata-fetcher-api/
@@ -37,6 +38,7 @@ RUN pnpm install --frozen-lockfile --ignore-scripts
 FROM deps AS sources
 
 COPY packages/shared packages/shared
+COPY packages/mobi-to-epub packages/mobi-to-epub
 COPY packages/archive-reader packages/archive-reader
 COPY packages/metadata-fetcher packages/metadata-fetcher
 COPY apps/metadata-fetcher-api apps/metadata-fetcher-api
@@ -46,11 +48,12 @@ COPY apps/metadata-fetcher-api apps/metadata-fetcher-api
 # node reloads on change, the API's and both libraries' alike: `prose-source`
 # resolves archive-reader and metadata-fetcher to their TypeScript.
 #
-# Only shared needs building: archive-reader's source uses its debug Report.
+# Only shared and mobi-to-epub need building: archive-reader's source uses the
+# debug Report of shared, and the converter of mobi-to-epub.
 # ---------------------------------------------------------------------------
 FROM sources AS development
 
-RUN pnpm exec lerna run build --scope @prose-reader/shared
+RUN pnpm exec lerna run build --scope @prose-reader/shared --scope @prose-reader/mobi-to-epub
 
 ENV NODE_ENV=development
 WORKDIR /repo/apps/metadata-fetcher-api

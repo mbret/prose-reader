@@ -10,7 +10,9 @@
  *
  * Creators requiring an optional peer dependency (jszip, zip.js, libarchive.js,
  * node-unrar-js, unzipper) ship as subpath exports, e.g.
- * `@prose-reader/archive-reader/archives/createArchiveFromJszip`.
+ * `@prose-reader/archive-reader/archives/createArchiveFromJszip`, and so does
+ * `createArchiveFromMobi`, so an app that does not import it bundles no MOBI
+ * code.
  */
 
 export { createArchive } from "./archives/createArchive.ts"
