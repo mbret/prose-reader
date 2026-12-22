@@ -7,11 +7,12 @@ import {
   parse,
 } from "./parse.ts"
 import {
-  findCharacterDataChunk,
+  type CharacterDataChunk,
   isCharacterData,
   isElement,
   isNode,
   isParsedCfiRange,
+  listCharacterDataChunks,
   locateInCharacterDataChunk,
 } from "./utils.ts"
 
@@ -195,27 +196,23 @@ function createRangeForPoint(
 }
 
 /**
- * The DOM position a character offset lands on. An offset on a chunk step
- * counts across the whole chunk, so it can fall in a node after the first
- * one, or before the element that ends the chunk. An offset on an element
- * step has no DOM position (see `ResolveResultBase.offset`).
+ * Where a path lands: a node, or a chunk of character data. The `node` of a
+ * chunk is its first one, or its parent when it is empty.
  */
-function locate(
-  node: Node,
-  offset: number | undefined,
-): { node: Node; offset: number | undefined } {
-  if (offset === undefined || !isCharacterData(node)) {
-    return { node, offset: undefined }
-  }
-
-  return locateInCharacterDataChunk(node, offset)
-}
+type PathTarget = { node: Node; chunk?: CharacterDataChunk }
 
 /**
- * Where a path lands: a node, or, for a step into an empty chunk of character
- * data, the boundary that chunk stands for in its parent (a child index).
+ * The DOM position a character offset lands on. An offset on an element step
+ * has no DOM position (see `ResolveResultBase.offset`).
  */
-type PathTarget = { node: Node; childIndex?: number }
+function locate(
+  { node, chunk }: PathTarget,
+  offset: number | undefined,
+): { node: Node; offset: number | undefined } {
+  return chunk
+    ? locateInCharacterDataChunk(chunk, offset)
+    : { node, offset: undefined }
+}
 
 function traverseNodePath(
   currentNode: Node | null,
@@ -230,7 +227,9 @@ function traverseNodePath(
     if (!_currentNode || !step) break
 
     if (isCharacterDataStep(step)) {
-      const chunk = findCharacterDataChunk(_currentNode, step.index)
+      const chunk = listCharacterDataChunks(_currentNode).find(
+        ({ step: chunkStep }) => chunkStep === step.index,
+      )
 
       if (!chunk) {
         if (throwOnError) {
@@ -240,20 +239,22 @@ function traverseNodePath(
         break
       }
 
-      if (chunk.kind === "boundary") {
-        // Nothing lies below an empty chunk
-        if (i < steps.length - 1) {
-          if (throwOnError) {
-            throw new Error(`Empty character data chunk: ${step.index}`)
-          }
-          _currentNode = null
-          break
-        }
+      const firstNode = chunk.nodes[0]?.node
 
-        return { node: chunk.parent, childIndex: chunk.childIndex }
+      if (i === steps.length - 1) {
+        return { node: firstNode ?? _currentNode, chunk }
       }
 
-      _currentNode = chunk.node
+      // Nothing lies below an empty chunk
+      if (!firstNode) {
+        if (throwOnError) {
+          throw new Error(`Empty character data chunk: ${step.index}`)
+        }
+        _currentNode = null
+        break
+      }
+
+      _currentNode = firstNode
     } else {
       const childElements: Node[] = Array.from(_currentNode.childNodes).filter(
         (node) => node.nodeType === Node.ELEMENT_NODE,
@@ -308,7 +309,7 @@ function resolvePoint(
 
   // If there's no remaining path to process after the ID node, return the ID node
   if (nodeById && remainingPathIndex >= steps.length) {
-    const located = locate(nodeById, character)
+    const located = locate({ node: nodeById }, character)
 
     if (asRange) {
       return {
@@ -370,10 +371,7 @@ function resolvePoint(
     return { node: null, isRange: false }
   }
 
-  const located =
-    target.childIndex === undefined
-      ? locate(target.node, character)
-      : { node: target.node, offset: target.childIndex }
+  const located = locate(target, character)
 
   if (asRange) {
     return {
