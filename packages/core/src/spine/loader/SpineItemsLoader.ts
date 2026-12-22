@@ -89,7 +89,12 @@ export class SpineItemsLoader extends DestroyableClass {
         const { beginIndex = 0, endIndex = 0 } =
           spine.locator.getVisibleSpineItemsFromSlice({
             slice: viewport.getVisibleSlice(position),
-            threshold: { type: "percentage", value: 0 },
+            /**
+             * The slice is measured against the viewport's `clientWidth`,
+             * which is rounded, so it can end a fraction of a pixel over the
+             * next item when no part of that item is on screen.
+             */
+            threshold: { type: "pixels", value: 1 },
           }) || {}
 
         return Spine.isLayoutCurrentFor(spineState, endIndex)

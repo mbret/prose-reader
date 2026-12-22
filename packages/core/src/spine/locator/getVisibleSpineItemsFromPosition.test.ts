@@ -78,11 +78,13 @@ const createTestEnvironment = () => {
 describe("Given single page items and no spread", () => {
   describe("when position is in half of the first item", () => {
     describe("and threshold of 0.51", () => {
-      it("should not recognize second item", () => {
+      it("should not recognize second item", async () => {
         const { spineItemsManager, spineLayout, viewport } =
           createTestEnvironment()
 
         spineLayout.layout()
+
+        await firstValueFrom(spineLayout.layout$)
 
         const { beginIndex, endIndex } =
           getVisibleSpineItemsFromPosition({
@@ -101,11 +103,13 @@ describe("Given single page items and no spread", () => {
     })
 
     describe("and threshold of 0.50", () => {
-      it("should not recognize second item", () => {
+      it("should recognize second item", async () => {
         const { spineItemsManager, spineLayout, viewport } =
           createTestEnvironment()
 
         spineLayout.layout()
+
+        await firstValueFrom(spineLayout.layout$)
 
         const { beginIndex, endIndex } =
           getVisibleSpineItemsFromPosition({
@@ -119,7 +123,7 @@ describe("Given single page items and no spread", () => {
           }) ?? {}
 
         expect(beginIndex).toBe(0)
-        expect(endIndex).toBe(0)
+        expect(endIndex).toBe(1)
       })
     })
 
