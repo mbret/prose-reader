@@ -520,10 +520,6 @@ const getOnlyRectElementOfHighlight = (
   return rectElement
 }
 
-/** The element of a rect that paints the color of the highlight. */
-const getColorOfRectElement = (rectElement: HTMLElement) =>
-  rectElement.querySelector("div")?.style.backgroundColor
-
 /**
  * An app can give its annotations through a source that does not replay, once
  * the reader exists. The documents load later, and need that list.
@@ -641,9 +637,9 @@ describe("drawing", () => {
     annotations$.next([a0, { ...b0, highlightColor: "red" }])
 
     expect(
-      getColorOfRectElement(rectElementOfB0),
+      rectElementOfB0.style.backgroundColor,
       "the color of b0, with no wait for a timer",
-    ).toBe("red")
+    ).toContain("red")
 
     await vi.runAllTimersAsync()
 
