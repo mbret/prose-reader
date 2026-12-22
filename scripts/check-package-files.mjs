@@ -5,29 +5,23 @@
  * all, as if it were a package without types. The declarations are a build
  * step of their own, so a build that skips it would otherwise ship untyped.
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { existsSync } from "node:fs"
 import { join } from "node:path"
-import { fileURLToPath } from "node:url"
-
-const PACKAGES = fileURLToPath(new URL("../packages", import.meta.url))
+import { publishedPackages } from "./published-packages.mjs"
 
 const targetsOf = (exportsField) =>
   typeof exportsField === "string"
     ? [exportsField]
     : Object.values(exportsField ?? {}).flatMap(targetsOf)
 
-const missingFiles = readdirSync(PACKAGES).flatMap((name) => {
-  const manifestPath = join(PACKAGES, name, "package.json")
-  if (!existsSync(manifestPath)) return []
-  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"))
-  if (manifest.private) return []
+const missingFiles = publishedPackages.flatMap(({ directory, manifest }) => {
   const targets = [
     manifest.main,
     manifest.types,
     ...targetsOf(manifest.exports),
   ]
   return [...new Set(targets.filter(Boolean))]
-    .filter((target) => !existsSync(join(PACKAGES, name, target)))
+    .filter((target) => !existsSync(join(directory, target)))
     .map((target) => `  ${manifest.name}: ${target}`)
 })
 
