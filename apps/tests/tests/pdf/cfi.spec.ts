@@ -25,14 +25,11 @@ test.describe("Given headless rendering", () => {
       if (!spineItem) throw new Error("Spine item not found")
 
       // biome-ignore lint/suspicious/noExplicitAny: TODO
-      const headlessRenderResult = await (window as any).lastValueFrom(
+      const headlessDocument = await (window as any).lastValueFrom(
         spineItem.renderer.renderHeadless(),
       )
 
-      if (!headlessRenderResult)
-        throw new Error("Headless render result not found")
-
-      const { doc, release } = headlessRenderResult
+      if (!headlessDocument) throw new Error("Headless document not found")
 
       // Simple function to find text node containing "Introduction"
       const findTextNode = (
@@ -57,7 +54,7 @@ test.describe("Given headless rendering", () => {
         return null
       }
 
-      const result = findTextNode(doc)
+      const result = findTextNode(headlessDocument)
 
       if (!result) {
         throw new Error("Introduction text not found")
@@ -66,15 +63,11 @@ test.describe("Given headless rendering", () => {
       const { textNode, offset } = result
 
       // Create a range for the "Introduction" text
-      const range = doc.createRange()
+      const range = headlessDocument.createRange()
       range.setStart(textNode, offset)
       range.setEnd(textNode, offset + "introduction".length)
 
-      const cfi = reader.cfi.generateCfiFromRange(range, spineItem.item)
-
-      release?.()
-
-      return cfi
+      return reader.cfi.generateCfiFromRange(range, spineItem.item)
     })
 
     expect(cfi).toBe("epubcfi(/6/2[page-0]!/4/14/1,:0,:12)")

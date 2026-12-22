@@ -1,6 +1,6 @@
 ---
 title: "reader.renderHeadless()"
-description: "Get the Document of a spine item, by index or id, without displaying it in the reader, along with a release() function to call when you are done."
+description: "Get the Document of a spine item, by index or id, without displaying it in the reader."
 sidebar:
   label: "renderHeadless()"
 ---
@@ -16,10 +16,7 @@ const document$ = reader.renderHeadless(3)
 `renderHeadless(spineItem)`
 
 ```typescript
-function renderHeadless(spineItem: SpineItemReference): Observable<{
-    doc: Document;
-    release: () => void;
-} | undefined>
+function renderHeadless(spineItem: SpineItemReference): Observable<Document | undefined>
 ```
 
 ### Parameters
@@ -29,25 +26,24 @@ function renderHeadless(spineItem: SpineItemReference): Observable<{
 ### Returns
 
 ```typescript
-Observable<{
-    doc: Document;
-    release: () => void;
-} | undefined>
+Observable<Document | undefined>
 ```
 
-An observable that emits once, then completes:
+An observable that emits once, then completes. It emits the item's content as a document of its own, built by the item's renderer and never attached to the reader. For an HTML item it is the parsed resource; for a text file, the page the reader shows the file as; for a PDF page, the page's text layer.
 
-* `doc`: the item's content as a document of its own, built by the item's renderer and never attached to the reader. For an HTML item it is the parsed resource; for a text file, the page the reader shows the file as; for a PDF page, the page's text layer.
-* `release`: call it once you are done with `doc`. It tells the item's renderer it can free what it holds for the headless document. The built-in renderers hold nothing, but a [custom renderer](/learn/renderers) may.
+It emits `undefined` when the spine item does not exist, or when its renderer cannot render it headless (an audio item, or an item the built-in renderer shows whose resource is none of an HTML document, an XML document and a text file, such as an image).
 
-It emits `undefined` when the spine item does not exist, when its renderer cannot render it headless (an audio item, or an item the built-in renderer shows whose resource is none of an HTML document, an XML document and a text file, such as an image), or when rendering fails.
+It errors when the render fails, such as on a network error. Subscribe again to retry.
 
 ```typescript
-reader.renderHeadless(3).subscribe((result) => {
-  if (!result) return
+reader.renderHeadless(3).subscribe({
+  next: (doc) => {
+    if (!doc) return
 
-  console.log(result.doc.body.textContent)
-
-  result.release()
+    console.log(doc.body.textContent)
+  },
+  error: (error) => {
+    console.error("The item could not be rendered", error)
+  },
 })
 ```

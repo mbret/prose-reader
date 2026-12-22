@@ -6,7 +6,6 @@ import {
   distinctUntilChanged,
   EMPTY,
   endWith,
-  finalize,
   first,
   ignoreElements,
   map,
@@ -16,6 +15,7 @@ import {
   Subject,
   switchMap,
   takeUntil,
+  throwError,
 } from "rxjs"
 import type { Context } from "../../context/Context.ts"
 import type { HookManager } from "../../hooks/HookManager.ts"
@@ -291,34 +291,18 @@ export abstract class DocumentRenderer extends ReactiveEntity<DocumentRendererSt
   }
 
   /**
-   * Automatically release on complete or error.
+   * Gives the document of the item once, built without displaying it, or
+   * `undefined` when the item has none. Errors when the render fails. Once the
+   * renderer is destroyed, an error gives `undefined` instead: it can come from
+   * the destroy itself, such as from an archive closed with the reader.
    */
-  public renderHeadless(): Observable<
-    { doc: Document; release: () => void } | undefined
-  > {
-    const releaseSubject = new Subject<void>()
-
-    return defer(() => this.onRenderHeadless({ release: releaseSubject })).pipe(
+  public renderHeadless(): Observable<Document | undefined> {
+    return defer(() => this.onRenderHeadless()).pipe(
       endWith(undefined),
       first(),
-      map((doc) => {
-        if (!doc) return undefined
-
-        return {
-          doc,
-          release: () => {
-            releaseSubject.next(undefined)
-          },
-        }
-      }),
-      finalize(() => {
-        releaseSubject.complete()
-      }),
-      catchError((e) => {
-        Report.error(e)
-
-        return of(undefined)
-      }),
+      catchError((error) =>
+        this.isDestroyed ? of(undefined) : throwError(() => error),
+      ),
     )
   }
 
@@ -360,9 +344,12 @@ export abstract class DocumentRenderer extends ReactiveEntity<DocumentRendererSt
     super.destroy()
   }
 
-  abstract onRenderHeadless(params: {
-    release: Observable<void>
-  }): Observable<Document | undefined>
+  /**
+   * Build the document of the item without displaying it, and emit it. Emit
+   * `undefined`, or complete, when the item has none. An error fails the
+   * render: see `renderHeadless()`.
+   */
+  abstract onRenderHeadless(): Observable<Document | undefined>
 
   /**
    * Release the resources of the document. Called once for each load, to

@@ -24,16 +24,16 @@ test.describe("Given a text file", () => {
 
         if (!spineItem) throw new Error("the book has no spine item")
 
-        const headlessDocument = await new Promise<
-          { doc: Document; release: () => void } | undefined
-        >((resolve, reject) => {
-          reader.renderHeadless(0).subscribe({ next: resolve, error: reject })
-        })
+        const headlessDocument = await new Promise<Document | undefined>(
+          (resolve, reject) => {
+            reader.renderHeadless(0).subscribe({ next: resolve, error: reject })
+          },
+        )
 
         if (!headlessDocument) return { hasHeadlessDocument: false }
 
-        const texts = headlessDocument.doc.createTreeWalker(
-          headlessDocument.doc.body,
+        const texts = headlessDocument.createTreeWalker(
+          headlessDocument.body,
           NodeFilter.SHOW_TEXT,
         )
         let text = texts.nextNode()
@@ -45,7 +45,7 @@ test.describe("Given a text file", () => {
         if (!text) throw new Error("the headless document has no such phrase")
 
         const offsetOfPhrase = text.textContent?.indexOf(phrase) ?? 0
-        const rangeInHeadlessDocument = headlessDocument.doc.createRange()
+        const rangeInHeadlessDocument = headlessDocument.createRange()
 
         rangeInHeadlessDocument.setStart(text, offsetOfPhrase)
         rangeInHeadlessDocument.setEnd(text, offsetOfPhrase + phrase.length)
@@ -57,8 +57,6 @@ test.describe("Given a text file", () => {
         const { range: rangeOnScreen } = reader.cfi.resolveCfi(
           reader.cfi.parseCfi(cfi),
         )
-
-        headlessDocument.release()
 
         return {
           hasHeadlessDocument: true,

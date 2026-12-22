@@ -119,17 +119,21 @@ describe(`pdfEnhancer`, () => {
       },
     )
 
+    const onDocument = vi.fn()
+
     reader.destroy()
-    reader.renderHeadless(0).subscribe()
+    reader.renderHeadless(0).subscribe(onDocument)
 
     expect(getArchiveForItem).not.toHaveBeenCalled()
+    expect(onDocument.mock.calls).toEqual([[undefined]])
   })
 
   it(`releases a hold whose archive fails, and holds again on the next read`, async () => {
     const archive = await createPdfArchive()
+    const archiveError = new Error(`archive unavailable`)
     const archiveAnswers = [
       function failToOpen(subscriber: Subscriber<Archive>) {
-        subscriber.error(new Error(`archive unavailable`))
+        subscriber.error(archiveError)
       },
       function answerWithTheArchive(subscriber: Subscriber<Archive>) {
         subscriber.next(archive)
@@ -141,13 +145,11 @@ describe(`pdfEnhancer`, () => {
       },
     )
 
-    vi.spyOn(console, `error`).mockImplementation(() => undefined)
-    onTestFinished(() => {
-      vi.restoreAllMocks()
-    })
+    const onError = vi.fn()
 
-    reader.renderHeadless(0).subscribe()
+    reader.renderHeadless(0).subscribe({ error: onError })
 
+    expect(onError.mock.calls).toEqual([[archiveError]])
     expect(archiveHolds).toEqual([`hold`, `release`])
 
     reader.renderHeadless(0).subscribe()
