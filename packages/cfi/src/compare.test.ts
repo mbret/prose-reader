@@ -72,7 +72,7 @@ describe("EPUB CFI Sorting", () => {
     })
 
     it("should handle combined temporal and spatial", () => {
-      const a = "epubcfi(/4[body01]/16[svgimg]~3.0@10:20)" // temporal 3.0
+      const a = "epubcfi(/4[body01]/16[svgimg]~3@10:20)" // temporal 3
       const b = "epubcfi(/4[body01]/16[svgimg]~5.2@30:40)" // temporal 5.2
 
       // a comes before b because a's temporal value is smaller
@@ -159,7 +159,7 @@ describe("EPUB CFI Sorting", () => {
     it("should handle complex CFIs with multiple attributes", () => {
       // CFI with mixed attributes
       const a = "epubcfi(/6/4[chap01ref]!/4[body01]/16[svgimg]~2.5@10:15)"
-      const b = "epubcfi(/6/4[chap01ref]!/4[body01]/16[svgimg]~3.0@10:15)"
+      const b = "epubcfi(/6/4[chap01ref]!/4[body01]/16[svgimg]~3@10:15)"
 
       // b has higher temporal value
       expect(compare(a, b)).toBe(-1)

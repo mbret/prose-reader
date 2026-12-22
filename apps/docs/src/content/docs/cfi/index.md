@@ -188,11 +188,10 @@ interface CfiStep {
 }
 
 type CfiOffset = (
-  | { character: number } // `:`
+  | { character: number; text?: [before: string, after?: string] } // `:`, then the text assertion
   | { temporal: number; spatial?: [x: number, y: number] } // `~`, in seconds, then `@x:y`
   | { spatial: [x: number, y: number] } // `@x:y`
 ) & {
-  text?: [before: string, after?: string] // the text assertion
   side?: CfiSideBias
   extensions?: CfiExtensions
 }
@@ -204,7 +203,7 @@ interface CfiRange {
 }
 ```
 
-A path is its steps, then the offset that ends it, if it has one (EPUB CFI 2.2). An assertion after a step is the ID assertion of that step. An assertion after an offset is its text assertion: the text before the point and the text after it, split at the comma that is not escaped. An ID assertion has one value, so `/4[a,b]` has the ID `a,b`, which [`serialize`](#serialize-1) writes `/4[a^,b]`. A parameter after the values of an assertion has a name and a list of values, also split at the comma that is not escaped: `[;vnd.example.param=a,b^,c]` is `{ "vnd.example.param": ["a", "b,c"] }`.
+A path is its steps, then the offset that ends it, if it has one (EPUB CFI 2.2). An assertion after a step is the ID assertion of that step. An assertion after a character offset is its text assertion: the text before the point and the text after it, split at the comma that is not escaped. An ID assertion has one value, so `/4[a,b]` has the ID `a,b`, which [`serialize`](#serialize-1) writes `/4[a^,b]`. A parameter after the values of an assertion has a name and a list of values, also split at the comma that is not escaped: `[;vnd.example.param=a,b^,c]` is `{ "vnd.example.param": ["a", "b,c"] }`.
 
 A range has a parent path, which has no offset, then a start path and an end path (EPUB CFI 3.4). The first steps of the start and end paths continue the last steps of the parent path:
 
@@ -214,16 +213,18 @@ A range has a parent path, which has no offset, then a start path and an end pat
 
 [`collapse`](#collapse-1) gives the point a range starts at and the point it ends at. [`serialize`](#serialize-1) keeps the form of a range: a start or an end that is only an offset stays an offset.
 
-A string that is only partly a CFI is not one. Every character has to be part of the CFI, in the order of the grammar (EPUB CFI 2.2). In an ID or a text assertion, `parse` also reads a `[`, `(`, `)` or `=` that is not escaped, which the grammar does not allow. A path can also end at an indirection, such as `epubcfi(/6/4!)`, which points at the resource the indirection leads to. Whitespace around the CFI is ignored, inside or outside its `epubcfi()`. `parse` throws for:
+A string that is only partly a CFI is not one. Every character has to be part of the CFI, in the order of the grammar (EPUB CFI 2.2). In an ID or a text assertion, `parse` also reads a `[`, `(`, `)` or `=` that is not escaped, which the grammar does not allow. A path can also end at an indirection, such as `epubcfi(/6/4!)`, which points at the resource the indirection leads to. Whitespace around the CFI is ignored, inside or outside its `epubcfi()`, and the `epubcfi()` itself is optional. `parse` throws for:
 
 * an empty CFI, or a character that can't be part of one, such as text after the closing parenthesis or a `^` outside an assertion
 * an `epubcfi(` or an assertion that is not closed
 * a step or an offset without its number, or a spatial offset without its two coordinates
+* a number with a leading zero, such as `/04`, or with a zero at the end of its fraction, such as `~1.50`
 * a path that doesn't start with a step, or an indirection without a step before it
 * a step, an offset or an indirection after the offset that ends a path
 * two assertions in a row, or an assertion without a step or an offset before it
 * a parameter outside the brackets of an assertion
-* a text assertion with more than two values
+* a text assertion with more than two values, or after a temporal or a spatial offset (EPUB CFI 3.1.8)
+* a side bias before the end of the CFI (EPUB CFI 3.1.9), or in a range (EPUB CFI 3.4)
 * a range without one start and one end, or whose parent path has an offset
 
 `parse` ignores a parameter inside an assertion that does not parse, and reads the rest of the CFI (EPUB CFI 4). It ignores:
