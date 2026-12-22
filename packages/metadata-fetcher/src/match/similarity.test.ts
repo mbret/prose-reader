@@ -68,6 +68,14 @@ describe("titleSimilarity", () => {
     ).toBeGreaterThan(0)
   })
 
+  it.each(["Blame v03", "Blame T03", "Blame Tome III", "Blame Vol03"])(
+    "rejects %s as another volume than Vol. 2",
+    (title) => {
+      expect(titleSimilarity(title, "BLAME! Vol. 2")).toBe(0)
+      expect(titleSimilarity(title, "BLAME! Vol. 3")).toBeGreaterThan(0)
+    },
+  )
+
   it("does not invent a contradiction when only one title states a division", () => {
     expect(titleSimilarity("Dune", "Dune: Book One")).toBeGreaterThan(0)
     expect(

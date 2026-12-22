@@ -1,7 +1,10 @@
 import type { ResolvedMetadata } from "@prose-reader/archive-reader"
 import { describe, expect, it } from "vitest"
 import type { FetchMetadataInput } from "../types/fetchMetadataInput.ts"
-import { scoreMetadataCandidate } from "./scoreMetadataCandidate.ts"
+import {
+  DEFAULT_METADATA_MATCH_MIN_SCORE,
+  scoreMetadataCandidate,
+} from "./scoreMetadataCandidate.ts"
 
 const score = (query: FetchMetadataInput, candidate: ResolvedMetadata) =>
   scoreMetadataCandidate(query, candidate)
@@ -192,6 +195,66 @@ describe("scoreMetadataCandidate", () => {
 
     expect(wrongVolume.signals[0]).toMatchObject({ field: "title", score: 0 })
     expect(rightVolume.signals[0]?.score).toBeGreaterThan(0.5)
+  })
+
+  it.each([
+    "Blame v02 [Nihei] (Glenat)",
+    "Blame v02",
+    "Blame T02",
+    "Blame Tome 02",
+    "Blame vol 2",
+    "BLAME! Vol. 2",
+    "Blame_v02_[Nihei]_(Glenat)",
+    "Blame (v02)",
+    "Blame [T02] (Glenat)",
+    "Blame (Vol. 2) [Glenat]",
+  ])("accepts volume 2 only for %s", (title) => {
+    const scoreAtPosition = (position: number) =>
+      score(
+        { title },
+        {
+          titles: [{ value: "BLAME!" }],
+          belongsTo: { series: [{ position }] },
+        },
+      ).score
+
+    expect(scoreAtPosition(2)).toBeGreaterThanOrEqual(
+      DEFAULT_METADATA_MATCH_MIN_SCORE,
+    )
+    expect(scoreAtPosition(3)).toBe(0)
+  })
+
+  it.each([
+    ["Dune v5.0", "Dune", 1],
+    ["Dune (v5.0)", "Dune", 1],
+    ["Batman v2 012 (2011)", "Batman", 12],
+    ["Naruto 03", "Naruto", 5],
+    ["Aktion T4", "Aktion T4", 1],
+  ])("accepts %s for %s at position %d", (title, candidateTitle, position) => {
+    expect(
+      score(
+        { title },
+        {
+          titles: [{ value: candidateTitle }],
+          belongsTo: { series: [{ position }] },
+        },
+      ).score,
+    ).toBeGreaterThan(DEFAULT_METADATA_MATCH_MIN_SCORE)
+  })
+
+  it("ranks a candidate that states the query's tag above one that does not", () => {
+    const scoreAgainst = (value: string) =>
+      score({ title: "Dune (Graphic Novel)" }, { titles: [{ value }] }).score
+
+    expect(scoreAgainst("Dune (Graphic Novel)")).toBe(1)
+    expect(scoreAgainst("Dune")).toBe(0.95)
+  })
+
+  it("keeps a tag that the candidate states and the query does not", () => {
+    expect(
+      score({ title: "Dune" }, { titles: [{ value: "Dune (Graphic Novel)" }] })
+        .score,
+    ).toBeLessThan(DEFAULT_METADATA_MATCH_MIN_SCORE)
   })
 
   it("leaves an unnumbered query alone whatever the series position", () => {

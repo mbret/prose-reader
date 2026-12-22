@@ -1,14 +1,12 @@
 const DIACRITICS = /[\u0300-\u036f]/g
 const NON_ALPHANUMERIC = /[^\p{L}\p{N}]+/gu
 
+const foldCaseAndDiacritics = (value: string): string =>
+  value.normalize("NFD").replace(DIACRITICS, "").toLowerCase()
+
 /** `Les Misérables` ≡ `les miserables`, `Dune: Messiah` ≡ `dune messiah`. */
 export const normalizeForComparison = (value: string): string =>
-  value
-    .normalize("NFD")
-    .replace(DIACRITICS, "")
-    .toLowerCase()
-    .replace(NON_ALPHANUMERIC, " ")
-    .trim()
+  foldCaseAndDiacritics(value).replace(NON_ALPHANUMERIC, " ").trim()
 
 const bigramCounts = (value: string): Map<string, number> => {
   const counts = new Map<string, number>()
@@ -67,8 +65,18 @@ const SUBTITLE_REPAIR_CEILING = 0.9
 type TitleDivision = "volume" | "part" | "book"
 const TITLE_DIVISIONS: ReadonlyArray<TitleDivision> = ["volume", "part", "book"]
 
-const TITLE_DIVISION_PATTERN =
-  /\b(volumes?|vols?|parts?|books?)\s+([\p{L}\p{N}]+)\b/gu
+/** `Vol. 2`, `Tome 02`, `Book One`, `Part III`, `Vol. 4.5`, `ワンピースvol.3巻`. */
+const DIVISION_WORD_PATTERN =
+  /(?:^|[^a-z\d])(volumes?|vols?|tome|parts?|books?)(?:[^\p{L}\p{N}]+|(?=\d))([a-z\d]+(?:\.\d\b)?)/gu
+
+/**
+ * `v02`, `T02`, `v. 2`. The letter also has other uses, which are not read:
+ * - `V2` that opens a title is part of the name;
+ * - `v5.0` is the version of a file;
+ * - `v2 012` is a run of a comic, then the number of the issue.
+ */
+const DIVISION_LETTER_PATTERN =
+  /[^a-z\d]([vt])(?:\.\s*)?(\d+)(?![a-z\d]|\.\d|[\s_]+#?\d)/gu
 
 const TITLE_NUMBER_WORDS: Readonly<Record<string, number>> = {
   one: 1,
@@ -90,6 +98,8 @@ const TITLE_NUMBER_WORDS: Readonly<Record<string, number>> = {
   nine: 9,
   ninth: 9,
   ten: 10,
+  // French, as in `Tome dix`: also the Roman numeral for 509.
+  dix: 10,
   tenth: 10,
   eleven: 11,
   eleventh: 11,
@@ -130,13 +140,13 @@ const parseRomanNumeral = (value: string): number | undefined => {
 }
 
 const parseTitleDivisionNumber = (value: string): number | undefined => {
-  if (/^\d+$/.test(value)) return Number.parseInt(value, 10)
+  if (/^\d+(?:\.\d+)?$/.test(value)) return Number(value)
 
   return TITLE_NUMBER_WORDS[value] ?? parseRomanNumeral(value)
 }
 
 const titleDivision = (value: string): TitleDivision | undefined => {
-  if (value.startsWith("vol")) return "volume"
+  if (value.startsWith("v") || value.startsWith("t")) return "volume"
   if (value.startsWith("part")) return "part"
   if (value.startsWith("book")) return "book"
 
@@ -147,10 +157,12 @@ const explicitTitleDivisions = (
   value: string,
 ): ReadonlyMap<TitleDivision, ReadonlySet<number>> => {
   const divisions = new Map<TitleDivision, Set<number>>()
+  const title = foldCaseAndDiacritics(value)
 
-  for (const match of normalizeForComparison(value).matchAll(
-    TITLE_DIVISION_PATTERN,
-  )) {
+  for (const match of [
+    ...title.matchAll(DIVISION_WORD_PATTERN),
+    ...title.matchAll(DIVISION_LETTER_PATTERN),
+  ]) {
     const division =
       match[1] !== undefined ? titleDivision(match[1]) : undefined
     const number =
@@ -184,8 +196,8 @@ const titleDivisionsContradict = (a: string, b: string): boolean => {
 
 /**
  * Every volume, part or book number a title states explicitly, whichever
- * division word introduced it — a catalog states the same fact as a series
- * `position`, where the division word is implicit.
+ * division word or letter introduced it — a catalog states the same fact as a
+ * series `position`, where the division is implicit.
  */
 export const titleDivisionNumbers = (value: string): ReadonlySet<number> => {
   const numbers = new Set<number>()
@@ -221,8 +233,31 @@ export const titleSimilarity = (a: string, b: string): number => {
   )
 }
 
+/** `[Nihei] (Glenat)` in `Blame v02 [Nihei] (Glenat)`, but not `(s)` in `Son(s)`. */
+const TRAILING_TAGS_PATTERN = /[\s._](?:(?:\[[^[\]]*\]|\([^()]*\))[\s._]*)+$/
+
 /**
- * The best {@link titleSimilarity} over the forms one candidate title takes —
+ * Between an exact match and a repaired subtitle: the tag could have named the
+ * edition, and then the candidate that states it too is the better one.
+ */
+const IGNORED_TAGS_CEILING = 0.95
+
+/**
+ * The better {@link titleSimilarity} of the query with and without the tags
+ * that end it. The candidate keeps its own: a catalog's `Dune (Graphic Novel)`
+ * tells which book its record is about.
+ */
+const queryTitleSimilarity = (query: string, candidate: string): number =>
+  Math.max(
+    titleSimilarity(query, candidate),
+    Math.min(
+      titleSimilarity(query.replace(TRAILING_TAGS_PATTERN, ""), candidate),
+      IGNORED_TAGS_CEILING,
+    ),
+  )
+
+/**
+ * The best similarity of a query over the forms one candidate title takes —
  * bare, or composed with its subtitle.
  *
  * A contradiction in **any** form still scores `0`: `Irina` agreeing with
@@ -240,7 +275,7 @@ export const bestTitleSimilarity = (
     if (titleDivisionsContradict(query, form))
       return { score: 0, candidate: form }
 
-    const score = titleSimilarity(query, form)
+    const score = queryTitleSimilarity(query, form)
 
     if (best === undefined || score > best.score)
       best = { score, candidate: form }
