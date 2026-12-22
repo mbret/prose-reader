@@ -159,6 +159,26 @@ describe("EPUB CFI Resolve", () => {
       expect(result2.isRange).toBe(true)
       expect(result2.node instanceof Range).toBe(true)
     })
+
+    it.each([
+      { cfi: "epubcfi(/4/2/0)", offset: 0 },
+      { cfi: "epubcfi(/4/2/6)", offset: 4 },
+    ])("resolves $cfi to a boundary in its parent", ({ cfi, offset }) => {
+      const doc = new DOMParser().parseFromString(
+        '<html xmlns="http://www.w3.org/1999/xhtml"><head/><body><div id="content">before<p>one</p><p>two</p>after</div></body></html>',
+        "application/xhtml+xml",
+      )
+      const parent = doc.getElementById("content")
+      const point = resolve(cfi, doc)
+      const range = resolve(cfi, doc, { asRange: true })
+
+      expect(point).toEqual({ node: parent, offset, isRange: false })
+      expect(resolve(cfi, doc, { throwOnError: true })).toEqual(point)
+      expect(range.offset).toBe(offset)
+      expect(range.node?.startContainer).toBe(parent)
+      expect(range.node?.startOffset).toBe(offset)
+      expect(range.node?.collapsed).toBe(true)
+    })
   })
 
   describe("extension parameters", () => {

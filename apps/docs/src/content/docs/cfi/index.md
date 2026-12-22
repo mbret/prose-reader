@@ -252,6 +252,8 @@ Resolves a CFI to a DOM node or range. A range CFI resolves to a DOM range from 
 
 The result holds `node`, a DOM range when `isRange` is `true`, and `offset`, the offset of the point in that node, as in a DOM range. In a text node, `offset` counts the characters before the point in that node. In an element, `offset` is the index of the child the point is before. A point lands there at an empty chunk of character data, and at the end of a chunk that an element ends: a point between two nodes is at the start of the later one. Without an `offset`, the point is the node itself. A character offset on an element, such as in the alternate text of an `img` (EPUB CFI 3.1.4), gives the element without an `offset`. For a range CFI, `offset` is the offset in the node the range starts at. Read the rest of the CFI from the parsed point, `collapse(parse(cfi))`: a temporal or spatial offset is in its `offset`, and a side bias in its `offset` or in its last step.
 
+A final virtual step (EPUB CFI 3.1.1) points to the start of its parent element for `/0`, or to the end for the even step after its last element child. With `asRange`, the result is collapsed at that boundary.
+
 ### Generate
 
 ```typescript
