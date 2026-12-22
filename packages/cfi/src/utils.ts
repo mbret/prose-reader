@@ -85,113 +85,98 @@ export const getElementStep = (node: Node): number => {
 }
 
 /**
- * The step of the chunk of character data at a boundary between the children
- * of `parent`, before its child `childIndex` as in a DOM range, and the
- * number of characters that chunk holds before the boundary.
- *
- * Character data between two element children forms one chunk with an odd
- * index (1 before the first element, 3 after it, and so on), whatever the
- * number of DOM nodes it spans: adjacent text nodes, CDATA sections and the
- * comments between them all belong to the same chunk, and a character offset
- * counts from its start. A chunk can be empty, such as the one between two
- * elements with nothing between them (EPUB CFI 3.1.1).
+ * The character data between two element children of `parent`, before the
+ * first one or after the last one (EPUB CFI 3.1.1). It starts at the child
+ * index `startChildIndex` and ends before `endChildIndex`: the index of the
+ * element that ends it, or the number of children. A chunk is empty when
+ * `nodes` is, even if it holds a comment.
  */
-export const getCharacterDataStepAt = (
-  parent: Node,
-  childIndex: number,
-): { step: number; charactersBeforeBoundary: number } => {
-  let elementsBefore = 0
-  let charactersBeforeBoundary = 0
+export type CharacterDataChunk = {
+  parent: Node
+  step: number
+  startChildIndex: number
+  endChildIndex: number
+  nodes: {
+    node: CharacterData
+    childIndex: number
+    charactersBefore: number
+  }[]
+}
 
-  for (const child of Array.from(parent.childNodes).slice(0, childIndex)) {
+/**
+ * The chunks of character data of `parent`, in order: one more than its element
+ * children. Only an element ends a chunk. Adjacent text nodes, CDATA sections
+ * and the comments between them are in the same one, and its character offsets
+ * count from its start (EPUB CFI 3.1.1).
+ */
+export const listCharacterDataChunks = (parent: Node): CharacterDataChunk[] => {
+  const children = Array.from(parent.childNodes)
+  const chunks: CharacterDataChunk[] = []
+  let nodes: CharacterDataChunk["nodes"] = []
+  let startChildIndex = 0
+  let charactersBefore = 0
+
+  const endChunkAt = (endChildIndex: number) => {
+    chunks.push({
+      parent,
+      step: chunks.length * 2 + 1,
+      startChildIndex,
+      endChildIndex,
+      nodes,
+    })
+    nodes = []
+    startChildIndex = endChildIndex + 1
+    charactersBefore = 0
+  }
+
+  for (const [childIndex, child] of children.entries()) {
     if (isElement(child)) {
-      elementsBefore++
-      charactersBeforeBoundary = 0
+      endChunkAt(childIndex)
     } else if (isCharacterData(child)) {
-      charactersBeforeBoundary += child.data.length
+      nodes.push({ node: child, childIndex, charactersBefore })
+      charactersBefore += child.data.length
     }
   }
 
-  return { step: elementsBefore * 2 + 1, charactersBeforeBoundary }
+  endChunkAt(children.length)
+
+  return chunks
 }
 
 /**
- * What an odd step addresses under `parent`: the first node of its chunk of
- * character data, or, when that chunk is empty, the boundary it stands for in
- * the parent (the child index right after the preceding element, 0 before
- * the first one). `undefined` when the parent has fewer element children
- * than the step needs.
- */
-export type CharacterDataChunk =
-  | { kind: "node"; node: CharacterData }
-  | { kind: "boundary"; parent: Node; childIndex: number }
-
-export const findCharacterDataChunk = (
-  parent: Node,
-  step: number,
-): CharacterDataChunk | undefined => {
-  const chunk = (step - 1) / 2
-  let elementsBefore = 0
-  let childIndex = 0
-
-  for (let i = 0; i < parent.childNodes.length; i++) {
-    const child = parent.childNodes[i]
-
-    if (!child) break
-
-    if (isElement(child)) {
-      elementsBefore++
-      if (elementsBefore > chunk) break
-      childIndex = i + 1
-    } else if (elementsBefore === chunk && isCharacterData(child)) {
-      return { kind: "node", node: child }
-    }
-  }
-
-  return elementsBefore < chunk
-    ? undefined
-    : { kind: "boundary", parent, childIndex }
-}
-
-/**
- * The DOM position a chunk offset lands on, counting from `first`, the
- * chunk's first node. A boundary between two nodes lands at the start of the
- * later one: at the start of the next node of character data, or, at the end
- * of the chunk, before the element that ends it, as in a DOM range. An offset
- * past the chunk keeps its excess on the last node.
+ * The DOM position a chunk offset lands on. A boundary between two nodes lands
+ * at the start of the later one. The end of the chunk lands before the element
+ * that ends it, as in a DOM range, or at the end of the last node when no
+ * element does. An offset past the chunk keeps its excess on the last node.
+ * Without an offset, the position is the first node, with no offset. In an
+ * empty chunk, it is always the start of the chunk in `parent`.
  */
 export const locateInCharacterDataChunk = (
-  first: CharacterData,
-  offset: number,
-): { node: Node; offset: number } => {
-  let node = first
-  let base = 0
-  let sibling: Node | null = first
+  { parent, startChildIndex, endChildIndex, nodes }: CharacterDataChunk,
+  offset: number | undefined,
+): { node: Node; offset: number | undefined } => {
+  const first = nodes[0]
+  const last = nodes.at(-1)
 
-  while (sibling && !isElement(sibling)) {
-    if (isCharacterData(sibling)) {
-      node = sibling
+  if (!first || !last) return { node: parent, offset: startChildIndex }
+  if (offset === undefined) return { node: first.node, offset }
 
-      if (offset < base + sibling.data.length) {
-        return { node, offset: offset - base }
-      }
+  const isEndedByElement = endChildIndex < parent.childNodes.length
 
-      base += sibling.data.length
-    }
-
-    sibling = sibling.nextSibling
+  if (
+    isEndedByElement &&
+    offset === last.charactersBefore + last.node.data.length
+  ) {
+    return { node: parent, offset: endChildIndex }
   }
 
-  const parent = node.parentNode
+  const { node, charactersBefore } =
+    nodes.find(
+      ({ node, charactersBefore }) =>
+        offset < charactersBefore + node.data.length,
+    ) ?? last
 
-  if (sibling && parent && offset === base) {
-    return {
-      node: parent,
-      offset: Array.prototype.indexOf.call(parent.childNodes, sibling),
-    }
-  }
-
-  return { node, offset: offset - (base - node.data.length) }
+  return { node, offset: offset - charactersBefore }
 }
 
 /**
