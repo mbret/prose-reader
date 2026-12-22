@@ -29,15 +29,3 @@ export type ParsedXPointer = {
    */
   containsBoxingElements: boolean
 }
-
-/**
- * A DOM boundary point, shaped like `Range.startContainer` / `startOffset`.
- *
- * On a text node `offset` is a UTF-16 index into its data (0 when omitted).
- * On an element it is the index of the child the position precedes; when
- * omitted the position is the element itself.
- */
-export type DomPosition = {
-  node: Node
-  offset?: number
-}

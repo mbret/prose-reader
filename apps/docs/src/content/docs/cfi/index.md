@@ -268,7 +268,18 @@ Generates a CFI from a DOM node or position. Options include:
 * `sideBias`: The side bias of a point in a document, `before` or `after` the position (EPUB CFI 3.1.9). None by default. It is never in a range (EPUB CFI 3.4), at a spine item or its root element, or with a spatial offset
 * `extensions`: Extension parameters, as `CfiExtensions`. No name is `s`, the side bias, or has a space, and each has values that are not empty. A point has them on its offset, or else on its last step. A range has them at its start and at its end, unless one of them is empty
 
-The `offset` of a position is an offset as in a DOM range: in a text node, the number of characters before the position, and in an element, the index of the child the position is before. A path ends at one offset (EPUB CFI 2.2), so a position in a text node, or with an `offset`, gets a character offset, and no temporal or spatial offset. The character offset counts from the start of the chunk of character data the position is in, so a text node without an `offset` gets the place the node starts at.
+A position in a document is a `DomPosition`, which the package exports:
+
+```typescript
+type DomPosition = {
+  node: Node
+  offset?: number
+}
+```
+
+Its `offset` is an offset as in a DOM range: in a text node, the number of UTF-16 code units before the position, and in an element, the index of the child the position is before. Without an `offset`, the position is the start of the text node, or the element itself. A `CfiPosition` can also have a `temporal` or a `spatial` offset, and the `spineIndex` and `spineId` of its document.
+
+A path ends at one offset (EPUB CFI 2.2), so a position in a text node, or with an `offset`, gets a character offset, and no temporal or spatial offset. The character offset counts from the start of the chunk of character data the position is in.
 
 A position between the children of an element is in the chunk of character data there (EPUB CFI 3.1.1). Its path ends at the step of that chunk, which can be empty, and the number of characters of the chunk before the position. With `includeTextAssertions`, its text assertion holds the text next to the position. An empty chunk gives no text assertion. Between two `<em>` elements, `{ node: paragraph, offset: 1 }` is `/3:0` below the paragraph. In `<html><head>…</head><body>…</body></html>`, a DOM range around the body element is `epubcfi(/6/4,!/3:0,!/5:0)`.
 

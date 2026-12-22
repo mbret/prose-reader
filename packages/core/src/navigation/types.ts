@@ -1,3 +1,4 @@
+import type { DomPosition } from "@prose-reader/cfi"
 import type { ProseParsedCfi } from "../cfi/parse.ts"
 import type { SpinePosition, UnboundSpinePosition } from "../spine/types.ts"
 import type {
@@ -41,19 +42,8 @@ export type NavigationTargetValues = {
    */
   selector: {
     spineItem: number | string
-    find: (document: Document) => NodePosition | undefined
+    find: (document: Document) => DomPosition | undefined
   }
-}
-
-/**
- * A place in a document: a node, and an offset in it as in a DOM range. In
- * text, the offset is the number of characters before the place. In an
- * element, it is the index of the child the place is before. Without an
- * offset, the place is the node itself.
- */
-export type NodePosition = {
-  node: Node
-  offset?: number
 }
 
 export type NavigationTargetType = keyof NavigationTargetValues

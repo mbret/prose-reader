@@ -14,4 +14,4 @@ export {
 } from "./progress.ts"
 export { resolveXPointer } from "./resolve.ts"
 export { serializeXPointer } from "./serialize.ts"
-export type { DomPosition, ParsedXPointer, XPointerStep } from "./types.ts"
+export type { ParsedXPointer, XPointerStep } from "./types.ts"

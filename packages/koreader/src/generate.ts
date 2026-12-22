@@ -1,3 +1,4 @@
+import type { DomPosition } from "@prose-reader/cfi"
 import {
   type CrengineChild,
   getCrengineBoxedChildren,
@@ -13,7 +14,7 @@ import {
 } from "./crengine/elements.ts"
 import { toCrengineOffset } from "./crengine/text.ts"
 import { serializeXPointer } from "./serialize.ts"
-import type { DomPosition, XPointerStep } from "./types.ts"
+import type { XPointerStep } from "./types.ts"
 
 const DOCUMENT_NODE = 9
 

@@ -128,7 +128,7 @@ generateCfiFromRange(range: Range, item: Item): string
 
 generateCfiForSpineItemPage(params: {
   spineItem: Item
-  pageNode: { node: Node; offset?: number }
+  pageNode: DomPosition
 }): string
 
 generateCfiForPage(item: Item, page: PageEntry): string
@@ -136,7 +136,8 @@ generateCfiForPage(item: Item, page: PageEntry): string
 generateRootCfi(item: Item): string
 ```
 
-A `PageEntry` is an entry of `reader.spine.pages.value.pages`. A node outside
+A [`DomPosition`](/cfi#generate-1) is a node and an offset in it. A `PageEntry`
+is an entry of `reader.spine.pages.value.pages`. A node outside
 the root element of its document, such as the document itself, gets the CFI of
 the start of the spine item.
 
