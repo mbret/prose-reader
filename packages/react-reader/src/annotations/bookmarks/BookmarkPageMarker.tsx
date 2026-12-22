@@ -1,7 +1,6 @@
 import { Box, Presence } from "@chakra-ui/react"
 import { memo } from "react"
 import { useSpineItemReady } from "../../common/useSpineItemReady.ts"
-import { BOOKMARK_AREA_DATA_ATTRIBUTE } from "../../constants.ts"
 
 export const BookmarkPageMarker = memo(
   ({
@@ -40,7 +39,6 @@ export const BookmarkPageMarker = memo(
         <Box
           role="img"
           aria-label="Bookmarked page"
-          data-bookmark-area={BOOKMARK_AREA_DATA_ATTRIBUTE}
           position="absolute"
           left={left + width}
           transform="translateX(-100%)"
