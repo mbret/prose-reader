@@ -554,6 +554,24 @@ describe("Given two fingers that spread while they move, which both pinches and 
   })
 })
 
+describe("Given a quick drag towards the second page", () => {
+  it("swipes only while panNavigation is swipe", async () => {
+    const { reader, gestures, drag } = await onFirstPage()
+    const dragQuicklyAndCountSwipes = async () => {
+      gestures.length = 0
+      await drag({ x: viewport.width / 2, distance: -150 })
+
+      return gestures.filter(({ type }) => type === "swipe").length
+    }
+
+    expect(await dragQuicklyAndCountSwipes()).toBe(0)
+
+    reader.gestures.settings.update({ panNavigation: "swipe" })
+
+    expect(await dragQuicklyAndCountSwipes()).toBe(1)
+  })
+})
+
 describe("Given a pinch on a trackpad, which the browser sends as a Ctrl+wheel", () => {
   it("leaves the zoom to the browser", async () => {
     const { reader, gestures } = await onFirstPage()
