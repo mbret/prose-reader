@@ -5,6 +5,7 @@ import {
   map,
   merge,
   type Observable,
+  scan,
   share,
   shareReplay,
   startWith,
@@ -69,17 +70,20 @@ export const selectionEnhancer =
           reader.spineItemsManager.getSpineItemIndex(spineItem) ?? 0
 
         return trackSpineItemSelection(spineItem).pipe(
-          map((entry) => {
-            if (!entry) return undefined
-
-            return {
-              ...entry,
-              itemIndex,
-            }
-          }),
+          map((entry) => ({
+            itemIndex,
+            itemSelection: entry && { ...entry, itemIndex },
+          })),
         )
       }),
     ).pipe(
+      scan((lastSelection: SelectionValue, { itemIndex, itemSelection }) => {
+        const isLastSelectionInItem = lastSelection?.itemIndex === itemIndex
+
+        return itemSelection || isLastSelectionInItem
+          ? itemSelection
+          : lastSelection
+      }, undefined),
       startWith(undefined),
       distinctUntilChanged(),
       tap((value) => {
