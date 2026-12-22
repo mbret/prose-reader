@@ -1,14 +1,11 @@
 import { resolve } from "node:path"
 import externals from "rollup-plugin-node-externals"
 import { type ConfigEnv, mergeConfig, type UserConfig } from "vite"
-
-type Entry = string | Record<string, string>
+import { readPackageEntries } from "./packageBuild.mts"
 
 interface LibConfigOptions {
   /** Absolute path to the package directory; pass `import.meta.dirname`. */
   packageDir: string
-  /** @default `${packageDir}/src/index.ts` */
-  entry?: Entry
   /**
    * Overrides `build.minify`.
    * @default `false` in development, `"oxc"` otherwise.
@@ -31,25 +28,16 @@ interface LibConfigOptions {
 
 type LibConfigInput = LibConfigOptions | ((env: ConfigEnv) => LibConfigOptions)
 
-const buildFileNameFor = (entry: Entry, preserveModules: boolean) => {
-  // Every preserved module is named after its path under `src/`, the entry
-  // included: `src/index.ts` lands on `index.js`.
-  if (preserveModules) {
-    return (_format: string, entryName: string) => `${entryName}.js`
-  }
-
-  return typeof entry === "string"
-    ? "index"
-    : (_format: string, entryName: string) => `${entryName}/index.js`
-}
-
+/**
+ * The build of a library package. Its entries come from the `exports` of its
+ * package.json: see `readPackageEntries`.
+ */
 export const createLibConfig =
   (input: LibConfigInput) =>
   (env: ConfigEnv): UserConfig => {
     const opts = typeof input === "function" ? input(env) : input
     const {
       packageDir,
-      entry = resolve(packageDir, "src/index.ts"),
       minify: minifyOverride,
       target,
       preserveModules = false,
@@ -66,8 +54,13 @@ export const createLibConfig =
     const base: UserConfig = {
       build: {
         lib: {
-          entry,
-          fileName: buildFileNameFor(entry, preserveModules),
+          entry: Object.fromEntries(
+            readPackageEntries(packageDir).map(({ bundleName, sourceFile }) => [
+              bundleName,
+              resolve(packageDir, sourceFile),
+            ]),
+          ),
+          fileName: (_format, entryName) => `${entryName}.js`,
           // Naming the format keeps `lib.name` unnecessary (Vite only needs it
           // for UMD/IIFE globals) and avoids the trap where Vite's default
           // `['es', 'umd']` (used whenever `lib.name` is set) emits both `es`
