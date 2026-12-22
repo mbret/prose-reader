@@ -157,7 +157,7 @@ describe(`QuickMenu`, () => {
     { tool: `Gallery`, dialogTitle: `Gallery`, item: `gallery` },
     { tool: `Help`, dialogTitle: `Help`, item: `help` },
   ])(
-    `keeps its bars behind the dialog that $tool opens, which changes nothing on the page`,
+    `keeps its bars behind the dialog that $tool opens, which holds no setting`,
     async ({ tool, dialogTitle, item }) => {
       await selectBottomBarTool(tool)
       const withTheDialogOpen = getOpenDialogAndBars()
