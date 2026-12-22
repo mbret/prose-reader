@@ -38,6 +38,15 @@ export type FetchMetadataOptions = {
    * provenance most consumers don't need, and can dwarf what they persist.
    */
   readonly includeRaw?: boolean
+  /**
+   * How long each provider has to give its matches, as a whole number of
+   * milliseconds. It covers the provider's whole work: its search, the full
+   * record of its best match, and their retries. A provider that takes longer
+   * is listed in `failedProviders` as `timedOut`, and the matches of the others
+   * are kept. Leave it out for no limit.
+   */
+  readonly providerTimeoutMs?: number
+  /** Cancels the whole fetch, which then rejects. */
   readonly signal?: AbortSignal
 }
 
@@ -82,6 +91,25 @@ const toMatch = ({
   })
 
 /**
+ * Rejects once the signal aborts even when the work goes on, since a custom
+ * provider can ignore its signal.
+ */
+const settleUnlessAborted = <Value>(
+  work: Promise<Value>,
+  signal: AbortSignal,
+): Promise<Value> =>
+  new Promise((resolve, reject) => {
+    const rejectWithAbortReason = () => reject(signal.reason)
+
+    if (signal.aborted) rejectWithAbortReason()
+
+    signal.addEventListener("abort", rejectWithAbortReason, { once: true })
+    work
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener("abort", rejectWithAbortReason))
+  })
+
+/**
  * Asks every provider what it knows about a book, scores the answers against
  * what you gave it, and returns the ranked candidates with the evidence behind
  * each score. The input contains only fields understood for lookup and
@@ -118,10 +146,11 @@ const toMatch = ({
  * accepted, is fetched in full and scored again, so the match a consumer
  * keeps carries every field the catalog has.
  *
- * Error policy mirrors `resolveArchive`: a provider that throws never fails
- * the fetch — it is logged through the debug `Report` and listed in
- * `failedProviders`. An abort is the exception: cancelling through `signal`
- * rejects, since the caller asked for it.
+ * Error policy mirrors `resolveArchive`: a provider that throws, or that
+ * outlives `providerTimeoutMs`, never fails the fetch — it is logged through
+ * the debug `Report` and listed in `failedProviders`. An abort is the
+ * exception: cancelling through `signal` rejects, since the caller asked for
+ * it.
  */
 export const fetchMetadata = async (
   input: FetchMetadataInput,
@@ -130,6 +159,18 @@ export const fetchMetadata = async (
   const limit = options.limit ?? DEFAULT_LIMIT
   const minScore = options.minScore ?? DEFAULT_METADATA_MATCH_MIN_SCORE
   const includeRaw = options.includeRaw === true
+  // One timer for every provider, since they all start now. The `catch` below
+  // must keep a reference to it: Node 22.12 garbage collects a timeout that
+  // only `AbortSignal.any` refers to, and it then never aborts.
+  const providersDeadline =
+    options.providerTimeoutMs !== undefined
+      ? AbortSignal.timeout(options.providerTimeoutMs)
+      : undefined
+  const providerSignal = AbortSignal.any(
+    [options.signal, providersDeadline].filter(
+      (signal) => signal !== undefined,
+    ),
+  )
 
   const scoreCandidate = (candidate: MetadataCandidate): ScoredCandidate => ({
     candidate,
@@ -155,7 +196,7 @@ export const fetchMetadata = async (
     }
 
     const bestMatchInFull = await bestMatch.candidate.fetchFullRecord({
-      signal: options.signal,
+      signal: providerSignal,
     })
 
     return sortByScoreDescending([
@@ -164,19 +205,22 @@ export const fetchMetadata = async (
     ])
   }
 
+  const searchAndRankCandidates = async (
+    provider: MetadataProvider,
+  ): Promise<ReadonlyArray<ScoredCandidate>> =>
+    rankCandidatesWithBestMatchInFull(
+      await provider.search(input, { limit, signal: providerSignal }),
+    )
+
   const results = await Promise.all(
     options.providers.map(async (provider) => {
       try {
-        const candidates = await provider.search(input, {
-          limit,
-          signal: options.signal,
-        })
+        const rankedCandidates = await settleUnlessAborted(
+          searchAndRankCandidates(provider),
+          providerSignal,
+        )
 
-        return {
-          provider,
-          rankedCandidates: await rankCandidatesWithBestMatchInFull(candidates),
-          failure: undefined,
-        }
+        return { provider, rankedCandidates, failure: undefined }
       } catch (error) {
         // the caller pulled the plug: their cancellation, their rejection
         if (options.signal?.aborted === true) throw error
@@ -186,14 +230,15 @@ export const fetchMetadata = async (
         // answered with one, is what tells a rate limit from an outage.
         Report.error(`fetchMetadata: provider "${provider.id}" failed`, error)
 
-        return {
-          provider,
-          rankedCandidates: undefined,
-          failure: omitUndefined({
-            id: provider.id,
-            status: responseErrorStatus(error),
-          }),
-        }
+        const failure: FailedMetadataProvider =
+          providersDeadline?.aborted === true
+            ? { id: provider.id, timedOut: true }
+            : omitUndefined({
+                id: provider.id,
+                status: responseErrorStatus(error),
+              })
+
+        return { provider, rankedCandidates: undefined, failure }
       }
     }),
   )

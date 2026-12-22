@@ -189,7 +189,11 @@ const render = (body) => {
 
   if (body.failedProviders?.length) {
     const failed = body.failedProviders
-      .map(({ id, status }) => (status ? `${id} (HTTP ${status})` : id))
+      .map(({ id, status, timedOut }) => {
+        if (timedOut) return `${id} (timed out)`
+
+        return status ? `${id} (HTTP ${status})` : id
+      })
       .join(", ")
 
     resultsEl.append(el("p", "status error", `failed providers: ${failed}`))

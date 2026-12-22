@@ -18,9 +18,10 @@ export type CreateAppOptions = {
   readonly limit: number
   readonly minScore: number
   /**
-   * Budget for one lookup, across every provider: a catalog that hangs must
-   * not hold a connection forever. Exceeded, the fetch aborts and the request
-   * answers `504`.
+   * How long a lookup waits for its providers: a catalog that hangs must not
+   * hold a connection forever. A provider that takes longer is listed in
+   * `failedProviders`, and the request answers `504` when every one of them
+   * did.
    */
   readonly requestTimeoutMs: number
   /**
@@ -187,10 +188,6 @@ const metadataInputFromQuery = (
   }
 }
 
-const isAbortError = (error: unknown): boolean =>
-  error instanceof Error &&
-  (error.name === "AbortError" || error.name === "TimeoutError")
-
 /**
  * An HTTP surface over `fetchMetadata`: the package does the work, this parses
  * requests and maps failures onto status codes.
@@ -205,8 +202,8 @@ const isAbortError = (error: unknown): boolean =>
 export const createApp = (options: CreateAppOptions): Express => {
   const app = express()
   let lookupsInFlight = 0
-  // the lookup budget: by then, every lookup running now has answered or
-  // been aborted, so a slot is free
+  // the lookup budget: by then, every lookup running now has answered, so a
+  // slot is free
   const retryAfterSeconds = String(Math.ceil(options.requestTimeoutMs / 1000))
 
   app.disable("x-powered-by")
@@ -265,7 +262,7 @@ export const createApp = (options: CreateAppOptions): Express => {
         limit,
         minScore,
         includeRaw,
-        signal: AbortSignal.timeout(options.requestTimeoutMs),
+        providerTimeoutMs: options.requestTimeoutMs,
       })
 
       // nothing could be asked, which is a gateway failure rather than a
@@ -273,8 +270,12 @@ export const createApp = (options: CreateAppOptions): Express => {
       const allFailed =
         providers.length > 0 &&
         fetched.failedProviders.length === providers.length
+      const allTimedOut =
+        allFailed &&
+        fetched.failedProviders.every(({ timedOut }) => timedOut === true)
+      const failureStatus = allTimedOut ? 504 : 502
 
-      response.status(allFailed ? 502 : 200).json(fetched)
+      response.status(allFailed ? failureStatus : 200).json(fetched)
     } catch (error) {
       next(error)
     } finally {
@@ -315,12 +316,6 @@ export const createApp = (options: CreateAppOptions): Express => {
     ) => {
       if (response.headersSent) {
         next(error)
-
-        return
-      }
-
-      if (isAbortError(error)) {
-        response.status(504).json({ error: "Metadata lookup timed out" })
 
         return
       }

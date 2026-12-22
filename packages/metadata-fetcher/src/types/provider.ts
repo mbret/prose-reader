@@ -8,6 +8,11 @@ export type MetadataProviderContext = {
    * returning more is allowed but wasteful.
    */
   readonly limit: number
+  /**
+   * Aborts when the caller cancels the fetch, or when the `providerTimeoutMs`
+   * of the fetch is over. Forward it to every request, so that the request
+   * stops too.
+   */
   readonly signal?: AbortSignal
 }
 
