@@ -129,6 +129,12 @@ export type ProviderContextType = {
   onAnnotationUpdate?: (
     annotation: Pick<Annotation, "id" | "highlightColor" | "notes">,
   ) => void
+  /**
+   * Reports the `id` of an annotation the user deleted. A tap that removes
+   * several bookmarks of a page calls this once for each, before your app
+   * renders again: remove each from your latest list, not from the one of your
+   * last render.
+   */
   onAnnotationDelete?: (id: string) => void
 }
 
