@@ -47,8 +47,5 @@
   "peerDependencies": {
     "@prose-reader/core": "workspace:^",
     "rxjs": "^7.5.5"
-  },
-  "engines": {
-    "node": ">=22.12"
   }
 }
