@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 
 interface PackageManifest {
@@ -37,3 +37,12 @@ export const readPackageEntries = (packageDir: string): PackageEntry[] => {
         ],
   )
 }
+
+/**
+ * The TypeScript configs that write a package's declarations. A package whose
+ * entries run on different platforms has one for each: `tsconfig.build.*.json`.
+ */
+export const listDeclarationConfigs = (packageDir: string) =>
+  readdirSync(packageDir).filter((fileName) =>
+    /^tsconfig\.build(\..+)?\.json$/.test(fileName),
+  )

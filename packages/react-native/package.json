@@ -44,7 +44,7 @@
   ],
   "scripts": {
     "start": "node ../../config/watchLibraryBuild.mjs",
-    "build": "vite build && tsc -p tsconfig.build.json",
+    "build": "vite build && tsc -p tsconfig.build.web.json && tsc -p tsconfig.build.rn.json",
     "tsc": "tsc --noEmit -p tsconfig.rn.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run --coverage"
   },

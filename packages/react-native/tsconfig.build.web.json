@@ -1,0 +1,4 @@
+{
+  "extends": ["./tsconfig.web.json", "../../config/tsconfig.declarations.json"],
+  "files": ["src/web/index.ts"]
+}
