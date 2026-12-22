@@ -17,7 +17,7 @@ async function run() {
   const reader = createReader({
     ...book,
     pageTurnAnimation: "none",
-    layoutLayerTransition: false,
+    layoutLayerTransition: query.has("documentFade"),
   })
 
   // biome-ignore lint/style/noNonNullAssertion: the page always has #app

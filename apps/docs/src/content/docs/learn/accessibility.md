@@ -141,7 +141,9 @@ The `theme` setting sets the colors of the reader: `bright`, `sepia`, `night` or
 
 ### Motion
 
-The reader does not read the `prefers-reduced-motion` preference of the system. Read it in your app, and turn the animations off:
+A spine item stays hidden until it is ready. It then fades in over 800 ms, unless the system requests reduced motion: in that case it appears at once. Set `layoutLayerTransition: false` to disable the fade regardless of the system preference.
+
+Page turns are separate. To disable their animation when the system requests reduced motion, read the preference in your app:
 
 ```typescript
 const reducedMotion = window.matchMedia(
@@ -151,15 +153,13 @@ const reducedMotion = window.matchMedia(
 const reader = createReader({
   manifest,
   pageTurnAnimation: reducedMotion ? "none" : "slide",
-  layoutLayerTransition: !reducedMotion,
 })
 ```
 
-- `pageTurnAnimation: "none"` shows the new page at once, see [Animation](/learn/page-turn-mode#animation).
-- `layoutLayerTransition: false` shows a spine item at once when it is ready. By default, it fades in over 800 ms.
+`pageTurnAnimation: "none"` shows the new page at once, see [Animation](/learn/page-turn-mode#animation).
 
 ## Not supported yet
 
 - EPUB Media Overlays. The Narration enhancer speaks the text with a voice. It has no source that plays the recorded narration of a book.
 - The accessibility metadata of an EPUB package, such as `schema:accessMode`, `schema:accessibilityFeature`, `schema:accessibilityHazard` and `schema:accessibilitySummary`. prose does not read it.
-- The preferences of the system, such as `prefers-reduced-motion`, `prefers-contrast` and `forced-colors`. The reader reads none of them. Your app can read them and change the settings.
+- The system preferences `prefers-contrast` and `forced-colors`. Your app can read them and change the settings.
