@@ -12,7 +12,6 @@ import {
 import { pdfEnhancer } from "@prose-reader/enhancer-pdf"
 import { refitEnhancer } from "@prose-reader/enhancer-refit"
 import { searchEnhancer } from "@prose-reader/enhancer-search"
-import { BOOKMARK_AREA_DATA_ATTRIBUTE } from "@prose-reader/react-reader"
 import pdfjsViewerInlineCss from "pdfjs-dist/web/pdf_viewer.css?inline"
 import { useMemo } from "react"
 import { useSearchParams } from "react-router"
@@ -77,12 +76,6 @@ export const useCreateReader = (
           ? `vertical`
           : `horizontal`,
         pageTurnMode: searchParams.has("free") ? `scrollable` : `controlled`,
-        gestures: {
-          ignore: [
-            // ignore gestures within the bookmark area
-            `[${BOOKMARK_AREA_DATA_ATTRIBUTE}]`,
-          ],
-        },
         pdf: {
           pdfjsViewerInlineCss,
           getArchiveForItem: () => webStreamer.accessArchive(bookKey),
