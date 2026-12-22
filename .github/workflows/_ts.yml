@@ -15,3 +15,5 @@ jobs:
         run: pnpm run tsc
       - name: Check the published packages
         run: pnpm run check:packages
+      - name: Check the published types with the oldest supported TypeScript
+        run: pnpm run check:minimum-typescript
