@@ -378,6 +378,22 @@ describe("Given a reader on its first page", () => {
     expect(gestures.map(({ type }) => type)).toContain("pan")
     expect(navigations.length).toBeGreaterThan(0)
   })
+
+  // A recognizer follows only a press made while something listens to its
+  // events, so a change of settings must not restart what listens to them.
+  it("pans when panNavigation changes between the press and the first move", async () => {
+    const { reader, navigations, drag } = await onFirstPage()
+
+    reader.gestures.settings.update({ panNavigation: false })
+    reader.context.value.rootElement?.addEventListener(
+      "pointerdown",
+      () => reader.gestures.settings.update({ panNavigation: "pan" }),
+      { once: true },
+    )
+    await drag({ x: viewport.width / 2, distance: -60 })
+
+    expect(navigations.length).toBeGreaterThan(0)
+  })
 })
 
 /**
@@ -398,7 +414,7 @@ describe("Given a pan moving the page", () => {
     return isLocked
   }
 
-  it("releases the navigation when a gestures setting changes before the user lets go", async () => {
+  it("releases the navigation when panNavigation changes before the user lets go", async () => {
     const { reader, drag } = await onFirstPage()
 
     // Towards the second page, still held.
@@ -406,7 +422,7 @@ describe("Given a pan moving the page", () => {
 
     expect(isNavigationLocked(reader)).toBe(true)
 
-    reader.gestures.settings.update({ zoomMaxScale: 4 })
+    reader.gestures.settings.update({ panNavigation: false })
     await vi.runAllTimersAsync()
 
     expect(isNavigationLocked(reader)).toBe(false)
@@ -415,15 +431,15 @@ describe("Given a pan moving the page", () => {
 
   /**
    * Whoever reacts to the lock the pan takes does so before `start()` has
-   * returned. Changing a gestures setting then ends the pan right there.
+   * returned. Changing panNavigation then ends the pan right there.
    */
-  it("releases the navigation when a gestures setting changes as the pan takes it", async () => {
+  it("releases the navigation when panNavigation changes as the pan takes it", async () => {
     const { reader, drag } = await onFirstPage()
     let hasChangedSetting = false
 
     reader.navigation.isLocked$.pipe(filter(Boolean), first()).subscribe(() => {
       hasChangedSetting = true
-      reader.gestures.settings.update({ zoomMaxScale: 4 })
+      reader.gestures.settings.update({ panNavigation: false })
     })
 
     await drag({ x: viewport.width / 2, distance: -60, letGo: false })
@@ -535,6 +551,24 @@ describe("Given two fingers that spread while they move, which both pinches and 
     await pinch({ x: viewport.width / 2, distance: -60, spread: 60 })
 
     expect(gestureTypes(gestures)).toEqual(new Set(["pinch"]))
+  })
+})
+
+describe("Given a quick drag towards the second page", () => {
+  it("swipes only while panNavigation is swipe", async () => {
+    const { reader, gestures, drag } = await onFirstPage()
+    const dragQuicklyAndCountSwipes = async () => {
+      gestures.length = 0
+      await drag({ x: viewport.width / 2, distance: -150 })
+
+      return gestures.filter(({ type }) => type === "swipe").length
+    }
+
+    expect(await dragQuicklyAndCountSwipes()).toBe(0)
+
+    reader.gestures.settings.update({ panNavigation: "swipe" })
+
+    expect(await dragQuicklyAndCountSwipes()).toBe(1)
   })
 })
 

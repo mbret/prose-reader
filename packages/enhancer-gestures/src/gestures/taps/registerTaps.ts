@@ -19,11 +19,7 @@ import {
   withLatestFrom,
 } from "rxjs"
 import type { GesturesSettingsManager } from "../../SettingsManager.ts"
-import type {
-  BeforeTapGestureContext,
-  GestureRecognizable,
-  Hook,
-} from "../../types.ts"
+import type { BeforeTapGestureContext, Hook } from "../../types.ts"
 import {
   getPositionRelativeToContainer,
   isNotLink,
@@ -66,24 +62,21 @@ const isTapAllowedByBeforeTapGestureHooks = (
 
 export const registerTaps = ({
   reader,
-  recognizable,
   hookManager,
   settingsManager,
   recognizer,
 }: {
-  recognizable: GestureRecognizable
   reader: Reader
   hookManager: HookManager<Hook>
   recognizer: TapRecognizer
   settingsManager: GesturesSettingsManager
 }) => {
-  const gestures$ = recognizable.events$.pipe(
-    filter((event) => event.recognizer === recognizer),
+  const gestures$ = recognizer.events$.pipe(
     withLatestFrom(
       reader.context.watch(`rootElement`),
       reader.spine.watch(`element`),
     ),
-    switchMap(([{ event }, containerElement, spineElement]) => {
+    switchMap(([event, containerElement, spineElement]) => {
       if (!containerElement || !spineElement) return EMPTY
 
       const normalizedEvent = event.event
@@ -91,7 +84,6 @@ export const registerTaps = ({
         reader.settings.values
 
       if (
-        event.type === "tap" &&
         isNotLink(event) &&
         !istMatchingSelectors(settingsManager.values.ignore, event)
       ) {
