@@ -62,7 +62,9 @@ afterEach(async () => {
   container.remove()
 })
 
-const openTableOfContents = async () => {
+const openTableOfContents = async (
+  onQuickMenuOpenChange?: (open: boolean) => void,
+) => {
   let reader: AppReader | undefined
 
   const createBookReader = () => {
@@ -78,7 +80,10 @@ const openTableOfContents = async () => {
     root.render(
       <ChakraProvider value={defaultSystem}>
         <ReactReaderProvider createReader={createBookReader}>
-          <ReactReader quickMenuOpen />
+          <ReactReader
+            quickMenuOpen
+            onQuickMenuOpenChange={onQuickMenuOpenChange}
+          />
         </ReactReaderProvider>
       </ChakraProvider>,
     )
@@ -100,8 +105,9 @@ const openTableOfContents = async () => {
 }
 
 describe("a row of the table of contents", () => {
-  it("navigates the reader to its chapter, and leaves the URL of the page as it was", async () => {
-    const reader = await openTableOfContents()
+  it("navigates the reader to its chapter, closes the dialog and the quick menu, and leaves the URL of the page as it was", async () => {
+    const onQuickMenuOpenChange = vi.fn()
+    const reader = await openTableOfContents(onQuickMenuOpenChange)
     const goToUrl = vi.spyOn(reader.navigation, "goToUrl")
     const pageUrlBeforeTheClick = window.location.href
     const row = document.querySelector<HTMLElement>(`[role="dialog"] li button`)
@@ -114,9 +120,15 @@ describe("a row of the table of contents", () => {
 
     expect({
       navigatedTo: goToUrl.mock.calls,
+      openDialogs: document.querySelectorAll(
+        `[role="dialog"][data-state="open"]`,
+      ).length,
+      quickMenuOpenChanges: onQuickMenuOpenChange.mock.calls,
       pageUrl: window.location.href,
     }).toEqual({
       navigatedTo: [[`chapter-1.xhtml`]],
+      openDialogs: 0,
+      quickMenuOpenChanges: [[false]],
       pageUrl: pageUrlBeforeTheClick,
     })
   })

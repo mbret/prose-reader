@@ -20,6 +20,7 @@ import { usePreventInteractionOnSelection } from "./annotations/usePreventIntera
 import { Spine } from "./common/Spine.tsx"
 import { Toaster } from "./components/ui/toaster.tsx"
 import {
+  type ReaderDialog,
   ReaderViewContext,
   type ReaderViewContextType,
   type ReaderViewProps,
@@ -66,48 +67,31 @@ const InnerReactReader = memo(
       onItemClick,
       quickMenuOpen,
       onQuickMenuOpenChange,
+      openedDialog,
+      onOpenedDialogChange,
     } = useReaderViewContext()
-    const [isTableOfContentsOpen, setIsTableOfContentsOpen] = useState(false)
-    const [isHelpOpen, setIsHelpOpen] = useState(false)
-    const [isSearchOpen, setIsSearchOpen] = useState(false)
-    const [isAnnotationsOpenWith, setIsAnnotationsOpenWith] = useState<
-      "bookmarks" | "annotations" | undefined
-    >(undefined)
-    const [isGalleryOpen, setIsGalleryOpen] = useState(false)
-    const [isLayoutOpen, setIsLayoutOpen] = useState(false)
-    const [isThemeOpen, setIsThemeOpen] = useState(false)
 
     const onNavigate = useCallback(() => {
-      setIsTableOfContentsOpen(false)
-      setIsHelpOpen(false)
-      setIsSearchOpen(false)
-      setIsAnnotationsOpenWith(undefined)
+      onOpenedDialogChange(undefined)
       onQuickMenuOpenChange(false)
-      setIsGalleryOpen(false)
-    }, [onQuickMenuOpenChange])
+    }, [onOpenedDialogChange, onQuickMenuOpenChange])
 
-    const _onItemClick: NonNullable<typeof onItemClick> = useCallback(
-      (item) => {
-        if (item === "annotations") {
-          setIsAnnotationsOpenWith("annotations")
-        } else if (item === "search") {
-          setIsSearchOpen(true)
-        } else if (item === "help") {
-          setIsHelpOpen(true)
-        } else if (item === "toc") {
-          setIsTableOfContentsOpen(true)
-        } else if (item === "bookmarks") {
-          setIsAnnotationsOpenWith("bookmarks")
-        } else if (item === "gallery") {
-          setIsGalleryOpen(true)
-        } else if (item === "layout") {
-          setIsLayoutOpen(true)
-        } else if (item === "theme") {
-          setIsThemeOpen(true)
-        }
-        onItemClick?.(item)
+    const openDialogOfItemAndReportItem: NonNullable<typeof onItemClick> =
+      useCallback(
+        (item) => {
+          if (item !== "more" && item !== "back") {
+            onOpenedDialogChange(item)
+          }
+          onItemClick?.(item)
+        },
+        [onOpenedDialogChange, onItemClick],
+      )
+
+    const closeDialogOnDismiss = useCallback(
+      (open: boolean) => {
+        if (!open) onOpenedDialogChange(undefined)
       },
-      [onItemClick],
+      [onOpenedDialogChange],
     )
 
     return (
@@ -129,31 +113,51 @@ const InnerReactReader = memo(
           </Spine>
           <PageHeadersAndFooters />
           <SpreadRotationHint />
-          <GalleryDialog open={isGalleryOpen} setOpen={setIsGalleryOpen} />
-          <RefitDialog />
-          <LayoutDialog open={isLayoutOpen} setOpen={setIsLayoutOpen} />
-          <ThemeDialog open={isThemeOpen} setOpen={setIsThemeOpen} />
-          <QuickMenu onItemClick={_onItemClick} />
+          <GalleryDialog
+            open={openedDialog === "gallery"}
+            setOpen={closeDialogOnDismiss}
+          />
+          <RefitDialog
+            open={openedDialog === "refit"}
+            setOpen={closeDialogOnDismiss}
+          />
+          <LayoutDialog
+            open={openedDialog === "layout"}
+            setOpen={closeDialogOnDismiss}
+          />
+          <ThemeDialog
+            open={openedDialog === "theme"}
+            setOpen={closeDialogOnDismiss}
+          />
+          <QuickMenu onItemClick={openDialogOfItemAndReportItem} />
           <ZoomControls />
           <AnnotateControls />
           <AnnotationDrawer />
-          <FontSizeControlsDialog />
-          <HelpDialog open={isHelpOpen} setOpen={setIsHelpOpen} />
+          <FontSizeControlsDialog
+            open={openedDialog === "fontSize"}
+            setOpen={closeDialogOnDismiss}
+          />
+          <HelpDialog
+            open={openedDialog === "help"}
+            setOpen={closeDialogOnDismiss}
+          />
           <TableOfContentsDialog
-            open={isTableOfContentsOpen}
-            setOpen={setIsTableOfContentsOpen}
+            open={openedDialog === "toc"}
+            setOpen={closeDialogOnDismiss}
             onNavigate={onNavigate}
           />
           <SearchDialog
-            open={isSearchOpen}
-            setOpen={setIsSearchOpen}
+            open={openedDialog === "search"}
+            setOpen={closeDialogOnDismiss}
             onNavigate={onNavigate}
           />
           <AnnotationsDialog
-            openWith={isAnnotationsOpenWith}
-            setOpen={(open) =>
-              setIsAnnotationsOpenWith(open ? "annotations" : undefined)
+            openWith={
+              openedDialog === "annotations" || openedDialog === "bookmarks"
+                ? openedDialog
+                : undefined
             }
+            setOpen={closeDialogOnDismiss}
             onNavigate={onNavigate}
           />
           <Presence
@@ -202,8 +206,7 @@ export const ReactReader = memo(function ReactReader({
     defaultValue: false,
     onChange: onQuickMenuOpenChange,
   })
-  const [isFontSizeMenuOpen, setIsFontSizeMenuOpen] = useState(false)
-  const [isRefitMenuOpen, setIsRefitMenuOpen] = useState(false)
+  const [openedDialog, setOpenedDialog] = useState<ReaderDialog>()
   const readerView = useMemo(
     (): ReaderViewContextType => ({
       enableFloatingTime,
@@ -212,10 +215,8 @@ export const ReactReader = memo(function ReactReader({
       onItemClick,
       quickMenuOpen: isQuickMenuOpen,
       onQuickMenuOpenChange: setIsQuickMenuOpen,
-      fontSizeMenuOpen: isFontSizeMenuOpen,
-      onFontSizeMenuOpenChange: setIsFontSizeMenuOpen,
-      refitMenuOpen: isRefitMenuOpen,
-      onRefitMenuOpenChange: setIsRefitMenuOpen,
+      openedDialog,
+      onOpenedDialogChange: setOpenedDialog,
     }),
     [
       enableFloatingTime,
@@ -224,8 +225,7 @@ export const ReactReader = memo(function ReactReader({
       onItemClick,
       isQuickMenuOpen,
       setIsQuickMenuOpen,
-      isFontSizeMenuOpen,
-      isRefitMenuOpen,
+      openedDialog,
     ],
   )
   const { container: { props: containerProps = {} } = {} } = slots ?? {}

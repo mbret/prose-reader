@@ -1,15 +1,6 @@
-import { Button, Stack } from "@chakra-ui/react"
+import { Stack } from "@chakra-ui/react"
 import { memo } from "react"
-import {
-  DialogActionTrigger,
-  DialogBody,
-  DialogCloseTrigger,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogRoot,
-  DialogTitle,
-} from "../components/ui/dialog.tsx"
+import { SettingsDialog } from "../components/SettingsDialog.tsx"
 import { SpreadSection } from "./SpreadSection.tsx"
 
 /**
@@ -19,29 +10,11 @@ import { SpreadSection } from "./SpreadSection.tsx"
 export const LayoutDialog = memo(
   ({ open, setOpen }: { open: boolean; setOpen: (open: boolean) => void }) => {
     return (
-      <DialogRoot
-        lazyMount
-        open={open}
-        onOpenChange={(e) => setOpen(e.open)}
-        placement="center"
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Layout</DialogTitle>
-          </DialogHeader>
-          <DialogBody>
-            <Stack gap={6}>
-              <SpreadSection />
-            </Stack>
-          </DialogBody>
-          <DialogFooter>
-            <DialogActionTrigger asChild>
-              <Button variant="outline">Close</Button>
-            </DialogActionTrigger>
-          </DialogFooter>
-          <DialogCloseTrigger />
-        </DialogContent>
-      </DialogRoot>
+      <SettingsDialog open={open} onOpenChange={setOpen} title="Layout">
+        <Stack gap={6}>
+          <SpreadSection />
+        </Stack>
+      </SettingsDialog>
     )
   },
 )

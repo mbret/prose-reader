@@ -43,6 +43,25 @@ export type ReaderViewProps = {
   onQuickMenuOpenChange?: (open: boolean) => void
 }
 
+type QuickMenuItem = Parameters<NonNullable<ReaderViewProps["onItemClick"]>>[0]
+
+export type ReaderDialog =
+  Exclude<QuickMenuItem, "more" | "back"> | "fontSize" | "refit"
+
+/**
+ * The quick menu hides its bars while one of these is open, so that the page
+ * shows what the user changes.
+ */
+const SETTINGS_DIALOGS: readonly (ReaderDialog | undefined)[] = [
+  "fontSize",
+  "refit",
+  "layout",
+  "theme",
+]
+
+export const isSettingsDialog = (dialog: ReaderDialog | undefined) =>
+  SETTINGS_DIALOGS.includes(dialog)
+
 export type ReaderViewContextType = {
   enableFloatingTime: boolean | undefined
   enableFloatingProgress: boolean
@@ -50,10 +69,8 @@ export type ReaderViewContextType = {
   onItemClick: ReaderViewProps["onItemClick"]
   quickMenuOpen: boolean
   onQuickMenuOpenChange: Dispatch<SetStateAction<boolean>>
-  fontSizeMenuOpen: boolean
-  onFontSizeMenuOpenChange: (open: boolean) => void
-  refitMenuOpen: boolean
-  onRefitMenuOpenChange: (open: boolean) => void
+  openedDialog: ReaderDialog | undefined
+  onOpenedDialogChange: (dialog: ReaderDialog | undefined) => void
 }
 
 export const ReaderViewContext = createContext<
