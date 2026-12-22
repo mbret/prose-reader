@@ -6,7 +6,6 @@ import {
   distinctUntilChanged,
   EMPTY,
   endWith,
-  finalize,
   first,
   ignoreElements,
   map,
@@ -291,29 +290,13 @@ export abstract class DocumentRenderer extends ReactiveEntity<DocumentRendererSt
   }
 
   /**
-   * Automatically release on complete or error.
+   * Gives the document of the item once, built without displaying it, or
+   * `undefined` when the item has none or its render fails.
    */
-  public renderHeadless(): Observable<
-    { doc: Document; release: () => void } | undefined
-  > {
-    const releaseSubject = new Subject<void>()
-
-    return defer(() => this.onRenderHeadless({ release: releaseSubject })).pipe(
+  public renderHeadless(): Observable<Document | undefined> {
+    return defer(() => this.onRenderHeadless()).pipe(
       endWith(undefined),
       first(),
-      map((doc) => {
-        if (!doc) return undefined
-
-        return {
-          doc,
-          release: () => {
-            releaseSubject.next(undefined)
-          },
-        }
-      }),
-      finalize(() => {
-        releaseSubject.complete()
-      }),
       catchError((e) => {
         Report.error(e)
 
@@ -360,9 +343,11 @@ export abstract class DocumentRenderer extends ReactiveEntity<DocumentRendererSt
     super.destroy()
   }
 
-  abstract onRenderHeadless(params: {
-    release: Observable<void>
-  }): Observable<Document | undefined>
+  /**
+   * Build the document of the item without displaying it, and emit it. Emit
+   * `undefined`, or complete, when the item has none.
+   */
+  abstract onRenderHeadless(): Observable<Document | undefined>
 
   /**
    * Release the resources of the document. Called once for each load, to

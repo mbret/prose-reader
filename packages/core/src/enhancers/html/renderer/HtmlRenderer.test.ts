@@ -572,9 +572,7 @@ describe(`HtmlRenderer`, () => {
     ])(`gives the document of a resource served as %s`, async (mediaType) => {
       const headlessDocument = await renderHeadlessWithMediaType(mediaType)
 
-      expect(headlessDocument?.doc.querySelector(`p`)?.textContent).toBe(
-        `a text`,
-      )
+      expect(headlessDocument?.querySelector(`p`)?.textContent).toBe(`a text`)
     })
 
     /** The bytes of a document that says "café", with its é as `eAcute`. */
@@ -595,7 +593,7 @@ describe(`HtmlRenderer`, () => {
       })
       const headlessDocument = await firstValueFrom(renderer.renderHeadless())
 
-      return headlessDocument?.doc.querySelector(`p`)?.textContent
+      return headlessDocument?.querySelector(`p`)?.textContent
     }
 
     it(`reads the text of a document in the charset its content type declares`, async () => {
@@ -681,7 +679,7 @@ describe(`HtmlRenderer`, () => {
           resources: { [textFileHref]: resource },
         })
 
-        return (await firstValueFrom(renderer.renderHeadless()))?.doc
+        return firstValueFrom(renderer.renderHeadless())
       }
 
       it(`gives the page the file is shown as, with its text`, async () => {

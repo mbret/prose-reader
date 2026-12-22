@@ -1,5 +1,5 @@
 import { deferIdle, extendReader, type Reader } from "@prose-reader/core"
-import { catchError, defer, finalize, forkJoin, map, of, switchMap } from "rxjs"
+import { catchError, defer, forkJoin, map, of, switchMap } from "rxjs"
 import { report } from "./report.ts"
 import { searchTextRangesInNode } from "./search.ts"
 import type { ResultItem, SearchEnhancerAPI, SearchResult } from "./types.ts"
@@ -29,9 +29,7 @@ export const searchEnhancer =
       }
 
       return deferIdle(() => reader.renderHeadless(index)).pipe(
-        switchMap((result) => {
-          const { doc, release } = result || {}
-
+        switchMap((doc) => {
           if (!doc) return of([])
 
           return deferIdle(() =>
@@ -43,9 +41,6 @@ export const searchEnhancer =
               ),
             ),
           ).pipe(
-            finalize(() => {
-              release?.()
-            }),
             catchError((e) => {
               report.error(e)
 

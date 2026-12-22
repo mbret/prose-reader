@@ -136,7 +136,7 @@ reader.navigation.goToCfi(result.cfi)
 ## How it searches
 
 A search renders every spine item headless: it gets a document for the item
-apart from the displayed book, searches it and releases it. See
+apart from the displayed book, and searches it. See
 [Headless Rendering](/learn/headless-rendering). Each step waits until the
 browser is idle, with `requestIdleCallback`, or a timeout where it is not
 available.
