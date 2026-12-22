@@ -57,8 +57,12 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: playwright-report-${{ matrix.engine }}-${{ matrix.shard }}
-          path: apps/tests/test-results/
+          # The `test.fail` test of tests/utils/test.spec.ts writes the excluded
+          # file when it passes. The folder is named after the test's title.
+          path: |
+            apps/tests/test-results/
+            !apps/tests/test-results/utils-test-*-it-does-not-remove-*/error-context.md
           retention-days: 15
-          # Playwright only writes here for a failed or retried test, so a
-          # green job has nothing to upload and nothing to warn about
+          # Playwright writes the other files only for a failed or retried
+          # test, so a green job has nothing to upload and nothing to warn about
           if-no-files-found: ignore
