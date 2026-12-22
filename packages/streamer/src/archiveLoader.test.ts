@@ -175,6 +175,30 @@ describe(`Given an Infinity TTL`, () => {
     })
   })
 
+  describe(`and an access between a purge and the release`, () => {
+    it(`should keep the archive open once released`, async () => {
+      const closeFnMock = vitest.fn(() => Promise.resolve())
+
+      const archiveLoader = createArchiveLoader({
+        getArchive: async () => createArchiveClosedBy(closeFnMock),
+        cleanArchiveAfter: Infinity,
+      })
+
+      const firstHold = holdArchive(archiveLoader, ``)
+
+      await firstHold.archive
+
+      archiveLoader.purge()
+
+      const secondHold = holdArchive(archiveLoader, ``)
+
+      firstHold.release()
+      secondHold.release()
+
+      expect(closeFnMock).not.toBeCalled()
+    })
+  })
+
   describe(`and a purge before releasing an archive`, () => {
     it(`should close archive as soon as released`, async () => {
       const closeFnMock = vitest.fn(() => Promise.resolve())
@@ -226,41 +250,29 @@ describe(`Given an archive that rejects`, () => {
 })
 
 describe(`Given a long coming archive`, () => {
-  describe(`when a purge is triggered before the archive is ready`, async () => {
-    it(`should not release the archive as soon as it's released`, async () => {
+  describe(`when a purge is triggered before the archive is ready`, () => {
+    it(`should close the archive as soon as released`, async () => {
       const closeFnMock = vitest.fn(() => Promise.resolve())
+      const archiveLoad = Promise.withResolvers<Archive>()
 
       const archiveLoader = createArchiveLoader({
-        getArchive: async () => {
-          await new Promise((resolve) => setTimeout(resolve, 100))
-
-          return createArchiveClosedBy(closeFnMock)
-        },
-        cleanArchiveAfter: 10,
+        getArchive: () => archiveLoad.promise,
+        cleanArchiveAfter: Infinity,
       })
-
-      setTimeout(() => {
-        archiveLoader.purge()
-      }, 50)
 
       const { archive, release } = holdArchive(archiveLoader, `_`)
 
-      // The purge, then the archive.
-      await vitest.advanceTimersByTimeAsync(100)
+      archiveLoader.purge()
+      archiveLoad.resolve(createArchiveClosedBy(closeFnMock))
 
-      const loadedArchive = await archive
-
-      release()
-
-      expect(archiveLoader._archives._?.state.archive).toEqual(loadedArchive)
+      await archive
 
       expect(closeFnMock).not.toBeCalled()
 
-      await vitest.advanceTimersByTimeAsync(50)
-
-      expect(archiveLoader._archives).toEqual({})
+      release()
 
       expect(closeFnMock).toBeCalledTimes(1)
+      expect(archiveLoader._archives).toEqual({})
     })
   })
 
