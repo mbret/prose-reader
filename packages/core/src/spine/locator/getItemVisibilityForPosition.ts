@@ -98,30 +98,20 @@ export const getItemVisibilityForPosition = ({
     | { type: "pixels"; value: number }
   restrictToScreen?: boolean
 }) => {
-  const viewportLeft = viewportPosition.x
-  const viewportRight = viewportPosition.x + (viewportPosition.width - 1)
-
-  const viewportTop = viewportPosition.y
-  const viewportBottom = Math.max(
-    viewportPosition.y + (viewportPosition.height - 1),
-    0,
-  )
-
   const visibleWidthOfItem = Math.max(
     0,
-    Math.min(right, viewportRight) - Math.max(left, viewportLeft),
+    Math.min(right, viewportPosition.right) -
+      Math.max(left, viewportPosition.left),
   )
 
   const visibleHeightOfItem = Math.max(
     0,
-    Math.min(bottom, viewportBottom) - Math.max(top, viewportTop),
+    Math.min(bottom, viewportPosition.bottom) -
+      Math.max(top, viewportPosition.top),
   )
 
   const itemIsOnTheOuterEdge =
     visibleWidthOfItem <= 0 || visibleHeightOfItem <= 0
-
-  // const thresholdValidRightEdge = viewportRight - viewportWidth * threshold
-  // const thresholdValidLeftEdge = viewportLeft + viewportWidth * threshold
 
   if (itemIsOnTheOuterEdge) return { visible: false }
 
