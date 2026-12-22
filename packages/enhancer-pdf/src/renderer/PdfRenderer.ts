@@ -259,11 +259,17 @@ export class PdfRenderer extends DocumentRenderer {
       switchMap(() => {
         this.renderTask = undefined
 
-        const frameDoc = frameElement?.contentDocument
-        const pdfPage = this.pageProxy
+        const frameDoc = frameElement.contentDocument
 
-        // The page is still loading: the layout once it is loaded sizes it.
-        if (!frameDoc || !frameElement || !pdfPage || !this.textLayer) {
+        /**
+         * While the page loads, `textLayer` is the one of its previous load, or
+         * one that still renders. The layout that follows the load sizes it.
+         */
+        if (
+          this.value.loadStatus !== `loaded` ||
+          !frameDoc ||
+          !this.textLayer
+        ) {
           return of(undefined)
         }
 
