@@ -93,9 +93,7 @@ export const attachFrameSrc = ({
             }
 
             const resourceResponse$ =
-              resource instanceof URL
-                ? from(resourcesHandler.fetchResource())
-                : of(resource)
+              resource instanceof URL ? from(fetch(resource)) : of(resource)
 
             return resourceResponse$.pipe(
               switchMap((response) =>

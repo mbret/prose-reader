@@ -1282,6 +1282,21 @@ describe(`HtmlRenderer`, () => {
     })
   })
 
+  describe(`given a document on another origin than the page's, which the reader fetches`, () => {
+    const documentHref = `https://book.invalid/EPUB/chapter.xhtml`
+
+    it(`asks getResource for it once, and shows it`, async () => {
+      const { load, waitForLoaded, getDocument, requestedResourceHrefs } =
+        setup({ documentHref, resources: {}, servesAtUrls: true })
+
+      load(documentWith(``, `<p>a text</p>`))
+      await waitForLoaded()
+
+      expect(getDocument()?.querySelector(`p`)?.textContent).toBe(`a text`)
+      expect(requestedResourceHrefs).toEqual([documentHref])
+    })
+  })
+
   describe(`given a document loaded by its url, with images`, () => {
     // On the page's origin, so the frame loads the document from its url.
     const documentHref = `${window.location.origin}/EPUB/chapter.xhtml`
