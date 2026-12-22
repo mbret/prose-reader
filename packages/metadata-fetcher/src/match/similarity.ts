@@ -65,9 +65,12 @@ const SUBTITLE_REPAIR_CEILING = 0.9
 type TitleDivision = "volume" | "part" | "book"
 const TITLE_DIVISIONS: ReadonlyArray<TitleDivision> = ["volume", "part", "book"]
 
-/** `Vol. 2`, `Tome 02`, `Book One`, `Part III`, `Vol. 4.5`, `ワンピースvol.3巻`. */
+/**
+ * `Vol. 2`, `Tome 02`, `Book One`, `Part III`, `Vol. 4.5`, `ワンピースvol.3巻`.
+ * Two decimals at most: `Vol.02.2005` is volume 2, then a year.
+ */
 const DIVISION_WORD_PATTERN =
-  /(?:^|[^a-z\d])(volumes?|vols?|tome|parts?|books?)(?:[^\p{L}\p{N}]+|(?=\d))([a-z\d]+(?:\.\d\b)?)/gu
+  /(?:^|[^a-z\d])(volumes?|vols?|tome|parts?|books?)(?:[^\p{L}\p{N}]+|(?=\d))([a-z\d]+(?:\.\d{1,2}\b)?)/gu
 
 /**
  * `v02`, `T02`, `v. 2`. The letter also has other uses, which are not read:
@@ -212,7 +215,7 @@ export const titleDivisionNumbers = (value: string): ReadonlySet<number> => {
 const BRACKET = /[()[\]]/
 /** The digits after a decimal point are no number of their own: `v5.0`. */
 const ENDING_NUMBER_PATTERN =
-  /(?:^|[^a-z\d.]|\D\.)(\d+(?:\.\d)?)[^\p{L}\p{N}]*$/iu
+  /(?:^|[^a-z\d.]|\D\.)(\d+(?:\.\d{1,2})?)[^\p{L}\p{N}]*$/iu
 
 /** `3` ends a part of `Naruto 03`, `Naruto (3)` and `Naruto 3: The Bridge`. */
 const isNumberEndingTitlePart = (title: string, number: number): boolean =>
