@@ -94,6 +94,21 @@ declare module "@prose-reader/react-reader" {
 }
 ```
 
+If your app creates readers with different enhancers, declare the type that they all share. In this example, the reader of a preview has no annotations:
+
+```typescript
+export const createPreviewReader = searchEnhancer(gesturesEnhancer(createReader))
+export const createBookReader = annotationsEnhancer(createPreviewReader)
+
+declare module "@prose-reader/react-reader" {
+  interface Register {
+    reader: ReturnType<typeof createPreviewReader>
+  }
+}
+```
+
+`useReader()` then returns the shared type, without the APIs of the enhancers that only some of the readers have. Here, it has `reader.search` but not `reader.annotations`.
+
 The declared reader needs the gestures enhancer. Without it, react-reader ignores the declaration: `useReader()` and `createReader` keep the default type. The package exports the type in use, declared or default, as `ReactReaderReader`.
 
 ## Settings
@@ -231,6 +246,8 @@ import { searchEnhancer } from "@prose-reader/enhancer-search"
 
 export const createAppReader = searchEnhancer(gesturesEnhancer(createReader))
 ```
+
+Each reader shows the features of its own enhancers, whatever type you [declare](#using-the-reader).
 
 :::caution
 We are detecting certain markers in the enhancers to verify whether they exist and are valid. This is assuming you don't fiddle with them. The general rule of enhancers is to allow augmentation but not alteration.

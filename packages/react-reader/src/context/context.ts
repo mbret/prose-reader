@@ -32,6 +32,10 @@ import type {
  * }
  * ```
  *
+ * If your app creates readers with different enhancers, declare the type that
+ * they all share. `useReader()` then returns the shared type, without the APIs
+ * of the enhancers that only some of the readers have.
+ *
  * The reader needs the gestures enhancer. Without it, react-reader ignores
  * the declaration.
  */
