@@ -147,14 +147,13 @@ if (best) db.put(bookId, { version: FETCHED_METADATA_VERSION, match: best })
 // a migration scoring records stored before metadata-fetcher, offline, writes
 // the same shape — and has no fetchMetadata result to read the version from,
 // so it accepts by the threshold fetchMetadata uses when given no minScore
-const { score, signals } = scoreMetadataCandidate(input, legacy.metadata)
+const scoring = scoreMetadataCandidate(input, legacy.metadata)
 db.put(bookId, {
   version: FETCHED_METADATA_VERSION,
   match: {
     providerId: legacy.providerId,
-    score,
-    signals,
-    accepted: score >= DEFAULT_METADATA_MATCH_MIN_SCORE,
+    ...scoring,
+    accepted: scoring.score >= DEFAULT_METADATA_MATCH_MIN_SCORE,
     metadata: legacy.metadata,
   },
 })
@@ -173,6 +172,8 @@ type MetadataMatch = {
   providerId: string
   /** 0–1 aggregate confidence */
   score: number
+  /** an identifier settled the score at 1; absent otherwise */
+  identityConfirmed?: true
   /** every field comparison behind the score */
   signals: {
     field: "isbn" | "gtin" | "identifiers" | "title" | "authors" |
@@ -231,6 +232,13 @@ The rules:
 if (!fetched.matches.some(({ accepted }) => accepted)) {
   showPicker(fetched.matches) // nothing convincing — let the user choose
 }
+```
+
+A match has `identityConfirmed: true` when an ISBN, a GTIN or another shared identifier settled its score. Read it to apply a match without asking the user. A `score` of `1` alone does not say this: a book looked up by its title reaches it when the titles agree.
+
+```typescript
+const confirmed = fetched.matches.find((match) => match.identityConfirmed)
+if (confirmed) applyMetadata(confirmed.metadata) // same identifier — no need to ask
 ```
 
 ## Options
