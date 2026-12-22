@@ -244,7 +244,7 @@ See [Search](/enhancers/search) to install enhancer
 
 See [Annotations](/enhancers/annotations) to install enhancer
 
-* Bookmarking a page is done by tapping the top right corner of the page. A second tap there removes the bookmark, with its note if it has one.
+* Bookmarking a page is done by tapping the top right corner of the page. A second tap there removes every bookmark of the page, with their notes.
 * The Bookmarks tab of the Annotations dialog lists the page bookmarks, and the Annotations tab lists the highlights. See [Annotations](/learn/annotations#avoid-user-confusion-or-frustration).
 * `onAnnotationCreate` receives the bookmark: a `NewAnnotation` with only a `cfi`.
 
@@ -252,7 +252,7 @@ See [Annotations](/enhancers/annotations) to install enhancer
 
 See [Annotations](/enhancers/annotations) to install enhancer
 
-* Pass your annotations to `ReactReaderProvider` as `annotations`. Add the one that `onAnnotationCreate` reports, with an `id` of your own. Merge what `onAnnotationUpdate` reports into the annotation with that `id`. Remove the annotation whose `id` `onAnnotationDelete` reports.
+* Pass your annotations to `ReactReaderProvider` as `annotations`. Add the one that `onAnnotationCreate` reports, with an `id` of your own. Merge what `onAnnotationUpdate` reports into the annotation with that `id`. Remove the annotation whose `id` `onAnnotationDelete` reports from your latest list, as `setAnnotations((previous) => previous.filter((annotation) => annotation.id !== id))` does: a tap that removes several bookmarks reports them one by one, before your app renders again.
 * `onAnnotationCreate` receives a `NewAnnotation`: an annotation without an `id`. Give it an `id` of your own, then store it as it is. For a highlight, it has a `cfi`, a `highlightedText`, a `highlightColor` and `notes`. See [The text of a highlight](/enhancers/annotations#the-text-of-a-highlight).
 * The Annotations tab of the Annotations dialog shows the `highlightedText` of each highlight. For a highlight without one, it shows the text at its CFI once the document of its chapter is loaded and the CFI resolves in it. When that text is empty, as for a highlight of an image, the row shows the page of the highlight.
 * A row whose annotation has a CFI that names no spine item of the book, such as a CFI that cannot be read or one of a chapter the book does not have, says that it is not found in this book. The row is disabled, as the reader ignores a navigation there. An annotation whose CFI cannot be read is listed in the Annotations tab.

@@ -8,10 +8,7 @@ import {
 import { readSettledPagination, waitForSettled } from "../../utils/pagination"
 import { getReader } from "../../utils/reader"
 import { test } from "../../utils/test"
-
-const url = "http://localhost:3333/tests/bookmarks/react-reader/index.html"
-const windowSize = { width: 600, height: 800 }
-const marker = '[role="img"][aria-label="Bookmarked page"]'
+import { marker, tapTopRightCorner, url, windowSize } from "./bookmarksPage"
 
 /**
  * Records each bookmark marker react-reader puts in the page from now on, and
@@ -76,7 +73,7 @@ test.describe("Given a page bookmarked in the middle of a chapter", () => {
     })
 
     // A tap on the top right corner of the page bookmarks it.
-    await page.mouse.click(windowSize.width - 10, 10)
+    await tapTopRightCorner(page)
 
     await expect(page.locator(marker)).toHaveCount(1)
     await expect(page.locator(marker)).toBeInViewport()
@@ -136,7 +133,7 @@ test.describe("Given a page bookmarked in the middle of a chapter", () => {
     await expect(page.locator(marker)).toBeInViewport()
 
     // A second tap on the corner removes the bookmark.
-    await page.mouse.click(windowSize.width - 10, 10)
+    await tapTopRightCorner(page)
 
     await expect(page.locator(marker)).toBeHidden()
   })
