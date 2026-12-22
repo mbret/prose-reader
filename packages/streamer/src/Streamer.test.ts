@@ -92,6 +92,117 @@ describe("Given an archive held through accessArchive", () => {
   })
 })
 
+/**
+ * A streamer whose archives load when the test says, and the keys of the
+ * archives that are open.
+ */
+const createStreamerWithArchivesLoadedByTheTest = () => {
+  const openArchiveKeys = new Set<string>()
+  const archiveLoads = new Map<string, PromiseWithResolvers<Archive>>()
+  const streamer = new Streamer({
+    cleanArchiveAfter: Infinity,
+    getArchive: (key) => {
+      const archiveLoad = Promise.withResolvers<Archive>()
+
+      archiveLoads.set(key, archiveLoad)
+
+      return archiveLoad.promise
+    },
+  })
+
+  const finishLoadingArchive = async (key: string) => {
+    const archiveLoad = archiveLoads.get(key)
+
+    openArchiveKeys.add(key)
+    archiveLoad?.resolve(
+      createArchiveWithOnePage({
+        body: key,
+        close: async () => {
+          openArchiveKeys.delete(key)
+        },
+      }),
+    )
+
+    await archiveLoad?.promise
+  }
+
+  return { streamer, openArchiveKeys, finishLoadingArchive }
+}
+
+describe("Given another book is asked for", () => {
+  it("should close the previous one as soon as it has loaded when it was still loading", async () => {
+    const { streamer, openArchiveKeys, finishLoadingArchive } =
+      createStreamerWithArchivesLoadedByTheTest()
+
+    streamer.accessArchive("previous").subscribe().unsubscribe()
+    streamer.accessArchive("next").subscribe().unsubscribe()
+
+    await finishLoadingArchive("next")
+    await finishLoadingArchive("previous")
+
+    expect([...openArchiveKeys]).toEqual(["next"])
+  })
+
+  it("should serve the previous one that was still loading, then close it", async () => {
+    const { streamer, openArchiveKeys, finishLoadingArchive } =
+      createStreamerWithArchivesLoadedByTheTest()
+
+    const previousPage = streamer.fetchResource({
+      key: "previous",
+      resourcePath: "page.jpg",
+    })
+
+    streamer.accessArchive("next").subscribe().unsubscribe()
+
+    await finishLoadingArchive("next")
+    await finishLoadingArchive("previous")
+
+    expect(await (await previousPage).text()).toBe("previous")
+    expect([...openArchiveKeys]).toEqual(["next"])
+  })
+
+  it("should close the previous one on its release when it was asked for again in between", async () => {
+    const { streamer, openArchiveKeys, finishLoadingArchive } =
+      createStreamerWithArchivesLoadedByTheTest()
+
+    const firstHold = streamer.accessArchive("previous").subscribe()
+
+    await finishLoadingArchive("previous")
+
+    streamer.accessArchive("next").subscribe()
+
+    await finishLoadingArchive("next")
+
+    const secondHold = streamer.accessArchive("previous").subscribe()
+
+    streamer.accessArchive("next").subscribe()
+    firstHold.unsubscribe()
+
+    expect([...openArchiveKeys]).toEqual(["previous", "next"])
+
+    secondHold.unsubscribe()
+
+    expect([...openArchiveKeys]).toEqual(["next"])
+  })
+
+  it("should keep the previous one instead when it is asked for again before its release", async () => {
+    const { streamer, openArchiveKeys, finishLoadingArchive } =
+      createStreamerWithArchivesLoadedByTheTest()
+
+    const firstHold = streamer.accessArchive("previous").subscribe()
+
+    await finishLoadingArchive("previous")
+
+    streamer.accessArchive("next").subscribe().unsubscribe()
+    streamer.accessArchive("previous").subscribe().unsubscribe()
+    firstHold.unsubscribe()
+
+    await finishLoadingArchive("next")
+
+    expect([...openArchiveKeys]).toEqual(["previous"])
+  })
+})
+
 describe("Given an onManifestSuccess that emits more than one manifest", () => {
   it("should serve the last manifest it emits", async () => {
     const streamer = new Streamer({
