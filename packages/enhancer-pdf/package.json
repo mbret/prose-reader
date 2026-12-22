@@ -49,8 +49,5 @@
     "@prose-reader/core": "workspace:^",
     "pdfjs-dist": ">=6.2.108 <7",
     "rxjs": "^7.5.5"
-  },
-  "engines": {
-    "node": ">=22.12"
   }
 }

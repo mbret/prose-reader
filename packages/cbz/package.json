@@ -52,8 +52,5 @@
     "@prose-reader/core": "workspace:^",
     "@prose-reader/shared": "workspace:^",
     "@prose-reader/streamer": "workspace:^"
-  },
-  "engines": {
-    "node": ">=22.12"
   }
 }
