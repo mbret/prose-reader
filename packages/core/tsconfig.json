@@ -1,26 +1,7 @@
 {
+  "extends": "../../tsconfig.web.json",
   "compilerOptions": {
-    "outDir": "dist",
-    "noImplicitAny": true,
-    "module": "es6",
-    "target": "es6",
-    "lib": ["dom", "dom.iterable", "esnext"],
-    "strict": true,
-    "moduleResolution": "Bundler",
-    "allowImportingTsExtensions": true,
-    "allowSyntheticDefaultImports": true,
-    "noUncheckedIndexedAccess": true,
-    "declaration": false,
-    "pretty": false,
-    "strictFunctionTypes": true,
-    "strictBindCallApply": true,
-    "noUnusedParameters": true,
-    "noPropertyAccessFromIndexSignature": true,
-    "sourceMap": true,
-    "noEmit": true,
-    "isolatedModules": true,
-    "skipLibCheck": true
+    "noPropertyAccessFromIndexSignature": true
   },
-  "include": ["src/**/*"],
-  "exclude": ["dist", "**/*.spec.ts"]
+  "include": ["src"]
 }

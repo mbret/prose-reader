@@ -46,9 +46,7 @@
     "@prose-reader/shared": "workspace:^"
   },
   "devDependencies": {
-    "jszip": "^3.10.2",
-    "typescript": "*",
-    "vite": "^8.4.4"
+    "jszip": "^3.10.2"
   },
   "engines": {
     "node": ">=22.12"
