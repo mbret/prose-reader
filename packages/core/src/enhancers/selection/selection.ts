@@ -1,9 +1,10 @@
+import type { DomPosition } from "@prose-reader/cfi"
 import { Report } from "../../report.ts"
 import type { SpineItem } from "../../spineItem/SpineItem.ts"
 
 export const getRangeFromSelection = (
-  anchor: { node: Node; offset?: number },
-  focus: { node: Node; offset?: number },
+  anchor: DomPosition,
+  focus: DomPosition,
 ) => {
   const range = anchor.node.ownerDocument?.createRange()
   const comparison = anchor.node.compareDocumentPosition(focus.node)

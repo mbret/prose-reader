@@ -1,4 +1,5 @@
 import {
+  type DomPosition,
   generate,
   getEpubCfiSpineItemref,
   isIndirectionOnly,
@@ -9,7 +10,7 @@ import { generateXPointer } from "./generate.ts"
 import { parseXPointer } from "./parse.ts"
 import { resolveXPointer } from "./resolve.ts"
 import { serializeXPointer } from "./serialize.ts"
-import type { DomPosition, ParsedXPointer } from "./types.ts"
+import type { ParsedXPointer } from "./types.ts"
 
 export type XPointerSpineItem = {
   /** The spine item's content document, parsed as XHTML (what prose renders in its frames). */
