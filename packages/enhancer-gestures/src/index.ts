@@ -13,9 +13,7 @@ import {
   TapRecognizer,
 } from "gesturx"
 import {
-  distinctUntilChanged,
   filter,
-  map,
   merge,
   Observable,
   of,
@@ -74,10 +72,7 @@ export const gesturesEnhancer =
     })
 
     const failWithTextSelection: FailWith = {
-      running$: reader.selection.selection$.pipe(
-        map((selection) => selection !== undefined),
-        distinctUntilChanged(),
-      ),
+      running$: reader.selection.hasSelection$,
     }
 
     const failWithPinchWhenItCancelsPan: FailWith = {

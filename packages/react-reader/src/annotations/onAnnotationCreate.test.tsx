@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ReaderContextProvider } from "../context/ReaderContextProvider.tsx"
 import { ReaderInContext } from "../tests/ReaderInContext.tsx"
+import { selectTextAndRelease, waitForInAct } from "../tests/selectText.ts"
 import {
   installJsdomLayout,
   mountTextDocumentReader,
@@ -28,13 +29,6 @@ function BookmarkOnCornerTap() {
 
   return null
 }
-
-/**
- * Waits for `assertion` to pass inside `act`: the reader emits on its own
- * timers, and what the components render from it must be flushed.
- */
-const waitForInAct = <Result,>(assertion: () => Result) =>
-  act(() => vi.waitFor(assertion))
 
 /**
  * An app stores what `onAnnotationCreate` reports, in IndexedDB or through
@@ -77,38 +71,6 @@ describe("onAnnotationCreate", () => {
     })
 
     return { onAnnotationCreate }
-  }
-
-  /**
-   * Selects text in the first item's document, then releases the pointer, as
-   * a user does. The reader then holds the selection with the event that
-   * ended it, which is what the Annotate button reads.
-   */
-  const selectTextAndRelease = async () => {
-    const frameDocument = reader.spineItemsManager
-      .get(0)
-      ?.renderer.getDocumentFrame()?.contentDocument
-    const frameWindow = frameDocument?.defaultView
-    const text = frameDocument?.querySelector("p")?.firstChild
-
-    if (!frameDocument || !frameWindow || !text) {
-      throw new Error("the first item has no text to select")
-    }
-
-    await act(async () => {
-      frameDocument.getSelection()?.setBaseAndExtent(text, 2, text, 11)
-    })
-    await waitForInAct(() =>
-      expect(reader.selection.getSelection()?.type).toBe("change"),
-    )
-
-    await act(async () => {
-      frameDocument.dispatchEvent(new frameWindow.PointerEvent("pointerdown"))
-      frameDocument.dispatchEvent(new frameWindow.PointerEvent("pointerup"))
-    })
-    await waitForInAct(() =>
-      expect(reader.selection.getSelection()?.type).toBe("over"),
-    )
   }
 
   const clickButton = async (label: string) => {
@@ -193,7 +155,7 @@ describe("onAnnotationCreate", () => {
   it("reports a highlight made from the drawer with the range of the selection, the selected text, its color and notes, and neither an id nor anything of the selection", async () => {
     const { onAnnotationCreate } = await renderAnnotationCreation()
 
-    await selectTextAndRelease()
+    await selectTextAndRelease(reader)
     await clickButton("Annotate")
     await typeNotes("A note")
     await clickButton("Highlight")
