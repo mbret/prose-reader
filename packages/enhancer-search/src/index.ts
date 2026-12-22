@@ -40,13 +40,12 @@ export const searchEnhancer =
                 }),
               ),
             ),
-          ).pipe(
-            catchError((e) => {
-              report.error(e)
-
-              return of([])
-            }),
           )
+        }),
+        catchError((e) => {
+          report.error(e)
+
+          return of([])
         }),
       )
     }

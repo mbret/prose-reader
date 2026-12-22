@@ -1,6 +1,6 @@
 import type { Manifest } from "@prose-reader/shared"
-import { EMPTY, of, Subject } from "rxjs"
-import { describe, expect, it } from "vitest"
+import { of, Subject } from "rxjs"
+import { describe, expect, it, vi } from "vitest"
 import { Context } from "../../context/Context.ts"
 import { HookManager } from "../../hooks/HookManager.ts"
 import { ReaderSettingsManager } from "../../settings/ReaderSettingsManager.ts"
@@ -19,6 +19,7 @@ import {
 class TestRenderer extends DocumentRenderer {
   /** The document load of the latest `load()`, a new one each time. */
   public onLoadDocumentSubject = new Subject<void>()
+  public headlessDocumentSubject = new Subject<Document>()
   /** Every document `onCreateDocument` created, by name, in order. */
   public createdDocuments: string[] = []
   /**
@@ -64,7 +65,7 @@ class TestRenderer extends DocumentRenderer {
   }
 
   onRenderHeadless() {
-    return EMPTY
+    return this.headlessDocumentSubject.asObservable()
   }
 
   getDocumentFrame() {
@@ -795,6 +796,54 @@ describe(`DocumentRenderer`, () => {
 
       cleanup()
       expectEveryDocumentReleasedOnce()
+    })
+  })
+
+  describe(`given a headless render`, () => {
+    const renderHeadless = () => {
+      const { renderer, cleanup } = createHarness()
+      const onDocument = vi.fn()
+      const onError = vi.fn()
+
+      renderer.renderHeadless().subscribe({ next: onDocument, error: onError })
+
+      return { renderer, cleanup, onDocument, onError }
+    }
+
+    it(`gives undefined when the item has no document`, () => {
+      const { renderer, cleanup, onDocument, onError } = renderHeadless()
+
+      renderer.headlessDocumentSubject.complete()
+
+      expect(onDocument.mock.calls).toEqual([[undefined]])
+      expect(onError).not.toHaveBeenCalled()
+
+      cleanup()
+    })
+
+    it(`errors when the render fails, rather than give no document`, () => {
+      const { renderer, cleanup, onDocument, onError } = renderHeadless()
+      const renderError = new Error(`resource failed`)
+
+      renderer.headlessDocumentSubject.error(renderError)
+
+      expect(onError.mock.calls).toEqual([[renderError]])
+      expect(onDocument).not.toHaveBeenCalled()
+
+      cleanup()
+    })
+
+    it(`gives undefined when the destroy of the renderer makes the render fail`, () => {
+      const { renderer, cleanup, onDocument, onError } = renderHeadless()
+
+      renderer.destroy$.subscribe(() => {
+        renderer.headlessDocumentSubject.error(new Error(`resource closed`))
+      })
+
+      cleanup()
+
+      expect(onDocument.mock.calls).toEqual([[undefined]])
+      expect(onError).not.toHaveBeenCalled()
     })
   })
 })

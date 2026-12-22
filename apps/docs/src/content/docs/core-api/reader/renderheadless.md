@@ -31,12 +31,19 @@ Observable<Document | undefined>
 
 An observable that emits once, then completes. It emits the item's content as a document of its own, built by the item's renderer and never attached to the reader. For an HTML item it is the parsed resource; for a text file, the page the reader shows the file as; for a PDF page, the page's text layer.
 
-It emits `undefined` when the spine item does not exist, when its renderer cannot render it headless (an audio item, or an item the built-in renderer shows whose resource is none of an HTML document, an XML document and a text file, such as an image), or when rendering fails.
+It emits `undefined` when the spine item does not exist, or when its renderer cannot render it headless (an audio item, or an item the built-in renderer shows whose resource is none of an HTML document, an XML document and a text file, such as an image).
+
+It errors when the render fails, such as on a network error. Subscribe again to retry.
 
 ```typescript
-reader.renderHeadless(3).subscribe((doc) => {
-  if (!doc) return
+reader.renderHeadless(3).subscribe({
+  next: (doc) => {
+    if (!doc) return
 
-  console.log(doc.body.textContent)
+    console.log(doc.body.textContent)
+  },
+  error: (error) => {
+    console.error("The item could not be rendered", error)
+  },
 })
 ```

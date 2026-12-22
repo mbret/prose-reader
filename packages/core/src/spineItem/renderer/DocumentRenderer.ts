@@ -15,6 +15,7 @@ import {
   Subject,
   switchMap,
   takeUntil,
+  throwError,
 } from "rxjs"
 import type { Context } from "../../context/Context.ts"
 import type { HookManager } from "../../hooks/HookManager.ts"
@@ -291,17 +292,17 @@ export abstract class DocumentRenderer extends ReactiveEntity<DocumentRendererSt
 
   /**
    * Gives the document of the item once, built without displaying it, or
-   * `undefined` when the item has none or its render fails.
+   * `undefined` when the item has none. Errors when the render fails. Once the
+   * renderer is destroyed, an error gives `undefined` instead: it can come from
+   * the destroy itself, such as from an archive closed with the reader.
    */
   public renderHeadless(): Observable<Document | undefined> {
     return defer(() => this.onRenderHeadless()).pipe(
       endWith(undefined),
       first(),
-      catchError((e) => {
-        Report.error(e)
-
-        return of(undefined)
-      }),
+      catchError((error) =>
+        this.isDestroyed ? of(undefined) : throwError(() => error),
+      ),
     )
   }
 
@@ -345,7 +346,8 @@ export abstract class DocumentRenderer extends ReactiveEntity<DocumentRendererSt
 
   /**
    * Build the document of the item without displaying it, and emit it. Emit
-   * `undefined`, or complete, when the item has none.
+   * `undefined`, or complete, when the item has none. An error fails the
+   * render: see `renderHeadless()`.
    */
   abstract onRenderHeadless(): Observable<Document | undefined>
 
