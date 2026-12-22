@@ -166,6 +166,32 @@ describe("audiobook toc through manifest generation", () => {
     ])
   })
 
+  it("lists the tracks only when the archive also holds a cover image", async () => {
+    const file = (uri: string) => ({
+      ...fakeContent,
+      basename: uri,
+      uri,
+      dir: false as const,
+      size: 1,
+    })
+    const archive = createArchive({
+      filename: "audiobook.zip",
+      close: async () => {},
+      records: [
+        file("01-chapter-1.mp3"),
+        file("02-chapter-2.mp3"),
+        file("cover.jpg"),
+      ],
+    })
+
+    const manifest = await generateManifestFromArchive(archive)
+
+    expect(manifest.nav?.toc.map(({ title }) => title)).toEqual([
+      "01 chapter 1",
+      "02 chapter 2",
+    ])
+  })
+
   it("should fall back to folder toc when not all spine items are audio", async () => {
     const archive = createArchive({
       filename: "mixed.zip",

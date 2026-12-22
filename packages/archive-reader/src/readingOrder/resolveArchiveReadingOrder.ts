@@ -3,6 +3,7 @@ import {
   sortByTitleComparator,
 } from "@prose-reader/shared"
 import { detectFileRecordMediaType } from "../archives/detectFileRecordMediaType.ts"
+import { isImageRecord } from "../archives/images.ts"
 import type {
   Archive,
   ArchiveStructure,
@@ -127,6 +128,44 @@ const isSidecarOrLitterRecord = (record: FileRecord): boolean => {
   )
 }
 
+const isAudioRecord = (record: FileRecord): boolean =>
+  detectFileRecordMediaType(record)?.startsWith("audio/") === true
+
+/**
+ * Splits the files of an archive, sidecars and OS litter excluded, into the
+ * ones to read and the cover of an audiobook.
+ *
+ * People store an audiobook as its tracks with a `cover.jpg` or `folder.jpg`
+ * next to them, so an archive of audio tracks and one image has that image as
+ * its cover. With several images, or a file of another type, nothing tells a
+ * cover from a page, so every file is one to read. A package document is such
+ * a file: an archive that holds one never gets its cover from here.
+ */
+export const splitContentRecords = (
+  archive: Archive,
+): {
+  readingOrderRecords: FileRecord[]
+  audiobookCoverRecord?: FileRecord
+} => {
+  const contentRecords = archive.records
+    .filter(isFileRecord)
+    .filter((record) => !isSidecarOrLitterRecord(record))
+  const audioRecords = contentRecords.filter(isAudioRecord)
+  const imageRecords = contentRecords.filter(isImageRecord)
+
+  const isAudiobookWithOneImage =
+    audioRecords.length > 0 &&
+    imageRecords.length === 1 &&
+    contentRecords.length === audioRecords.length + imageRecords.length
+
+  return isAudiobookWithOneImage
+    ? {
+        readingOrderRecords: audioRecords,
+        audiobookCoverRecord: imageRecords[0],
+      }
+    : { readingOrderRecords: contentRecords }
+}
+
 /**
  * The layout of a record no package document describes: an image, an audio or
  * a video is a page of its own.
@@ -161,10 +200,9 @@ const readingOrderFromRecords = (
 ): ArchiveReadingOrderItem[] => {
   // a container holds its files in whatever order the tool that wrote it
   // chose: pages read in the natural order of their paths, page2 before page10
-  const files = archive.records
-    .filter(isFileRecord)
-    .filter((record) => !isSidecarOrLitterRecord(record))
-    .sort((a, b) => sortByTitleComparator(a.uri, b.uri))
+  const files = splitContentRecords(archive).readingOrderRecords.sort((a, b) =>
+    sortByTitleComparator(a.uri, b.uri),
+  )
 
   return files.map((record) => {
     const mediaType = detectFileRecordMediaType(record)
@@ -183,10 +221,10 @@ const readingOrderFromRecords = (
  * Resolves the publication's default reading sequence from the container:
  * the reading order its creator gives in `archive.structure`, else the OPF
  * spine when a package document exists, else the archive's files in the
- * natural order of their paths (`page2` before `page10`), sidecars and OS
- * litter excluded. Costs one OPF read at most —
- * pass `opf` (an already parsed `readArchiveOpf` result) to skip the
- * internal lookup, e.g. alongside `resolveArchiveToc`.
+ * natural order of their paths (`page2` before `page10`), without sidecars, OS
+ * litter and the only image of an archive of audio tracks, which is its cover.
+ * Costs one OPF read at most — pass `opf` (an already parsed `readArchiveOpf`
+ * result) to skip the internal lookup, e.g. alongside `resolveArchiveToc`.
  */
 export const resolveArchiveReadingOrder = async (
   archive: Archive,
