@@ -125,7 +125,7 @@ type FetchedMetadata = {
   /** per-provider detail, keyed by provider id */
   sources: Record<string, { provider: { id, name }; matches: MetadataMatch[] }>
   /** providers that dropped out, with the HTTP status when there was one */
-  failedProviders: { id: string; status?: number }[]
+  failedProviders: { id: string; status?: number; timedOut?: true }[]
 }
 ```
 
@@ -245,6 +245,7 @@ const fetched = await fetchMetadata(input, {
   limit: 5,
   minScore: 0.5,
   includeRaw: false,
+  providerTimeoutMs: 15_000,
   signal: controller.signal,
 })
 ```
@@ -255,11 +256,12 @@ const fetched = await fetchMetadata(input, {
 | `limit` | `5` | hard cap on the matches kept **per provider**, best-scoring first, and the page-size hint passed to each provider |
 | `minScore` | `0.5` | score a match must reach to be `accepted`; the default is exported as `DEFAULT_METADATA_MATCH_MIN_SCORE`, for a consumer scoring candidates itself with `scoreMetadataCandidate` |
 | `includeRaw` | `false` | keep each provider's own record on `match.raw`. Off by default: provenance most consumers don't need, and it can dwarf the normalized entity they persist |
+| `providerTimeoutMs` | — | how long each provider has to give its matches, its retries and the [full record](#full-records) included. One that takes longer is listed in `failedProviders`, and the matches of the others are kept |
 | `signal` | — | cancellation, forwarded to every provider |
 
 ### Error policy
 
-Mirrors `resolveArchive`: a provider that throws — a rate limit, an outage, a network error, a malformed response, in its search or in the [full record](#full-records) of its best match — never fails the fetch. Providers are asked concurrently and each is isolated, so one failing costs you that catalog and nothing else. It is logged through the debug `Report` and listed in `failedProviders`, the only trace left:
+Mirrors `resolveArchive`: a provider that throws — a rate limit, an outage, a network error, a malformed response, in its search or in the [full record](#full-records) of its best match — or that outlives `providerTimeoutMs` never fails the fetch. Providers are asked concurrently and each is isolated, so one failing costs you that catalog and nothing else. It is logged through the debug `Report` and listed in `failedProviders`, the only trace left:
 
 ```typescript
 // don't persist "we found nothing" when we simply couldn't ask
@@ -269,7 +271,7 @@ if (fetched.failedProviders.length === 0) cache.set(bookId, fetched)
 const throttled = fetched.failedProviders.filter(({ status }) => status === 429)
 ```
 
-Each entry carries the catalog's HTTP `status` when the failure was a response — `429` (ask again later), `5xx` (the catalog is down), `4xx` (we asked wrong) — and no status when it wasn't one, which is itself the answer: a network error, an unparseable payload, a bug. Three states are distinguishable: a provider in `sources` answered, one in `failedProviders` threw, one in neither was never asked (narrowed out by the `providers` option).
+Each entry carries the catalog's HTTP `status` when the failure was a response — `429` (ask again later), `5xx` (the catalog is down), `4xx` (we asked wrong) — and no status when it wasn't one, which is itself the answer: a network error, an unparseable payload, a bug. A provider that outlived `providerTimeoutMs` has `timedOut: true` instead. Three states are distinguishable: a provider in `sources` answered, one in `failedProviders` failed, one in neither was never asked (narrowed out by the `providers` option).
 
 `fetchMetadata` itself does not retry or interpret `Retry-After`; providers own that policy because only they know which operations are idempotent and which failures their catalog treats as transient. The built-in providers share one:
 
@@ -606,7 +608,7 @@ Rules of thumb:
   )
   ```
 - **Give a candidate `fetchFullRecord`** when your search returns summaries that leave fields out. It receives the fetch's `signal` and resolves to the full candidate, without a `fetchFullRecord` of its own. Leave it out of a candidate that is already the full record. See [Full records](#full-records).
-- **Forward `signal`** to every request you make.
+- **Forward `signal`** to every request you make. It aborts when the caller cancels, and when `providerTimeoutMs` is over.
 - **Treat `limit` as a page-size hint**; the fetch caps the ranked result anyway.
 - **Normalize honestly.** Populate a field only when the record actually states it — a fabricated value is a signal the matcher will score, and a wrong `ISBN` identifier is the single most damaging thing you can emit.
 - **`raw` is yours**: put your parsed record there for provenance and provider-specific fields with no home in the vocabulary. It is kept only when the consumer asks for it.

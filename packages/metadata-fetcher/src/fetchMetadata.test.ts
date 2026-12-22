@@ -2,6 +2,7 @@ import { mainTitle } from "@prose-reader/archive-reader"
 import { describe, expect, it, vi } from "vitest"
 import { fetchMetadata } from "./fetchMetadata.ts"
 import { DEFAULT_METADATA_MATCH_MIN_SCORE } from "./match/scoreMetadataCandidate.ts"
+import { createOpenLibraryProvider } from "./providers/openLibrary/createOpenLibraryProvider.ts"
 import { MetadataProviderResponseError } from "./providers/responseError.ts"
 import { FETCHED_METADATA_VERSION } from "./types/fetchedMetadata.ts"
 import type { FetchMetadataInput } from "./types/fetchMetadataInput.ts"
@@ -20,6 +21,12 @@ const failingProvider = (id: string, error = new Error("boom")) => ({
   id,
   name: `${id} catalog`,
   search: () => Promise.reject(error),
+})
+
+const hungProviderIgnoringItsSignal = (id: string) => ({
+  id,
+  name: `${id} catalog`,
+  search: vi.fn<MetadataProvider["search"]>(() => new Promise(() => {})),
 })
 
 const book: FetchMetadataInput = {
@@ -225,9 +232,13 @@ describe("fetchMetadata", () => {
       signal: controller.signal,
     })
 
-    expect(fetchFullRecord).toHaveBeenCalledExactlyOnceWith({
-      signal: controller.signal,
-    })
+    expect(fetchFullRecord).toHaveBeenCalledOnce()
+
+    const fullRecordSignal = fetchFullRecord.mock.calls[0]?.[0].signal
+
+    expect(fullRecordSignal?.aborted).toBe(false)
+    controller.abort()
+    expect(fullRecordSignal?.aborted).toBe(true)
     expect(fetched.matches).toEqual([
       expect.objectContaining({
         id: "dune",
@@ -382,17 +393,87 @@ describe("fetchMetadata", () => {
     })
   })
 
-  it("rejects when the caller aborts", async () => {
-    const controller = new AbortController()
-
-    controller.abort()
-
+  it("rejects when the caller has already aborted", async () => {
     await expect(
       fetchMetadata(book, {
-        providers: [failingProvider("a", new Error("aborted"))],
-        signal: controller.signal,
+        providers: [hungProviderIgnoringItsSignal("a")],
+        signal: AbortSignal.abort(new Error("cancelled by the caller")),
       }),
-    ).rejects.toThrow("aborted")
+    ).rejects.toThrow("cancelled by the caller")
+  })
+
+  it("fails only the provider that outlives its deadline, even one that ignores its signal", async () => {
+    const hungProvider = hungProviderIgnoringItsSignal("hung")
+
+    const fetched = await fetchMetadata(book, {
+      providers: [
+        hungProvider,
+        failingProvider("throttled", new MetadataProviderResponseError(429)),
+        providerReturning("up", [
+          { metadata: { titles: [{ value: "Dune" }] } },
+        ]),
+      ],
+      providerTimeoutMs: 20,
+    })
+
+    expect(fetched.failedProviders).toEqual([
+      { id: "hung", timedOut: true },
+      { id: "throttled", status: 429 },
+    ])
+    expect(fetched.matches.map(({ providerId }) => providerId)).toEqual(["up"])
+    expect(hungProvider.search.mock.calls[0]?.[1].signal?.aborted).toBe(true)
+  })
+
+  it("counts the retries of a request in the provider's deadline", async () => {
+    const fetchUnavailable = vi.fn<typeof fetch>(() =>
+      Promise.resolve(new Response(null, { status: 503 })),
+    )
+
+    const fetched = await fetchMetadata(book, {
+      providers: [createOpenLibraryProvider({ fetch: fetchUnavailable })],
+      providerTimeoutMs: 20,
+    })
+
+    expect(fetched.failedProviders).toEqual([
+      { id: "openLibrary", timedOut: true },
+    ])
+    expect(fetchUnavailable).toHaveBeenCalledOnce()
+  })
+
+  it("counts the full record of the best match in the provider's deadline", async () => {
+    const fetchFullRecord = vi.fn<
+      NonNullable<MetadataCandidate["fetchFullRecord"]>
+    >(() => new Promise(() => {}))
+    const fetched = await fetchMetadata(book, {
+      providers: [
+        providerReturning("a", [
+          {
+            metadata: { titles: [{ value: "Dune" }] },
+            fetchFullRecord,
+          },
+        ]),
+      ],
+      providerTimeoutMs: 20,
+    })
+
+    expect(fetched.failedProviders).toEqual([{ id: "a", timedOut: true }])
+    expect(fetched.matches).toEqual([])
+    expect(fetchFullRecord.mock.calls[0]?.[0].signal?.aborted).toBe(true)
+  })
+
+  it("rejects when the caller aborts before the providers' deadline", async () => {
+    const controller = new AbortController()
+    const hungProvider = hungProviderIgnoringItsSignal("a")
+    const fetching = fetchMetadata(book, {
+      providers: [hungProvider],
+      providerTimeoutMs: 60_000,
+      signal: controller.signal,
+    })
+
+    controller.abort(new Error("cancelled by the caller"))
+
+    await expect(fetching).rejects.toThrow("cancelled by the caller")
+    expect(hungProvider.search.mock.calls[0]?.[1].signal?.aborted).toBe(true)
   })
 
   it("keeps the provider payload only when asked", async () => {

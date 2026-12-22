@@ -41,15 +41,21 @@ export type FetchedMetadataSources = Readonly<
 export type FailedMetadataProvider = {
   readonly id: string
   /**
-   * Set when the failure was a response rather than a network error, a
-   * malformed payload or a bug — the difference between "rate limited, ask
-   * again later" (`429`), "the catalog is down" (`5xx`) and "we asked wrong"
-   * (`4xx`), which a bare "it failed" cannot express.
+   * Set when the failure was a response rather than a timeout, a network
+   * error, a malformed payload or a bug — the difference between "rate
+   * limited, ask again later" (`429`), "the catalog is down" (`5xx`) and "we
+   * asked wrong" (`4xx`), which a bare "it failed" cannot express.
    *
    * Providers report it by throwing `MetadataProviderResponseError`, or any
    * error carrying a numeric `status`.
    */
   readonly status?: number
+  /**
+   * Set when the provider was still working after `providerTimeoutMs`. The
+   * entry then has no `status`, even if the provider was waiting to retry a
+   * failed response.
+   */
+  readonly timedOut?: true
 }
 
 /**
@@ -71,8 +77,8 @@ export type FetchedMetadata = {
   readonly matches: ReadonlyArray<MetadataMatch>
   readonly sources: FetchedMetadataSources
   /**
-   * Providers whose search threw, each with its HTTP `status` when the catalog
-   * answered with one. Always present, and the only trace a swallowed failure
+   * Providers that threw or outlived `providerTimeoutMs`, each with what is
+   * known of the reason. Always present, and the only trace a swallowed failure
    * leaves — a consumer refusing to cache a partial answer needs it.
    *
    * ```ts
