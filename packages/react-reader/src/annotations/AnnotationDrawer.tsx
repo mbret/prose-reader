@@ -151,6 +151,8 @@ export const AnnotationDrawer = memo(() => {
           {!!newHighlight && (
             <Button
               onClick={() => {
+                reader?.selection.getSelection()?.selection.removeAllRanges()
+
                 onClose()
 
                 onAnnotationCreate?.({
