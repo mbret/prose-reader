@@ -1838,6 +1838,32 @@ describe(`HtmlRenderer`, () => {
       },
     )
 
+    it(`tells apart two files whose names differ only by their case`, async () => {
+      const { load, waitForLoaded, getDocument } = setup({
+        documentHref: `https://book.invalid/EPUB/chapter.xhtml`,
+        resources: {
+          "https://book.invalid/EPUB/A.png": {
+            mediaType: `image/png`,
+            body: `upper case`,
+          },
+          "https://book.invalid/EPUB/a.png": {
+            mediaType: `image/png`,
+            body: `lower case`,
+          },
+        },
+      })
+
+      load(documentWith(``, `<img src="a.png" />`))
+
+      await waitForLoaded()
+
+      expect(
+        await readObjectUrl(
+          getDocument()?.querySelector(`img`)?.getAttribute(`src`),
+        ),
+      ).toBe(`lower case`)
+    })
+
     it(`resolves a font face against its stylesheet, and rewrites it before the document is loaded`, async () => {
       const { load, waitForStylesheetRequests, renderer, getDocument } = setup({
         documentHref: `https://book.invalid/EPUB/Text/chapter.xhtml`,

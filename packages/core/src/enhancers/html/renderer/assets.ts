@@ -96,15 +96,25 @@ const createAssetGetter = (
   settings: ReaderSettingsManager,
 ) => {
   const itemsByUrl = new Map<string, Manifest["items"][number]>()
+  const itemsByLowerCaseUrl = new Map<string, Manifest["items"][number]>()
 
   for (const item of manifest.items) {
-    const key = toResourceUrl(item.href)?.href.toLowerCase()
+    const url = toResourceUrl(item.href)?.href
 
-    if (key && !itemsByUrl.has(key)) itemsByUrl.set(key, item)
+    if (!url) continue
+
+    const lowerCaseUrl = url.toLowerCase()
+
+    if (!itemsByUrl.has(url)) itemsByUrl.set(url, item)
+    if (!itemsByLowerCaseUrl.has(lowerCaseUrl)) {
+      itemsByLowerCaseUrl.set(lowerCaseUrl, item)
+    }
   }
 
   return (url: URL): Observable<Asset> => {
-    const item = itemsByUrl.get(url.href.toLowerCase())
+    const item =
+      itemsByUrl.get(url.href) ??
+      itemsByLowerCaseUrl.get(url.href.toLowerCase())
 
     if (!item) return EMPTY
 
