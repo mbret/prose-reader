@@ -1,12 +1,14 @@
 /* @vitest-environment happy-dom */
 
 import type { Archive } from "@prose-reader/archive-reader"
-import { createReader, type Manifest } from "@prose-reader/core"
-import { getDocument } from "pdfjs-dist"
+import { createReader } from "@prose-reader/core"
 import { Observable, type Subscriber } from "rxjs"
 import { describe, expect, it, onTestFinished, vi } from "vitest"
-import { createArchiveFromPdf } from "./createArchiveFromPdf.ts"
 import { pdfEnhancer } from "./pdfEnhancer.ts"
+import {
+  createArchiveFromMockedPdf,
+  onePagePdfManifest,
+} from "./tests/onePagePdf.ts"
 
 /**
  * The mocked pdf.js opens a one-page document with no outline, whose page
@@ -30,26 +32,6 @@ vi.mock("pdfjs-dist", () => ({
   TextLayer: class TextLayer {},
 }))
 
-const pageItem: Manifest["items"][number] = {
-  id: `page-0`,
-  href: `http://localhost/0.pdf`,
-  mediaType: `application/pdf`,
-}
-
-const pdfManifest: Manifest = {
-  filename: `book.pdf`,
-  mediaType: `application/pdf`,
-  title: `book`,
-  renditionLayout: `pre-paginated`,
-  renditionSpread: undefined,
-  readingDirection: `ltr`,
-  spineItems: [{ ...pageItem, index: 0, containerUri: `0.pdf` }],
-  items: [pageItem],
-}
-
-const createPdfArchive = () =>
-  createArchiveFromPdf(getDocument({ data: new Uint8Array() }), `book.pdf`)
-
 /**
  * A reader whose `getArchiveForItem` records each hold on the archive and its
  * release, and answers each hold with `answerHold`.
@@ -70,7 +52,7 @@ const createReaderRecordingArchiveHolds = (
       }),
   )
   const reader = pdfEnhancer(createReader)({
-    manifest: pdfManifest,
+    manifest: onePagePdfManifest,
     pdf: { pdfjsViewerInlineCss: ``, getArchiveForItem },
   })
 
@@ -79,7 +61,7 @@ const createReaderRecordingArchiveHolds = (
 
 describe(`pdfEnhancer`, () => {
   it(`holds the archive of a page from its first read until the reader is destroyed`, async () => {
-    const archive = await createPdfArchive()
+    const archive = await createArchiveFromMockedPdf()
     const firstHold = Promise.withResolvers<void>()
     const { reader, archiveHolds, getArchiveForItem } =
       createReaderRecordingArchiveHolds(
@@ -112,7 +94,7 @@ describe(`pdfEnhancer`, () => {
   })
 
   it(`asks for no archive for a page read after the reader is destroyed`, async () => {
-    const archive = await createPdfArchive()
+    const archive = await createArchiveFromMockedPdf()
     const { reader, getArchiveForItem } = createReaderRecordingArchiveHolds(
       function answerWithTheArchive(subscriber) {
         subscriber.next(archive)
@@ -126,7 +108,7 @@ describe(`pdfEnhancer`, () => {
   })
 
   it(`releases a hold whose archive fails, and holds again on the next read`, async () => {
-    const archive = await createPdfArchive()
+    const archive = await createArchiveFromMockedPdf()
     const archiveAnswers = [
       function failToOpen(subscriber: Subscriber<Archive>) {
         subscriber.error(new Error(`archive unavailable`))
