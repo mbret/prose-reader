@@ -4,6 +4,7 @@ import {
   personNameSimilarity,
   textSimilarity,
   titleSimilarity,
+  titleStatesSeriesPosition,
 } from "./similarity.ts"
 
 describe("normalizeForComparison", () => {
@@ -68,6 +69,14 @@ describe("titleSimilarity", () => {
     ).toBeGreaterThan(0)
   })
 
+  it.each(["Blame v03", "Blame T03", "Blame Tome III", "Blame Vol03"])(
+    "rejects %s as another volume than Vol. 2",
+    (title) => {
+      expect(titleSimilarity(title, "BLAME! Vol. 2")).toBe(0)
+      expect(titleSimilarity(title, "BLAME! Vol. 3")).toBeGreaterThan(0)
+    },
+  )
+
   it("does not invent a contradiction when only one title states a division", () => {
     expect(titleSimilarity("Dune", "Dune: Book One")).toBeGreaterThan(0)
     expect(
@@ -90,5 +99,45 @@ describe("personNameSimilarity", () => {
     expect(
       personNameSimilarity("Frank Herbert", "William Gibson"),
     ).toBeLessThan(0.3)
+  })
+})
+
+describe("titleStatesSeriesPosition", () => {
+  it.each([
+    ["BLAME! Vol. III", 3],
+    ["Blame v02 [Nihei] (Glenat)", 2],
+    ["Blame T02", 2],
+    ["Blame Tome 02", 2],
+    ["Blame v. 2", 2],
+    ["The Final Empire (Mistborn, Book One)", 1],
+    ["Overlord Vol. 4.5", 4.5],
+    ["Overlord Vol. 4.25", 4.25],
+    ["Overlord 4.25", 4.25],
+    ["Blame.Vol.02.2005", 2],
+    ["Naruto 03", 3],
+    ["Naruto 03 [Kana] (2005)", 3],
+    ["Naruto (3)", 3],
+    ["Naruto 3: The Bridge of Courage", 3],
+    ["Batman v2 012 (2011)", 12],
+    ["ワンピースvol.3巻", 3],
+    ["Blame Tome dix", 10],
+  ])("reads %s as stating %d", (title, position) => {
+    expect(titleStatesSeriesPosition(title, position)).toBe(true)
+  })
+
+  it.each([
+    ["BLAME!", 3],
+    ["Naruto 03", 2],
+    ["Overlord Vol. 4.5", 4],
+    ["7 Seeds", 7],
+    ["20th Century Boys", 20],
+    ["Mob Psycho 100: Volume 2", 100],
+    ["Le Parti", 1],
+    ["Can't 2 Cooks Agree", 2],
+    ["Dune (v5.0)", 5],
+    ["Dune (v5.0)", 0],
+    ["V2: A Novel", 2],
+  ])("does not read %s as stating %d", (title, position) => {
+    expect(titleStatesSeriesPosition(title, position)).toBe(false)
   })
 })

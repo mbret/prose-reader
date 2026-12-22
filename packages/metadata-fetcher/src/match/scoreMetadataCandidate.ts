@@ -272,15 +272,20 @@ const subtitledTitle = (candidate: ResolvedMetadata): string | undefined => {
  * a series `position` of 2 — the same fact in two shapes. Comparing the
  * shapes against each other keeps a numbered query from accepting the wrong
  * volume of the right series, which the title comparison alone cannot see
- * once the number lives in structured data instead of the title string.
+ * once the number lives in structured data instead of the title string. Two
+ * titles that state the same number agree, whatever the position.
  */
 const seriesPositionContradicts = (
   queryTitle: string,
+  candidateTitleForms: ReadonlyArray<string>,
   candidate: ResolvedMetadata,
 ): boolean => {
   const queryNumbers = titleDivisionNumbers(queryTitle)
+  const candidateTitleStatesQueryNumber = candidateTitleForms.some((form) =>
+    [...titleDivisionNumbers(form)].some((number) => queryNumbers.has(number)),
+  )
 
-  if (queryNumbers.size === 0) return false
+  if (queryNumbers.size === 0 || candidateTitleStatesQueryNumber) return false
 
   const positions = (candidate.belongsTo?.series ?? []).flatMap((series) =>
     series.position !== undefined ? [series.position] : [],
@@ -464,7 +469,11 @@ export const scoreMetadataCandidate = (
 
     if (compared !== undefined) {
       addSignal("title", {
-        score: seriesPositionContradicts(queryTitle, candidate)
+        score: seriesPositionContradicts(
+          queryTitle,
+          candidateTitleForms,
+          candidate,
+        )
           ? 0
           : compared.score,
         query: queryTitle,
