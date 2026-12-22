@@ -48,9 +48,10 @@ const ELEMENTS_WITH_ASSET_SELECTOR = [
 type DocumentView = Window & typeof globalThis
 
 /**
- * The attribute an element references its asset with, which the asset's blob
- * url replaces and is revoked from. An SVG `<image>` uses `href`, or the XLink
- * `href` of SVG 1.1, which an `href` overrides.
+ * The attribute an element references its asset with. `loadAssets` writes the
+ * asset's url to it, and `unloadAssets` revokes that url if it is a blob url.
+ * An SVG `<image>` uses `href`, or the XLink `href` of SVG 1.1, which an `href`
+ * overrides.
  * @see https://www.w3.org/TR/SVG2/linking.html#XLinkRefAttrs
  */
 const getAssetReferenceAttribute = (element: Element) => {
@@ -78,43 +79,65 @@ const toResourceUrl = (href: string) => {
   }
 }
 
-/** Gives nothing for a url missing from the manifest or served as a url. */
-const createAssetFetcher = (
+/** An asset's content, or the url the browser fetches it from by itself. */
+type Asset = Blob | URL
+
+const toAsset = async (resource: Response | URL): Promise<Asset> => {
+  if (!(resource instanceof URL)) return resource.blob()
+
+  // The app owns this blob url, and `unloadAssets` revokes each one it finds.
+  if (resource.protocol === `blob:`) return (await fetch(resource)).blob()
+
+  return resource
+}
+
+const createAssetGetter = (
   manifest: Manifest,
   settings: ReaderSettingsManager,
 ) => {
   const itemsByUrl = new Map<string, Manifest["items"][number]>()
+  const itemsByLowerCaseUrl = new Map<string, Manifest["items"][number]>()
 
   for (const item of manifest.items) {
-    const key = toResourceUrl(item.href)?.href.toLowerCase()
+    const url = toResourceUrl(item.href)?.href
 
-    if (key && !itemsByUrl.has(key)) itemsByUrl.set(key, item)
+    if (!url) continue
+
+    const lowerCaseUrl = url.toLowerCase()
+
+    if (!itemsByUrl.has(url)) itemsByUrl.set(url, item)
+    if (!itemsByLowerCaseUrl.has(lowerCaseUrl)) {
+      itemsByLowerCaseUrl.set(lowerCaseUrl, item)
+    }
   }
 
-  return (url: URL): Observable<Blob> => {
-    const item = itemsByUrl.get(url.href.toLowerCase())
+  return (url: URL): Observable<Asset> => {
+    const item =
+      itemsByUrl.get(url.href) ??
+      itemsByLowerCaseUrl.get(url.href.toLowerCase())
 
     if (!item) return EMPTY
 
     return from(new ResourceHandler(item, settings).getResource()).pipe(
-      mergeMap((resource) =>
-        resource instanceof Response ? from(resource.blob()) : EMPTY,
-      ),
+      mergeMap(toAsset),
     )
   }
 }
 
-type FetchAsset = ReturnType<typeof createAssetFetcher>
+type GetAsset = ReturnType<typeof createAssetGetter>
+
+const createAssetReference = (asset: Asset, view: DocumentView) =>
+  asset instanceof URL ? asset.href : view.URL.createObjectURL(asset)
 
 /**
- * Whether a reference resolves against the element's base url, as the browser
- * needs to fetch it. A relative one does not in a document loaded from a blob.
+ * The url the browser fetches an element's reference from. A relative reference
+ * has none in a document loaded from a blob.
  */
-const resolvesAgainstBaseUrl = (element: Element, reference: string) => {
+const resolveAgainstBaseUrl = (element: Element, reference: string) => {
   try {
-    return !!new URL(reference, element.baseURI)
+    return new URL(reference, element.baseURI)
   } catch {
-    return false
+    return undefined
   }
 }
 
@@ -139,7 +162,7 @@ const isFetchedStylesheet = (
   return (
     relations.includes("stylesheet") &&
     !!reference &&
-    resolvesAgainstBaseUrl(element, reference) &&
+    !!resolveAgainstBaseUrl(element, reference) &&
     !element.hasAttribute("disabled") &&
     (!mimeType || mimeType === "text/css")
   )
@@ -173,12 +196,12 @@ const rewriteFontFaces = ({
   sheet,
   sheetUrl,
   view,
-  fetchAsset,
+  getAsset,
 }: {
   sheet: CSSStyleSheet
   sheetUrl: URL
   view: DocumentView
-  fetchAsset: FetchAsset
+  getAsset: GetAsset
 }): Observable<never> =>
   defer(() => {
     const fontFaces = Array.from(sheet.cssRules).filter(
@@ -192,7 +215,7 @@ const rewriteFontFaces = ({
       )
 
       const fonts = references.map((reference) =>
-        defer(() => fetchAsset(new URL(reference, sheetUrl))).pipe(
+        defer(() => getAsset(new URL(reference, sheetUrl))).pipe(
           catchError((error) => {
             Report.warn(`Could not load font ${reference}`, error)
 
@@ -203,16 +226,16 @@ const rewriteFontFaces = ({
       )
 
       return forkJoin(fonts).pipe(
-        map((blobs) => {
+        map((assets) => {
           const index = Array.from(sheet.cssRules).indexOf(rule)
 
-          if (index === -1 || blobs.every((blob) => !blob)) return
+          if (index === -1 || assets.every((asset) => !asset)) return
 
           let tokenIndex = 0
           const cssText = rule.cssText.replace(CSS_URL, (token) => {
-            const blob = blobs[tokenIndex++]
+            const asset = assets[tokenIndex++]
 
-            return blob ? `url("${view.URL.createObjectURL(blob)}")` : token
+            return asset ? `url("${createAssetReference(asset, view)}")` : token
           })
 
           sheet.deleteRule(index)
@@ -231,24 +254,27 @@ const rewriteFontFaces = ({
  */
 const waitForSwappedAsset = ({
   element,
+  asset,
   url,
   view,
-  fetchAsset,
+  getAsset,
 }: {
   element: Element
+  asset: Asset
   url: URL
   view: DocumentView
-  fetchAsset: FetchAsset
+  getAsset: GetAsset
 }): Observable<never> => {
   if (isFetchedStylesheet(element, view)) {
     return waitForAssetLoad(element).pipe(
       switchMap(() =>
-        element.sheet
+        // One fetched from its url resolves its own font references.
+        element.sheet && !(asset instanceof URL)
           ? rewriteFontFaces({
               sheet: element.sheet,
               sheetUrl: url,
               view,
-              fetchAsset,
+              getAsset,
             })
           : EMPTY,
       ),
@@ -334,12 +360,12 @@ const loadElementAsset = ({
   element,
   documentUrl,
   view,
-  fetchAsset,
+  getAsset,
 }: {
   element: Element
   documentUrl: URL
   view: DocumentView
-  fetchAsset: FetchAsset
+  getAsset: GetAsset
 }): Observable<never> => {
   const referenceAttribute = getAssetReferenceAttribute(element)
   const reference =
@@ -354,20 +380,27 @@ const loadElementAsset = ({
 
     const url = new URL(referenceAttribute.value, documentUrl)
 
-    return fetchAsset(url).pipe(
+    return getAsset(url).pipe(
       defaultIfEmpty(undefined),
-      switchMap((blob) => {
+      switchMap((asset) => {
         loadImageEagerly({ element, view })
 
-        if (!blob) return waitForUnswappedAsset({ element, view })
+        const isAlreadyReferenced =
+          asset instanceof URL &&
+          resolveAgainstBaseUrl(element, referenceAttribute.value)?.href ===
+            asset.href
+
+        if (!asset || isAlreadyReferenced) {
+          return waitForUnswappedAsset({ element, view })
+        }
 
         element.setAttributeNS(
           referenceAttribute.namespaceURI,
           referenceAttribute.name,
-          view.URL.createObjectURL(blob),
+          createAssetReference(asset, view),
         )
 
-        return waitForSwappedAsset({ element, url, view, fetchAsset })
+        return waitForSwappedAsset({ element, asset, url, view, getAsset })
       }),
     )
   }).pipe(
@@ -398,7 +431,7 @@ export const loadAssets =
 
         if (!document || !view || !documentUrl) return of(frameElement)
 
-        const fetchAsset = createAssetFetcher(context.manifest, settings)
+        const getAsset = createAssetGetter(context.manifest, settings)
 
         const assetLoads = Array.from(
           document.querySelectorAll(ELEMENTS_WITH_ASSET_SELECTOR),
@@ -407,7 +440,7 @@ export const loadAssets =
               element,
               documentUrl,
               view,
-              fetchAsset,
+              getAsset,
             }),
         )
 
@@ -415,24 +448,25 @@ export const loadAssets =
       }),
     )
 
-/**
- * Some stylesheets cannot be read, legitimately: a cross-origin one, or one
- * the book lists but does not contain.
- */
-const getReadableRules = (sheet: CSSStyleSheet) => {
-  try {
-    return Array.from(sheet.cssRules)
-  } catch (error) {
-    Report.warn(`Error getting rules for sheet: ${sheet.href}`, error)
+const revokeFontUrls = (sheet: CSSStyleSheet, view: DocumentView) => {
+  for (const rule of sheet.cssRules) {
+    if (!(rule instanceof view.CSSFontFaceRule)) continue
 
-    return []
+    // eg: `url("font.woff2") format("woff2"), url(blob:http://example.com/1234) format("opentype")`
+    const fontUrls = rule.style
+      .getPropertyValue(`src`)
+      .match(/blob:[^,\s'")]+/g)
+
+    for (const url of fontUrls ?? []) view.URL.revokeObjectURL(url)
   }
 }
 
 /**
  * Revokes every blob url the frame's document references an asset or a font
  * with: those `loadAssets` swapped in, and the picture a generated image page
- * is written with.
+ * is written with. `loadAssets` rewrites the fonts of a stylesheet only when it
+ * swaps in its blob url, and the rules of one from another origin cannot be
+ * read.
  */
 export const unloadAssets = (frameElement?: HTMLIFrameElement) => {
   const document = frameElement?.contentDocument
@@ -445,19 +479,12 @@ export const unloadAssets = (frameElement?: HTMLIFrameElement) => {
   )) {
     const url = getAssetReferenceAttribute(element)?.value
 
-    if (url?.startsWith(`blob:`)) view.URL.revokeObjectURL(url)
-  }
+    if (!url?.startsWith(`blob:`)) continue
 
-  for (const sheet of document.styleSheets) {
-    for (const rule of getReadableRules(sheet)) {
-      if (!(rule instanceof view.CSSFontFaceRule)) continue
+    view.URL.revokeObjectURL(url)
 
-      // eg: `url("font.woff2") format("woff2"), url(blob:http://example.com/1234) format("opentype")`
-      const fontUrls = rule.style
-        .getPropertyValue(`src`)
-        .match(/blob:[^,\s'")]+/g)
-
-      for (const url of fontUrls ?? []) view.URL.revokeObjectURL(url)
+    if (element instanceof view.HTMLLinkElement && element.sheet) {
+      revokeFontUrls(element.sheet, view)
     }
   }
 }

@@ -74,9 +74,12 @@ export const attachFrameSrc = ({
               (item.mediaType &&
                 ITEM_MEDIA_TYPE_REQUIRES_TRANSFORM.includes(item.mediaType))
 
+            // The reader cannot reach into a document of another origin.
+            // `resource.origin` is the page's for a blob url too, but the app
+            // owns that url, which `revokeFrameObjectUrl` would revoke.
             const loadsDocumentByUrl =
               resource instanceof URL &&
-              item.href.startsWith(window.location.origin) &&
+              resource.href.startsWith(`${window.location.origin}/`) &&
               !requiresTransform
 
             /**
