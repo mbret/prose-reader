@@ -39,6 +39,7 @@ const DEFAULT_HIGHLIGHT_COLOR = "yellow"
 
 const BORDER_OF_BOX_OF_SELECTED_ANNOTATION = "3px dashed red"
 
+/** Keeps the note icon at the same place when the annotation is selected. */
 const BORDER_OF_BOX = "3px dashed transparent"
 
 const hasParsedCfi = (
@@ -69,7 +70,6 @@ const markHighlightOfAnnotation = (
 
   for (const box of boxes) {
     setPropertyIfChanged(box.dataset, "highlightRect", annotation.id)
-    setStylePropertyIfChanged(box.style, "box-sizing", "border-box")
     setStylePropertyIfChanged(
       box.style,
       "border",

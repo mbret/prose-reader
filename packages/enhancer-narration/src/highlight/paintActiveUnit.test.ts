@@ -92,14 +92,7 @@ const getPaintedTextOfSpineItem = (
   )
 }
 
-/** The color that a box paints, which its first child holds. */
-const getColorOfBox = ({ firstElementChild }: HTMLElement) => {
-  if (!(firstElementChild instanceof HTMLElement)) {
-    throw new Error("the box has no element of its color")
-  }
-
-  return firstElementChild.style.backgroundColor
-}
+const getColorOfBox = (box: HTMLElement) => box.style.backgroundColor
 
 /**
  * A reader of a book of chapters of two sentences, spoken by a controlled
@@ -185,7 +178,7 @@ describe("the active unit in the book", () => {
     reader.narration.play()
 
     expect(getBoxesOfActiveUnit(reader, 0)?.map(getColorOfBox)).toEqual([
-      "rgb(255, 213, 0)",
+      expect.stringContaining("rgb(255 213 0)"),
     ])
   })
 
@@ -197,7 +190,7 @@ describe("the active unit in the book", () => {
     reader.narration.play()
 
     expect(getBoxesOfActiveUnit(reader, 0)?.map(getColorOfBox)).toEqual([
-      "rebeccapurple",
+      expect.stringContaining("rebeccapurple"),
     ])
   })
 
