@@ -1,8 +1,5 @@
-import {
-  getNextNodeInDocumentOrder,
-  getRangeFromNode,
-  isHtmlElement,
-} from "../utils/dom.ts"
+import { isElement } from "@prose-reader/cfi"
+import { getNextNodeInDocumentOrder, getRangeFromNode } from "../utils/dom.ts"
 import { DocumentFramePlacement } from "./DocumentFramePlacement.ts"
 import type { SpineItem } from "./SpineItem.ts"
 
@@ -38,7 +35,7 @@ const getRenderedRectOfNode = (node: Node, offset: number) => {
    * as an `img`, which has no contents, or a `video`, whose sources lay out
    * none: the element's own first box is measured.
    */
-  return isHtmlElement(node) ? node.getClientRects()[0] : undefined
+  return isElement(node) ? node.getClientRects()[0] : undefined
 }
 
 /**
@@ -56,7 +53,7 @@ const getRenderedEndOfContents = (node: Node) => {
 
   return (
     getLastBox(contents?.getClientRects()) ??
-    (isHtmlElement(node) ? getLastBox(node.getClientRects()) : undefined)
+    (isElement(node) ? getLastBox(node.getClientRects()) : undefined)
   )
 }
 
@@ -71,7 +68,7 @@ const getRenderedRectAfterNode = (node: Node) => {
   while (candidate) {
     const isTextOrChildlessElement =
       candidate.nodeType === Node.TEXT_NODE ||
-      (isHtmlElement(candidate) && !candidate.hasChildNodes())
+      (isElement(candidate) && !candidate.hasChildNodes())
     const renderedRect = isTextOrChildlessElement
       ? getRenderedRectOfNode(candidate, 0)
       : undefined

@@ -1,4 +1,5 @@
-import { injectCSS, isHtmlElement } from "../utils/dom.ts"
+import { isElement } from "@prose-reader/cfi"
+import { injectCSS } from "../utils/dom.ts"
 import { extendReader } from "./extendReader.ts"
 import type { EnhancerOutput, RootEnhancer } from "./types/enhancer.ts"
 
@@ -22,7 +23,7 @@ export const utilsEnhancer =
     const reader = next(options)
 
     const isOrIsWithinValidLink = (target: Event[`target`]) => {
-      if (isHtmlElement(target)) {
+      if (isElement(target)) {
         const link = target.nodeName === `a` ? target : target.closest(`a`)
         if (link?.getAttribute(`href`)) {
           return true

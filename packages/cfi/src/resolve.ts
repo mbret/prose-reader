@@ -255,8 +255,8 @@ function traverseNodePath(
 
       _currentNode = chunk.node
     } else {
-      const childElements: Node[] = Array.from(_currentNode.childNodes).filter(
-        (node) => node.nodeType === Node.ELEMENT_NODE,
+      const childElements = Array.from(_currentNode.childNodes).filter(
+        isElement,
       )
       const index = Math.floor(step.index / 2) - 1
 
@@ -345,8 +345,8 @@ function resolvePoint(
         throwOnError,
       )?.node
       if (parentNode) {
-        const childElements: Node[] = Array.from(parentNode.childNodes).filter(
-          (node) => node.nodeType === Node.ELEMENT_NODE,
+        const childElements = Array.from(parentNode.childNodes).filter(
+          isElement,
         )
         const index = Math.floor(lastStep.index / 2) - 1
 

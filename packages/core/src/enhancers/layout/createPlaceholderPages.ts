@@ -3,7 +3,6 @@ import { tap } from "rxjs"
 import { HTML_PREFIX as HTML_PREFIX_CORE } from "../../constants.ts"
 import type { Reader } from "../../reader.ts"
 import {
-  isHtmlElement,
   setPropertyIfChanged,
   setStylePropertyIfChanged,
 } from "../../utils/dom.ts"
@@ -68,7 +67,7 @@ export const createPlaceholderPages = (reader: Reader) => {
         .get(item.containerElement)
         ?.querySelector(`[data-details-element]`)
 
-      if (!isHtmlElement(detailsElement)) return
+      if (!detailsElement) return
 
       const { loadStatus, loadError } = item.value
 
