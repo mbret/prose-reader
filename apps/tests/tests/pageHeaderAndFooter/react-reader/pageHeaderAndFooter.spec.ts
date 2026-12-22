@@ -17,7 +17,7 @@ const url =
   "http://localhost:3333/tests/pageHeaderAndFooter/react-reader/index.html"
 const windowSize = { width: 600, height: 800 }
 
-test.describe("Given a reflowable book whose page margins can hold a line, in react-reader", () => {
+test.describe("Given a reflowable book with the default page margins, in react-reader", () => {
   test("the page shows its chapter title above the text and the progress below it, each in the page margin, clear of the text", async ({
     page,
   }) => {
@@ -112,7 +112,13 @@ test.describe("Given a reflowable book whose page margins can hold a line, in re
 
     await updateSettings({
       page,
-      settings: { pageMarginLeft: 8, pageMarginRight: 56 },
+      // Without a maximum text width, which would widen the left margin to
+      // center the text.
+      settings: {
+        pageMarginLeft: 8,
+        pageMarginRight: 56,
+        pageMaxTextWidth: false,
+      },
     })
 
     await expect

@@ -20,6 +20,15 @@ export type EnhancerLayoutInputSettings = {
   /** The space to the left of the text of a reflowable page, in pixels. */
   pageMarginLeft: number
   /**
+   * The widest the text of a reflowable page gets, in pixels, so that a line
+   * stays easy to read on a wide page. The left and right margins are each at
+   * least what centers text of this width on the page. `520` by default, 70
+   * to 85 characters of 16 pixel text, depending on the font. `false` lets
+   * the text fill the page between its margins. A document written
+   * vertically is not capped.
+   */
+  pageMaxTextWidth: number | false
+  /**
    * How the margins of a reflowable page also keep its text clear of what
    * covers the edges of the screen, such as a notch, the system bars or
    * rounded corners. Each margin grows by the inset on its side. A

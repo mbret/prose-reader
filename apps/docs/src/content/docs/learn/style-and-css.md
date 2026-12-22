@@ -42,21 +42,27 @@ The reader's container also holds that background in the `--prose-reader-theme-b
 
 ## Page margins
 
-The `pageMarginTop`, `pageMarginRight`, `pageMarginBottom` and `pageMarginLeft` settings set the space between each edge of a page and its text, in pixels, `24` by default. They apply to reflowable documents. A pre-paginated document or an image fills its page. A change lays the book out again.
+The `pageMarginTop`, `pageMarginRight`, `pageMarginBottom` and `pageMarginLeft` settings set the space between each edge of a page and its text, in pixels. By default, a page has `48` above and below the text, room for a line of interface such as a running head, and `24` on each side. They apply to reflowable documents. A pre-paginated document or an image fills its page. A change lays the book out again.
 
 ```typescript
-reader.settings.update({ pageMarginTop: 48, pageMarginBottom: 32 })
+reader.settings.update({ pageMarginTop: 32, pageMarginBottom: 32 })
 ```
 
 Each side is the side of the page on screen, whatever the direction of the text: `pageMarginLeft` is on the left of a right-to-left page too. Every page of a document gets the same margins, both pages of a spread included. There is no shorthand setting. To give every side the same margin, set all four.
 
-On a phone, the margins also keep the text clear of the notch, the system bars and the rounded corners: each margin grows by the safe area inset on its side. The `safeAreaInsets` setting says where the insets come from:
+The `pageMaxTextWidth` setting caps the width of the text, `520` pixels by default, 70 to 85 characters of 16 pixel text, depending on the font. On a wider page, the left and right margins grow to center the text at that width. `false` lets the text fill the page between its margins. A document written vertically is not capped.
+
+```typescript
+reader.settings.update({ pageMaxTextWidth: false })
+```
+
+On a phone, the margins also keep the text clear of the notch, the system bars and the rounded corners: each margin is at least its setting plus the safe area inset on its side. The `safeAreaInsets` setting says where the insets come from:
 
 | Value | Insets |
 | --- | --- |
 | `"auto"`, the default | The [safe area insets](https://developer.mozilla.org/docs/Web/CSS/env#safe-area-inset-top) of the screen, where they cover the reader. A browser reports them only to a page with `viewport-fit=cover` in its viewport meta tag. |
 | `{ top, right, bottom, left }` | The insets your app gives, in pixels. The reader reads nothing from the screen. |
-| `false` | None. The margins stay at their settings. |
+| `false` | None. |
 
 ```typescript
 reader.settings.update({ safeAreaInsets: { top: 32, right: 0, bottom: 16, left: 0 } })
@@ -64,7 +70,7 @@ reader.settings.update({ safeAreaInsets: { top: 32, right: 0, bottom: 16, left: 
 
 With `"auto"`, the reader reads the insets each time it lays the book out, as it does when its element resizes, and when the phone turns from one landscape to the other. If your app moves the reader's element closer to an edge of the screen without a resize, call `reader.layout()`.
 
-`reader.getPageMargins(spineItem)` gives the margins of the pages of a spine item in the current layout, each grown by its inset, as `{ top, right, bottom, left }`, and `0` on every side when the item fills its pages. Its `safeAreaInsets` gives the part of each margin under the insets. Use them to fit an interface in the margins, such as a running head above the text, and read them again on `reader.layout$`:
+`reader.getPageMargins(spineItem)` gives the margins of the pages of a spine item in the current layout, as `{ top, right, bottom, left }`, with what the insets and `pageMaxTextWidth` add, and `0` on every side when the item fills its pages. Its `safeAreaInsets` gives the part of each margin under the insets. Use them to fit an interface in the margins, such as a running head above the text, and read them again on `reader.layout$`:
 
 ```typescript
 const spineItem = reader.spineItemsManager.get(0)

@@ -20,7 +20,8 @@ import { readTextColumnOfPageShown } from "../../utils/visibility"
 /**
  * The reader shows one page at a time, as large as the window. Each step that
  * changes a margin polls for the new text position: the position on screen
- * before the change cannot match it.
+ * before the change cannot match it. The window is narrower than the maximum
+ * text width and the margins, unless a test says otherwise.
  */
 
 const url = "http://localhost:3333/tests/layout/page-margins/index.html"
@@ -51,6 +52,26 @@ const readPageMarginSettings = async (page: Page) =>
     left: values.pageMarginLeft,
   }))
 
+/** The maximum text width of the settings, which caps it by default. */
+const readPageMaxTextWidth = async (page: Page) => {
+  const pageMaxTextWidth = await (await getReader(page)).evaluate(
+    (reader) => reader.settings.values.pageMaxTextWidth,
+  )
+
+  if (pageMaxTextWidth === false) {
+    throw new Error("the settings do not cap the width of the text")
+  }
+
+  return pageMaxTextWidth
+}
+
+/**
+ * The left and right margin that centers text of `maxTextWidth` on a page as
+ * wide as the window.
+ */
+const getSideMarginThatCentersText = (page: Page, maxTextWidth: number) =>
+  Math.floor(((page.viewportSize() ?? windowSize).width - maxTextWidth) / 2)
+
 /** No notch or system bars cover the edges of a desktop window. */
 const NO_SAFE_AREA_INSETS = { top: 0, right: 0, bottom: 0, left: 0 }
 
@@ -76,8 +97,12 @@ const readPageMarginsOfPageShown = async (page: Page) =>
     return reader.getPageMargins(spineItem)
   })
 
-const openBook = async (page: Page, book: TextDirectionBook) => {
-  await page.setViewportSize(windowSize)
+const openBook = async (
+  page: Page,
+  book: TextDirectionBook,
+  window = windowSize,
+) => {
+  await page.setViewportSize(window)
   await page.goto(`${url}?book=${book}`)
   await waitForSettled(page)
 }
@@ -151,6 +176,35 @@ test.describe("Given a reflowable book", () => {
   })
 })
 
+test.describe("Given a reflowable book on a page wider than the maximum text width and the margins", () => {
+  const wideWindow = { width: 1200, height: 800 }
+
+  test("the text is that wide and centered on the page, and fills the page between the margins without a maximum", async ({
+    page,
+  }) => {
+    await openBook(page, "ltr", wideWindow)
+    await goToLongChapter(page)
+
+    const margins = await readPageMarginSettings(page)
+    const sideMarginThatCentersText = getSideMarginThatCentersText(
+      page,
+      await readPageMaxTextWidth(page),
+    )
+
+    expect(await readSpaceAroundTextOfPageShown(page)).toEqual({
+      ...margins,
+      right: sideMarginThatCentersText,
+      left: sideMarginThatCentersText,
+    })
+
+    await updateSettings({ page, settings: { pageMaxTextWidth: false } })
+
+    await expect
+      .poll(() => readSpaceAroundTextOfPageShown(page))
+      .toEqual(margins)
+  })
+})
+
 test.describe("Given a reflowable book on a phone whose notch and system bars cover the edges of the window", () => {
   test.skip(
     ({ browserName }) => browserName !== "chromium",
@@ -180,6 +234,64 @@ test.describe("Given a reflowable book on a phone whose notch and system bars co
     })
   })
 
+  test("in landscape, the text stays centered while the notch lies in the margin that centers it, and keeps clear of it by the margin once it reaches past", async ({
+    page,
+  }) => {
+    const landscapeSize = { width: windowSize.height, height: windowSize.width }
+    const insetsWithNotchOnLeft = { top: 0, right: 0, bottom: 21, left: 48 }
+
+    await emulateSafeAreaInsets(page, insetsWithNotchOnLeft)
+    await openBook(page, "ltr", landscapeSize)
+    await goToLongChapter(page)
+
+    const marginsGrownByInsets = growMarginsBy(
+      await readPageMarginSettings(page),
+      insetsWithNotchOnLeft,
+    )
+    const sideMarginThatCentersDefaultText = getSideMarginThatCentersText(
+      page,
+      await readPageMaxTextWidth(page),
+    )
+
+    expect(
+      sideMarginThatCentersDefaultText,
+      "the margin that centers the text holds the notch",
+    ).toBeGreaterThan(marginsGrownByInsets.left)
+    await expect
+      .poll(() => readSpaceAroundTextOfPageShown(page))
+      .toEqual({
+        ...marginsGrownByInsets,
+        right: sideMarginThatCentersDefaultText,
+        left: sideMarginThatCentersDefaultText,
+      })
+
+    const widerMaxTextWidth = landscapeSize.width - 100
+    const sideMarginThatCentersWiderText = getSideMarginThatCentersText(
+      page,
+      widerMaxTextWidth,
+    )
+
+    expect(
+      sideMarginThatCentersWiderText,
+      "the notch reaches past the margin that centers the text, on its side only",
+    ).toBeLessThan(marginsGrownByInsets.left)
+    expect(sideMarginThatCentersWiderText).toBeGreaterThan(
+      marginsGrownByInsets.right,
+    )
+
+    await updateSettings({
+      page,
+      settings: { pageMaxTextWidth: widerMaxTextWidth },
+    })
+
+    await expect
+      .poll(() => readSpaceAroundTextOfPageShown(page))
+      .toEqual({
+        ...marginsGrownByInsets,
+        right: sideMarginThatCentersWiderText,
+      })
+  })
+
   test("once the phone turns from one landscape to the other, which resizes nothing, the text follows the notch to the other side", async ({
     page,
     isMobile,
@@ -205,10 +317,11 @@ test.describe("Given a reflowable book on a phone whose notch and system bars co
     const insetsWithNotchOnRight = { top: 0, right: 48, bottom: 21, left: 0 }
 
     await emulateSafeAreaInsets(page, insetsWithNotchOnLeft)
-    await page.setViewportSize(landscapeSize)
-    await page.goto(`${url}?book=ltr`)
-    await waitForSettled(page)
+    await openBook(page, "ltr", landscapeSize)
     await goToLongChapter(page)
+    // The text fills the page, so that it moves with the notch: text of the
+    // maximum width, centered, would clear the notch on both sides.
+    await updateSettings({ page, settings: { pageMaxTextWidth: false } })
     await turnScreen({ type: "landscapePrimary", angle: 90 })
 
     const margins = await readPageMarginSettings(page)
