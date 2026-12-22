@@ -604,7 +604,44 @@ describe("metadata-fetcher-api failures", () => {
     }
   })
 
-  it("answers 504 when the lookup outlives its budget", async () => {
+  it("keeps the matches of the catalogs that answered when another one hangs", async () => {
+    const api = serve(
+      createApp({
+        ...defaults,
+        providers: [hangingProvider, duneProvider],
+        requestTimeoutMs: 20,
+      }),
+    )
+
+    try {
+      const response = await api.get("/metadata?title=Dune")
+      const fetched = await readFetched(response)
+
+      expect(response.status).toBe(200)
+      expect(mainTitle(fetched.matches[0]?.metadata)).toBe("Dune")
+      expect(fetched.failedProviders).toEqual([{ id: "slow", timedOut: true }])
+    } finally {
+      await api.close()
+    }
+  })
+
+  it("answers 502 when one catalog failed and the others timed out", async () => {
+    const api = serve(
+      createApp({
+        ...defaults,
+        providers: [hangingProvider, failingProvider],
+        requestTimeoutMs: 20,
+      }),
+    )
+
+    try {
+      expect((await api.get("/metadata?title=Dune")).status).toBe(502)
+    } finally {
+      await api.close()
+    }
+  })
+
+  it("answers 504 when every catalog timed out", async () => {
     const api = serve(
       createApp({
         ...defaults,
@@ -617,7 +654,9 @@ describe("metadata-fetcher-api failures", () => {
       const response = await api.get("/metadata?title=Dune")
 
       expect(response.status).toBe(504)
-      expect((await readError(response)).error).toContain("timed out")
+      expect((await readFetched(response)).failedProviders).toEqual([
+        { id: "slow", timedOut: true },
+      ])
     } finally {
       await api.close()
     }

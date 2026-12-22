@@ -108,12 +108,12 @@ Both answer with the `FetchedMetadata` entity verbatim — ranked `matches` with
 
 | | |
 | --- | --- |
-| `200` | a lookup happened — including "found nothing", and including a partial one where some catalogs failed (they are named in `failedProviders`, with the HTTP status they answered with) |
+| `200` | a lookup happened — including "found nothing", and including a partial one where some catalogs failed (they are named in `failedProviders`, with the HTTP status they answered with, or `timedOut` when they did not answer in time) |
 | `400` | no search term, an invalid option, an unknown provider id, or a body that is not a JSON object |
 | `404` | unknown route |
-| `502` | every provider that could be asked failed — the body still names them and the status each answered with, so a `429` reads as "come back later" rather than "broken" |
-| `503` | `MAX_CONCURRENT_LOOKUPS` lookups are already running; `Retry-After` gives the lookup budget in seconds, by which every one of them has answered or been aborted |
-| `504` | the lookup outlived `REQUEST_TIMEOUT_MS` |
+| `502` | every provider that could be asked failed, and at least one for another reason than a timeout — the body still names them and the status each answered with, so a `429` reads as "come back later" rather than "broken" |
+| `503` | `MAX_CONCURRENT_LOOKUPS` lookups are already running; `Retry-After` gives the lookup budget in seconds, by which every one of them has answered |
+| `504` | every provider took longer than `REQUEST_TIMEOUT_MS`. The body names them, as for `502` |
 
 A request that is malformed still answers `400` when the service is full: retrying it could never succeed. `/health` is never refused — a busy service is still a live one.
 
@@ -126,7 +126,7 @@ For local Docker development, put these values in `apps/metadata-fetcher-api/.en
 | `PORT` | `6382` | |
 | `METADATA_LIMIT` | `5` | default `limit` |
 | `METADATA_MIN_SCORE` | `0.5` | default `minScore` |
-| `REQUEST_TIMEOUT_MS` | `10000` | budget for one lookup across every provider |
+| `REQUEST_TIMEOUT_MS` | `10000` | how long a lookup waits for its providers. One that takes longer is listed in `failedProviders`, and the matches of the others are kept |
 | `MAX_CONCURRENT_LOOKUPS` | `32` | lookups the process runs at once; beyond it a lookup answers `503` rather than queueing. Each lookup holds a connection to every provider it asks, for up to `REQUEST_TIMEOUT_MS` |
 | `PROJECT_GUTENBERG_USER_AGENT` | — | optional identifying user agent for exact RDF lookups |
 | `PROJECT_GUTENBERG_BASE_URL` | `https://www.gutenberg.org` | absolute HTTP(S) origin; override to point at a mirror or a stub |
