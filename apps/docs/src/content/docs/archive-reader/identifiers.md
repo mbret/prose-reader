@@ -21,11 +21,13 @@ The `value` is preserved as authored. The `scheme` describes the identifier name
 | Explicit EPUB 2 `opf:scheme` or EPUB 3 `identifier-type` | The canonical known scheme or the authored custom scheme |
 | Absolute HTTP(S) URL | `URL` |
 | Untyped URN, `urn:<namespace>:…` | The scheme its namespace names when the URN holds that namespace's value — `ISBN` for an ISBN after `urn:isbn:`, `UUID` for a UUID after `urn:uuid:` — and `URN` for any other well-formed URN |
-| Untyped UUID, such as `a1b0d67e-2e81-4df5-9e67-a64cbe366809` | `UUID` |
-| Recognizable untyped ISBN or GTIN | `ISBN` or `GTIN` |
+| Untyped UUID, such as `a1b0d67e-2e81-4df5-9e67-a64cbe366809`, bare or in braces | `UUID` |
+| Untyped value that is an ISBN or a GTIN and nothing else | `ISBN` or `GTIN` |
 | Other untyped value | `Unknown` |
 
-The rows are tried in order. EPUB 3.3 recommends a URN for the unique identifier, as "the use of a URN with a namespace identifier improves processing by reading systems", and its examples state a `urn:uuid:` with no `identifier-type`. A URN and a UUID are read before the barcodes because their digit runs can pass for an ISBN-10 or a GTIN: read as a barcode, about one random UUID in forty would lend its book an ISBN or a GTIN it never had. A value that starts with `urn:` never reaches the barcode readings: when [RFC 8141](https://www.rfc-editor.org/rfc/rfc8141) does not allow it, such as a UUID in braces after `urn:uuid:`, it is `Unknown`.
+The rows are tried in order. EPUB 3.3 recommends a URN for the unique identifier, as "the use of a URN with a namespace identifier improves processing by reading systems", and its examples state a `urn:uuid:` with no `identifier-type`. A value that starts with `urn:` but that [RFC 8141](https://www.rfc-editor.org/rfc/rfc8141) does not allow, such as a UUID in braces after `urn:uuid:`, is `Unknown`.
+
+An untyped ISBN or GTIN can hold spaces or dashes between its digits, and an `ISBN` label before them: `ISBN 978-0-441-01359-3` is an `ISBN`. With any other text the value is `Unknown`, as in `9780441013593 (paperback)`, because digits inside a longer value can belong to something else. When the publication states the `ISBN` scheme, `identifierValue` still reads the ISBN out of such a value.
 
 The built-in scheme vocabulary includes `ISBN`, `GTIN`, `DOI`, `GoogleBooks`, `OpenLibrary`, `ProjectGutenberg`, `UUID`, `URN`, `URL`, and the `Unknown` fallback. Applications can also use a custom scheme string for a namespace that is not in `KnownMetadataIdentifierScheme`.
 
@@ -87,7 +89,7 @@ Asking for an `ISBN` also declines a value that is not a book number, whichever 
 
 ### UUIDs and URNs
 
-An EPUB's unique identifier is usually a UUID, written `urn:uuid:a1b0d67e-…`, or bare under calibre's `opf:scheme="uuid"`. Both resolve to the `UUID` scheme, and `identifierValue` reads them as one value: the bare UUID, in the lower case RFC 9562 writes it in, since it reads the hex digits in either case.
+An EPUB's unique identifier is usually a UUID, written `urn:uuid:a1b0d67e-…`, or bare under calibre's `opf:scheme="uuid"`. It can also be in braces, `{a1b0d67e-…}`. All three resolve to the `UUID` scheme, and `identifierValue` reads them as one value: the bare UUID, in the lower case RFC 9562 writes it in, since it reads the hex digits in either case.
 
 ```typescript
 identifierValue(
@@ -183,6 +185,7 @@ An identifier that announces no scheme at all is given one by its own syntax, an
 
 ```typescript
 inferIdentifierScheme("9783161484100") // "ISBN"
+inferIdentifierScheme("9783161484100 (paperback)") // "Unknown"
 inferIdentifierScheme("https://example.com/book") // "URL"
 inferIdentifierScheme("urn:uuid:a1b0d67e-2e81-4df5-9e67-a64cbe366809") // "UUID"
 inferIdentifierScheme("urn:nbn:de:101:1-2011") // "URN"

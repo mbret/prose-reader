@@ -97,10 +97,10 @@ const DERIVATION_RULES: Record<DerivableIdentifierScheme, DerivationRule> = {
  * - A catalog scheme also reads an untyped reference URL it addresses, since a
  *   comic can only state one as a `Web` link. An identifier another catalog
  *   already claims is left alone.
- * - `UUID` reads a UUID written bare or as a `urn:uuid:` URN, in either case,
- *   and answers in the lower case RFC 9562 writes it in. A `URN` or untyped
- *   identifier answers only as a `urn:uuid:`, the way an untyped URL answers
- *   for a catalog.
+ * - `UUID` reads a UUID written bare, in braces or as a `urn:uuid:` URN, in
+ *   either case, and answers in the lower case RFC 9562 writes it in. A `URN`
+ *   or untyped identifier answers only as a `urn:uuid:`, the way an untyped
+ *   URL answers for a catalog.
  *
  * A derivation that declines to answer loses nothing: the identifier itself
  * stays in `identifiers` exactly as authored.

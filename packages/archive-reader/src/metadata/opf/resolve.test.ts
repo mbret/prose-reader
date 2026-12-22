@@ -149,6 +149,20 @@ describe("resolveOpf", () => {
     expect(identifierValue(identifiers, "GTIN")).toBeUndefined()
   })
 
+  it("reads an untyped UUID in braces as a UUID, so it never yields an ISBN", () => {
+    const value = "{df2ff42a-d9c6-4bf0-b362-9f6132942570}"
+    const { identifiers } = resolveOpf({
+      ...emptyOpf(),
+      identifiers: [{ value }],
+    })
+
+    expect(identifiers).toEqual([{ value, scheme: "UUID" }])
+    expect(identifierValue(identifiers, "ISBN")).toBeUndefined()
+    expect(identifierValue(identifiers, "UUID")).toBe(
+      "df2ff42a-d9c6-4bf0-b362-9f6132942570",
+    )
+  })
+
   it("infers URL only for valid absolute HTTP(S) identifiers without a scheme", () => {
     expect(
       resolveOpf({
