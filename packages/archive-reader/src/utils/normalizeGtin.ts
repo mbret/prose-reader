@@ -1,3 +1,5 @@
+import { withoutIsbnLabel } from "./normalizeIsbn.ts"
+
 const GTIN_LENGTHS = new Set([8, 12, 13, 14])
 
 /**
@@ -9,7 +11,7 @@ export const normalizeGtin = (
 ): string | undefined => {
   if (raw === undefined || raw === null) return undefined
 
-  const digits = String(raw).replace(/\D/g, "")
+  const digits = withoutIsbnLabel(String(raw)).replace(/\D/g, "")
   if (digits.length === 0 || !GTIN_LENGTHS.has(digits.length)) return undefined
 
   return digits

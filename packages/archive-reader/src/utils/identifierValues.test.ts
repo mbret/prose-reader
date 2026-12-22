@@ -212,10 +212,11 @@ describe("identifierValue for catalog schemes", () => {
 describe("identifierValue for UUID", () => {
   const uuid = "a1b0d67e-2e81-4df5-9e67-a64cbe366809"
 
-  it("reads a UUID identifier in either spelling and either case", () => {
+  it("reads a UUID identifier in every spelling and either case", () => {
     for (const value of [
       uuid,
       uuid.toUpperCase(),
+      `{${uuid}}`,
       `urn:uuid:${uuid}`,
       `URN:UUID:${uuid.toUpperCase()}`,
     ]) {
@@ -250,7 +251,7 @@ describe("identifierValue for UUID", () => {
         [
           { value: "urn:uuid:abc", scheme: "UUID" },
           { value: "urn:nbn:de:101:1-2011", scheme: "URN" },
-          { value: `{${uuid}}`, scheme: "UUID" },
+          { value: `{${uuid}`, scheme: "UUID" },
           { value: `urn:uuid:${uuid}`, scheme: "ExampleCatalog" },
         ],
         "UUID",

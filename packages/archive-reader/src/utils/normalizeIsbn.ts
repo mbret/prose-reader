@@ -1,11 +1,21 @@
 const NUMBER_PATTERN = /[0-9Xx]+/g
 const ISBN_NUMBER_PATTERN = /^(?:97[89])?\d{9}[\dXx]$/
 
+/** `ISBN`, `ISBN:`, `ISBN-13:` and the like, as written before the number. */
+const ISBN_LABEL_PATTERN = /^isbn(?:[\s-]?1[03](?!\d))?[:\s-]*/i
+
+/** The value without the `urn:isbn:` or the `ISBN` label it may start with. */
+export const withoutIsbnLabel = (value: string): string =>
+  value
+    .trim()
+    .replace(/^urn:isbn:/i, "")
+    .replace(ISBN_LABEL_PATTERN, "")
+
 /**
  * Normalize a raw ISBN-ish string into a canonical 10- or 13-character
  * form, or `undefined` when no recognisable ISBN can be recovered.
  *
- *  - Strips the common `urn:isbn:` / `isbn:` prefixes.
+ *  - Strips the common `urn:isbn:` / `isbn:` / `isbn-13:` prefixes.
  *  - Drops everything that isn't a digit or `X`.
  *  - Validates the resulting length (10 or 13).
  *  - Falls back to scanning the numbers in the string, so publishers that
@@ -20,10 +30,7 @@ export const normalizeIsbn = (
 ): string | undefined => {
   if (raw === undefined || raw === null) return undefined
 
-  const stripped = String(raw)
-    .trim()
-    .replace(/^urn:isbn:/i, "")
-    .replace(/^isbn[:\s-]*/i, "")
+  const stripped = withoutIsbnLabel(String(raw))
 
   const digitsOnly = stripped.replace(/[^0-9Xx]/g, "")
 

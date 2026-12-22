@@ -21,6 +21,12 @@ describe("normalizeIsbn", () => {
     expect(normalizeIsbn("ISBN 0-441-01359-7")).toBe("0441013597")
   })
 
+  it("does not count the 10 or 13 of an ISBN-10 or ISBN-13 label", () => {
+    expect(normalizeIsbn("ISBN-13: 978-0-441-01359-3")).toBe("9780441013593")
+    expect(normalizeIsbn("ISBN10 0-441-01359-7")).toBe("0441013597")
+    expect(normalizeIsbn("ISBN 1034567890")).toBe("1034567890")
+  })
+
   it("finds the ISBN in free text around it", () => {
     expect(normalizeIsbn("Catalogue number 9783161484100, edition 2")).toBe(
       "9783161484100",
