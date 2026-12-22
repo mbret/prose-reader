@@ -2,7 +2,7 @@ import { Button } from "@chakra-ui/react"
 import { FaEdit } from "react-icons/fa"
 import { LuNotebookPen } from "react-icons/lu"
 import { useObserve } from "reactjrx"
-import { EMPTY, map, startWith, switchMap } from "rxjs"
+import { EMPTY, switchMap, takeWhile } from "rxjs"
 import { FloatingMenu } from "../common/FloatingMenu.tsx"
 import {
   useReaderContext,
@@ -17,10 +17,11 @@ export const AnnotateControls = () => {
   const { data: isOpen } = useObserve(
     () =>
       reader?.selection.selectionOver$.pipe(
+        // Once the selection ends, the menu stays closed until the pointer
+        // releases the next one.
         switchMap(() =>
-          reader.selection.selectionEnd$.pipe(
-            map(() => false),
-            startWith(true),
+          reader.selection.hasSelection$.pipe(
+            takeWhile((hasSelection) => hasSelection, true),
           ),
         ),
       ) ?? EMPTY,

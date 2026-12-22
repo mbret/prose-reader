@@ -44,8 +44,11 @@ export const selectionEnhancer =
   ): InheritOutput & {
     selection: {
       selection$: Observable<SelectionValue>
-      selectionStart$: Observable<boolean>
-      selectionEnd$: Observable<void>
+      /**
+       * Whether the user holds a text selection. It emits the current value
+       * on subscribe, then each change.
+       */
+      hasSelection$: Observable<boolean>
       selectionOver$: Observable<SelectionOver>
       lastSelectionOnPointerdown$: Observable<SelectionValue>
       getSelection: () => SelectionValue
@@ -90,18 +93,9 @@ export const selectionEnhancer =
 
     const selection$ = trackedSelection$
 
-    const selectionStart$ = trackedSelection$.pipe(
-      map((selection) => !!selection),
+    const hasSelection$ = selection$.pipe(
+      map(isDefined),
       distinctUntilChanged(),
-      filter((isSelecting) => isSelecting),
-      share(),
-    )
-
-    const selectionEnd$ = selectionStart$.pipe(
-      switchMap(() => selection$),
-      distinctUntilChanged(),
-      filter((selection) => !selection),
-      share(),
     )
 
     const selectionOver$ = trackedSelection$.pipe(
@@ -128,8 +122,7 @@ export const selectionEnhancer =
     return extendReader(reader, {
       selection: {
         selection$,
-        selectionStart$,
-        selectionEnd$,
+        hasSelection$,
         selectionOver$,
         lastSelectionOnPointerdown$,
         getSelection: () => lasSelection,

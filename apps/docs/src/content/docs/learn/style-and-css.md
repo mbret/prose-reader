@@ -161,10 +161,7 @@ const style = `
 // or even better
 // import style from "./style.css?inline"
 
-const removeStyle = reader.utils.injectScopedCSS("my-super-enhancer", style)
-
-// Later, when reader instance is destroyed
-removeStyle()
+reader.utils.injectScopedCSS("my-super-enhancer", style)
 ```
 
 This adds a `<style>` element like this one to the document:
@@ -183,6 +180,8 @@ There are several things happening:
 * Your style is targeting a specific reader instance ID so your style will only apply to the reader it's being injected into
 
 `${id}` is a placeholder that `injectScopedCSS` replaces with the reader id, everywhere it appears. The style goes into the reader's document: the one you passed as `ownerDocument` to `createReader`, or the global `document`. Keep the value quoted: the id is a UUID, and one that starts with a digit is not a valid unquoted attribute value.
+
+The reader removes the style when it is destroyed. To remove it earlier, call the function that `injectScopedCSS` returns.
 
 :::caution
 You may have noticed the drawback here, the style content is actually part of your javascript file. It adds up to the bundle size. This is not a problem if your style is not huge but you may consider other approaches if your enhancer adds a ton of style.

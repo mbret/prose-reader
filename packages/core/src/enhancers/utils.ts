@@ -13,8 +13,8 @@ export const utilsEnhancer =
       isOrIsWithinValidLink: (target: Event[`target`]) => boolean
       /**
        * Injects `styleTemplate` into the reader's document, with every
-       * `${id}` replaced by the reader's id, and returns a function that
-       * removes it.
+       * `${id}` replaced by the reader's id. The style is removed when the
+       * reader is destroyed, or earlier by the function this returns.
        */
       injectScopedCSS: (scope: string, styleTemplate: string) => () => void
     }
@@ -36,11 +36,15 @@ export const utilsEnhancer =
       // biome-ignore lint/suspicious/noTemplateCurlyInString: Expected
       const styleWithIdReplaced = styleTemplate.replaceAll("${id}", reader.id)
 
-      return injectCSS(
+      const removeStyle = injectCSS(
         reader.context.document,
         `${scope}-${reader.id}`,
         styleWithIdReplaced,
       )
+
+      reader.$.destroy$.subscribe(removeStyle)
+
+      return removeStyle
     }
 
     return extendReader(reader, {
