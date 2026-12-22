@@ -16,6 +16,8 @@
  * package's documented approximation.
  */
 
+import { isElement } from "@prose-reader/cfi"
+
 /**
  * Elements whose default `display` is neither `inline` nor `none`: block,
  * list-item, table and table parts. `isBlockNode` in crengine treats all of
@@ -374,11 +376,6 @@ export type ParentContext = {
   /** Descendant of `<svg>`: crengine keeps element names case-sensitive there. */
   insideSvg: boolean
 }
-
-const ELEMENT_NODE = 1
-
-export const isElement = (node: Node): node is Element =>
-  node.nodeType === ELEMENT_NODE
 
 /** The name crengine's XML parser stored: lowercased, except inside `<svg>` (`TXTFLG_CASE_SENSITIVE_TAGS_ATTRS`). */
 export const crengineElementName = (element: Element, insideSvg: boolean) =>

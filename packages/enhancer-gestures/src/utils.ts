@@ -1,10 +1,10 @@
-import { isHtmlElement } from "@prose-reader/core"
+import { isElement } from "@prose-reader/core"
 import type { GestureEvent } from "./types.ts"
 
 export const isNotLink = (event: GestureEvent["event"]) => {
   const target = event.event.target
 
-  if (isHtmlElement(target) && target.tagName === "a") return false
+  if (isElement(target) && target.tagName === "a") return false
 
   return true
 }
@@ -28,7 +28,7 @@ export const istMatchingSelectors = (
 ): boolean => {
   const target = event.event.target
 
-  if (!isHtmlElement(target)) return false
+  if (!isElement(target)) return false
 
   const match = selectors.find((selector) => {
     // Check if the target matches the selector directly

@@ -1,3 +1,4 @@
+import { isElement } from "@prose-reader/cfi"
 import {
   type CrengineChild,
   getCrengineBoxedChildren,
@@ -9,7 +10,6 @@ import {
   crengineElementName,
   getParentContext,
   hasImproperTableChildren,
-  isElement,
 } from "./crengine/elements.ts"
 import { toCrengineOffset } from "./crengine/text.ts"
 import { serializeXPointer } from "./serialize.ts"

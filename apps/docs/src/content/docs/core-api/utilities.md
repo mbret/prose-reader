@@ -1,6 +1,6 @@
 ---
 title: "Core utilities"
-description: "@prose-reader/core helpers: observeBookBoundaryReached() tells when the user reaches the start or end of the book, holding the end back while items load, and getNextNodeInDocumentOrder() steps through a document's nodes."
+description: "@prose-reader/core helpers: observeBookBoundaryReached() tells when the user reaches the start or end of the book, holding the end back while items load, getNextNodeInDocumentOrder() steps through a document's nodes, and isElement() tells the elements from the other nodes."
 sidebar:
   label: "utilities"
 ---
@@ -29,4 +29,13 @@ const readDescendants = (element: Element, read: (node: Node) => void) => {
     node = getNextNodeInDocumentOrder(node, { skipDescendants: false })
   }
 }
+```
+
+#### `isElement(value)`
+
+Whether a value is an element, of any namespace: an HTML element, an `svg` or a `math`. TypeScript then knows it as an `Element`. Use it in place of `instanceof Element`, which is `false` for the elements of a book: they belong to the window of their iframe.
+
+```typescript
+const isInsideFigure = (event: Event) =>
+  isElement(event.target) && event.target.closest("figure") !== null
 ```

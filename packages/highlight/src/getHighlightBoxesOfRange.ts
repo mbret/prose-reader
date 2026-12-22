@@ -1,4 +1,4 @@
-import { getNextNodeInDocumentOrder } from "@prose-reader/core"
+import { getNextNodeInDocumentOrder, isElement } from "@prose-reader/core"
 
 /**
  * The elements a highlight paints by their own box rather than line by line,
@@ -46,9 +46,6 @@ const VERTICAL_LINE_AXES: LineAxes = {
 /** A `CDATASection` is a `Text` node too, and lays out its text the same. */
 const isTextNode = (node: Node): node is Text =>
   node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE
-
-const isElement = (node: Node): node is Element =>
-  node.nodeType === Node.ELEMENT_NODE
 
 const getFirstNodeOfRange = ({ startContainer, startOffset }: Range) =>
   isTextNode(startContainer)
