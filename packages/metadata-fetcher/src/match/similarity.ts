@@ -209,6 +209,38 @@ export const titleDivisionNumbers = (value: string): ReadonlySet<number> => {
   return numbers
 }
 
+const BRACKET = /[()[\]]/
+/** The digits after a decimal point are no number of their own: `v5.0`. */
+const ENDING_NUMBER_PATTERN =
+  /(?:^|[^a-z\d.]|\D\.)(\d+(?:\.\d)?)[^\p{L}\p{N}]*$/iu
+
+/** `3` ends a part of `Naruto 03`, `Naruto (3)` and `Naruto 3: The Bridge`. */
+const isNumberEndingTitlePart = (title: string, number: number): boolean =>
+  title
+    .split(SUBTITLE_SEPARATOR)
+    .flatMap((part) => part.split(BRACKET))
+    .some((part) => Number(part.match(ENDING_NUMBER_PATTERN)?.[1]) === number)
+
+/**
+ * Whether a title already states a series position, so that an app showing
+ * both does not repeat it: `BLAME! Vol. III` and `Naruto 03` both state `3`.
+ *
+ * A title that numbers a volume, part or book states those numbers only. Any
+ * other title states each number, in digits, that ends its main title, its
+ * subtitle or the text in a bracket. That number can belong to the name, as in
+ * `Fahrenheit 451`.
+ */
+export const titleStatesSeriesPosition = (
+  title: string,
+  position: number,
+): boolean => {
+  const divisionNumbers = titleDivisionNumbers(title)
+
+  return divisionNumbers.size > 0
+    ? divisionNumbers.has(position)
+    : isNumberEndingTitlePart(title, position)
+}
+
 /**
  * {@link textSimilarity}, with `Dune` matched against `Dune: a novel`.
  *

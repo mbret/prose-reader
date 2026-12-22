@@ -45,6 +45,7 @@ export {
   personNameSimilarity,
   textSimilarity,
   titleSimilarity,
+  titleStatesSeriesPosition,
 } from "./match/similarity.ts"
 export { metadataInputFromResolvedArchive } from "./metadataInputFromResolvedArchive.ts"
 export type { GoogleBooksProviderOptions } from "./providers/googleBooks/createGoogleBooksProvider.ts"

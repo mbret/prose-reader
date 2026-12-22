@@ -302,6 +302,24 @@ if (match !== undefined) {
 
 Each candidate remains a `ResolvedMetadata`, so it can be handled with the same application code as metadata read from the publication. The fetcher does not decide how local and remote values should be reconciled.
 
+A catalog can leave the volume number out of the title and state it only as the `position` in the series. Before you add the number to a title, check with `titleStatesSeriesPosition` that the title does not state it already. `BLAME! Vol. III` and `Naruto 03` both state 3:
+
+```typescript
+import { mainTitle, type ResolvedMetadata } from "@prose-reader/archive-reader"
+import { titleStatesSeriesPosition } from "@prose-reader/metadata-fetcher"
+
+const displayTitle = (metadata: ResolvedMetadata) => {
+  const title = mainTitle(metadata)
+  const position = metadata.belongsTo?.series?.[0]?.position
+
+  if (title === undefined || position === undefined) return title
+
+  return titleStatesSeriesPosition(title, position)
+    ? title
+    : `${title} Vol. ${position}` // "BLAME!" at position 3 → "BLAME! Vol. 3"
+}
+```
+
 :::note
 A remote `cover.uri` is an **absolute url**, not a container-relative uri: a catalog addresses its cover in its own space and there is nothing to rebase it onto. `cover.confidence` is `derived` — the catalog declares it.
 :::
