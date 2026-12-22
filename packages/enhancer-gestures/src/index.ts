@@ -48,7 +48,7 @@ export const gesturesEnhancer =
     const { gestures = {}, ...rest } = options
     const reader = next(rest as InheritOptions)
 
-    const removeStylesheet = reader.utils.injectScopedCSS(packageName, styles)
+    reader.utils.injectScopedCSS(packageName, styles)
 
     const settingsManager = new GesturesSettingsManager(gestures, reader)
 
@@ -168,7 +168,6 @@ export const gesturesEnhancer =
 
     return extendReader(reader, {
       destroy: () => {
-        removeStylesheet()
         reader.destroy()
         settingsManager.destroy()
       },
