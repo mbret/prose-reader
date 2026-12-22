@@ -47,6 +47,12 @@ export type MetadataMatch = {
    * common to compare.
    */
   readonly score: number
+  /**
+   * `true` when an agreeing ISBN, GTIN or shared scheme-scoped identifier is
+   * what settled the `score` at `1`. Absent otherwise, also when the score is
+   * `1` because every comparable field agrees.
+   */
+  readonly identityConfirmed?: true
   readonly signals: ReadonlyArray<MetadataMatchSignal>
   /**
    * Reached `minScore`. Rejected matches are kept and ranked, for a consumer

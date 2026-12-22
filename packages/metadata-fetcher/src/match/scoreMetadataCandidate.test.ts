@@ -48,6 +48,59 @@ describe("scoreMetadataCandidate", () => {
     )
   })
 
+  it.each([
+    { field: "isbn", identifier: { value: "9780441013593", scheme: "ISBN" } },
+    { field: "gtin", identifier: { value: "4006381333931", scheme: "GTIN" } },
+    {
+      field: "identifiers",
+      identifier: { value: "zyTCAlFPjgYC", scheme: "GoogleBooks" },
+    },
+  ])("says that $field confirmed the identity", ({ field, identifier }) => {
+    const result = score(
+      { title: "A local title", identifiers: [identifier] },
+      {
+        titles: [{ value: "The catalog title" }],
+        identifiers: [identifier],
+      },
+    )
+
+    expect(result.signals).toContainEqual(
+      expect.objectContaining({ field, score: 1 }),
+    )
+    expect(result.identityConfirmed).toBe(true)
+  })
+
+  it("does not confirm the identity on a score of 1 that no identifier settled", () => {
+    const result = score({ title: "Dune" }, { titles: [{ value: "Dune" }] })
+
+    expect(result.score).toBe(1)
+    expect(result).not.toHaveProperty("identityConfirmed")
+  })
+
+  it("does not confirm the identity when an ISBN contradicts a shared identifier", () => {
+    const sharedIdentifier = { value: "zyTCAlFPjgYC", scheme: "GoogleBooks" }
+    const result = score(
+      {
+        identifiers: [
+          sharedIdentifier,
+          { value: "9780441013593", scheme: "ISBN" },
+        ],
+      },
+      {
+        identifiers: [
+          sharedIdentifier,
+          { value: "9780345391803", scheme: "ISBN" },
+        ],
+      },
+    )
+
+    expect(result.signals).toContainEqual(
+      expect.objectContaining({ field: "identifiers", score: 1 }),
+    )
+    expect(result.score).toBe(0)
+    expect(result).not.toHaveProperty("identityConfirmed")
+  })
+
   it("matches the ISBN-10 of a book against the ISBN-13 of a record", () => {
     expect(
       score(
