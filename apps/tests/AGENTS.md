@@ -31,7 +31,10 @@ An app would get the same error, so fix what throws, not the spec.
 A test that expects an error takes the `uncaughtPageErrors` fixture, asserts
 the error, and removes it from that list. `tests/utils/test.spec.ts` does so
 on every project, which proves that the errors of a page and of its frames
-reach the list.
+reach the list. Its `test.fail` test leaves an error in the list, which proves
+that the shared `test` then fails. Playwright writes an `error-context.md` for
+that expected failure too, and the workflows leave the file out of their
+artifact, so a green job uploads none.
 
 ## Loading the book
 
