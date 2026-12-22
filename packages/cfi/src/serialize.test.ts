@@ -125,6 +125,8 @@ describe("EPUB CFI Serializer", () => {
       ["a character offset right after an indirection", "epubcfi(/6/4!:10)"],
       ["a spatial offset right after an indirection", "epubcfi(/6/4!@50:50)"],
       ["the side bias of a step", "epubcfi(/4/2[para05;s=b])"],
+      ["the parameters of a temporal offset", "epubcfi(/4/2~3[;s=b;vnd.x=y])"],
+      ["the parameters of a spatial offset", "epubcfi(/4/2@10:20[;vnd.x=y])"],
       [
         "the parameters of a step and of its offset",
         "epubcfi(/4/2/1[;vnd.x=y]:3[;vnd.x=z])",

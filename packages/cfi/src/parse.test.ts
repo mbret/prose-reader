@@ -70,6 +70,18 @@ describe("EPUB CFI Parser", () => {
       })
     })
 
+    it.each([
+      ["~0", { temporal: 0 }],
+      ["~0.5", { temporal: 0.5 }],
+      ["~10.05", { temporal: 10.05 }],
+      ["@0:100", { spatial: [0, 100] }],
+    ])("should parse the zeros of the offset %s", (writtenOffset, offset) => {
+      expect(parse(`epubcfi(/4/2${writtenOffset})`)).toEqual({
+        steps: [[{ index: 4 }, { index: 2 }]],
+        offset,
+      })
+    })
+
     /**
      * A path ends at one offset (EPUB CFI 2.2): a character offset, or a
      * temporal offset, a spatial offset or both.
@@ -90,10 +102,14 @@ describe("EPUB CFI Parser", () => {
         { character: 3, side: "x" },
         // @ts-expect-error a text assertion has two values at most
         { character: 3, text: ["before", "after", "more"] },
+        // @ts-expect-error a text assertion follows a character offset
+        { temporal: 12.5, text: ["before"] },
+        // @ts-expect-error a text assertion follows a character offset
+        { spatial: [10, 20], text: ["before"] },
       ]
 
       // The type check is the test: the values only exist to be checked.
-      expect(offsets).toHaveLength(9)
+      expect(offsets).toHaveLength(11)
     })
 
     it("should parse a CFI with side bias", () => {
@@ -262,11 +278,11 @@ describe("EPUB CFI Parser", () => {
     })
 
     it("should parse the assertion of a range's start and end that are offsets", () => {
-      const parsed = parse("epubcfi(/6/4!/4/2/1,:3[;vnd.x=y],:9[a,b;s=b])")
+      const parsed = parse("epubcfi(/6/4!/4/2/1,:3[;vnd.x=y],:9[a,b])")
 
       expect(parsed).toMatchObject({
         start: { offset: { character: 3, extensions: { "vnd.x": ["y"] } } },
-        end: { offset: { character: 9, text: ["a", "b"], side: "b" } },
+        end: { offset: { character: 9, text: ["a", "b"] } },
       })
     })
 
@@ -436,7 +452,7 @@ describe("EPUB CFI Parser", () => {
         'to end with the ")"',
       ],
       ["an epubcfi( never closed", "epubcfi(/6/14!/4/2", 'to end with the ")"'],
-      ["nothing inside epubcfi()", "epubcfi()", "Failed to tokenize"],
+      ["nothing inside epubcfi()", "epubcfi()", "to start with a step"],
       [
         "a space outside an assertion",
         "epubcfi(/6/4! /4/2)",
@@ -445,7 +461,7 @@ describe("EPUB CFI Parser", () => {
       [
         "an encoded character",
         "epubcfi(%2F6%2F4!%2F4)",
-        'Unexpected character "%"',
+        "to start with a step",
       ],
       [
         "a step without its number",
@@ -475,7 +491,12 @@ describe("EPUB CFI Parser", () => {
       [
         "a range with a boundary more than its start and end",
         "epubcfi(/6/4!/4/2/1,:100,:150,:200)",
-        "to have one start and one end",
+        'Unexpected character "," after "/6/4!/4/2/1,:100,:150"',
+      ],
+      [
+        "a range whose start does not end at a comma",
+        "epubcfi(/6/4!/4,/2[a][b],/4)",
+        'Unexpected character "[" after "/6/4!/4,/2[a]"',
       ],
       [
         "a range whose parent path ends at an offset",
@@ -500,34 +521,47 @@ describe("EPUB CFI Parser", () => {
       [
         "an indirection after an offset",
         "epubcfi(/6/4:3!/4)",
-        "offset to end the path",
+        'Unexpected character "!" after "/6/4:3"',
       ],
-      ["a step after an offset", "epubcfi(/4/2:3/1)", "offset to end the path"],
+      [
+        "a step after an offset",
+        "epubcfi(/4/2:3/1)",
+        'Unexpected character "/" after "/4/2:3"',
+      ],
       [
         "a character and a temporal offset",
         "epubcfi(/4/2:3~5)",
-        "offset to end the path",
+        'Unexpected character "~" after "/4/2:3"',
       ],
       [
         "a spatial offset before a temporal offset",
         "epubcfi(/4/2@1:2~5)",
-        "offset to end the path",
+        'Unexpected character "~" after "/4/2@1:2"',
       ],
       [
         "two spatial offsets",
         "epubcfi(/4/2@1:2@3:4)",
-        "offset to end the path",
+        'Unexpected character "@" after "/4/2@1:2"',
       ],
       [
         "a spatial offset with one coordinate",
         "epubcfi(/4/2@5)",
         "two coordinates",
       ],
-      ["two assertions after a step", "epubcfi(/4/2[a][b])", "one assertion"],
+      [
+        "a spatial offset whose coordinates are not split by a colon",
+        "epubcfi(/4/2@5@6)",
+        "two coordinates",
+      ],
+      [
+        "two assertions after a step",
+        "epubcfi(/4/2[a][b])",
+        'Unexpected character "[" after "/4/2[a]"',
+      ],
       [
         "an assertion after nothing",
         "epubcfi(/6/4![a]/4)",
-        "before an assertion",
+        'Unexpected character "[" after "/6/4!"',
       ],
       [
         "a text assertion with more than the text before and after the point",
@@ -547,7 +581,7 @@ describe("EPUB CFI Parser", () => {
       [
         "a comma after the end of a range",
         "epubcfi(/6/4,/2:1,/2:3,)",
-        "to have one start and one end",
+        'Unexpected character "," after "/6/4,/2:1,/2:3"',
       ],
       [
         "a range start that starts with an indirection after a parent path that ends at one",
@@ -557,7 +591,7 @@ describe("EPUB CFI Parser", () => {
       [
         "a second assertion after one whose parameter does not parse",
         "epubcfi(/4[;=x][y])",
-        "one assertion at a time",
+        'Unexpected character "[" after "/4[;=x]"',
       ],
       [
         "a text assertion with three values before a parameter that does not parse",
@@ -571,6 +605,45 @@ describe("EPUB CFI Parser", () => {
       ],
     ])("should throw for %s", (_, cfi, reason) => {
       expect(() => parse(cfi)).toThrow(reason)
+    })
+
+    /** A number has no leading zero, and no zero at the end of its fraction (EPUB CFI 2.2). */
+    it.each([
+      ["a step", "epubcfi(/6/04!/4/2/1:3)", "/"],
+      ["a character offset", "epubcfi(/6/4!/4/2/1:03)", ":"],
+      ["a temporal offset", "epubcfi(/4/2~01.5)", "~"],
+      ["the fraction of a spatial offset", "epubcfi(/4/2@50:12.50)", ":"],
+    ])(
+      "should throw for %s with a zero that the grammar refuses",
+      (_, cfi, character) => {
+        expect(() => parse(cfi)).toThrow(
+          `Expected a number after "${character}", without extra zeros`,
+        )
+      },
+    )
+
+    /** EPUB CFI 3.1.8 */
+    it.each([
+      ["a spatial offset", "epubcfi(/6/4!/4/2@1:2[abc])"],
+      ["a temporal offset", "epubcfi(/6/4!/4/2~1.5[abc])"],
+      ["a temporal and a spatial offset", "epubcfi(/6/4!/4/2~1.5@1:2[,abc])"],
+    ])("should throw for a text assertion after %s", (_, cfi) => {
+      expect(() => parse(cfi)).toThrow(
+        "text assertion to follow a character offset",
+      )
+    })
+
+    /** EPUB CFI 3.1.9, and 3.4 for a range */
+    it.each([
+      ["on a step before the last one", "epubcfi(/6/4[;s=a]/2/1:3)"],
+      ["on a step before an indirection", "epubcfi(/6/4[chap01;s=a]!/4/2)"],
+      ["on a step before an offset", "epubcfi(/6/4!/4/2/1[;s=a]:3)"],
+      ["in the parent path of a range", "epubcfi(/6/4!/4/2[;s=a],/1:3,/1:9)"],
+      ["at the start of a range", "epubcfi(/6/4!/4/2/1,:3[;s=a],:9)"],
+      ["at the end of a range", "epubcfi(/6/4!/4/2/1,:3,:9[a,b;s=b])"],
+      ["at a step that ends a range", "epubcfi(/6/4!/4,/2,/4[;s=b])"],
+    ])("should throw for a side bias %s", (_, cfi) => {
+      expect(() => parse(cfi)).toThrow("side bias")
     })
 
     /**

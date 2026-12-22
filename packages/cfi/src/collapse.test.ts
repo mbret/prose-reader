@@ -152,10 +152,13 @@ describe("collapse", () => {
     expect(collapse(point, { to: "end" })).toBe(point)
   })
 
-  it.each(["epubcfi(/6/4!/4/2/1,:100)", "epubcfi(/6/4!/4/2/1,:100,:150,:200)"])(
+  it.each([
+    ["epubcfi(/6/4!/4/2/1,:100)", "one start and one end"],
+    ["epubcfi(/6/4!/4/2/1,:100,:150,:200)", 'Unexpected character ","'],
+  ])(
     "refuses %s, which is not a point and has no start and end",
-    (cfi) => {
-      expect(() => collapse(cfi)).toThrow(/one start and one end/)
+    (cfi, reason) => {
+      expect(() => collapse(cfi)).toThrow(reason)
     },
   )
 
