@@ -42,10 +42,6 @@
     "preview": "vite preview",
     "test": "vitest run"
   },
-  "devDependencies": {
-    "typescript": "*",
-    "vite": "^8.4.4"
-  },
   "peerDependencies": {
     "@prose-reader/archive-reader": "workspace:^",
     "@prose-reader/cfi": "workspace:^",
