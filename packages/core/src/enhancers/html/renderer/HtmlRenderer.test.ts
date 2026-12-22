@@ -144,6 +144,7 @@ const createHarness = ({
   failingResources = [],
   holdsImages = false,
   servesAtUrls = false,
+  resourceUrls = {},
   fontFamilies = [],
   spineItem = {},
 }: {
@@ -152,6 +153,8 @@ const createHarness = ({
   failingResources?: string[]
   holdsImages?: boolean
   servesAtUrls?: boolean
+  /** The url `getResource` gives for a resource, by the resource's href. */
+  resourceUrls?: Record<string, string>
   /** The fonts the document's text uses, each held once requested. */
   fontFamilies?: string[]
   /** What the manifest says of the document's item, over the defaults. */
@@ -243,6 +246,10 @@ const createHarness = ({
         if (failingResources.includes(resourceItem.href)) {
           throw new Error(`the archive could not read ${resourceItem.href}`)
         }
+
+        const resourceUrl = resourceUrls[resourceItem.href]
+
+        if (resourceUrl) return of(new URL(resourceUrl))
 
         const resource = served[resourceItem.href]
 
@@ -1474,6 +1481,200 @@ describe(`HtmlRenderer`, () => {
     })
   })
 
+  describe(`given a book served by url from another origin than the page's`, () => {
+    const documentHref = `https://cdn.example/EPUB/Text/chapter.xhtml`
+    const imageHref = `https://cdn.example/EPUB/Images/a.png`
+    const stylesheetHref = `https://cdn.example/EPUB/Styles/a.css`
+    const fontHref = `https://cdn.example/EPUB/Styles/fonts/serif.otf`
+    const resources = {
+      [imageHref]: { mediaType: `image/png`, body: `a` },
+      [stylesheetHref]: {
+        mediaType: `text/css`,
+        body: `@font-face { font-family: Serif; src: url(fonts/serif.otf); }`,
+      },
+      [fontHref]: { mediaType: `font/otf`, body: `serif` },
+    }
+
+    it(`is not loaded until its image has, fetched from its url`, async () => {
+      useRxjsFakeTimers()
+
+      const {
+        load,
+        waitForFrameLoaded,
+        waitForImageRequests,
+        waitForLoaded,
+        renderer,
+        getDocument,
+      } = setup({
+        documentHref,
+        resources,
+        holdsImages: true,
+        servesAtUrls: true,
+      })
+
+      load(documentWith(``, `<img src="../Images/a.png" />`))
+
+      const [image] = await waitForImageRequests(1)
+
+      await waitForFrameLoaded()
+      // well short of the 5 seconds the reader waits for an image at most
+      await vi.advanceTimersByTimeAsync(1_000)
+
+      expect(getDocument()?.URL).toMatch(/^blob:/)
+      expect(getDocument()?.querySelector(`img`)?.getAttribute(`src`)).toBe(
+        imageHref,
+      )
+      expect(renderer.value.loadStatus).toBe(`loading`)
+
+      image?.load()
+
+      await waitForLoaded()
+    })
+
+    it(`is not loaded until its stylesheet has, whose fonts are left to the browser`, async () => {
+      useRxjsFakeTimers()
+
+      const {
+        load,
+        waitForStylesheetRequests,
+        waitForLoaded,
+        requestedResourceHrefs,
+        renderer,
+        getDocument,
+      } = setup({ documentHref, resources, servesAtUrls: true })
+
+      load(documentWith(`<link rel="stylesheet" href="../Styles/a.css" />`))
+
+      const [stylesheet] = await waitForStylesheetRequests(1)
+
+      // well short of the 5 seconds the reader waits for a stylesheet at most
+      await vi.advanceTimersByTimeAsync(1_000)
+
+      expect(getDocument()?.querySelector(`link`)?.getAttribute(`href`)).toBe(
+        stylesheetHref,
+      )
+      expect(renderer.value.loadStatus).toBe(`loading`)
+
+      stylesheet?.load()
+
+      await waitForLoaded()
+
+      expect(requestedResourceHrefs).toContain(stylesheetHref)
+      expect(requestedResourceHrefs).not.toContain(fontHref)
+    })
+  })
+
+  describe(`given a getResource that gives a url`, () => {
+    it(`does not load the document by a url of another origin, though its item is on the page's`, async () => {
+      // Another port, which starts as the page's does.
+      const documentUrl = `${window.location.origin}1/chapter.xhtml`
+      const { load, waitForLoaded, getDocument } = setup({
+        documentHref: `${window.location.origin}/EPUB/chapter.xhtml`,
+        resources: {
+          [documentUrl]: {
+            mediaType: `application/xhtml+xml`,
+            body: documentWith(``),
+          },
+        },
+        servesAtUrls: true,
+        resourceUrls: {
+          [`${window.location.origin}/EPUB/chapter.xhtml`]: documentUrl,
+        },
+      })
+
+      load(``)
+
+      await waitForLoaded()
+
+      expect(getDocument()?.URL).toMatch(/^blob:/)
+    })
+
+    it(`points a font at it, in a stylesheet whose content it gives`, async () => {
+      const fontHref = `https://book.invalid/EPUB/fonts/serif.otf`
+      const fontUrl = `https://cdn.example/serif.otf`
+      const { load, releaseStylesheets, waitForLoaded, getDocument } = setup({
+        documentHref: `https://book.invalid/EPUB/chapter.xhtml`,
+        resources: {
+          "https://book.invalid/EPUB/style.css": {
+            mediaType: `text/css`,
+            body: `@font-face { font-family: Serif; src: url(fonts/serif.otf); }`,
+          },
+          [fontHref]: { mediaType: `font/otf`, body: `serif` },
+        },
+        resourceUrls: { [fontHref]: fontUrl },
+      })
+
+      releaseStylesheets()
+      load(documentWith(`<link rel="stylesheet" href="style.css" />`))
+
+      await waitForLoaded()
+
+      expect(getDocument()?.styleSheets[0]?.cssRules[0]?.cssText).toContain(
+        `url("${fontUrl}")`,
+      )
+    })
+
+    it(`points an image at it, though its reference resolves to another url`, async () => {
+      const documentHref = `https://book.invalid/EPUB/chapter.xhtml`
+      const imageHref = `https://book.invalid/EPUB/a.png`
+      const documentUrl = `${window.location.origin}/file?id=chapter`
+      const imageUrl = `${window.location.origin}/file?id=image`
+      const { load, waitForLoaded, getDocument } = setup({
+        documentHref,
+        resources: {
+          [documentUrl]: {
+            mediaType: `application/xhtml+xml`,
+            body: documentWith(``, `<img src="a.png" />`),
+          },
+          [imageHref]: { mediaType: `image/png`, body: `a` },
+          [imageUrl]: { mediaType: `image/png`, body: `a` },
+        },
+        servesAtUrls: true,
+        resourceUrls: { [documentHref]: documentUrl, [imageHref]: imageUrl },
+      })
+
+      load(``)
+
+      await waitForLoaded()
+
+      expect(getDocument()?.URL).toBe(documentUrl)
+      expect(getDocument()?.querySelector(`img`)?.getAttribute(`src`)).toBe(
+        imageUrl,
+      )
+    })
+
+    it(`leaves a blob url of the app usable once the document unloads`, async () => {
+      const imageHref = `https://book.invalid/EPUB/a.png`
+      const blobUrlOfApp = URL.createObjectURL(
+        new Blob([`a`], { type: `image/png` }),
+      )
+
+      onTestFinished(() => URL.revokeObjectURL(blobUrlOfApp))
+
+      const { load, waitForLoaded, renderer, getDocument } = setup({
+        documentHref: `https://book.invalid/EPUB/chapter.xhtml`,
+        resources: { [imageHref]: { mediaType: `image/png`, body: `a` } },
+        resourceUrls: { [imageHref]: blobUrlOfApp },
+      })
+
+      load(documentWith(``, `<img src="a.png" />`))
+
+      await waitForLoaded()
+
+      expect(
+        await readObjectUrl(
+          getDocument()?.querySelector(`img`)?.getAttribute(`src`),
+        ),
+      ).toBe(`a`)
+
+      renderer.unload()
+
+      await vi.waitFor(() => expect(renderer.value.loadStatus).toBe(`idle`))
+
+      expect(await readObjectUrl(blobUrlOfApp)).toBe(`a`)
+    })
+  })
+
   describe(`given a document whose text uses web fonts`, () => {
     const documentHref = `https://book.invalid/EPUB/chapter.xhtml`
 
@@ -1802,24 +2003,34 @@ describe(`HtmlRenderer`, () => {
   })
 
   describe(`when it unloads`, () => {
-    it(`revokes the blob url of every asset it swapped in`, async () => {
-      const { load, waitForLoaded, getDocument, renderer } = setup({
-        documentHref: `https://book.invalid/EPUB/Content/page.xhtml`,
-        resources: {
-          "https://book.invalid/EPUB/Image/a.jpg": {
-            mediaType: `image/jpeg`,
-            body: `a`,
+    it(`revokes the blob url of every asset and font it swapped in`, async () => {
+      const { load, releaseStylesheets, waitForLoaded, getDocument, renderer } =
+        setup({
+          documentHref: `https://book.invalid/EPUB/Content/page.xhtml`,
+          resources: {
+            "https://book.invalid/EPUB/Style/a.css": {
+              mediaType: `text/css`,
+              body: `@font-face { font-family: Serif; src: url(serif.otf); }`,
+            },
+            "https://book.invalid/EPUB/Style/serif.otf": {
+              mediaType: `font/otf`,
+              body: `serif`,
+            },
+            "https://book.invalid/EPUB/Image/a.jpg": {
+              mediaType: `image/jpeg`,
+              body: `a`,
+            },
+            "https://book.invalid/EPUB/Image/b.jpg": {
+              mediaType: `image/jpeg`,
+              body: `b`,
+            },
           },
-          "https://book.invalid/EPUB/Image/b.jpg": {
-            mediaType: `image/jpeg`,
-            body: `b`,
-          },
-        },
-      })
+        })
 
+      releaseStylesheets()
       load(
         documentWith(
-          ``,
+          `<link rel="stylesheet" href="../Style/a.css" />`,
           `<img src="../Image/a.jpg" />${svgWith(`<image xlink:href="../Image/b.jpg" />`)}`,
         ),
       )
@@ -1831,11 +2042,15 @@ describe(`HtmlRenderer`, () => {
         getDocument()
           ?.querySelector(`image`)
           ?.getAttributeNS(XLINK_NAMESPACE, `href`),
+        getDocument()?.styleSheets[0]?.cssRules[0]?.cssText.match(
+          /url\("(blob:[^"]+)"\)/,
+        )?.[1],
       ]
 
       expect(await Promise.all(assetUrls.map(readObjectUrl))).toEqual([
         `a`,
         `b`,
+        `serif`,
       ])
 
       renderer.unload()
@@ -1843,6 +2058,7 @@ describe(`HtmlRenderer`, () => {
       await vi.waitFor(() => expect(renderer.value.loadStatus).toBe(`idle`))
 
       expect(await Promise.all(assetUrls.map(readObjectUrl))).toEqual([
+        undefined,
         undefined,
         undefined,
       ])

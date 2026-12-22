@@ -63,6 +63,10 @@ lazy, opens a book the server rewrites from it (`REWRITTEN_BOOKS` in
 `server/serveBooks.ts`) and serves beside the fixtures. Rewriting the book in
 the page would only reach the reader loading from blobs.
 
+A scenario about a book served from another origin than the page's, as by a
+CDN, opens it with `openFixtureBookOfOtherOrigin`, which loads it that way in
+every project.
+
 ## Waiting
 
 A timer is a guess about how fast a machine is. A wrong guess fails on a slower

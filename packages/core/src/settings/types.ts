@@ -54,24 +54,28 @@ export type CoreInputSettings = {
    * - Providing custom font, img, etc with direct import
    *
    * @important
-   * A spine item's document reaches its frame by its url only when the item's href is on the page's
-   * origin, `getResource` gives a `URL` or nothing for it, and the item is not one the reader wraps
-   * in an html page (a JPEG, PNG, WebP or AVIF image, or a plain text file). The frame's `src` is
-   * then that url, so the document and the requests it makes go through the network and any service
-   * worker. The page counts as loaded once its frame fires `load` and its images, lazy ones included,
-   * have loaded or failed, or have reported neither for 5 seconds.
+   * A spine item's document reaches its frame by its url only when `getResource` gives a `URL` or
+   * nothing for it, that url (the item's href when it gives nothing) is on the page's origin, and
+   * the item is not one the reader wraps in an html page (a JPEG, PNG, WebP or AVIF image, or a
+   * plain text file). The frame's `src` is then that url, so the document and the requests it makes
+   * go through the network and any service worker. The page counts as loaded once its frame fires
+   * `load` and its images, lazy ones included, have loaded or failed, or have reported neither for 5
+   * seconds.
    *
    * Anything else is fetched and built into a page by the reader, which the frame loads from a blob
    * url. A relative reference in such a page reaches neither the network nor a service worker. The
    * reader swaps in the `src` of the page's images, videos and audio, the `href` of its SVG images
-   * and `<link>` elements (stylesheets, icons, preloads), and the fonts those stylesheets declare,
-   * from the manifest items they name, and only for an item `getResource` gives a `Response` for.
+   * and `<link>` elements (stylesheets, icons, preloads), and the fonts that a stylesheet given as
+   * a `Response` declares, from the manifest items they name: the content of the `Response`
+   * `getResource` gives for the item, or else the url the browser fetches it from. A stylesheet
+   * fetched from its url loads its own fonts and images from there.
+   *
    * The page counts as loaded once its stylesheets and images, lazy ones included, have loaded or
    * failed, or have reported neither for 5 seconds. Any other relative reference, such as a script's
-   * `src`, a `<source>` element, a `srcset` candidate or a stylesheet's background image, does not
-   * load. So if you return a `Response` for a document, return one for the assets it references
-   * too, or leave `getResource` out and serve the whole book by url from the page's origin, through
-   * a backend or a service worker.
+   * `src`, a `<source>` element, a `srcset` candidate or the background image of a stylesheet given
+   * as a `Response`, does not load. So if you return a `Response` for a document, return one for
+   * each asset it references that the browser cannot fetch by its url, or leave `getResource` out
+   * and serve the whole book by url from the page's origin, through a backend or a service worker.
    */
   getResource?: (
     item: Manifest["items"][number],

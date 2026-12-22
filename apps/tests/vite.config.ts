@@ -56,6 +56,12 @@ export default defineConfig(() => {
       },
     },
     server: {
+      /**
+       * Reached as `localhost` by the pages, and as `127.0.0.1` by those that
+       * open a book of another origin (see `tests/fixtureBook.ts`). Left to its
+       * default, the server can listen on the IPv6 address of `localhost` only.
+       */
+      host: "127.0.0.1",
       port: 3333,
     },
     plugins: [
