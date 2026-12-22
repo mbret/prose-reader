@@ -38,14 +38,14 @@ export const AnnotateControls = () => {
 
           if (!selectionToAnnotate) return
 
+          const newHighlight =
+            reader?.annotations.createAnnotation(selectionToAnnotate)
+
+          if (!newHighlight) return
+
           context.update((state) => ({
             ...state,
-            selectedHighlight: {
-              selection: {
-                selection: selectionToAnnotate.selection,
-                itemIndex: selectionToAnnotate.itemIndex,
-              },
-            },
+            selectedHighlight: { newHighlight },
           }))
         }}
       >
