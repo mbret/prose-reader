@@ -44,12 +44,14 @@ export const AnnotationDrawer = memo(() => {
     "onAnnotationDelete",
   ])
   const context = useReaderContext()
-  const { highlight, selection } = selectedHighlight ?? {}
+  const { highlight, newHighlight } = selectedHighlight ?? {}
   const [selectedColor, setSelectedColor] = useState<string>(
     HIGHLIGHT_COLORS[0],
   )
   const [contents, setContents] = useState<string>("")
-  const isOpen = !!(selection ?? highlight)
+  const isOpen = !!selectedHighlight
+  const newHighlightText =
+    newHighlight?.highlightedText?.replace(/\s+/g, " ").trim() ?? ""
 
   const onClose = () => {
     context.update((state) => ({
@@ -120,7 +122,7 @@ export const AnnotationDrawer = memo(() => {
         <DrawerHeader borderBottomWidth="1px">
           {highlight
             ? "Highlight"
-            : `Selection: "${truncateText(selection?.selection?.toString() ?? "", 10)}"`}
+            : `Selection: "${truncateText(newHighlightText, 10)}"`}
         </DrawerHeader>
         <DrawerBody gap={4} display="flex" flexDirection="column" pb={4}>
           <Stack>
@@ -146,21 +148,18 @@ export const AnnotationDrawer = memo(() => {
               onChange={(event) => setContents(event.target.value)}
             />
           </Stack>
-          {!!selection && (
+          {!!newHighlight && (
             <Button
               onClick={() => {
+                reader?.selection.getSelection()?.selection.removeAllRanges()
+
                 onClose()
 
-                const annotation =
-                  reader?.annotations.createAnnotation(selection)
-
-                if (annotation) {
-                  onAnnotationCreate?.({
-                    ...annotation,
-                    highlightColor: selectedColor,
-                    notes: contents,
-                  })
-                }
+                onAnnotationCreate?.({
+                  ...newHighlight,
+                  highlightColor: selectedColor,
+                  notes: contents,
+                })
               }}
             >
               Highlight

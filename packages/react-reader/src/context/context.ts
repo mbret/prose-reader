@@ -1,6 +1,5 @@
 import type { Reader } from "@prose-reader/core"
 import type {
-  AnnotateSelectionParams,
   Annotation,
   NewAnnotation,
   RuntimeAnnotation,
@@ -67,11 +66,13 @@ export type PrivateContextType = {
   >
   notificationsSubject: Subject<ReaderNotification>
   quickMenuBottomBarBoundingBoxSignal: Signal<ResizeObserverEntry | undefined>
+  /**
+   * The highlight the annotation drawer is open for: one of the app's
+   * annotations, or a new one that the app does not have yet.
+   */
   selectedHighlight:
-    | {
-        highlight?: RuntimeAnnotation
-        selection?: AnnotateSelectionParams
-      }
+    | { highlight: RuntimeAnnotation; newHighlight?: never }
+    | { newHighlight: NewAnnotation; highlight?: never }
     | undefined
 }
 
