@@ -32,8 +32,14 @@ class TextDocumentRenderer extends DocumentRenderer {
 
     const frameDocument = this.getDocumentFrame()?.contentDocument
 
-    if (!frameDocument) throw new Error("the frame has no document")
+    if (!frameDocument?.defaultView) {
+      throw new Error("the frame has no document")
+    }
 
+    // jsdom has no Range.getClientRects(), which painting a highlight calls.
+    // This gives an empty list.
+    frameDocument.defaultView.Range.prototype.getClientRects = () =>
+      frameDocument.createElement("div").getClientRects()
     frameDocument.body.innerHTML = `<p>A paragraph of text.</p>`
 
     return EMPTY

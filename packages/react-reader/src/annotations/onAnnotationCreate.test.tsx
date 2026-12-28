@@ -7,21 +7,21 @@ import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ReaderContextProvider } from "../context/ReaderContextProvider.tsx"
 import { ReaderInContext } from "../tests/ReaderInContext.tsx"
+import { tapTopRightCorner } from "../tests/tapTopRightCorner.ts"
 import {
   installJsdomLayout,
   mountTextDocumentReader,
   type TextDocumentReader,
-  viewport,
 } from "../tests/textDocumentReader.ts"
 import { AnnotateControls } from "./AnnotateControls.tsx"
 import { AnnotationDrawer } from "./AnnotationDrawer.tsx"
-import type { BookmarkIdByItemPage } from "./bookmarks/useBookmarkIdByItemPage.ts"
+import type { BookmarkIdsByItemPage } from "./bookmarks/useBookmarkIdsByItemPage.ts"
 import { useBookmarkOnCornerTap } from "./bookmarks/useBookmarkOnCornerTap.ts"
 
 installJsdomLayout()
 
 /** No page has a bookmark yet. */
-const noBookmarks: BookmarkIdByItemPage = new Map()
+const noBookmarks: BookmarkIdsByItemPage = new Map()
 
 function BookmarkOnCornerTap() {
   useBookmarkOnCornerTap(noBookmarks)
@@ -149,31 +149,6 @@ describe("onAnnotationCreate", () => {
     })
   }
 
-  /** Taps the top right corner of the first page, with the mouse. */
-  const tapTopRightCorner = async () => {
-    const target = reader.context.value.rootElement
-
-    if (!target) throw new Error("the reader is not mounted")
-
-    for (const type of ["pointerdown", "pointerup"] as const) {
-      await act(async () => {
-        target.dispatchEvent(
-          new PointerEvent(type, {
-            pointerId: 1,
-            isPrimary: true,
-            pointerType: "mouse",
-            button: 0,
-            buttons: type === "pointerup" ? 0 : 1,
-            clientX: viewport.width - 1,
-            clientY: 1,
-            bubbles: true,
-            cancelable: true,
-          }),
-        )
-      })
-    }
-  }
-
   beforeEach(() => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
     container = document.createElement("div")
@@ -217,11 +192,9 @@ describe("onAnnotationCreate", () => {
   it("reports a bookmark made by a tap in the corner of a page with its cfi, and neither an id nor the page index", async () => {
     const { onAnnotationCreate } = await renderAnnotationCreation()
 
-    await tapTopRightCorner()
+    await tapTopRightCorner(reader)
 
-    await waitForInAct(() =>
-      expect(onAnnotationCreate).toHaveBeenCalledTimes(1),
-    )
+    expect(onAnnotationCreate).toHaveBeenCalledTimes(1)
     expect(onAnnotationCreate.mock.calls[0]?.[0]).toStrictEqual({
       cfi: expect.any(String),
     })

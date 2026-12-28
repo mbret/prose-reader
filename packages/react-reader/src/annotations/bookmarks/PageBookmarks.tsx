@@ -1,16 +1,17 @@
 import { memo } from "react"
 import { BookmarkPageMarkers } from "./BookmarkPageMarkers.tsx"
-import { useBookmarkIdByItemPage } from "./useBookmarkIdByItemPage.ts"
+import { useBookmarkIdsByItemPage } from "./useBookmarkIdsByItemPage.ts"
 import { useBookmarkOnCornerTap } from "./useBookmarkOnCornerTap.ts"
 
 /**
- * The markers and the corner tap read the same located bookmarks, so a tap
- * acts on what the markers show.
+ * The markers and the corner tap read the same located bookmarks. The tap also
+ * reads the latest annotations, so it follows a change that the markers do not
+ * show yet.
  */
 export const PageBookmarks = memo(() => {
-  const { data: bookmarkIdByItemPage } = useBookmarkIdByItemPage()
+  const { data: bookmarkIdsByItemPage } = useBookmarkIdsByItemPage()
 
-  useBookmarkOnCornerTap(bookmarkIdByItemPage)
+  useBookmarkOnCornerTap(bookmarkIdsByItemPage)
 
-  return <BookmarkPageMarkers bookmarkIdByItemPage={bookmarkIdByItemPage} />
+  return <BookmarkPageMarkers bookmarkIdsByItemPage={bookmarkIdsByItemPage} />
 })
