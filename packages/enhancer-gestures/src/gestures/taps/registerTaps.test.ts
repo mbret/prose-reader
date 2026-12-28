@@ -12,22 +12,13 @@ import {
 } from "rxjs"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { GesturesSettingsManager } from "../../SettingsManager.ts"
-import type { GestureRecognizable, Hook, OutputSettings } from "../../types.ts"
+import type { Hook, OutputSettings } from "../../types.ts"
 import { registerTaps } from "./registerTaps.ts"
 
 const CONTAINER_WIDTH = 1000
 const CONTAINER_HEIGHT = 800
 
-type RecognizableEvent = {
-  event: TapEvent
-  recognizer: TapRecognizer
-}
-
-const createTapEvent = (
-  recognizer: TapRecognizer,
-  x: number,
-  y: number,
-): RecognizableEvent => {
+const createTapEvent = (x: number, y: number): TapEvent => {
   // Cast: registerTaps only reads `target`, `x`, `y` from the underlying
   // PointerEvent. Constructing a full PointerEvent requires a DOM env which
   // this test deliberately avoids to keep the harness minimal.
@@ -37,7 +28,7 @@ const createTapEvent = (
     target: null,
   } as unknown as PointerEvent
 
-  const event: TapEvent = {
+  return {
     type: "tap",
     taps: 1,
     center: { x, y },
@@ -54,8 +45,6 @@ const createTapEvent = (
     rotation: 0,
     distance: 0,
   }
-
-  return { event, recognizer }
 }
 
 const createDefaultSettings = (): OutputSettings => ({
@@ -72,7 +61,7 @@ const createHarness = ({
   currentScale?: number
   isZooming?: boolean
 } = {}) => {
-  const events$ = new Subject<RecognizableEvent>()
+  const events$ = new Subject<TapEvent>()
   const values$ = new BehaviorSubject(createDefaultSettings())
 
   // Cast: only `getBoundingClientRect` is read by the tap implementation.
@@ -124,18 +113,14 @@ const createHarness = ({
     },
   }
 
-  // Cast: sentinel object whose only role is reference equality with the
-  // `recognizer` argument passed to registerTaps.
-  const recognizer = {} as TapRecognizer
-
   const hookManager = new HookManager<Hook>()
 
   const tapResults: Array<{ handled: boolean }> = []
   const onTapsError = vi.fn()
 
   const subscription = registerTaps({
-    // Cast: registerTaps only reads `events$` from the recognizable.
-    recognizable: { events$ } as unknown as GestureRecognizable,
+    // Cast: registerTaps only reads the recognizer's events stream.
+    recognizer: { events$ } as unknown as TapRecognizer,
     // Cast: registerTaps only touches the minimal reader surface mocked here.
     reader: reader as unknown as Reader,
     // Cast: settings manager is only read for `values$` and `values.ignore`.
@@ -146,7 +131,6 @@ const createHarness = ({
       },
     } as unknown as GesturesSettingsManager,
     hookManager,
-    recognizer,
   }).subscribe({
     next: ({ handled }) => {
       tapResults.push({ handled })
@@ -155,7 +139,7 @@ const createHarness = ({
   })
 
   const tap = (x: number, y: number) => {
-    events$.next(createTapEvent(recognizer, x, y))
+    events$.next(createTapEvent(x, y))
   }
 
   return {

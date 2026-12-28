@@ -118,9 +118,8 @@ export const gesturesEnhancer =
     const tapGestures$ = registerTaps({
       hookManager,
       reader,
-      recognizable,
-      settingsManager,
       recognizer: tapRecognizer,
+      settingsManager,
     })
 
     const panGestures$ = registerPan({
@@ -131,7 +130,7 @@ export const gesturesEnhancer =
 
     const swipeGestures$ = registerSwipe({
       reader,
-      recognizable,
+      recognizer: swipeRecognizer,
       settingsManager,
     })
 

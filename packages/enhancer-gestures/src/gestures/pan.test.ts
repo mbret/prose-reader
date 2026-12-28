@@ -1,9 +1,10 @@
+// @vitest-environment jsdom
 import type { Reader } from "@prose-reader/core"
 import type { PanEvent, PanRecognizer } from "gesturx"
 import { BehaviorSubject, Subject } from "rxjs"
 import { describe, expect, it, vi } from "vitest"
-import type { GesturesSettingsManager } from "../SettingsManager.ts"
-import type { OutputSettings } from "../types.ts"
+import { GesturesSettingsManager } from "../SettingsManager.ts"
+import type { InputSettings } from "../types.ts"
 import { registerPan } from "./pan.ts"
 
 const createPanEvent = (
@@ -32,15 +33,6 @@ const createPanEvent = (
   }
 }
 
-const createDefaultSettings = (
-  panNavigation: OutputSettings["panNavigation"],
-): OutputSettings => ({
-  panNavigation,
-  pinchCancelPan: true,
-  zoomMaxScale: Infinity,
-  ignore: [],
-})
-
 const createHarness = ({
   currentScale,
   isZooming,
@@ -48,10 +40,9 @@ const createHarness = ({
 }: {
   currentScale: number
   isZooming: boolean
-  panNavigation: OutputSettings["panNavigation"]
+  panNavigation: InputSettings["panNavigation"]
 }) => {
   const events$ = new Subject<PanEvent>()
-  const values$ = new BehaviorSubject(createDefaultSettings(panNavigation))
   const zoomState = {
     isZooming,
     currentScale,
@@ -75,7 +66,14 @@ const createHarness = ({
     panNavigatorState.lastDelta = delta
   })
 
+  const readerSettingsValues = { computedPageTurnMode: "controlled" }
+
+  // Cast: the pan and the gestures settings read only this much of the reader.
   const reader = {
+    settings: {
+      values: readerSettingsValues,
+      values$: new BehaviorSubject(readerSettingsValues),
+    },
     zoom: {
       state: zoomState,
       move,
@@ -88,32 +86,24 @@ const createHarness = ({
         stop,
       },
     },
-  }
+  } as unknown as Reader
 
-  const recognizer = {
-    events$,
-  }
-
-  const settingsManager = {
-    values$,
-  }
+  const settingsManager = new GesturesSettingsManager({ panNavigation }, reader)
 
   const panEvents: PanEvent[] = []
 
   const subscription = registerPan({
-    // Cast: registerPan only reads the recognizer events stream in these tests.
-    recognizer: recognizer as unknown as PanRecognizer,
-    // Cast: registerPan only touches this minimal Reader gesture/zoom surface.
-    reader: reader as unknown as Reader,
-    // Cast: registerPan only reads values$ from the settings manager in these tests.
-    settingsManager: settingsManager as unknown as GesturesSettingsManager,
+    // Cast: registerPan only reads the recognizer's events stream.
+    recognizer: { events$ } as unknown as PanRecognizer,
+    reader,
+    settingsManager,
   }).subscribe(({ gestureEvent }) => {
     panEvents.push(gestureEvent)
   })
 
   return {
     events$,
-    values$,
+    settingsManager,
     zoomState,
     move,
     panEvents,
@@ -177,8 +167,8 @@ describe("registerPan stopping the pan navigator", () => {
       { x: 30, y: 0 },
     ],
     [
-      "a gestures setting changes before it ends",
-      ({ values$ }) => values$.next({ ...values$.getValue(), zoomMaxScale: 4 }),
+      "panNavigation changes before it ends",
+      ({ settingsManager }) => settingsManager.update({ panNavigation: false }),
       { x: 20, y: 0 },
     ],
     [
@@ -210,10 +200,41 @@ describe("registerPan stopping the pan navigator", () => {
     expect(start).toHaveBeenCalledTimes(1)
 
     end(harness)
-    // A later end must not stop it again.
-    harness.subscription.unsubscribe()
 
     expect(stop.mock.calls).toEqual([[landing]])
+
+    harness.subscription.unsubscribe()
+
+    expect(stop).toHaveBeenCalledTimes(1)
+  })
+
+  it("goes on through a change of the other gestures settings", () => {
+    const { events$, panEvents, panMoveTo, settingsManager, start, stop } =
+      createHarness({
+        currentScale: 1,
+        isZooming: false,
+        panNavigation: "pan",
+      })
+
+    events$.next(createPanEvent("panStart", 0, 0))
+    events$.next(createPanEvent("panMove", 10, 0))
+    settingsManager.update({
+      zoomMaxScale: 4,
+      pinchCancelPan: false,
+      ignore: [".bookmark"],
+    })
+    events$.next(createPanEvent("panMove", 20, 0))
+    events$.next(createPanEvent("panEnd", 30, 0))
+
+    expect(start).toHaveBeenCalledTimes(1)
+    expect(panMoveTo.mock.calls).toEqual([[{ x: 20, y: 0 }]])
+    expect(stop.mock.calls).toEqual([[{ x: 30, y: 0 }]])
+    expect(panEvents.map(({ type }) => type)).toEqual([
+      "panStart",
+      "panMove",
+      "panMove",
+      "panEnd",
+    ])
   })
 
   it("stops nothing for a pan that did not move the page", () => {
