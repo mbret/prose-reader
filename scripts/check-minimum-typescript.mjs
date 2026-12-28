@@ -14,6 +14,15 @@ import { publishedPackages } from "./published-packages.mjs"
 
 const MINIMUM_VERSION = "5.0"
 
+// `pnpm update --latest` raises the version behind the `typescript-5.0` alias.
+// This runs before the first use of the compiler API, which TypeScript 7 lacks.
+if (ts.versionMajorMinor !== MINIMUM_VERSION) {
+  console.error(
+    `The typescript-5.0 dev dependency is TypeScript ${ts.version}. Set it back to ${MINIMUM_VERSION}.`,
+  )
+  process.exit(1)
+}
+
 const BUNDLER = {
   name: "bundler",
   module: ts.ModuleKind.ESNext,
@@ -33,14 +42,6 @@ const BUNDLER_ONLY_ENTRIES = [
   "@prose-reader/react-reader",
   "@prose-reader/react-native",
 ]
-
-// `pnpm update --latest` raises the version behind the `typescript-5.0` alias.
-if (ts.versionMajorMinor !== MINIMUM_VERSION) {
-  console.error(
-    `The typescript-5.0 dev dependency is TypeScript ${ts.version}. Set it back to ${MINIMUM_VERSION}.`,
-  )
-  process.exit(1)
-}
 
 const publishedEntries = publishedPackages.flatMap(({ directory, manifest }) =>
   Object.entries(manifest.exports)
