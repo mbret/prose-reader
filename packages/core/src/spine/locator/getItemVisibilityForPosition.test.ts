@@ -95,3 +95,50 @@ describe("Given an item that is one page on spread", () => {
     })
   })
 })
+
+describe("Given an item at an edge of the viewport", () => {
+  const viewportPosition = ViewportSlicePosition.from({
+    x: 100,
+    y: 100,
+    width: 100,
+    height: 100,
+  })
+  const isItemVisibleAt = (
+    { left, top }: { left: number; top: number },
+    thresholdPercentage: number,
+  ) =>
+    getItemVisibilityForPosition({
+      itemPosition: {
+        left,
+        top,
+        right: left + 100,
+        bottom: top + 100,
+        width: 100,
+        height: 100,
+      },
+      threshold: { type: "percentage", value: thresholdPercentage },
+      viewportPosition,
+    }).visible
+
+  it.each([
+    { edge: "left", left: 50, top: 100 },
+    { edge: "right", left: 150, top: 100 },
+    { edge: "top", left: 100, top: 50 },
+    { edge: "bottom", left: 100, top: 150 },
+  ])(
+    "should recognize it at the $edge edge when exactly the threshold is in view",
+    ({ left, top }) => {
+      expect(isItemVisibleAt({ left, top }, 0.5)).toBe(true)
+    },
+  )
+
+  it.each([
+    { edge: "right", left: 200, top: 100 },
+    { edge: "bottom", left: 100, top: 200 },
+  ])(
+    "should not recognize it when it starts at the $edge edge",
+    ({ left, top }) => {
+      expect(isItemVisibleAt({ left, top }, 0)).toBe(false)
+    },
+  )
+})
