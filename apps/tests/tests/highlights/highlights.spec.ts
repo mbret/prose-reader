@@ -19,7 +19,8 @@ import { expectBoxToCoverCfiPosition } from "../utils/visibility"
 
 type HighlightsReader = Reader & AnnotationsEnhancerAPI
 
-const YELLOW = "rgb(255, 255, 0)"
+const YELLOW_AT_40_PERCENT = "color(srgb 1 1 0 / 0.4)"
+const RED_AT_40_PERCENT = "color(srgb 1 0 0 / 0.4)"
 const RED = "rgb(255, 0, 0)"
 const TRANSPARENT = "rgba(0, 0, 0, 0)"
 
@@ -271,6 +272,67 @@ const getOverlappingBoxes = (boxes: BoxInWindow[]) =>
       .map((otherBox) => [box, otherBox]),
   )
 
+/** The pixels that the box covers whole, as the page shows them. */
+const takeScreenshotOfBox = (
+  page: Page,
+  { left, top, right, bottom }: BoxInWindow,
+) => {
+  const x = Math.ceil(left)
+  const y = Math.ceil(top)
+
+  return page.screenshot({
+    clip: {
+      x,
+      y,
+      width: Math.floor(right) - x,
+      height: Math.floor(bottom) - y,
+    },
+    scale: "css",
+  })
+}
+
+/**
+ * The number of pixels with the same color at the same position in two
+ * screenshots of the same size.
+ */
+const countPixelsOfSameColor = (
+  page: Page,
+  screenshots: readonly [Buffer, Buffer],
+) =>
+  page.evaluate(
+    async (screenshotsInBase64) => {
+      const [firstPixels, secondPixels] = await Promise.all(
+        screenshotsInBase64.map(async (screenshotInBase64) => {
+          const image = new Image()
+
+          image.src = `data:image/png;base64,${screenshotInBase64}`
+          await image.decode()
+
+          const canvas = document.createElement("canvas")
+
+          canvas.width = image.naturalWidth
+          canvas.height = image.naturalHeight
+
+          const context = canvas.getContext("2d")
+
+          if (!context) throw new Error("the canvas has no 2d context")
+
+          context.drawImage(image, 0, 0)
+
+          return new Uint32Array(
+            context.getImageData(0, 0, canvas.width, canvas.height).data.buffer,
+          )
+        }),
+      )
+
+      if (!firstPixels || !secondPixels) throw new Error("no two screenshots")
+
+      return firstPixels.filter((pixel, index) => pixel === secondPixels[index])
+        .length
+    },
+    screenshots.map((screenshot) => screenshot.toString("base64")),
+  )
+
 /** Opens a book at a chapter, and resolves with its index. */
 const openChapter = async (
   page: Page,
@@ -339,16 +401,16 @@ test("draws the highlight of an annotation with nothing observing taps, draws it
   await setAnnotations(page, [annotation])
 
   await expectFirstRectOfHighlightToCoverStartOf(page, annotation)
-  await expect(firstRectOfHighlight.locator("div").first()).toHaveCSS(
+  await expect(firstRectOfHighlight).toHaveCSS(
     "background-color",
-    YELLOW,
+    YELLOW_AT_40_PERCENT,
   )
 
   await setAnnotations(page, [annotationMovedToNextParagraph])
 
-  await expect(firstRectOfHighlight.locator("div").first()).toHaveCSS(
+  await expect(firstRectOfHighlight).toHaveCSS(
     "background-color",
-    RED,
+    RED_AT_40_PERCENT,
   )
   await expect(firstRectOfHighlight).toContainText("📝")
   await expectFirstRectOfHighlightToCoverStartOf(
@@ -377,6 +439,39 @@ test("draws the highlight of an annotation with nothing observing taps, draws it
     ),
     "whether the chapter kept the document it had before the annotations changed",
   ).toBe(true)
+})
+
+test("paints its color over the whole box of the text, edge to edge", async ({
+  page,
+}) => {
+  const chapterIndex = await openChapter(page, "ch01.xhtml")
+  const annotation = await createAnnotationOverStartOfParagraph(page, {
+    spineItemIndex: chapterIndex,
+    paragraphIndex: 0,
+    id: "highlight",
+  })
+
+  await setAnnotations(page, [annotation])
+  await expectFirstRectOfHighlightToCoverStartOf(page, annotation)
+
+  const [box] = await readBoxesOfHighlight(page, annotation.id)
+
+  if (!box) throw new Error("the highlight has no box")
+
+  const screenshotWithHighlight = await takeScreenshotOfBox(page, box)
+
+  await setAnnotations(page, [])
+  await expect(locateFirstRectOfHighlight(page, annotation.id)).toHaveCount(0)
+
+  const screenshotWithoutHighlight = await takeScreenshotOfBox(page, box)
+
+  expect(
+    await countPixelsOfSameColor(page, [
+      screenshotWithHighlight,
+      screenshotWithoutHighlight,
+    ]),
+    `the pixels of the box at ${JSON.stringify(box)} that the highlight does not color`,
+  ).toBe(0)
 })
 
 test("draws a red dashed border on the first selected annotation of the list only", async ({

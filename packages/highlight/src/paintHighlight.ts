@@ -65,16 +65,15 @@ export type HighlightElements = {
   container: HTMLElement
   /**
    * One element per box, in the container, in the order of the content. The
-   * first child of a box paints the color. The box itself is opaque: a
-   * border, or a child added after the first, shows as it is. Each draw makes
-   * new boxes: mark them again at each emission.
+   * background of a box paints the color, from edge to edge. A border or a
+   * child that the caller adds shows over the color, as it is, and a border
+   * does not change the size of the box. Each draw makes new boxes: mark them
+   * again at each emission.
    */
   boxes: readonly HTMLElement[]
 }
 
 type HighlightAppearance = Required<Pick<Highlight, "color" | "isTappable">>
-
-type DrawnBox = { boxElement: HTMLElement; colorElement: HTMLElement }
 
 const OPACITY_OF_COLOR = "40%"
 
@@ -139,26 +138,27 @@ const placeContainerOverDocument = (
   }
 }
 
-const createBox = (
+const createBoxElement = (
   ownerDocument: Document,
   { left, top, right, bottom }: HighlightBox,
-): DrawnBox => {
+) => {
   const boxElement = ownerDocument.createElement("div")
-  const colorElement = ownerDocument.createElement("div")
 
-  boxElement.style.cssText = `position: absolute; left: ${left}px; top: ${top}px; width: ${right - left}px; height: ${bottom - top}px;`
-  colorElement.style.cssText = `width: 100%; height: 100%; opacity: ${OPACITY_OF_COLOR};`
-  boxElement.appendChild(colorElement)
+  boxElement.style.cssText = `position: absolute; box-sizing: border-box; left: ${left}px; top: ${top}px; width: ${right - left}px; height: ${bottom - top}px;`
 
-  return { boxElement, colorElement }
+  return boxElement
 }
 
 const applyAppearanceToBoxes = (
-  drawnBoxes: readonly DrawnBox[],
+  boxElements: readonly HTMLElement[],
   { color, isTappable }: HighlightAppearance,
 ) => {
-  for (const { boxElement, colorElement } of drawnBoxes) {
-    setStylePropertyIfChanged(colorElement.style, "background-color", color)
+  for (const boxElement of boxElements) {
+    setStylePropertyIfChanged(
+      boxElement.style,
+      "background-color",
+      `color-mix(in srgb, ${color} ${OPACITY_OF_COLOR}, transparent)`,
+    )
     // An empty value removes the property: the box then takes the
     // `pointer-events: none` of its container.
     setStylePropertyIfChanged(
@@ -213,24 +213,22 @@ const paintInReadySpineItem = (
       ignoreElements(),
     )
 
-    const drawnBoxes$ = combineLatest([
+    const boxElements$ = combineLatest([
       rangeOfHighlight$,
       layoutOfSpineItem$,
     ]).pipe(
       map(([range]) => {
-        const drawnBoxes = range
+        const boxElements = range
           ? getHighlightBoxesOfRange(range, {
               isUsingVerticalWriting: spineItem.isUsingVerticalWriting(),
-            }).map((box) => createBox(ownerDocument, box))
+            }).map((box) => createBoxElement(ownerDocument, box))
           : []
 
-        if (container.firstChild || drawnBoxes.length > 0) {
-          container.replaceChildren(
-            ...drawnBoxes.map(({ boxElement }) => boxElement),
-          )
+        if (container.firstChild || boxElements.length > 0) {
+          container.replaceChildren(...boxElements)
         }
 
-        return drawnBoxes
+        return boxElements
       }),
     )
 
@@ -249,16 +247,16 @@ const paintInReadySpineItem = (
      * so it emits boxes styled as the highlight that caused it. A change of
      * the appearance alone restyles the boxes and emits nothing.
      */
-    const drawnElements$ = drawnBoxes$.pipe(
-      switchMap((drawnBoxes) => {
+    const drawnElements$ = boxElements$.pipe(
+      switchMap((boxElements) => {
         const drawnElements: HighlightElements = {
           container,
-          boxes: drawnBoxes.map(({ boxElement }) => boxElement),
+          boxes: boxElements,
         }
 
         return appearance$.pipe(
           tap((appearance) => {
-            applyAppearanceToBoxes(drawnBoxes, appearance)
+            applyAppearanceToBoxes(boxElements, appearance)
           }),
           map(() => drawnElements),
           distinctUntilChanged(),

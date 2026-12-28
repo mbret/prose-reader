@@ -58,16 +58,6 @@ const getLatestElements = (
   return latestElements
 }
 
-const getColorElement = (box: HTMLElement | undefined) => {
-  const colorElement = box?.firstElementChild
-
-  if (!(colorElement instanceof HTMLElement)) {
-    throw new Error("the box has no element of its color")
-  }
-
-  return colorElement
-}
-
 describe("paintHighlight", () => {
   it("paints a box over the text of its range, in its spine item, over the document of that spine item", async () => {
     const reader = await mountReader()
@@ -85,7 +75,6 @@ describe("paintHighlight", () => {
     )
 
     const { container, boxes } = getLatestElements(onElementsDrawn)
-    const colorElement = getColorElement(boxes[0])
 
     expect(onElementsDrawn).toHaveBeenCalledTimes(1)
     expect(container.parentElement).toBe(spineItem1.containerElement)
@@ -93,10 +82,12 @@ describe("paintHighlight", () => {
     expect(Array.from(container.children)).toEqual(boxes)
     expect(getCharactersOfBoxes(boxes)).toEqual([{ start: 2, end: 11 }])
     expect({
-      backgroundColor: colorElement.style.backgroundColor,
-      opacity: colorElement.style.opacity,
+      backgroundColor: boxes[0]?.style.backgroundColor,
       pointerEvents: boxes[0]?.style.pointerEvents,
-    }).toEqual({ backgroundColor: "red", opacity: "0.4", pointerEvents: "" })
+    }).toEqual({
+      backgroundColor: expect.stringContaining("red 40%"),
+      pointerEvents: "",
+    })
   })
 
   it("paints in the call that subscribes when its document is laid out", async () => {
@@ -419,7 +410,7 @@ describe("paintHighlight", () => {
     const { onElementsDrawn } = observePaint(reader, highlight$)
     const [box] = getLatestElements(onElementsDrawn).boxes
     const readAppearanceOfBox = () => ({
-      backgroundColor: getColorElement(box).style.backgroundColor,
+      backgroundColor: box?.style.backgroundColor,
       pointerEvents: box?.style.pointerEvents,
       cursor: box?.style.cursor,
     })
@@ -427,7 +418,7 @@ describe("paintHighlight", () => {
     highlight$.next({ parsedCfi, color: "blue", isTappable: true })
 
     expect(readAppearanceOfBox()).toEqual({
-      backgroundColor: "blue",
+      backgroundColor: expect.stringContaining("blue 40%"),
       pointerEvents: "auto",
       cursor: "pointer",
     })
@@ -435,7 +426,7 @@ describe("paintHighlight", () => {
     highlight$.next({ parsedCfi, color: "blue", isTappable: false })
 
     expect(readAppearanceOfBox()).toEqual({
-      backgroundColor: "blue",
+      backgroundColor: expect.stringContaining("blue 40%"),
       pointerEvents: "",
       cursor: "",
     })
@@ -456,7 +447,7 @@ describe("paintHighlight", () => {
     })
     const readAppearanceOfDraw = vi.fn(({ boxes }: HighlightElements) =>
       boxes.map((box) => ({
-        backgroundColor: getColorElement(box).style.backgroundColor,
+        backgroundColor: box.style.backgroundColor,
         pointerEvents: box.style.pointerEvents,
       })),
     )
@@ -477,8 +468,18 @@ describe("paintHighlight", () => {
 
     expect(readAppearanceOfDraw.mock.results.map(({ value }) => value)).toEqual(
       [
-        [{ backgroundColor: "red", pointerEvents: "" }],
-        [{ backgroundColor: "blue", pointerEvents: "auto" }],
+        [
+          {
+            backgroundColor: expect.stringContaining("red 40%"),
+            pointerEvents: "",
+          },
+        ],
+        [
+          {
+            backgroundColor: expect.stringContaining("blue 40%"),
+            pointerEvents: "auto",
+          },
+        ],
       ],
     )
   })

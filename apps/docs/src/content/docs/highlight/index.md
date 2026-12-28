@@ -104,9 +104,10 @@ emits them after each draw:
 - `container`: the element of the highlight. It is in the element of the spine
   item, over its document, and takes no pointer event. It stays the same until
   the document unloads.
-- `boxes`: one element per box, in the order of the text. The first child of a
-  box paints the color. The box itself is opaque, so a border, or a child that
-  you add after the first, shows as it is. Each draw makes new boxes.
+- `boxes`: one element per box, in the order of the text. The background of a
+  box paints the color, from edge to edge. A border or a child that you add
+  shows over the color, as it is, and a border does not change the size of the
+  box. Each draw makes new boxes.
 
 Mark these elements to add your own look, or to find the highlight later. Mark
 them again each time the observable emits: a draw after a layout replaces the
