@@ -325,8 +325,9 @@ export type ResolvedCover = {
   readonly mediaType?: string
   /**
    * `derived` when the OPF references this image as the cover; `assumed` when
-   * the archive declares none and this is the package-less first-page
-   * convention. See {@link ResolvedConfidence}.
+   * the archive declares none and this is a convention of package-less
+   * containers: the only image next to audio tracks, or the first page. See
+   * {@link ResolvedConfidence}.
    */
   readonly confidence: ResolvedConfidence
 }
@@ -352,11 +353,12 @@ export type ResolvedMetadata = {
   /**
    * The publication's cover image: the OPF-declared cover (EPUB 3
    * `cover-image` property, the EPUB 2 `<meta name="cover">` convention, or a
-   * `cover`-ish image id), else the first page of a package-less container
-   * (CBZ, folder of images). Resolved against the container, so it is
-   * populated by `resolveArchive` and left absent by the source-level
-   * resolvers, which never see the file listing — a remote catalog is the
-   * other way to obtain one. See {@link ResolvedCover}.
+   * `cover`-ish image id), else the only image of an archive of audio tracks,
+   * else the first page of a package-less container (CBZ, folder of images).
+   * Resolved against the container, so it is populated by `resolveArchive` and
+   * left absent by the source-level resolvers, which never see the file
+   * listing — a remote catalog is the other way to obtain one. See
+   * {@link ResolvedCover}.
    */
   readonly cover?: ResolvedCover
   /** OPF `dc:description`, ComicInfo `Summary`. */

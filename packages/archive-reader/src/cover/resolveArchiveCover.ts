@@ -4,7 +4,10 @@ import { getArchiveFileRecordByUri } from "../archives/types.ts"
 import type { ArchiveOpfParsed } from "../metadata/opf/readArchiveOpf.ts"
 import { readArchiveOpf } from "../metadata/opf/readArchiveOpf.ts"
 import type { ArchiveReadingOrderItem } from "../readingOrder/resolveArchiveReadingOrder.ts"
-import { resolveArchiveReadingOrder } from "../readingOrder/resolveArchiveReadingOrder.ts"
+import {
+  resolveArchiveReadingOrder,
+  splitContentRecords,
+} from "../readingOrder/resolveArchiveReadingOrder.ts"
 import type { ResolvedCover } from "../types/resolvedMetadata.ts"
 import { omitUndefined } from "../utils/omitUndefined.ts"
 import { toContainerUri } from "../utils/toContainerUri.ts"
@@ -25,12 +28,14 @@ const mediaTypeForUri = (archive: Archive, uri: string): string | undefined => {
  *     {@link OpfMetadata.coverHref}), rebased onto the package document's base
  *     path. A package document that declares no cover is authoritative: no
  *     interior image is promoted to cover, so the result is `undefined`.
- *  2. **Package-less containers** (CBZ, folder of images, URL list) — the
+ *  2. **Audiobook archives** — the only image next to the audio tracks, which
+ *     the reading order leaves out.
+ *  3. **Package-less containers** (CBZ, folder of images, URL list) — the
  *     first reading-order resource, the conventional first page. Sidecars and
  *     OS litter are already excluded from the reading order, so this never
  *     picks `ComicInfo.xml` or `Thumbs.db`.
  *
- * `undefined` when neither applies (an empty container, or an OPF without a
+ * `undefined` when none applies (an empty container, or an OPF without a
  * declared cover). Costs one OPF read at most — pass an already parsed `opf`
  * and/or the already resolved `readingOrder` to skip the internal lookups
  * (e.g. alongside `resolveArchive`).
@@ -62,7 +67,18 @@ export const resolveArchiveCover = async (
     })
   }
 
-  // 2. no declared cover — assume the first image of the reading order. This
+  // 2. the image of an audiobook archive is not in the reading order.
+  const { audiobookCoverRecord } = splitContentRecords(archive)
+
+  if (audiobookCoverRecord !== undefined) {
+    return omitUndefined({
+      uri: audiobookCoverRecord.uri,
+      mediaType: detectFileRecordMediaType(audiobookCoverRecord),
+      confidence: "assumed" as const,
+    })
+  }
+
+  // 3. no declared cover — assume the first image of the reading order. This
   // holds whether or not a package document exists: an authored reflowable
   // EPUB has a text spine with no image items, so it stays undefined rather
   // than promoting an interior illustration (a manifest resource, not a spine

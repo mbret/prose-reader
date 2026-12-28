@@ -309,3 +309,39 @@ describe(`Given a comic archive that stores its pages out of order`, () => {
     ])
   })
 })
+
+describe(`Given an archive of audio tracks and one image`, () => {
+  it(`should read the tracks only, in equal shares`, async () => {
+    const archive = archiveWith([
+      textRecord(`cover.jpg`),
+      textRecord(`track-1.mp3`),
+      textRecord(`track-2.mp3`),
+    ])
+
+    const readingOrder = await resolveArchiveReadingOrder(archive)
+
+    expect(
+      readingOrder.map(({ uri, progressionWeight }) => ({
+        uri,
+        progressionWeight,
+      })),
+    ).toEqual([
+      { uri: `track-1.mp3`, progressionWeight: 0.5 },
+      { uri: `track-2.mp3`, progressionWeight: 0.5 },
+    ])
+  })
+})
+
+describe(`Given an archive where nothing tells a cover from a page`, () => {
+  it.each([
+    [`audio tracks and several images`, [`1.jpg`, `2.jpg`, `track.mp3`]],
+    [`an audio track, an image and a text`, [`1.jpg`, `2.txt`, `track.mp3`]],
+    [`one image`, [`1.jpg`]],
+  ])(`should read every file of %s`, async (_, uris) => {
+    const readingOrder = await resolveArchiveReadingOrder(
+      archiveWith(uris.map((uri) => textRecord(uri))),
+    )
+
+    expect(readingOrder.map((item) => item.uri)).toEqual(uris)
+  })
+})

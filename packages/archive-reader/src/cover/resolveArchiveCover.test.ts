@@ -205,14 +205,32 @@ describe(`Given a package-less container`, () => {
     const archive = archiveWith(
       [
         textRecord(`intro.mp3`, ``, { encodingFormat: `audio/mpeg` }),
-        textRecord(`cover.png`, ``, { encodingFormat: `image/png` }),
+        textRecord(`page_001.png`, ``, { encodingFormat: `image/png` }),
+        textRecord(`page_002.png`, ``, { encodingFormat: `image/png` }),
       ],
       `mixed.zip`,
     )
 
     expect(await resolveArchiveCover(archive)).toEqual({
-      uri: `cover.png`,
+      uri: `page_001.png`,
       mediaType: `image/png`,
+      confidence: `assumed`,
+    })
+  })
+
+  it(`takes the only image of an audiobook archive, which is not in its reading order`, async () => {
+    const archive = archiveWith(
+      [
+        textRecord(`track01.mp3`, ``, { encodingFormat: `audio/mpeg` }),
+        textRecord(`track02.mp3`, ``, { encodingFormat: `audio/mpeg` }),
+        textRecord(`folder.jpg`, ``, { encodingFormat: `image/jpeg` }),
+      ],
+      `audiobook.zip`,
+    )
+
+    expect(await resolveArchiveCover(archive)).toEqual({
+      uri: `folder.jpg`,
+      mediaType: `image/jpeg`,
       confidence: `assumed`,
     })
   })
