@@ -1,9 +1,9 @@
 import type { KnownMetadataIdentifierScheme } from "../types/resolvedMetadata.ts"
 import { booklandIsbn } from "./booklandIsbn.ts"
 import { normalizeGtin } from "./normalizeGtin.ts"
-import { withoutIsbnLabel } from "./normalizeIsbn.ts"
 import { parseUrn } from "./urn.ts"
 import { canonicalUuid } from "./uuid.ts"
+import { numberWrittenAlone, withoutIsbnLabel } from "./writtenNumber.ts"
 
 /**
  * The schemes a value can announce by itself. Drawn from
@@ -15,22 +15,11 @@ export type InferredIdentifierScheme = Extract<
   "ISBN" | "GTIN" | "UUID" | "URN" | "URL" | "Unknown"
 >
 
-const DIGIT_GROUP_SEPARATOR_PATTERN = /[\s\p{Pd}]/gu
-const DIGITS_OR_ISBN_10_PATTERN = /^(?:\d+|\d{9}x)$/i
+const isIsbnWrittenAlone = (value: string): boolean =>
+  booklandIsbn(numberWrittenAlone(withoutIsbnLabel(value))) !== undefined
 
-/**
- * The number a value is, apart from an `ISBN` label and the spaces or dashes
- * between its digits. Digits inside a longer value, such as a UUID, can pass
- * for an ISBN-10 or a GTIN that the book never had.
- */
-const numberWrittenAlone = (value: string): string | undefined => {
-  const number = withoutIsbnLabel(value).replace(
-    DIGIT_GROUP_SEPARATOR_PATTERN,
-    "",
-  )
-
-  return DIGITS_OR_ISBN_10_PATTERN.test(number) ? number : undefined
-}
+const isGtinWrittenAlone = (value: string): boolean =>
+  normalizeGtin(numberWrittenAlone(value)) !== undefined
 
 /**
  * The scheme a value written as a URN announces. The namespace it names
@@ -45,10 +34,7 @@ const urnScheme = (value: string): InferredIdentifierScheme => {
 
   switch (urn.namespaceIdentifier) {
     case "isbn":
-      return booklandIsbn(numberWrittenAlone(urn.namespaceSpecificString)) !==
-        undefined
-        ? "ISBN"
-        : "URN"
+      return isIsbnWrittenAlone(urn.namespaceSpecificString) ? "ISBN" : "URN"
     case "uuid":
       return canonicalUuid(urn.namespaceSpecificString) !== undefined
         ? "UUID"
@@ -63,9 +49,10 @@ const urnScheme = (value: string): InferredIdentifierScheme => {
  * announced none: an absolute http(s) link is a `URL`; a URN is the scheme its
  * namespace names when it holds that namespace's value — `ISBN` for an ISBN
  * after `urn:isbn:`, `UUID` for a UUID after `urn:uuid:` — and a `URN`
- * otherwise; a UUID, bare or in braces, is a `UUID`; a value that is a
- * Bookland number and nothing else is an `ISBN`, one that is another
- * well-formed barcode a `GTIN`, and anything else is `Unknown`.
+ * otherwise; a UUID, bare or in braces, is a `UUID`; a value that is only a
+ * number is an `ISBN` when it is an ISBN-10 or a Bookland ISBN-13, with or
+ * without an `ISBN` label, and a `GTIN` when it has the length of one; anything
+ * else is `Unknown`, a number inside a longer value included.
  *
  * This is what resolution believes about an untyped identifier, so a consumer
  * holding the container itself — one editing it in place — reads it from here
@@ -95,11 +82,8 @@ export const inferIdentifierScheme = (
   if (/^urn:/i.test(trimmed)) return urnScheme(trimmed)
 
   if (canonicalUuid(trimmed) !== undefined) return "UUID"
-
-  const number = numberWrittenAlone(trimmed)
-
-  if (booklandIsbn(number) !== undefined) return "ISBN"
-  if (normalizeGtin(number) !== undefined) return "GTIN"
+  if (isIsbnWrittenAlone(trimmed)) return "ISBN"
+  if (isGtinWrittenAlone(trimmed)) return "GTIN"
 
   return "Unknown"
 }

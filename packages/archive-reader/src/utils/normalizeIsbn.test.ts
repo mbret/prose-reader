@@ -24,6 +24,9 @@ describe("normalizeIsbn", () => {
   it("does not count the 10 or 13 of an ISBN-10 or ISBN-13 label", () => {
     expect(normalizeIsbn("ISBN-13: 978-0-441-01359-3")).toBe("9780441013593")
     expect(normalizeIsbn("ISBN10 0-441-01359-7")).toBe("0441013597")
+    expect(normalizeIsbn("eISBN\u201113: 978-0-441-01359-3")).toBe(
+      "9780441013593",
+    )
     expect(normalizeIsbn("ISBN 1034567890")).toBe("1034567890")
   })
 

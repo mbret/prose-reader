@@ -71,7 +71,7 @@ describe("inferIdentifierScheme", () => {
 
   it("never reads a UUID's digit runs as an ISBN or a GTIN", () => {
     // `…-9f6132942570` holds the ten digits `6132942570`, an ISBN-10 by length,
-    // and the other's digits alone are thirteen, a GTIN-13 by length
+    // and the other's digits alone are fourteen, a GTIN-14 by length
     for (const uuid of [
       "df2ff42a-d9c6-4bf0-b362-9f6132942570",
       "ca5bdfca-db4a-4ec6-8e49-111be5e9bd45",
@@ -102,7 +102,7 @@ describe("inferIdentifierScheme", () => {
     expect(inferIdentifierScheme("urn:isbn:9783161484100")).toBe("ISBN")
   })
 
-  it("infers an ISBN only where identifierValue reads that ISBN", () => {
+  it("reads an ISBN with its label and separators, as identifierValue does", () => {
     for (const [value, isbn] of [
       ["9 780441 013593", "9780441013593"],
       ["978\u20110\u2011441\u201101359\u20113", "9780441013593"],
@@ -111,6 +111,13 @@ describe("inferIdentifierScheme", () => {
       ["ISBN-10: 0-441-01359-7", "0441013597"],
       ["ISBN-13: 978-0-441-01359-3", "9780441013593"],
       ["ISBN13 9780441013593", "9780441013593"],
+      ["eISBN: 978-0-441-01359-3", "9780441013593"],
+      ["ISBN\u201113: 978\u20110\u2011441\u201101359\u20113", "9780441013593"],
+      ["ISBN\u201310 0\u2013441\u201301359\u20137", "0441013597"],
+      ["978\u22120441013593", "9780441013593"],
+      ["\u200e978-0441013593", "9780441013593"],
+      ["\u200eISBN-10: 0-441-01359-7", "0441013597"],
+      ["978\u00ad0441013593", "9780441013593"],
     ] as const) {
       const scheme = inferIdentifierScheme(value)
 
@@ -122,6 +129,11 @@ describe("inferIdentifierScheme", () => {
   it("reads another well-formed barcode as a GTIN", () => {
     expect(inferIdentifierScheme("4006381333931")).toBe("GTIN")
     expect(inferIdentifierScheme("036180592125")).toBe("GTIN")
+  })
+
+  it("never reads a number labelled as an ISBN as a GTIN", () => {
+    expect(inferIdentifierScheme("ISBN-10: 03453918")).toBe("Unknown")
+    expect(inferIdentifierScheme("ISBN 4006381333931")).toBe("Unknown")
   })
 
   it("declines anything else", () => {

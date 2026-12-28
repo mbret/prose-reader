@@ -27,7 +27,7 @@ The `value` is preserved as authored. The `scheme` describes the identifier name
 
 The rows are tried in order. EPUB 3.3 recommends a URN for the unique identifier, as "the use of a URN with a namespace identifier improves processing by reading systems", and its examples state a `urn:uuid:` with no `identifier-type`. A value that starts with `urn:` but that [RFC 8141](https://www.rfc-editor.org/rfc/rfc8141) does not allow, such as a UUID in braces after `urn:uuid:`, is `Unknown`.
 
-An untyped ISBN or GTIN can hold spaces or dashes between its digits, and an `ISBN` label before them: `ISBN 978-0-441-01359-3` is an `ISBN`. With any other text the value is `Unknown`, as in `9780441013593 (paperback)`, because digits inside a longer value can belong to something else. When the publication states the `ISBN` scheme, `identifierValue` still reads the ISBN out of such a value.
+An untyped ISBN or GTIN can hold spaces or dashes between its digits. An ISBN can also start with an `ISBN`, `ISBN-10`, `ISBN-13` or `eISBN` label: `ISBN-13: 978-0-441-01359-3` is an `ISBN`. With any other text the value is `Unknown`, as in `9780441013593 (paperback)`, because digits inside a longer value can belong to something else. When the publication states the `ISBN` scheme, `identifierValue` still reads the ISBN out of such a value.
 
 The built-in scheme vocabulary includes `ISBN`, `GTIN`, `DOI`, `GoogleBooks`, `OpenLibrary`, `ProjectGutenberg`, `UUID`, `URN`, `URL`, and the `Unknown` fallback. Applications can also use a custom scheme string for a namespace that is not in `KnownMetadataIdentifierScheme`.
 
