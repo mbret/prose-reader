@@ -3,6 +3,7 @@ import { booklandIsbn } from "./booklandIsbn.ts"
 import { normalizeGtin } from "./normalizeGtin.ts"
 import { parseUrn } from "./urn.ts"
 import { canonicalUuid } from "./uuid.ts"
+import { numberWrittenAlone, withoutIsbnLabel } from "./writtenNumber.ts"
 
 /**
  * The schemes a value can announce by itself. Drawn from
@@ -14,13 +15,22 @@ export type InferredIdentifierScheme = Extract<
   "ISBN" | "GTIN" | "UUID" | "URN" | "URL" | "Unknown"
 >
 
+const isIsbnWrittenAlone = (value: string): boolean =>
+  booklandIsbn(numberWrittenAlone(withoutIsbnLabel(value))) !== undefined
+
+/**
+ * A `GTIN` answers for `ISBN` too, so a value whose digit groups hold an ISBN,
+ * such as `2019-0441013593`, is not one.
+ */
+const isGtinWrittenAlone = (value: string): boolean =>
+  normalizeGtin(numberWrittenAlone(value)) !== undefined &&
+  booklandIsbn(value) === undefined
+
 /**
  * The scheme a value written as a URN announces. The namespace it names
  * counts only when the rest is that namespace's value — an ISBN after
  * `urn:isbn:`, a UUID after `urn:uuid:` — and any other well-formed URN is a
- * `URN`. One that is not well-formed is `Unknown`: it still never reaches the
- * barcode readings, which would take the digit runs of a malformed
- * `urn:uuid:{…}` for an ISBN-10 or a GTIN.
+ * `URN`. One that is not well-formed is `Unknown`.
  */
 const urnScheme = (value: string): InferredIdentifierScheme => {
   const urn = parseUrn(value)
@@ -29,9 +39,7 @@ const urnScheme = (value: string): InferredIdentifierScheme => {
 
   switch (urn.namespaceIdentifier) {
     case "isbn":
-      return booklandIsbn(urn.namespaceSpecificString) !== undefined
-        ? "ISBN"
-        : "URN"
+      return isIsbnWrittenAlone(urn.namespaceSpecificString) ? "ISBN" : "URN"
     case "uuid":
       return canonicalUuid(urn.namespaceSpecificString) !== undefined
         ? "UUID"
@@ -46,13 +54,10 @@ const urnScheme = (value: string): InferredIdentifierScheme => {
  * announced none: an absolute http(s) link is a `URL`; a URN is the scheme its
  * namespace names when it holds that namespace's value — `ISBN` for an ISBN
  * after `urn:isbn:`, `UUID` for a UUID after `urn:uuid:` — and a `URN`
- * otherwise; a bare UUID is a `UUID`; a Bookland number is an `ISBN`, another
- * well-formed barcode a `GTIN`, and anything else is `Unknown`.
- *
- * EPUB 3.3 recommends a URN for its unique identifier because the namespace it
- * states "improves processing by reading systems", and the URN and the UUID
- * are read before the barcodes: their digit runs can pass for an ISBN-10 or a
- * GTIN, and would otherwise lend a book an ISBN it never had.
+ * otherwise; a UUID, bare or in braces, is a `UUID`; a value that is only a
+ * number is an `ISBN` when it is an ISBN-10 or a Bookland ISBN-13, with or
+ * without an `ISBN` label, and a `GTIN` when it has the length of one; anything
+ * else is `Unknown`, a number inside a longer value included.
  *
  * This is what resolution believes about an untyped identifier, so a consumer
  * holding the container itself — one editing it in place — reads it from here
@@ -82,8 +87,8 @@ export const inferIdentifierScheme = (
   if (/^urn:/i.test(trimmed)) return urnScheme(trimmed)
 
   if (canonicalUuid(trimmed) !== undefined) return "UUID"
-  if (booklandIsbn(trimmed) !== undefined) return "ISBN"
-  if (normalizeGtin(trimmed) !== undefined) return "GTIN"
+  if (isIsbnWrittenAlone(trimmed)) return "ISBN"
+  if (isGtinWrittenAlone(trimmed)) return "GTIN"
 
   return "Unknown"
 }

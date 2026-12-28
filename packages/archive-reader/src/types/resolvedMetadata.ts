@@ -422,9 +422,9 @@ export type ResolvedMetadata = {
   /**
    * Raw identifier values, trimmed. OPF contributes every `dc:identifier`,
    * retaining its announced EPUB 2 scheme or EPUB 3 `identifier-type`
-   * refinement. Otherwise it classifies recognizable ISBN/GTIN and absolute
-   * HTTP(S) values, with `Unknown` as the lossless fallback. `unique` marks
-   * the package's selected identifier. ComicInfo contributes `GTIN`.
+   * refinement. Without one, the scheme is the one `inferIdentifierScheme`
+   * reads from the value, with `Unknown` as the lossless fallback. `unique`
+   * marks the package's selected identifier. ComicInfo contributes `GTIN`.
    */
   readonly identifiers?: ReadonlyArray<ResolvedMetadataIdentifier>
   /**

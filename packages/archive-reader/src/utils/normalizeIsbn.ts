@@ -1,3 +1,5 @@
+import { withoutIsbnLabel } from "./writtenNumber.ts"
+
 const NUMBER_PATTERN = /[0-9Xx]+/g
 const ISBN_NUMBER_PATTERN = /^(?:97[89])?\d{9}[\dXx]$/
 
@@ -5,7 +7,7 @@ const ISBN_NUMBER_PATTERN = /^(?:97[89])?\d{9}[\dXx]$/
  * Normalize a raw ISBN-ish string into a canonical 10- or 13-character
  * form, or `undefined` when no recognisable ISBN can be recovered.
  *
- *  - Strips the common `urn:isbn:` / `isbn:` prefixes.
+ *  - Strips the common `urn:isbn:` / `isbn:` / `isbn-13:` prefixes.
  *  - Drops everything that isn't a digit or `X`.
  *  - Validates the resulting length (10 or 13).
  *  - Falls back to scanning the numbers in the string, so publishers that
@@ -20,10 +22,11 @@ export const normalizeIsbn = (
 ): string | undefined => {
   if (raw === undefined || raw === null) return undefined
 
-  const stripped = String(raw)
-    .trim()
-    .replace(/^urn:isbn:/i, "")
-    .replace(/^isbn[:\s-]*/i, "")
+  const stripped = withoutIsbnLabel(
+    String(raw)
+      .trim()
+      .replace(/^urn:isbn:/i, ""),
+  )
 
   const digitsOnly = stripped.replace(/[^0-9Xx]/g, "")
 

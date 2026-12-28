@@ -75,8 +75,8 @@ type ScopedIdentifier = {
 
 /**
  * The schemes archive-reader reads in every spelling it accepts and answers
- * in one: a catalog's id, from its URL too, and a UUID, bare or as a
- * `urn:uuid:` URN, in either case.
+ * in one: a catalog's id, from its URL too, and a UUID, bare, in braces or as
+ * a `urn:uuid:` URN, in either case.
  */
 const CANONICALIZED_SCHEMES = [
   ...METADATA_CATALOG_SCHEMES,

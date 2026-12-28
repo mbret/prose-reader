@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { KnownMetadataIdentifierScheme } from "../types/resolvedMetadata.ts"
+import { identifierValue } from "./identifierValues.ts"
 import { inferIdentifierScheme } from "./inferIdentifierScheme.ts"
 
 describe("inferIdentifierScheme", () => {
@@ -27,6 +28,9 @@ describe("inferIdentifierScheme", () => {
   it("reads a URN whose namespace does not hold its value as a plain URN", () => {
     expect(inferIdentifierScheme("urn:uuid:abc")).toBe("URN")
     expect(inferIdentifierScheme("urn:isbn:123")).toBe("URN")
+    expect(
+      inferIdentifierScheme("urn:isbn:df2ff42a-d9c6-4bf0-b362-9f6132942570"),
+    ).toBe("URN")
   })
 
   it("reads every part RFC 8141 allows in a URN", () => {
@@ -47,8 +51,7 @@ describe("inferIdentifierScheme", () => {
   })
 
   it("never reads a malformed URN as a barcode", () => {
-    // braces are not URN characters, and the ten digits ending the UUID
-    // inside would otherwise read as an ISBN-10
+    // braces and brackets are not URN characters
     expect(
       inferIdentifierScheme("urn:uuid:{df2ff42a-d9c6-4bf0-b362-9f6132942570}"),
     ).toBe("Unknown")
@@ -57,21 +60,41 @@ describe("inferIdentifierScheme", () => {
     )
   })
 
-  it("reads a bare UUID as a UUID", () => {
+  it("reads a UUID as a UUID, bare or in braces", () => {
     expect(inferIdentifierScheme("a1b0d67e-2e81-4df5-9e67-a64cbe366809")).toBe(
       "UUID",
     )
+    expect(
+      inferIdentifierScheme("{A1B0D67E-2E81-4DF5-9E67-A64CBE366809}"),
+    ).toBe("UUID")
   })
 
   it("never reads a UUID's digit runs as an ISBN or a GTIN", () => {
     // `…-9f6132942570` holds the ten digits `6132942570`, an ISBN-10 by length,
-    // and the other's digits alone are thirteen, a GTIN-13 by length
+    // and the other's digits alone are fourteen, a GTIN-14 by length
     for (const uuid of [
       "df2ff42a-d9c6-4bf0-b362-9f6132942570",
       "ca5bdfca-db4a-4ec6-8e49-111be5e9bd45",
     ]) {
       expect(inferIdentifierScheme(uuid)).toBe("UUID")
+      expect(inferIdentifierScheme(`{${uuid}}`)).toBe("UUID")
       expect(inferIdentifierScheme(`urn:uuid:${uuid}`)).toBe("UUID")
+      expect(inferIdentifierScheme(`uuid:${uuid}`)).toBe("Unknown")
+      expect(inferIdentifierScheme(`{${uuid}`)).toBe("Unknown")
+    }
+  })
+
+  it("never digs an ISBN or a GTIN out of a longer value", () => {
+    for (const value of [
+      "9780441013593 (paperback)",
+      "catalog-9780441013593",
+      "0441013597 9780441013593",
+      "4006381333931.epub",
+      "2019-12-25T10:30:00",
+      "2019-0441013593",
+      "0441013597-01",
+    ]) {
+      expect(inferIdentifierScheme(value)).toBe("Unknown")
     }
   })
 
@@ -81,9 +104,39 @@ describe("inferIdentifierScheme", () => {
     expect(inferIdentifierScheme("urn:isbn:9783161484100")).toBe("ISBN")
   })
 
+  it("reads an ISBN with its label and separators, as identifierValue does", () => {
+    for (const [value, isbn] of [
+      ["9 780441 013593", "9780441013593"],
+      ["978\u20110\u2011441\u201101359\u20113", "9780441013593"],
+      ["ISBN 0-441-01359-7", "0441013597"],
+      ["ISBN: 034539180x", "034539180X"],
+      ["ISBN-10: 0-441-01359-7", "0441013597"],
+      ["ISBN-13: 978-0-441-01359-3", "9780441013593"],
+      ["ISBN13 9780441013593", "9780441013593"],
+      ["eISBN: 978-0-441-01359-3", "9780441013593"],
+      ["ISBN\uff1a978-7-02-000220-7", "9787020002207"],
+      ["ISBN\u201113: 978\u20110\u2011441\u201101359\u20113", "9780441013593"],
+      ["ISBN\u201310 0\u2013441\u201301359\u20137", "0441013597"],
+      ["978\u22120441013593", "9780441013593"],
+      ["\u200e978-0441013593", "9780441013593"],
+      ["\u200eISBN-10: 0-441-01359-7", "0441013597"],
+      ["978\u00ad0441013593", "9780441013593"],
+    ] as const) {
+      const scheme = inferIdentifierScheme(value)
+
+      expect(scheme).toBe("ISBN")
+      expect(identifierValue([{ value, scheme }], "ISBN")).toBe(isbn)
+    }
+  })
+
   it("reads another well-formed barcode as a GTIN", () => {
     expect(inferIdentifierScheme("4006381333931")).toBe("GTIN")
     expect(inferIdentifierScheme("036180592125")).toBe("GTIN")
+  })
+
+  it("never reads a number labelled as an ISBN as a GTIN", () => {
+    expect(inferIdentifierScheme("ISBN-10: 03453918")).toBe("Unknown")
+    expect(inferIdentifierScheme("ISBN 4006381333931")).toBe("Unknown")
   })
 
   it("declines anything else", () => {
