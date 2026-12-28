@@ -18,8 +18,13 @@ export type InferredIdentifierScheme = Extract<
 const isIsbnWrittenAlone = (value: string): boolean =>
   booklandIsbn(numberWrittenAlone(withoutIsbnLabel(value))) !== undefined
 
+/**
+ * A `GTIN` answers for `ISBN` too, so a value whose digit groups hold an ISBN,
+ * such as `2019-0441013593`, is not one.
+ */
 const isGtinWrittenAlone = (value: string): boolean =>
-  normalizeGtin(numberWrittenAlone(value)) !== undefined
+  normalizeGtin(numberWrittenAlone(value)) !== undefined &&
+  booklandIsbn(value) === undefined
 
 /**
  * The scheme a value written as a URN announces. The namespace it names

@@ -6,9 +6,12 @@ const SEPARATOR = "[\\s\\p{Pd}\\u2212\\p{Cf}]"
 
 const SEPARATORS_PATTERN = new RegExp(`${SEPARATOR}+`, "gu")
 
-/** `ISBN`, `eISBN:`, `ISBN-13:` and the like, as written before the number. */
+/**
+ * `ISBN`, `eISBN:`, `ISBN-13:` and the like, as written before the number. The
+ * colon can be the full-width one of Chinese and Japanese text.
+ */
 const ISBN_LABEL_PATTERN = new RegExp(
-  `^${SEPARATOR}*(?:e${SEPARATOR}*)?isbn(?:${SEPARATOR}*1[03](?!\\d))?(?::|${SEPARATOR})*`,
+  `^${SEPARATOR}*(?:e${SEPARATOR}*)?isbn(?:${SEPARATOR}*1[03](?!\\d))?(?:[:\\uff1a]|${SEPARATOR})*`,
   "iu",
 )
 
