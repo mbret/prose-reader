@@ -26,6 +26,7 @@
     "prepare": "husky",
     "check:internal-ranges": "node scripts/check-internal-ranges.mjs",
     "check:packages": "node scripts/check-package-files.mjs && pnpm -r --no-bail --filter \"./packages/*\" exec attw --pack . --profile esm-only",
+    "check:minimum-typescript": "node scripts/check-minimum-typescript.mjs",
     "check:expo-sdk": "CI=1 EXPO_OFFLINE=1 pnpm --filter @prose-reader/react-native exec expo install --check"
   },
   "devDependencies": {
@@ -41,6 +42,7 @@
     "lint-staged": "^17.7.0",
     "rollup-plugin-node-externals": "^9.0.3",
     "typescript": "^7.0.2",
+    "typescript-5.0": "npm:typescript@~5.0.4",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
   },

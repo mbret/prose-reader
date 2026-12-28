@@ -20,9 +20,9 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join, relative, sep } from "node:path"
 import { fileURLToPath } from "node:url"
+import { publishedPackages } from "./published-packages.mjs"
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url))
-const PACKAGES = join(ROOT, "packages")
 const DOCS_CONTENT = join(ROOT, "apps", "docs", "src", "content", "docs")
 const DOCS_SITE = "https://doc.prose-reader.com"
 const README_SECTIONS = ["install", "usage"]
@@ -140,16 +140,6 @@ const renderReadme = ({ manifest, manifestPath, docsPage, codeBlocks }) => {
     "",
   ].join("\n")
 }
-
-const publishedPackages = readdirSync(PACKAGES)
-  .map((directoryName) => join(PACKAGES, directoryName))
-  .filter((directory) => existsSync(join(directory, "package.json")))
-  .map((directory) => ({
-    directory,
-    manifestPath: toRepositoryPath(join(directory, "package.json")),
-    manifest: JSON.parse(readFileSync(join(directory, "package.json"), "utf8")),
-  }))
-  .filter(({ manifest }) => !manifest.private)
 
 const publishedPackageNames = new Set(
   publishedPackages.map(({ manifest }) => manifest.name),
