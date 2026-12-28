@@ -22,4 +22,4 @@ export {
   spineIndexToEpubCfiItemrefStepIndex,
   updateEpubCfiSpineItemref,
 } from "./spineItemref.ts"
-export { isIndirectionOnly, isParsedCfiRange } from "./utils.ts"
+export { isElement, isIndirectionOnly, isParsedCfiRange } from "./utils.ts"

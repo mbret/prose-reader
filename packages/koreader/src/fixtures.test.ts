@@ -1,11 +1,12 @@
 import {
   generate as generateCfi,
+  isElement,
   resolve as resolveCfi,
 } from "@prose-reader/cfi"
 import { beforeAll, describe, expect, it } from "vitest"
 import { cfiToXPointer, xPointerToCfi } from "./cfi.ts"
 import { getCrengineChildren, isTextNode } from "./crengine/children.ts"
-import { hasImproperTableChildren, isElement } from "./crengine/elements.ts"
+import { hasImproperTableChildren } from "./crengine/elements.ts"
 import { generateXPointer } from "./generate.ts"
 import { parseXPointer } from "./parse.ts"
 import { resolveXPointer } from "./resolve.ts"

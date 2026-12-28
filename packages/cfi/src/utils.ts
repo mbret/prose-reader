@@ -40,11 +40,20 @@ export const isParameterTheGrammarAllows = (name: string, values: string[]) =>
  */
 export const isCFI = /^epubcfi\(([\s\S]*)\)$/
 
+/** `Node.ELEMENT_NODE`, for a runtime that has no global `Node`. */
+const ELEMENT_NODE = 1
+
 /**
- * @important Make it non browser runtime specific
+ * Whether a value is an element, of any namespace: HTML, SVG or MathML.
+ *
+ * An element of another window is one too, such as one of a document in an
+ * iframe. `instanceof Element` is `false` for it.
  */
-export const isElement = (node: Node): node is Element =>
-  node.nodeType === Node.ELEMENT_NODE
+export const isElement = (value: unknown): value is Element =>
+  typeof value === "object" &&
+  value !== null &&
+  "nodeType" in value &&
+  value.nodeType === ELEMENT_NODE
 
 /**
  * @important Make it non browser runtime specific
@@ -54,9 +63,7 @@ export const isNode = (node: any): node is Node =>
   typeof node === "object" &&
   node !== null &&
   "nodeType" in node &&
-  (node.nodeType === Node.ELEMENT_NODE ||
-    node.nodeType === Node.TEXT_NODE ||
-    node.nodeType === Node.CDATA_SECTION_NODE)
+  (isElement(node) || isCharacterData(node))
 
 /**
  * Text and CDATA nodes: the character data a CFI step can address

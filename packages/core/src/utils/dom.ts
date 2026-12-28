@@ -1,3 +1,4 @@
+import { isElement } from "@prose-reader/cfi"
 import type { NodePosition } from "../navigation/types.ts"
 import { Report } from "../report.ts"
 
@@ -59,9 +60,6 @@ const isRectInBox = (rect: DOMRect, box: Box) =>
   rect.left < box.right &&
   rect.bottom > box.top &&
   rect.top < box.bottom
-
-const isElementNode = (node: Node): node is Element =>
-  node.nodeType === Node.ELEMENT_NODE
 
 const isTextNode = (node: Node): node is Text =>
   node.nodeType === Node.TEXT_NODE
@@ -219,7 +217,7 @@ export const getFirstNodeInBox = (
     let keepsWhiteSpaceOfElement: boolean | undefined
 
     for (const childNode of element.childNodes) {
-      if (isElementNode(childNode)) {
+      if (isElement(childNode)) {
         /**
          * @important
          * We cannot skip the children of an element that is out of the box:
@@ -328,27 +326,6 @@ export function hasShape<T>(
 }
 
 /**
- * Global env agnostic method to detect if an element is HtmlElement.
- *
- * @example
- * checking instance of element from iframe will not work because
- * `window.HtmlElement` is not the same as iframe.window.HtmlElement
- * element instanceof HtmlElement -> false
- *
- * isHtmlElement(element) -> true
- */
-export function isHtmlElement(element: unknown): element is HTMLElement {
-  return (
-    hasShape<HTMLElement>(
-      element,
-      ["nodeType"],
-      [],
-      // biome-ignore lint/suspicious/noExplicitAny: TODO
-    ) && (element as any).nodeType === Node.ELEMENT_NODE
-  )
-}
-
-/**
  * Type guard function to check if an element is a specific HTML tag element
  * @param element The element to check
  * @param tagName The HTML tag name (e.g., 'div', 'span', 'a')
@@ -359,7 +336,7 @@ export function isHtmlTagElement<K extends keyof HTMLElementTagNameMap>(
   tagName: K,
 ): element is HTMLElementTagNameMap[K] {
   return (
-    isHtmlElement(element) &&
+    isElement(element) &&
     element.tagName.toLowerCase() === tagName.toLowerCase()
   )
 }

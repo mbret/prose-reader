@@ -1,7 +1,7 @@
+import { isElement } from "@prose-reader/cfi"
 import {
   getElementDisplay,
   getParentContext,
-  isElement,
   type ParentContext,
 } from "./elements.ts"
 import { isEmptySpace, splitTextPieces, type TextMode } from "./text.ts"

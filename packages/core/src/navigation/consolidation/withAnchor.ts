@@ -1,3 +1,4 @@
+import { isElement } from "@prose-reader/cfi"
 import { map, type Observable } from "rxjs"
 import type { CfiManager } from "../../cfi/index.ts"
 import type { ProseParsedCfi } from "../../cfi/parse.ts"
@@ -190,8 +191,7 @@ export const withAnchor =
       return parsedPageCfi && !parsedPageCfi.isRootCfi
         ? {
             parsedCfi: parsedPageCfi,
-            isPageElement:
-              firstVisibleNode?.node.nodeType === Node.ELEMENT_NODE,
+            isPageElement: isElement(firstVisibleNode?.node),
           }
         : undefined
     }

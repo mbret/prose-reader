@@ -1,3 +1,4 @@
+export { isElement } from "@prose-reader/cfi"
 export type {
   BookBoundaryReachedEvent,
   BookBoundaryReachedOptions,
@@ -7,7 +8,6 @@ export * from "./navigation/operators.ts"
 export {
   getNextNodeInDocumentOrder,
   injectCSS,
-  isHtmlElement,
   isHtmlTagElement,
   removeAttributeIfPresent,
   removeStylePropertyIfPresent,

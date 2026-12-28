@@ -1,9 +1,9 @@
 import { existsSync } from "node:fs"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { isElement } from "@prose-reader/cfi"
 import { describe, expect, it } from "vitest"
 import { getCrengineChildren, isTextNode } from "./crengine/children.ts"
-import { isElement } from "./crengine/elements.ts"
 import { generateXPointer } from "./generate.ts"
 import {
   FIXTURES,

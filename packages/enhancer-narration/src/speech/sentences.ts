@@ -1,3 +1,5 @@
+import { isElement } from "@prose-reader/cfi"
+
 /**
  * A sentence of a document that a voice can speak.
  */
@@ -139,9 +141,6 @@ const EPUB_NAMESPACE = "http://www.idpf.org/2007/ops"
 const isTextNode = (node: Node): node is Text =>
   node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE
 
-const isElementNode = (node: Node): node is Element =>
-  node.nodeType === Node.ELEMENT_NODE
-
 const hasOneOfTokens = (attributeValue: string | null, tokens: string[]) =>
   (attributeValue?.split(/\s+/u) ?? []).some((token) => tokens.includes(token))
 
@@ -201,7 +200,7 @@ const getTextRunsOfNode = (root: Node): TextRun[] => {
       }
 
       if (
-        !isElementNode(childNode) ||
+        !isElement(childNode) ||
         rubyReadingElementNames.has(childNode.localName)
       ) {
         continue
