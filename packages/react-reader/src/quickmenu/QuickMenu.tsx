@@ -1,5 +1,6 @@
 import { memo } from "react"
 import {
+  isSettingsDialog,
   type ReaderViewProps,
   useReaderViewContext,
 } from "../context/ReaderViewContext.ts"
@@ -13,25 +14,17 @@ export const QuickMenu = memo(
   }: {
     onItemClick: NonNullable<ReaderViewProps["onItemClick"]>
   }) => {
-    const { quickMenuOpen, refitMenuOpen, fontSizeMenuOpen } =
-      useReaderViewContext()
+    const { quickMenuOpen, openedDialog } = useReaderViewContext()
     const { selectedHighlight } = useReaderContextValue(["selectedHighlight"])
+    const areBarsShown = quickMenuOpen && !isSettingsDialog(openedDialog)
 
     return (
       <>
         <TopBar
-          open={
-            quickMenuOpen &&
-            !refitMenuOpen &&
-            !fontSizeMenuOpen &&
-            !selectedHighlight
-          }
+          open={areBarsShown && !selectedHighlight}
           onItemClick={onItemClick}
         />
-        <BottomBar
-          open={quickMenuOpen && !refitMenuOpen && !fontSizeMenuOpen}
-          onItemClick={onItemClick}
-        />
+        <BottomBar open={areBarsShown} onItemClick={onItemClick} />
       </>
     )
   },

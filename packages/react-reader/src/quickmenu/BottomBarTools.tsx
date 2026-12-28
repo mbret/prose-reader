@@ -48,8 +48,7 @@ const useBottomBarTools = (
   onItemClick: NonNullable<ReaderViewProps["onItemClick"]>,
 ) => {
   const reader = useReader()
-  const { onFontSizeMenuOpenChange, onRefitMenuOpenChange } =
-    useReaderViewContext()
+  const { onOpenedDialogChange } = useReaderViewContext()
   const { data: isScrollingMode } = useObserve(
     () =>
       reader?.settings.values$.pipe(
@@ -89,7 +88,7 @@ const useBottomBarTools = (
     {
       label: "Font size",
       icon: <BiFontSize />,
-      onSelect: () => onFontSizeMenuOpenChange(true),
+      onSelect: () => onOpenedDialogChange("fontSize"),
     },
     {
       label: "Theme",
@@ -154,7 +153,7 @@ const useBottomBarTools = (
           {
             label: "Viewport fit",
             icon: <MdOutlineFitScreen />,
-            onSelect: () => onRefitMenuOpenChange(true),
+            onSelect: () => onOpenedDialogChange("refit"),
             disabled: !isScrollingMode,
           },
         ]

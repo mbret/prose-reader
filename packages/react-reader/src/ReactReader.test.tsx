@@ -16,7 +16,10 @@ import {
   vi,
 } from "vitest"
 import { MAX_ZOOM_SCALE } from "./constants.ts"
-import { useReaderViewContext } from "./context/ReaderViewContext.ts"
+import {
+  type ReaderDialog,
+  useReaderViewContext,
+} from "./context/ReaderViewContext.ts"
 import { useReader } from "./context/useReader.ts"
 import { useReaderContext } from "./context/useReaderContext.ts"
 import { ReactReader } from "./ReactReader.tsx"
@@ -798,26 +801,29 @@ describe(`ReactReaderProvider and ReactReader`, () => {
     const { createOnePageReader } = createReaderFactory()
     const onMenusRendered =
       vi.fn<
-        (menus: { quickMenuOpen: boolean; fontSizeMenuOpen: boolean }) => void
+        (menus: {
+          quickMenuOpen: boolean
+          openedDialog: ReaderDialog | undefined
+        }) => void
       >()
 
     function MenusUser() {
       const {
         quickMenuOpen,
         onQuickMenuOpenChange,
-        fontSizeMenuOpen,
-        onFontSizeMenuOpenChange,
+        openedDialog,
+        onOpenedDialogChange,
       } = useReaderViewContext()
 
-      onMenusRendered({ quickMenuOpen, fontSizeMenuOpen })
+      onMenusRendered({ quickMenuOpen, openedDialog })
 
       return (
         <button
           type="button"
           data-open-menus
-          onClick={function openQuickMenuAndFontSizeMenu() {
+          onClick={function openQuickMenuAndFontSizeDialog() {
             onQuickMenuOpenChange(true)
-            onFontSizeMenuOpenChange(true)
+            onOpenedDialogChange(`fontSize`)
           }}
         />
       )
@@ -871,11 +877,11 @@ describe(`ReactReaderProvider and ReactReader`, () => {
       menusOnceShownAgain,
       menusOnFirstRenderOfTheNextReactReader,
     }).toEqual({
-      menusOnceOpened: { quickMenuOpen: true, fontSizeMenuOpen: true },
-      menusOnceShownAgain: { quickMenuOpen: true, fontSizeMenuOpen: true },
+      menusOnceOpened: { quickMenuOpen: true, openedDialog: `fontSize` },
+      menusOnceShownAgain: { quickMenuOpen: true, openedDialog: `fontSize` },
       menusOnFirstRenderOfTheNextReactReader: {
         quickMenuOpen: false,
-        fontSizeMenuOpen: false,
+        openedDialog: undefined,
       },
     })
   })
