@@ -63,8 +63,5 @@
       }
     }
   },
-  "gitHead": "4601e14dcacf50b2295cb343582a7ef2c7e1eedc",
-  "engines": {
-    "node": ">=22.12"
-  }
+  "gitHead": "4601e14dcacf50b2295cb343582a7ef2c7e1eedc"
 }
