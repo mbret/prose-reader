@@ -2,7 +2,6 @@ import type { Archive } from "@prose-reader/archive-reader"
 import type { Manifest } from "@prose-reader/shared"
 import {
   catchError,
-  defer,
   first,
   from,
   last,
@@ -70,7 +69,6 @@ export class Streamer {
   }
   protected hooks: StreamerHooks
   protected onManifestSuccess: OnManifestSuccess
-  protected lastAccessedKey: string | undefined
 
   constructor({
     hooks,
@@ -91,9 +89,8 @@ export class Streamer {
   }
 
   /**
-   * Closes every loaded archive once nothing holds it: at once for one
-   * nothing holds, on its release for one an `accessArchive` holds, unless it
-   * is accessed again before.
+   * Closes every archive as soon as it has loaded and nothing holds it, unless
+   * its key is asked for again before.
    */
   public prune() {
     this.archiveLoader.purge()
@@ -101,20 +98,12 @@ export class Streamer {
 
   /**
    * Emits the archive of `key`, loading it through `getArchive` on the first
-   * access, and holds it open until you unsubscribe. An access to another key
-   * than the last one prunes first.
+   * access, and holds it open until you unsubscribe. Once nothing holds it, the
+   * archive closes: `cleanArchiveAfter` milliseconds later if `key` is still the
+   * last one asked for, at once if it is not or after a `prune()`.
    */
   public accessArchive(key = defaultArchiveKey): Observable<Archive> {
-    return defer(() => {
-      const isAnotherArchive =
-        this.lastAccessedKey !== undefined && this.lastAccessedKey !== key
-
-      if (isAnotherArchive) this.archiveLoader.purge()
-
-      this.lastAccessedKey = key
-
-      return this.archiveLoader.access(key)
-    })
+    return this.archiveLoader.access(key)
   }
 
   protected withArchiveResponse({

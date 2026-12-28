@@ -10,15 +10,11 @@ import {
   first,
   from,
   map,
-  merge,
   mergeMap,
   mergeWith,
   NEVER,
   type ObservedValueOf,
-  pairwise,
   Subject,
-  shareReplay,
-  startWith,
   switchMap,
   tap,
   timer,
@@ -54,7 +50,6 @@ class ArchiveEntry {
     return this.locks$.pipe(
       map((locks) => locks <= 0),
       distinctUntilChanged(),
-      shareReplay(),
     )
   }
 
@@ -79,7 +74,14 @@ export const createArchiveLoader = ({
   cleanArchiveAfter?: number
 }) => {
   const loadSubject = new Subject<string>()
-  const purgeSubject = new Subject<void>()
+  /**
+   * The key whose archive stays open for `cleanArchiveAfter` once nothing holds
+   * it: the last one accessed, or none after a purge. Any other archive closes
+   * as soon as it has loaded and nothing holds it.
+   */
+  const keyKeptAfterRelease$ = new BehaviorSubject<string | undefined>(
+    undefined,
+  )
   const archives: Record<string, ArchiveEntry> = {}
 
   const loadArchive$ = loadSubject.pipe(
@@ -107,15 +109,6 @@ export const createArchiveLoader = ({
         status: "loading",
       })
 
-      const locks$ = archiveEntry.locks$
-      const isUnlocked$ = archiveEntry.isUnlocked$
-
-      const newAccess$ = locks$.pipe(
-        pairwise(),
-        filter(([prev, curent]) => curent > prev),
-        startWith(true),
-      )
-
       const archive$ = from(getArchive(key))
 
       return archive$.pipe(
@@ -135,34 +128,35 @@ export const createArchiveLoader = ({
 
           return EMPTY
         }),
-        switchMap(() => {
-          const readyForPurge$ = newAccess$.pipe(
-            switchMap(() => purgeSubject),
-            switchMap(() => isUnlocked$),
-            filter((isUnlocked) => isUnlocked),
-          )
-
-          const toCleanup$ = merge(readyForPurge$, archiveEntry.overTTL$)
-
-          return toCleanup$.pipe(
+        switchMap(() =>
+          keyKeptAfterRelease$.pipe(
+            map((keyKeptAfterRelease) => keyKeptAfterRelease === key),
+            distinctUntilChanged(),
+            switchMap((isKeptAfterRelease) =>
+              isKeptAfterRelease
+                ? archiveEntry.overTTL$
+                : archiveEntry.isUnlocked$.pipe(filter(Boolean)),
+            ),
             first(),
             tap(() => {
               cleanupArchive(key)
             }),
-          )
-        }),
+          ),
+        ),
       )
     }),
   )
 
   /**
    * Emits the archive of `key`, loading it on the first access, and holds it
-   * until the subscription ends. An archive closes once nothing holds it:
-   * `cleanArchiveAfter` later, or at once when `purge` was called since it
-   * loaded and was last accessed. Errors when the archive fails to load.
+   * until the subscription ends. Once nothing holds it, the archive closes:
+   * `cleanArchiveAfter` later if `key` is still the last one accessed, at once
+   * if it is not or after a `purge`. Errors when the archive fails to load.
    */
   const access = (key: string) =>
     defer(() => {
+      keyKeptAfterRelease$.next(key)
+
       const archiveEntry = archives[key] ?? new ArchiveEntry(cleanArchiveAfter)
 
       archives[key] = archiveEntry
@@ -191,10 +185,11 @@ export const createArchiveLoader = ({
     })
 
   /**
-   * Will purge immediatly archives as soon as they are released
+   * Closes every archive as soon as it has loaded and nothing holds it, unless
+   * its key is accessed again before.
    */
   const purge = () => {
-    purgeSubject.next()
+    keyKeptAfterRelease$.next(undefined)
   }
 
   loadArchive$.subscribe()
