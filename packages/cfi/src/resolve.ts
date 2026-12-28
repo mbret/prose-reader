@@ -212,8 +212,7 @@ function locate(
 }
 
 /**
- * Where a path lands: a node, or, for a step into an empty chunk of character
- * data, the boundary that chunk stands for in its parent (a child index).
+ * Where a path lands: a node, or a boundary (child index) in that node.
  */
 type PathTarget = { node: Node; childIndex?: number }
 
@@ -264,6 +263,16 @@ function traverseNodePath(
         const nextNode = childElements[index]
         if (nextNode) {
           _currentNode = nextNode
+        }
+      } else if (
+        i === steps.length - 1 &&
+        isElement(_currentNode) &&
+        !step.id &&
+        (step.index === 0 || index === childElements.length)
+      ) {
+        return {
+          node: _currentNode,
+          childIndex: step.index === 0 ? 0 : _currentNode.childNodes.length,
         }
       } else {
         if (throwOnError) {
@@ -324,42 +333,6 @@ function resolvePoint(
   // Start traversal from the ID node if found, otherwise start from the document root
   const currentNode: Node | null = nodeById || document.documentElement
   const startIndex = nodeById ? remainingPathIndex : 0
-
-  // Handle virtual positions
-  if (asRange && steps.length > 0) {
-    const lastStep = steps[steps.length - 1]
-    if (lastStep && !isCharacterDataStep(lastStep)) {
-      // Handle position before first element (index 0)
-      if (lastStep.index === 0 && currentNode) {
-        const range = document.createRange()
-        range.setStart(currentNode, 0)
-        range.setEnd(currentNode, 0)
-        return { node: range, isRange: true, offset: character }
-      }
-
-      // Handle position after last element
-      const parentNode = traverseNodePath(
-        currentNode,
-        steps.slice(0, -1),
-        startIndex,
-        throwOnError,
-      )?.node
-      if (parentNode) {
-        const childElements: Node[] = Array.from(parentNode.childNodes).filter(
-          (node) => node.nodeType === Node.ELEMENT_NODE,
-        )
-        const index = Math.floor(lastStep.index / 2) - 1
-
-        // If the index is equal to the number of child elements, it's a position after the last element
-        if (index === childElements.length) {
-          const range = document.createRange()
-          range.selectNodeContents(parentNode)
-          range.collapse(false) // Collapse to end
-          return { node: range, isRange: true, offset: character }
-        }
-      }
-    }
-  }
 
   const target = traverseNodePath(currentNode, steps, startIndex, throwOnError)
 
