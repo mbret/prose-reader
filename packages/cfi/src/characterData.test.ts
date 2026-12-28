@@ -152,6 +152,27 @@ describe("character data steps", () => {
       expect(end.offset).toBe(2)
     })
 
+    it("takes the whole chunk for a step without an offset", () => {
+      const document = parseBody("<p>ab<em>x</em>cd</p>")
+      const paragraph = paragraphOf(document)
+
+      const point = resolve("epubcfi(/4/2/1)", document)
+      expect(point.node).toBe(characterDataAt(paragraph, 0))
+      expect(point.offset).toBeUndefined()
+
+      const range = resolve("epubcfi(/4/2,/1,/3)", document)
+      expect(range.node?.toString()).toBe("abxcd")
+    })
+
+    it("keeps the excess of an offset past the chunk on its last node", () => {
+      const document = parseBody("<p>ab<!-- note -->cd<em>x</em></p>")
+      const paragraph = paragraphOf(document)
+
+      const past = resolve("epubcfi(/4/2/1:7)", document)
+      expect(past.node).toBe(characterDataAt(paragraph, 2))
+      expect(past.offset).toBe(5)
+    })
+
     it("resolves into a CDATA section", () => {
       const document = parseBody("<p><![CDATA[ab]]>cd</p>")
       const paragraph = paragraphOf(document)
@@ -186,6 +207,14 @@ describe("character data steps", () => {
       expect(range.node.endContainer).toBe(paragraph)
       expect(range.node.endOffset).toBe(1)
       expect(range.node.toString()).toBe("x")
+    })
+
+    it("resolves a chunk that holds only a comment to the place before it", () => {
+      const document = parseBody("<p><em>x</em><!-- note --><b>y</b></p>")
+
+      const result = resolve("epubcfi(/4/2/3:0)", document)
+      expect(result.node).toBe(paragraphOf(document))
+      expect(result.offset).toBe(1)
     })
 
     it("has no node for a chunk the parent's elements cannot place", () => {
@@ -344,6 +373,13 @@ describe("character data steps", () => {
         resolved: (paragraph: Element) => ({ node: paragraph, offset: 3 }),
       },
       {
+        name: "after two text nodes, before an element",
+        contents: "a<!--c-->bc<i>X</i>",
+        offset: 3,
+        cfi: "epubcfi(/6/4!/4/2[para01]/1:3)",
+        resolved: (paragraph: Element) => ({ node: paragraph, offset: 3 }),
+      },
+      {
         name: "after text, before an element",
         contents: "ab<i>X</i>",
         offset: 1,
@@ -421,6 +457,17 @@ describe("character data steps", () => {
           { includeTextAssertions: true },
         ),
       ).toBe("epubcfi(/4/2[para01]/1:5[Hello])")
+    })
+
+    it("writes a comment as the boundary before it, without a text assertion", () => {
+      const { paragraph } = paragraphWith("Hello<!--c-->")
+
+      expect(
+        generate(
+          { node: paragraph.childNodes[1] },
+          { includeTextAssertions: true },
+        ),
+      ).toBe("epubcfi(/4/2[para01]/1:5)")
     })
 
     it("writes a boundary between the children of the root element", () => {

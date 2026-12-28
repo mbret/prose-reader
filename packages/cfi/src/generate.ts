@@ -14,11 +14,11 @@ import type {
 import { serialize } from "./serialize.ts"
 import { getStepsToSpineItemref } from "./spineItemref.ts"
 import {
-  getCharacterDataStepAt,
   getElementStep,
   isCharacterData,
   isElement,
   isNode,
+  listCharacterDataChunks,
 } from "./utils.ts"
 
 /**
@@ -198,49 +198,55 @@ function getStepsToElement(element: Node): CfiStep[] {
 }
 
 /**
- * The character data at a boundary between the children of a parent, and the
- * offset of the boundary in it: the first node after the boundary in its
- * chunk, or else the last one before it. A comment between them is in the
- * chunk too (EPUB CFI 3.1.1).
- */
-function getCharacterDataAtBoundary(
-  parent: Node,
-  childIndex: number,
-): { node: CharacterData; offset: number } | undefined {
-  for (let index = childIndex; index < parent.childNodes.length; index++) {
-    const child = parent.childNodes[index]
-
-    if (!child || isElement(child)) break
-    if (isCharacterData(child)) return { node: child, offset: 0 }
-  }
-
-  for (let index = childIndex - 1; index >= 0; index--) {
-    const child = parent.childNodes[index]
-
-    if (!child || isElement(child)) break
-    if (isCharacterData(child)) {
-      return { node: child, offset: child.data.length }
-    }
-  }
-
-  return undefined
-}
-
-/**
- * A position in the character data of a parent (EPUB CFI 3.1.1): a boundary
- * between the children of the parent, as in a DOM range, the number of
- * characters after that boundary, and the character data that holds the
- * position, which gives its text assertion.
+ * A position in the character data of a parent (EPUB CFI 3.1.1): the step of
+ * its chunk, the number of characters between the start of the chunk and the
+ * position, and the character data that gives its text assertion, if any. An
+ * empty chunk has none, nor does a position given by a comment.
  */
 type PositionInCharacterData = {
   parent: Node
-  childIndex: number
-  charactersAfterBoundary: number
+  step: number
+  character: number
   characterData: { node: CharacterData; offset: number } | undefined
 }
 
 const isOffsetInRange = (offset: number, length: number) =>
   Number.isInteger(offset) && offset >= 0 && offset <= length
+
+/**
+ * The position at a boundary between the children of a parent, as in a DOM
+ * range. The character data that holds it is the first node after the boundary
+ * in its chunk, or else the last one before it.
+ */
+function getPositionAtBoundary(
+  parent: Node,
+  childIndex: number,
+): PositionInCharacterData {
+  const chunk = listCharacterDataChunks(parent).find(
+    ({ endChildIndex }) => childIndex <= endChildIndex,
+  )
+
+  if (!chunk || !isOffsetInRange(childIndex, parent.childNodes.length)) {
+    throw new Error(
+      `Expected the offset of a position in an element to be a child index from 0 to ${parent.childNodes.length}`,
+    )
+  }
+
+  const entryAfterBoundary = chunk.nodes.find(
+    (entry) => entry.childIndex >= childIndex,
+  )
+  const entryAtBoundary = entryAfterBoundary ?? chunk.nodes.at(-1)
+  const offset = entryAfterBoundary
+    ? 0
+    : (entryAtBoundary?.node.data.length ?? 0)
+
+  return {
+    parent,
+    step: chunk.step,
+    character: (entryAtBoundary?.charactersBefore ?? 0) + offset,
+    characterData: entryAtBoundary && { node: entryAtBoundary.node, offset },
+  }
+}
 
 /**
  * Where a position is in the character data of a parent. A position in an
@@ -255,20 +261,9 @@ function toPositionInCharacterData({
   offset,
 }: CfiPositionInNode): PositionInCharacterData | undefined {
   if (isElement(node)) {
-    if (offset === undefined) return undefined
-
-    if (!isOffsetInRange(offset, node.childNodes.length)) {
-      throw new Error(
-        `Expected the offset of a position in an element to be a child index from 0 to ${node.childNodes.length}`,
-      )
-    }
-
-    return {
-      parent: node,
-      childIndex: offset,
-      charactersAfterBoundary: 0,
-      characterData: getCharacterDataAtBoundary(node, offset),
-    }
+    return offset === undefined
+      ? undefined
+      : getPositionAtBoundary(node, offset)
   }
 
   const parent = node.parentNode
@@ -277,15 +272,13 @@ function toPositionInCharacterData({
     throw new Error("Expected a node in the root element of its document")
   }
 
-  const childIndex = Array.prototype.indexOf.call(parent.childNodes, node)
+  const positionBeforeNode = getPositionAtBoundary(
+    parent,
+    Array.prototype.indexOf.call(parent.childNodes, node),
+  )
 
   if (!isCharacterData(node)) {
-    return {
-      parent,
-      childIndex,
-      charactersAfterBoundary: 0,
-      characterData: undefined,
-    }
+    return { ...positionBeforeNode, characterData: undefined }
   }
 
   const characters = offset ?? 0
@@ -297,9 +290,8 @@ function toPositionInCharacterData({
   }
 
   return {
-    parent,
-    childIndex,
-    charactersAfterBoundary: characters,
+    ...positionBeforeNode,
+    character: positionBeforeNode.character + characters,
     characterData: { node, offset: characters },
   }
 }
@@ -341,12 +333,7 @@ function positionToCfiPath(
     }
   }
 
-  const { parent, childIndex, charactersAfterBoundary, characterData } =
-    positionInCharacterData
-  const { step, charactersBeforeBoundary } = getCharacterDataStepAt(
-    parent,
-    childIndex,
-  )
+  const { parent, step, character, characterData } = positionInCharacterData
   const text =
     options.includeTextAssertions && characterData
       ? getTextAssertion(
@@ -362,7 +349,7 @@ function positionToCfiPath(
       [...getStepsToElement(parent), { index: step }],
     ],
     offset: {
-      character: charactersBeforeBoundary + charactersAfterBoundary,
+      character,
       ...(text && { text }),
     },
   }
