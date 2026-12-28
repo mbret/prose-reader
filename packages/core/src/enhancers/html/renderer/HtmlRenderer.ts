@@ -189,9 +189,9 @@ export class HtmlRenderer extends DocumentRenderer {
     if (this.isImageType()) return of(undefined)
 
     return from(this.resourcesHandler.fetchResource()).pipe(
-      switchMap(async (resource) => {
+      switchMap(async (response) => {
         const mediaTypeOfResource = getMediaTypeOfItemResource(
-          resource,
+          response,
           this.item,
         )
 
@@ -207,7 +207,7 @@ export class HtmlRenderer extends DocumentRenderer {
 
         // The headless document is the page the frame loads, parsed: a cfi
         // made in one resolves in the other.
-        const page = await createHtmlPageFromResource(resource, this.item)
+        const page = await createHtmlPageFromResource(response, this.item)
         const mediaTypeOfPage = parseContentType(page.type)
         const parsableMediaType = MEDIA_TYPES_OF_PARSABLE_PAGE.find(
           (mediaType) => mediaType === mediaTypeOfPage,
