@@ -352,8 +352,10 @@ export const renderItemsOfSetSizes = () => {
   }
 
   return {
-    getRenderer: () => (props: DocumentRendererParams) =>
-      new SetSizeRenderer(props),
+    getRenderer:
+      () =>
+      (props: DocumentRendererParams): DocumentRenderer =>
+        new SetSizeRenderer(props),
     setItemSize: (
       spineItemIndex: number,
       size: { width?: number; height?: number },
@@ -431,10 +433,11 @@ export const renderTextDocumentsWithParagraphOnSetPage = () => {
     }
   }
 
+  const Renderer: typeof TextDocumentRenderer = ParagraphOnSetPageRenderer
+
   return {
-    Renderer: ParagraphOnSetPageRenderer,
-    getRenderer: () => (props: DocumentRendererParams) =>
-      new ParagraphOnSetPageRenderer(props),
+    Renderer,
+    getRenderer: () => (props: DocumentRendererParams) => new Renderer(props),
     setPageIndexOfParagraph: (pageIndex: number) => {
       pageIndexOfParagraph = pageIndex
     },

@@ -573,22 +573,8 @@ importers:
       '@prose-reader/streamer':
         specifier: workspace:^
         version: link:../streamer
-    devDependencies:
-      typescript:
-        specifier: '*'
-        version: 7.0.2
-      vite:
-        specifier: ^8.4.4
-        version: 8.4.4(@types/node@26.6.12)(sass-embedded@1.109.0)(sass@1.109.0)(terser@5.51.4)(yaml@2.9.0)
 
-  packages/cfi:
-    devDependencies:
-      typescript:
-        specifier: '*'
-        version: 7.0.2
-      vite:
-        specifier: ^8.4.4
-        version: 8.4.4(@types/node@26.6.12)(sass-embedded@1.109.0)(sass@1.109.0)(terser@5.51.4)(yaml@2.9.0)
+  packages/cfi: {}
 
   packages/core:
     dependencies:
@@ -763,12 +749,6 @@ importers:
       jszip:
         specifier: ^3.10.2
         version: 3.10.2
-      typescript:
-        specifier: '*'
-        version: 7.0.2
-      vite:
-        specifier: ^8.4.4
-        version: 8.4.4(@types/node@26.6.12)(sass-embedded@1.109.0)(sass@1.109.0)(terser@5.51.4)(yaml@2.9.0)
 
   packages/metadata-fetcher:
     dependencies:
@@ -905,12 +885,6 @@ importers:
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
-      typescript:
-        specifier: '*'
-        version: 7.0.2
-      vite:
-        specifier: ^8.4.4
-        version: 8.4.4(@types/node@26.6.12)(sass-embedded@1.109.0)(sass@1.109.0)(terser@5.51.4)(yaml@2.9.0)
 
   packages/shared: {}
 

@@ -1,19 +1,6 @@
 {
+  "extends": "../../tsconfig.web.json",
   "compilerOptions": {
-    "noImplicitAny": true,
-    "module": "es6",
-    "target": "es6",
-    "lib": ["DOM", "esnext"],
-    "strict": true,
-    "allowJs": false,
-    "moduleResolution": "Bundler",
-    "allowImportingTsExtensions": true,
-    "allowSyntheticDefaultImports": true,
-    "noUncheckedIndexedAccess": true,
-    "noEmit": true,
-    "declaration": true,
-    "isolatedModules": true,
-    "skipLibCheck": true,
     "types": ["node"]
   },
   "include": ["src"]
