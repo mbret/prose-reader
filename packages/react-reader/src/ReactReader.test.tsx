@@ -1013,7 +1013,10 @@ describe(`ReactReaderProvider and ReactReader`, () => {
     )
     const [context] = onContextRendered.mock.lastCall ?? []
     await act(async () => {
-      context?.update((old) => ({ ...old, selectedHighlight: {} }))
+      context?.update((old) => ({
+        ...old,
+        selectedHighlight: { newHighlight: { cfi: "" } },
+      }))
     })
     const selectedHighlightOnFirstReader = context?.value.selectedHighlight
     await render(
@@ -1027,7 +1030,7 @@ describe(`ReactReaderProvider and ReactReader`, () => {
       selectedHighlightOnFirstReader,
       selectedHighlightOnSecondReader: context?.value.selectedHighlight,
     }).toEqual({
-      selectedHighlightOnFirstReader: {},
+      selectedHighlightOnFirstReader: { newHighlight: { cfi: "" } },
       selectedHighlightOnSecondReader: undefined,
     })
   })

@@ -79,15 +79,17 @@ describe("onAnnotationCreate", () => {
     return { onAnnotationCreate }
   }
 
+  const getFirstItemDocument = () =>
+    reader.spineItemsManager.get(0)?.renderer.getDocumentFrame()
+      ?.contentDocument
+
   /**
    * Selects text in the first item's document, then releases the pointer, as
    * a user does. The reader then holds the selection with the event that
    * ended it, which is what the Annotate button reads.
    */
   const selectTextAndRelease = async () => {
-    const frameDocument = reader.spineItemsManager
-      .get(0)
-      ?.renderer.getDocumentFrame()?.contentDocument
+    const frameDocument = getFirstItemDocument()
     const frameWindow = frameDocument?.defaultView
     const text = frameDocument?.querySelector("p")?.firstChild
 
@@ -212,6 +214,29 @@ describe("onAnnotationCreate", () => {
       itemIndex: 0,
       isCfiRange: true,
     })
+  })
+
+  it("reports a highlight of the text selected when Annotate was pressed, even if the selection is cleared before Highlight is", async () => {
+    const { onAnnotationCreate } = await renderAnnotationCreation()
+
+    await selectTextAndRelease()
+    await clickButton("Annotate")
+    await act(async () => {
+      getFirstItemDocument()?.getSelection()?.removeAllRanges()
+    })
+    await waitForInAct(() =>
+      expect(reader.selection.getSelection()).toBeUndefined(),
+    )
+    await clickButton("Highlight")
+
+    expect(onAnnotationCreate).toHaveBeenCalledTimes(1)
+    const reported = onAnnotationCreate.mock.calls[0]?.[0]
+    expect(reported?.highlightedText).toBe("paragraph")
+    expect(
+      reader.cfi
+        .resolveCfi(reader.cfi.parseCfi(reported?.cfi ?? ""))
+        .range?.toString(),
+    ).toBe("paragraph")
   })
 
   it("reports a bookmark made by a tap in the corner of a page with its cfi, and neither an id nor the page index", async () => {

@@ -2,34 +2,37 @@ import { Button } from "@chakra-ui/react"
 import { FaEdit } from "react-icons/fa"
 import { LuNotebookPen } from "react-icons/lu"
 import { useObserve } from "reactjrx"
-import { EMPTY, map, startWith, switchMap } from "rxjs"
+import { EMPTY, endWith, map, switchMap, takeUntil } from "rxjs"
 import { FloatingMenu } from "../common/FloatingMenu.tsx"
-import {
-  useReaderContext,
-  useReaderContextValue,
-} from "../context/useReaderContext.ts"
+import { useReaderContext } from "../context/useReaderContext.ts"
 import { useReaderWithAnnotations } from "./useReaderWithAnnotations.ts"
 
 export const AnnotateControls = () => {
   const reader = useReaderWithAnnotations()
   const context = useReaderContext()
-  const { selectedHighlight } = useReaderContextValue(["selectedHighlight"])
   const { data: isOpen } = useObserve(
     () =>
       reader?.selection.selectionOver$.pipe(
-        switchMap(() =>
-          reader.selection.selectionEnd$.pipe(
-            map(() => false),
-            startWith(true),
+        switchMap(({ selection }) =>
+          context.pipe(
+            map(({ selectedHighlight }) => {
+              // The drawer clears the selection, then closes. The reader
+              // reports the end of the selection only after that.
+              const isTextStillSelected = !selection.isCollapsed
+
+              return isTextStillSelected && !selectedHighlight
+            }),
+            takeUntil(reader.selection.selectionEnd$),
+            endWith(false),
           ),
         ),
       ) ?? EMPTY,
     { defaultValue: false },
-    [reader],
+    [reader, context],
   )
 
   return (
-    <FloatingMenu present={isOpen && !selectedHighlight}>
+    <FloatingMenu present={isOpen}>
       <Button
         variant="outline"
         size="sm"
@@ -38,14 +41,14 @@ export const AnnotateControls = () => {
 
           if (!selectionToAnnotate) return
 
+          const newHighlight =
+            reader?.annotations.createAnnotation(selectionToAnnotate)
+
+          if (!newHighlight) return
+
           context.update((state) => ({
             ...state,
-            selectedHighlight: {
-              selection: {
-                selection: selectionToAnnotate.selection,
-                itemIndex: selectionToAnnotate.itemIndex,
-              },
-            },
+            selectedHighlight: { newHighlight },
           }))
         }}
       >
