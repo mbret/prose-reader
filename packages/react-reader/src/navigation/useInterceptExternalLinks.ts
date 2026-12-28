@@ -13,7 +13,9 @@ export const useInterceptExternalLinks = () => {
         const link = event.currentTarget
 
         if (event.type === "click" && isHtmlTagElement(link, "a")) {
-          if (!link.href) return
+          // A document loaded from a blob resolves no relative link: its href
+          // stays relative, and leads inside the book.
+          if (!URL.canParse(link.href)) return
 
           const url = new URL(link.href)
 
