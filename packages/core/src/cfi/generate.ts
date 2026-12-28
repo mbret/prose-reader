@@ -1,6 +1,5 @@
-import { generate } from "@prose-reader/cfi"
+import { type DomPosition, generate } from "@prose-reader/cfi"
 import type { Manifest } from "@prose-reader/shared"
-import type { NodePosition } from "../navigation/types.ts"
 import { isHtmlRange } from "../utils/dom.ts"
 
 export const generateRootCfi = (item: Manifest["spineItems"][number]) => {
@@ -22,7 +21,7 @@ const isInRootElement = (node: Node) =>
  * boundary outside the root element gets the CFI of the spine item.
  */
 const generateCfi = (
-  positionOrRange: NodePosition | Range,
+  positionOrRange: DomPosition | Range,
   item: Manifest["spineItems"][number],
 ) => {
   const spineItemref = { spineIndex: item.index, spineId: item.id }
@@ -55,7 +54,7 @@ export const generateCfiForSpineItemPage = ({
   pageNode,
 }: {
   spineItem: Manifest["spineItems"][number]
-  pageNode: NodePosition
+  pageNode: DomPosition
 }) => generateCfi(pageNode, spineItem)
 
 export const generateCfiFromRange = (

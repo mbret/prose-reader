@@ -1,4 +1,5 @@
 import {
+  type DomPosition,
   generate as generateCfi,
   resolve as resolveCfi,
 } from "@prose-reader/cfi"
@@ -20,7 +21,6 @@ import {
   readOracle,
   WHOLE_BOOK_TIMEOUT,
 } from "./tests/epub.ts"
-import type { DomPosition } from "./types.ts"
 
 const books = new Map<string, FixtureBook>()
 const oracles = new Map<string, Oracle>()

@@ -76,7 +76,7 @@ serializeXPointer(parsed) === "/body/DocFragment[14]/body/div/p[3]/text().42"
 | --- | --- |
 | `parseXPointer(input)` | `ParsedXPointer` or `undefined`. Accepts every shape crengine has written (see below) and the bare `/body/DocFragment[N]` third parties write for the start of an item. |
 | `serializeXPointer(parsed)` | The string back, in the classic shape: the prefix normalised to `/body/DocFragment[N]/body`, the steps with the indexes the structure carries. |
-| `resolveXPointer(pointer, document)` | The `DomPosition` a pointer names in a spine item document, or `undefined` when crengine would fail too. |
+| `resolveXPointer(pointer, document)` | The [`DomPosition`](/cfi#generate-1) a pointer names in a spine item document, or `undefined` when crengine would fail too. |
 | `generateXPointer(position, spineItemIndex)` | The pointer crengine itself writes for a DOM position, or `undefined` for positions crengine has no node for. |
 | `xPointerToCfi(pointer, getSpineItem)` | The CFI prose generates for that position, built with `@prose-reader/cfi`. |
 | `cfiToXPointer(cfi, getSpineItem)` | The pointer of a CFI's start; a root CFI (`epubcfi(/6/28[chap05]!)`) becomes the start of the item. |
@@ -85,12 +85,6 @@ serializeXPointer(parsed) === "/body/DocFragment[14]/body/div/p[3]/text().42"
 | `getKoreaderFileNameDigest(fileName)` | The `document` digest of KOReader's "Filename" matching method. See [Document digests](/koreader/document-digests). |
 
 ```typescript
-type DomPosition = {
-  node: Node
-  /** Text node: UTF-16 offset into its data (0 when omitted). Element: index of the child the position precedes; omitted, the element itself. */
-  offset?: number
-}
-
 type ParsedXPointer = {
   spineItemIndex: number // 0-based
   steps: XPointerStep[] // below the item's <body>

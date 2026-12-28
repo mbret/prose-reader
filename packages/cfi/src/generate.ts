@@ -55,21 +55,29 @@ export interface GenerateOptions {
 }
 
 /**
- * Position in a document, consisting of a node and optional offset
+ * A position in a DOM document: a node, and an offset in it as in a DOM range
  */
-export interface CfiPosition {
+export type DomPosition = {
+  node: Node
+
+  /**
+   * In a text node, the number of UTF-16 code units before the position. In
+   * an element, the index of the child the position is before, or the number
+   * of children for its end. Without an offset, the position is the start of
+   * the text node, or the element itself.
+   */
+  offset?: number
+}
+
+/**
+ * A point that `generate` writes a CFI for: a DOM position, a spine item or
+ * both
+ */
+export interface CfiPosition extends Pick<DomPosition, "offset"> {
   /**
    * The DOM node
    */
   node?: Node | null
-
-  /**
-   * The offset of the position in `node`, as in a DOM range: in character
-   * data, the number of characters before the position; in an element, the
-   * index of the child the position is before, or the number of children
-   * for its end.
-   */
-  offset?: number
 
   /**
    * Temporal position in seconds (for audio/video content). A path ends at
@@ -100,7 +108,7 @@ export interface CfiPosition {
 type GenerateTarget =
   Node | CfiPosition | { start: CfiPosition; end: CfiPosition }
 
-type CfiPositionInNode = CfiPosition & { node: Node }
+type CfiPositionInNode = CfiPosition & DomPosition
 
 const isPositionInNode = (
   position: CfiPosition,
@@ -253,7 +261,7 @@ const isOffsetInRange = (offset: number, length: number) =>
 function toPositionInCharacterData({
   node,
   offset,
-}: CfiPositionInNode): PositionInCharacterData | undefined {
+}: DomPosition): PositionInCharacterData | undefined {
   if (isElement(node)) {
     if (offset === undefined) return undefined
 

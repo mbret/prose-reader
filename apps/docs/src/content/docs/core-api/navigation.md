@@ -155,11 +155,9 @@ type NavigationTarget =
       type: "selector"
       value: {
         spineItem: number | string
-        find: (document: Document) => NodePosition | undefined
+        find: (document: Document) => DomPosition | undefined
       }
     }
-
-type NodePosition = { node: Node; offset?: number }
 ```
 
 The navigation every method above is built on. Prefer them: this is for
@@ -188,10 +186,8 @@ loaded, the navigation goes to the item's start, and it looks again each time
 the book is laid out. Once found, the place is the navigation's reading
 position, like a cfi.
 
-`find` gives the place as a node and an offset in it, as in a DOM range. In
-text, the offset is the number of characters before the place. In an element,
-it is the index of the child the place is before. Without an offset, the place
-is the node itself.
+`find` gives the place as a [`DomPosition`](/cfi#generate-1), a node and an
+offset in it as in a DOM range, which `@prose-reader/cfi` exports.
 
 `find` runs synchronously inside the navigation, and may be called several
 times, or not at all when the reader navigates elsewhere first. Keep it quick

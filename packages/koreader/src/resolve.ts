@@ -1,3 +1,4 @@
+import type { DomPosition } from "@prose-reader/cfi"
 import {
   type CrengineBoxedChild,
   type CrengineChild,
@@ -7,7 +8,7 @@ import {
 } from "./crengine/children.ts"
 import { toRawOffset } from "./crengine/text.ts"
 import { parseXPointer } from "./parse.ts"
-import type { DomPosition, ParsedXPointer, XPointerStep } from "./types.ts"
+import type { ParsedXPointer, XPointerStep } from "./types.ts"
 
 type Current =
   { kind: "parent"; node: Element } | Extract<CrengineChild, { kind: "text" }>

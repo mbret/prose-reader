@@ -128,7 +128,7 @@ generateCfiFromRange(range: Range, item: Item): string
 
 generateCfiForSpineItemPage(params: {
   spineItem: Item
-  pageNode: { node: Node; offset?: number }
+  pageNode: DomPosition // exported by @prose-reader/cfi
 }): string
 
 generateCfiForPage(item: Item, page: PageEntry): string

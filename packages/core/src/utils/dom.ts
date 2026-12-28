@@ -1,4 +1,4 @@
-import type { NodePosition } from "../navigation/types.ts"
+import type { DomPosition } from "@prose-reader/cfi"
 import { Report } from "../report.ts"
 
 export function setAttributeIfChanged(
@@ -198,12 +198,12 @@ const getOffsetOfFirstCharacterInBox = (text: Text, box: Box, range: Range) => {
 export const getFirstNodeInBox = (
   documentToSearch: Document,
   box: Box,
-): NodePosition | undefined => {
+): DomPosition | undefined => {
   const range = documentToSearch.createRange()
 
   const getFirstNodeInBoxOfElement = (
     element: Element,
-  ): NodePosition | undefined => {
+  ): DomPosition | undefined => {
     const elementRect = element.getBoundingClientRect()
     const isElementInBox = isRectInBox(elementRect, box)
     /**

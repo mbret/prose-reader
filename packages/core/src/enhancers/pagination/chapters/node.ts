@@ -1,4 +1,4 @@
-import type { NodePosition } from "../../../navigation/types.ts"
+import type { DomPosition } from "@prose-reader/cfi"
 import type { PageEntry } from "../../../spine/Pages.ts"
 import type { SpineItem } from "../../../spineItem/SpineItem.ts"
 import { buildChapterInfoFromChain, safeDecode } from "./shared.ts"
@@ -20,7 +20,7 @@ const isCharacterData = (node: Node): node is CharacterData =>
  */
 const createCollapsedRangeAtPosition = (
   doc: Document,
-  position: NodePosition,
+  position: DomPosition,
 ) => {
   const { node, offset } = position
   const range = doc.createRange()

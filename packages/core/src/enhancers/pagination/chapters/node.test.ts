@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
+import type { DomPosition } from "@prose-reader/cfi"
 import type { Manifest } from "@prose-reader/shared"
 import { describe, expect, it } from "vitest"
-import type { NodePosition } from "../../../navigation/types.ts"
 import type { PageEntry } from "../../../spine/Pages.ts"
 import type { SpineItem } from "../../../spineItem/SpineItem.ts"
 import { createTestManifest } from "../../../tests/utils.ts"
@@ -33,7 +33,7 @@ const createSpineItemForDoc = ({
   } as unknown as SpineItem
 }
 
-const createNextPageEntry = (firstVisibleNode: NodePosition | undefined) => {
+const createNextPageEntry = (firstVisibleNode: DomPosition | undefined) => {
   // The lookup reads only the first visible node of the next page.
   return { firstVisibleNode } as PageEntry
 }
