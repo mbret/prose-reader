@@ -53,3 +53,5 @@ const reader = createReader({
 ```
 
 An app can also write its own manifest and serve its resources another way. The reader needs only the manifest and a way to get each resource. See [Streamer](/learn/streamer).
+
+The urls of the manifest can be on another origin than the page, such as a CDN. That origin must allow the page with CORS, because the reader fetches each chapter, and a browser needs CORS for the fonts. Some parts of a chapter load only from the page's origin, such as script files, `<source>` elements and `srcset` candidates.

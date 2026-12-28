@@ -5,6 +5,31 @@ import { Streamer } from "@prose-reader/streamer"
 import { loadAsync } from "jszip"
 import { getScenarioResourceLoading } from "./utils/resourceLoading"
 
+const fetchManifestOfStreamedBook = async (
+  origin: string,
+  bookName: string,
+) => {
+  const manifestResponse = await fetch(
+    `${origin}/streamer/${encodeURIComponent(bookName)}/manifest`,
+  )
+
+  return await manifestResponse.json()
+}
+
+/**
+ * The manifest of a book the test app streams from another origin than the
+ * page's, whatever the resource loading of the scenario's project: the pages
+ * are on `localhost`, and the server answers on `127.0.0.1` too.
+ */
+export const openFixtureBookOfOtherOrigin = async (
+  bookName: string,
+): Promise<Pick<CreateReaderOptions, "manifest">> => ({
+  manifest: await fetchManifestOfStreamedBook(
+    "http://127.0.0.1:3333",
+    bookName,
+  ),
+})
+
 /**
  * The manifest of a book the test app serves, a file of `public/epubs` (an
  * EPUB, a comic or a `.mobi` book) or a book rewritten from one (see
@@ -16,11 +41,12 @@ export const openFixtureBook = async (
   bookName: string,
 ): Promise<Pick<CreateReaderOptions, "manifest" | "getResource">> => {
   if (getScenarioResourceLoading() === "http") {
-    const manifestResponse = await fetch(
-      `/streamer/${encodeURIComponent(bookName)}/manifest`,
-    )
-
-    return { manifest: await manifestResponse.json() }
+    return {
+      manifest: await fetchManifestOfStreamedBook(
+        window.location.origin,
+        bookName,
+      ),
+    }
   }
 
   const streamer = new Streamer({
