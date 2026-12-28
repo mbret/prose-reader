@@ -42,21 +42,13 @@ Observable<SelectionValue>
 
 Emits the current selection
 
-### `selection.selectionStart$` { #selection.selectionstartusd }
+### `selection.hasSelection$`
 
 ```typescript
-Observable<void>
+Observable<boolean>
 ```
 
-Emits when the user starts a selection
-
-### `selection.selectionEnd$` { #selection.selectionendusd }
-
-```typescript
-Observable<void>
-```
-
-Emits when the user ends a selection
+Whether the user holds a selection. Emits the current value on subscribe, then each change.
 
 ### `selection.selectionOver$` { #selection.selectionoverusd }
 

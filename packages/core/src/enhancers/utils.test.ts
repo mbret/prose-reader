@@ -26,4 +26,21 @@ describe("injectScopedCSS", () => {
 
     expect(foreignDocument.getElementById(styleId)).toBeNull()
   })
+
+  it("removes every style left once the reader is destroyed", () => {
+    const reader = createFullTestReader()
+    const styleIds = ["first-enhancer", "second-enhancer"].map((scope) => {
+      reader.utils.injectScopedCSS(scope, "p {}")
+
+      return `${scope}-${reader.id}`
+    })
+    const readInjectedStyles = () =>
+      styleIds.filter((styleId) => document.getElementById(styleId))
+
+    expect(readInjectedStyles()).toEqual(styleIds)
+
+    reader.destroy()
+
+    expect(readInjectedStyles()).toEqual([])
+  })
 })
