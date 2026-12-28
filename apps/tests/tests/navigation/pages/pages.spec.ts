@@ -33,6 +33,7 @@ import {
   tapAndReadTappedPage,
   turnScreensOfChapter,
 } from "./pages"
+import type { TappedPage } from "./tappedPage"
 
 type Turn = (params: { page: Page }) => Promise<void>
 
@@ -54,6 +55,11 @@ type BookCase = {
   /** The size of the frame of a chapter that fills one page. */
   getFrameSizeOfOnePage: (sizes: { windowSize: Size; pageSize: Size }) => Size
   screenInSpread: ChapterScreen
+  /**
+   * What the hooks get for a tap at `TAP_POINT_IN_RIGHT_HALF_OF_SPREAD` on the
+   * first screen of a chapter.
+   */
+  pageTappedInRightHalfOfSpread: Omit<NonNullable<TappedPage>, "spineItemIndex">
 }
 
 const BOOK_CASES: BookCase[] = [
@@ -67,6 +73,11 @@ const BOOK_CASES: BookCase[] = [
     }),
     getFrameSizeOfOnePage: ({ pageSize }) => pageSize,
     screenInSpread: { pagesPerScreen: 2, firstPageSide: "left" },
+    pageTappedInRightHalfOfSpread: {
+      spineItemPageIndex: 1,
+      spineItemPagePosition: { x: 300, y: 300 },
+      pageSize: { width: 600, height: 800 },
+    },
   },
   {
     book: "rtl",
@@ -78,6 +89,11 @@ const BOOK_CASES: BookCase[] = [
     }),
     getFrameSizeOfOnePage: ({ pageSize }) => pageSize,
     screenInSpread: { pagesPerScreen: 2, firstPageSide: "right" },
+    pageTappedInRightHalfOfSpread: {
+      spineItemPageIndex: 0,
+      spineItemPagePosition: { x: 300, y: 300 },
+      pageSize: { width: 600, height: 800 },
+    },
   },
   {
     book: "vertical-rl",
@@ -93,6 +109,11 @@ const BOOK_CASES: BookCase[] = [
     }),
     // A page of vertical writing is as wide as the spread, so a spread shows one.
     screenInSpread: { pagesPerScreen: 1 },
+    pageTappedInRightHalfOfSpread: {
+      spineItemPageIndex: 0,
+      spineItemPagePosition: { x: 900, y: 300 },
+      pageSize: { width: 1200, height: 800 },
+    },
   },
 ]
 
@@ -103,6 +124,7 @@ const WINDOWS = [
 ]
 
 const TAP_POINT = { x: 200, y: 300 }
+const TAP_POINT_IN_RIGHT_HALF_OF_SPREAD = { x: 900, y: 300 }
 
 const LATIN_WORD = "Reader"
 const LATIN_SENTENCE = "The quick brown fox jumps over the lazy dog."
@@ -179,6 +201,7 @@ for (const {
   getPagePosition,
   getFrameSizeOfOnePage,
   screenInSpread,
+  pageTappedInRightHalfOfSpread,
 } of BOOK_CASES) {
   test.describe(`Given a long chapter of the ${book} book`, () => {
     test("places its pages one page apart, in reading order", async ({
@@ -478,6 +501,23 @@ for (const {
         spineItemPageIndex: 3,
         spineItemPagePosition: TAP_POINT,
         pageSize: SINGLE_PAGE_WINDOW.size,
+      })
+    })
+
+    test("gives a tap on the right half of a spread, and where in its page, to the beforeTapGesture hooks", async ({
+      page,
+    }) => {
+      await openBook(page, book, SPREAD_WINDOW)
+      const { chapterIndex } = await goToLongChapterOfTextDirectionBook(
+        page,
+        book,
+      )
+
+      expect(
+        await tapAndReadTappedPage(page, TAP_POINT_IN_RIGHT_HALF_OF_SPREAD),
+      ).toEqual({
+        spineItemIndex: chapterIndex,
+        ...pageTappedInRightHalfOfSpread,
       })
     })
 
