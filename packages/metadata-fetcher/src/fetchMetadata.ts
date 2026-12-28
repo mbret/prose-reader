@@ -1,5 +1,6 @@
 import {
   DEFAULT_METADATA_MATCH_MIN_SCORE,
+  type ScoredMetadataCandidate,
   scoreMetadataCandidate,
 } from "./match/scoreMetadataCandidate.ts"
 import { responseErrorStatus } from "./providers/responseError.ts"
@@ -43,10 +44,8 @@ export type FetchMetadataOptions = {
 
 const DEFAULT_LIMIT = 5
 
-type ScoredCandidate = {
+type ScoredCandidate = ScoredMetadataCandidate & {
   readonly candidate: MetadataCandidate
-  readonly score: number
-  readonly signals: MetadataMatch["signals"]
 }
 
 // `sort` is stable, so equally-scored candidates keep the order the provider
@@ -55,26 +54,18 @@ const sortByScoreDescending = (
   scoredCandidates: ReadonlyArray<ScoredCandidate>,
 ): ScoredCandidate[] => [...scoredCandidates].sort((a, b) => b.score - a.score)
 
-const toMatch = ({
-  candidate,
-  providerId,
-  score,
-  signals,
-  accepted,
-  includeRaw,
-}: {
-  candidate: MetadataCandidate
-  providerId: string
-  score: number
-  signals: MetadataMatch["signals"]
-  accepted: boolean
-  includeRaw: boolean
-}): MetadataMatch =>
+const toMatch = (
+  { candidate, ...scoring }: ScoredCandidate,
+  {
+    providerId,
+    minScore,
+    includeRaw,
+  }: { providerId: string; minScore: number; includeRaw: boolean },
+): MetadataMatch =>
   omitUndefined({
     providerId,
-    score,
-    signals,
-    accepted,
+    ...scoring,
+    accepted: scoring.score >= minScore,
     metadata: candidate.metadata,
     id: candidate.id,
     url: candidate.url,
@@ -210,13 +201,10 @@ export const fetchMetadata = async (
 
     const providerMatches = rankedCandidates
       .slice(0, limit)
-      .map(({ candidate, score, signals }) =>
-        toMatch({
-          candidate,
+      .map((scoredCandidate) =>
+        toMatch(scoredCandidate, {
           providerId: provider.id,
-          score,
-          signals,
-          accepted: score >= minScore,
+          minScore,
           includeRaw,
         }),
       )

@@ -10,7 +10,11 @@ import {
   type ResolvedMetadata,
 } from "@prose-reader/archive-reader"
 import type { FetchMetadataInput } from "../types/fetchMetadataInput.ts"
-import type { MetadataMatchField, MetadataMatchSignal } from "../types/match.ts"
+import type {
+  MetadataMatch,
+  MetadataMatchField,
+  MetadataMatchSignal,
+} from "../types/match.ts"
 import { metadataAuthors } from "../utils/metadataAuthors.ts"
 import { toIsbn13 } from "../utils/toIsbn13.ts"
 import {
@@ -315,10 +319,10 @@ const bestPublicationYearComparison = (
   return best
 }
 
-export type ScoredMetadataCandidate = {
-  readonly score: number
-  readonly signals: ReadonlyArray<MetadataMatchSignal>
-}
+export type ScoredMetadataCandidate = Pick<
+  MetadataMatch,
+  "score" | "identityConfirmed" | "signals"
+>
 
 /**
  * How well a candidate agrees with the query, field by field, and why. Every
@@ -330,10 +334,11 @@ export type ScoredMetadataCandidate = {
  * - **The aggregate is a weighted average** ({@link METADATA_MATCH_WEIGHTS}),
  *   putting a rich query and a sparse one on the same scale.
  * - **Confirmed identity settles it** — an agreeing ISBN, GTIN, or
- *   identifier of a namespace both sides state pins the score to `1`. A
- *   contradictory ISBN or GTIN pins it to `0`. Identifiers are only compared
- *   within a shared namespace, so two lists from different id spaces — an
- *   EPUB's `urn:uuid` against a catalog's own id — are merely unrelated.
+ *   identifier of a namespace both sides state pins the score to `1` and sets
+ *   `identityConfirmed`. A contradictory ISBN or GTIN pins it to `0`.
+ *   Identifiers are only compared within a shared namespace, so two lists from
+ *   different id spaces — an EPUB's `urn:uuid` against a catalog's own id —
+ *   are merely unrelated.
  */
 export const scoreMetadataCandidate = (
   query: FetchMetadataInput,
@@ -550,7 +555,7 @@ export const scoreMetadataCandidate = (
   // differing one is not a contradiction: one edition can sit under several
   // records of the same catalog.
   if (sharedIdentifier || decisive.some((signal) => signal.score === 1))
-    return { score: 1, signals }
+    return { score: 1, identityConfirmed: true, signals }
 
   const totalWeight = signals.reduce(
     (total, signal) => total + signal.weight,

@@ -142,6 +142,31 @@ describe("fetchMetadata", () => {
     )
   })
 
+  it("says which matches an identifier confirmed", async () => {
+    const isbn = { value: "9780441013593", scheme: "ISBN" }
+    const { matches } = await fetchMetadata(
+      { title: "Dune", identifiers: [isbn] },
+      {
+        providers: [
+          providerReturning("a", [
+            {
+              id: "other-title",
+              metadata: { titles: [{ value: "Neuromancer" }] },
+            },
+            { id: "same-isbn", metadata: { identifiers: [isbn] } },
+          ]),
+        ],
+      },
+    )
+
+    expect(
+      matches.map(({ id, identityConfirmed }) => ({ id, identityConfirmed })),
+    ).toEqual([
+      { id: "same-isbn", identityConfirmed: true },
+      { id: "other-title", identityConfirmed: undefined },
+    ])
+  })
+
   it("honors minScore", async () => {
     const providers = [
       providerReturning("a", [
