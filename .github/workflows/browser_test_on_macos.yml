@@ -31,6 +31,9 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: playwright-report-macos-${{ matrix.engine }}
-          path: apps/tests/test-results/
+          # _test.yml says why it excludes this file
+          path: |
+            apps/tests/test-results/
+            !apps/tests/test-results/utils-test-*-it-does-not-remove-*/error-context.md
           retention-days: 15
           if-no-files-found: ignore

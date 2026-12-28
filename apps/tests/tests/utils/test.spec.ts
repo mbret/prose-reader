@@ -2,10 +2,10 @@ import { expect } from "@playwright/test"
 import { test } from "./test"
 
 /**
- * What proves that the shared `test` gets the uncaught errors of a page, on
- * every project. A script of the page throws, as the reader does: Firefox
- * does not report an error thrown by a function that a spec defines in
- * `page.evaluate`.
+ * What proves that the shared `test` gets the uncaught errors of a page, and
+ * fails a test that leaves one, on every project. A script of the page
+ * throws, as the reader does: Firefox does not report an error thrown by a
+ * function that a spec defines in `page.evaluate`.
  */
 test.describe("Given a test declared with the shared test", () => {
   test("it gets the error that a script of its page throws and nothing catches", async ({
@@ -50,4 +50,20 @@ test.describe("Given a test declared with the shared test", () => {
       .toEqual([expect.stringContaining("thrown by a frame")])
     uncaughtPageErrors.splice(0)
   })
+
+  // An error that never comes does not make it pass: the test then times out,
+  // and Playwright expects a failure, not a timeout.
+  // `_test.yml` and `browser_test_on_macos.yml` find its output folder by the
+  // end of its title.
+  test.fail(
+    "it fails when its page throws an error that it does not remove",
+    async ({ page }) => {
+      const uncaughtPageError = page.waitForEvent("pageerror")
+
+      await page.setContent(
+        `<script>throw new Error("thrown by the page")</script>`,
+      )
+      await uncaughtPageError
+    },
+  )
 })
