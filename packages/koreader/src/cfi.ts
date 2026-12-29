@@ -80,8 +80,6 @@ export const cfiToXPointer = (
 
     const { spineIndex } = itemref
 
-    if (!Number.isInteger(spineIndex) || spineIndex < 0) return undefined
-
     if (isIndirectionOnly(parsed)) {
       return serializeXPointer({
         spineItemIndex: spineIndex,
