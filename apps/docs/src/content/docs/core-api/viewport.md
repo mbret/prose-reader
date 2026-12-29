@@ -263,7 +263,7 @@ before it happens. `.value.isSpread` is what is shown now. The guide's
 ## Whether the viewport moves
 
 Two streams on the reader itself, rather than on `reader.viewport`, say whether
-the viewport is moving.
+the viewport is moving. Both complete when the reader is destroyed.
 
 ### `reader.viewportState$` { #viewportstateusd }
 

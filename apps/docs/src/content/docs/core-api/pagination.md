@@ -22,6 +22,7 @@ Observable<EnhancerPaginationInfo>
 The current result as soon as you subscribe, then every new one. The stream is
 smoothed, so it can briefly lag behind the reader: the guide's
 [Reading the stream](/learn/pagination#reading-the-stream) explains how.
+The stream completes when the reader is destroyed.
 
 ## `.state` { #state }
 

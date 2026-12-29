@@ -683,6 +683,11 @@ export class InternalNavigator extends DestroyableClass {
     notifiedNavigationUpdate$.pipe(takeUntil(this.destroy$)).subscribe()
   }
 
+  public destroy() {
+    super.destroy()
+    this.navigationSubject.complete()
+  }
+
   get navigation() {
     return this.navigationSubject.getValue()
   }
