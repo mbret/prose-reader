@@ -221,6 +221,36 @@ describe("CFI Generation", () => {
   })
 
   describe("temporal offset and spatial position", () => {
+    it("writes small media positions in decimal notation", () => {
+      const mediaDocument = document.implementation.createHTMLDocument()
+      const video = mediaDocument.createElement("video")
+      mediaDocument.body.append(video)
+
+      const cfi = generate({
+        node: video,
+        temporal: 1.23e-7,
+        spatial: [5e-8, 100],
+      })
+
+      expect(cfi).toBe("epubcfi(/4/2~0.000000123@0.00000005:100)")
+      expect(collapse(parse(cfi)).offset).toEqual({
+        temporal: 1.23e-7,
+        spatial: [5e-8, 100],
+      })
+    })
+
+    it("rejects a negative time and non-finite media offsets", () => {
+      const node = document.body
+      expect(() => generate({ node, temporal: -3 })).toThrow()
+      expect(() => generate({ node, temporal: Number.NaN })).toThrow()
+      expect(() => generate({ node, spatial: [0, Infinity] })).toThrow()
+    })
+
+    it("still clamps finite spatial coordinates to the edges", () => {
+      const cfi = generate({ node: document.body, spatial: [-1, 150] })
+      expect(collapse(parse(cfi)).offset).toEqual({ spatial: [0, 100] })
+    })
+
     it("should generate a CFI with temporal offset for a video element", () => {
       const parser = new DOMParser()
       const doc = parser.parseFromString(

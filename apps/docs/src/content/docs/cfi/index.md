@@ -219,6 +219,7 @@ A string that is only partly a CFI is not one. Every character has to be part of
 * an empty CFI, or a character that can't be part of one, such as text after the closing parenthesis or a `^` outside an assertion
 * an `epubcfi(` or an assertion that is not closed
 * a step or an offset without its number, or a spatial offset without its two coordinates
+* a spatial coordinate outside the range 0 to 100 (EPUB CFI 3.1.6)
 * a path that doesn't start with a step, or an indirection without a step before it
 * a step, an offset or an indirection after the offset that ends a path
 * two assertions in a row, or an assertion without a step or an offset before it
@@ -274,8 +275,10 @@ A position between the children of an element is in the chunk of character data 
 
 `generate` writes the CFI with [`serialize`](#serialize-1), so it escapes the same characters. A range from one position to another is the steps the two points share, as its parent path, then the rest of each point (EPUB CFI 3.4). The parent path ends at a step, so the start and the end can begin with an indirection: `epubcfi(/6/4,!/2/2/1:0,!/4/2/1:2)`. The end is not empty, unless the range ends at a child of the root element, without an offset or a spine index.
 
-`generate` throws for:
+`generate` clamps finite spatial coordinates to the range 0 to 100. It throws in the following cases.
 
+* a `spineIndex` that is not a non-negative integer, or whose itemref step is outside the safe integer range
+* a negative time or a non-finite temporal or spatial offset
 * a point that would have no step, such as the root element without a spine index
 * a temporal or a spatial offset on the root element, where a CFI points at the resource and at no node
 * an `offset` in an element that is not one of its child indexes, from 0 to its number of children
@@ -319,3 +322,5 @@ function serialize(parsed: ParsedCfi): string
 ```
 
 Converts a parsed CFI back to a string representation. In an ID, a text assertion and a parameter, it escapes each of `[ ] ^ , ( ) ; =` with `^` (EPUB CFI 2.2). It throws for an extension parameter that [`parse`](#parse-1) would not read back, or that the grammar does not allow: a name that is empty, is `s` (the side bias) or has a space, no value, or an empty value. It throws for a side bias other than `a` or `b` too.
+
+Numbers are written as decimals. For example, a temporal offset of `1e-7` seconds becomes `~0.0000001`. All numbers must be finite and non-negative. Steps and character offsets must be integers, and each spatial coordinate must be between 0 and 100 inclusive. `serialize` throws for values outside those limits.

@@ -7,6 +7,7 @@ import type {
   ParsedCfi,
 } from "./parse.ts"
 import {
+  assertSpatialOffset,
   cfiEscape,
   isCfiSideBias,
   isParameterTheGrammarAllows,
@@ -56,23 +57,55 @@ function serializeAssertion(
     : ""
 }
 
+/** EPUB CFI 2.2 allows neither signs nor exponents in a number. */
+function serializeNumber(value: number): string {
+  if (!Number.isFinite(value) || value < 0) {
+    throw new RangeError(
+      `Expected a finite non-negative CFI number, got ${value}`,
+    )
+  }
+
+  const decimal = String(value)
+  const exponentStart = decimal.indexOf("e")
+  if (exponentStart === -1) return decimal
+
+  // Keep the shortest round-tripping digits. JavaScript uses an exponent
+  // only below 1e-6 or from 1e21, so the point falls outside those digits.
+  const digits = decimal.slice(0, exponentStart).replace(".", "")
+  const exponent = Number(decimal.slice(exponentStart + 1))
+  return exponent < 0
+    ? `0.${"0".repeat(-exponent - 1)}${digits}`
+    : digits.padEnd(exponent + 1, "0")
+}
+
+function serializeInteger(value: number): string {
+  if (!Number.isInteger(value)) {
+    throw new RangeError(
+      `Expected an integer for a step or character offset, got ${value}`,
+    )
+  }
+  return serializeNumber(value)
+}
+
 function serializeStep(step: CfiStep): string {
-  return `/${step.index}${serializeAssertion(cfiEscape(step.id ?? ""), step.side, step.extensions)}`
+  return `/${serializeInteger(step.index)}${serializeAssertion(cfiEscape(step.id ?? ""), step.side, step.extensions)}`
 }
 
 function serializeOffset(offset: CfiOffset): string {
   let result = ""
 
   if (offset.character !== undefined) {
-    result += `:${offset.character}`
+    result += `:${serializeInteger(offset.character)}`
   }
 
   if (offset.temporal !== undefined) {
-    result += `~${offset.temporal}`
+    result += `~${serializeNumber(offset.temporal)}`
   }
 
   if (offset.spatial) {
-    result += `@${offset.spatial.join(":")}`
+    const [x, y] = offset.spatial
+    assertSpatialOffset(x, y)
+    result += `@${serializeNumber(x)}:${serializeNumber(y)}`
   }
 
   const text =

@@ -17,11 +17,28 @@ export type EpubCfiSpineItemrefUpdate = {
   extensions?: Record<string, CfiExtensions[string] | undefined>
 }
 
-export const spineIndexToEpubCfiItemrefStepIndex = (spineIndex: number) =>
-  (spineIndex + 1) * 2
+/** An itemref is an element, so its step is 2, 4, 6, ... (EPUB CFI 3.1.1). */
+const isItemrefStepIndex = (stepIndex: number) =>
+  Number.isSafeInteger(stepIndex) && stepIndex >= 2 && stepIndex % 2 === 0
 
-export const epubCfiItemrefStepIndexToSpineIndex = (stepIndex: number) =>
-  stepIndex / 2 - 1
+export const spineIndexToEpubCfiItemrefStepIndex = (spineIndex: number) => {
+  const stepIndex = (spineIndex + 1) * 2
+  if (!Number.isInteger(spineIndex) || !isItemrefStepIndex(stepIndex)) {
+    throw new RangeError(
+      `Expected a non-negative integer spine index with an exact itemref step, got ${spineIndex}`,
+    )
+  }
+  return stepIndex
+}
+
+export const epubCfiItemrefStepIndexToSpineIndex = (stepIndex: number) => {
+  if (!isItemrefStepIndex(stepIndex)) {
+    throw new RangeError(
+      `Expected an even itemref step of at least 2, got ${stepIndex}`,
+    )
+  }
+  return stepIndex / 2 - 1
+}
 
 /**
  * The steps to the itemref of a spine item, in the spine of the package
@@ -51,7 +68,10 @@ const findSpineItemrefStep = (
     return undefined
   }
 
-  return packageDocumentSteps[1]
+  const itemrefStep = packageDocumentSteps[1]
+  return itemrefStep && isItemrefStepIndex(itemrefStep.index)
+    ? itemrefStep
+    : undefined
 }
 
 const mergeExtensions = (
