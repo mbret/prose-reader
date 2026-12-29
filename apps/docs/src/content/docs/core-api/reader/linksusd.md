@@ -9,4 +9,5 @@ sidebar:
 Observable<MouseEvent>
 ```
 
-Emit an event triggered on an anchor element. Useful to intercept click to external link for example. For more information, visit [Links](/learn/links)
+Emits a click on a link in the book, so you can [handle external links](/learn/links).
+The stream completes when the reader is destroyed.

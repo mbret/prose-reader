@@ -7,7 +7,8 @@ sidebar:
 
 The reference for `reader.navigation`. The [navigation guide](/learn/navigation)
 explains how to use it: which navigation to pick, what to save, and what
-happens around a pan or a relayout.
+happens around a pan or a relayout. All the streams on `reader.navigation`
+complete when the reader is destroyed, even if a lock is still held.
 
 ## Reading position
 
@@ -255,7 +256,7 @@ Observable<{
 Each request for a navigation whose target names a place in the book, as core
 was given it: a target that an enhancer adds, such as a url, is emitted as the
 core target it was translated to. A request whose target names nothing in the
-book is ignored, and is not emitted. It completes when the reader is destroyed.
+book is ignored, and is not emitted.
 
 It emits once the reader has handled the request. The reader has made the
 navigation by then, so `.navigation$` emits it first. While the reader's
@@ -308,7 +309,7 @@ by an item after the ones shown leaves the navigation holding, and is not
 reported. A navigation made while a layout is pending holds only if that layout
 cannot change what it shows either. Read it rather than `.navigation$` when
 what you do depends on the layout, such as which spine items or pages a
-navigation shows. It completes when the reader is destroyed.
+navigation shows.
 
 ### `.position$` { #positionusd }
 

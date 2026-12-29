@@ -6,6 +6,7 @@ import {
   Subject,
   share,
   shareReplay,
+  takeUntil,
   tap,
 } from "rxjs"
 import type { CfiManager } from "../cfi/index.ts"
@@ -131,6 +132,7 @@ export const createNavigator = ({
   ]).pipe(
     map((states) => (states.some((isLocked) => isLocked) ? `busy` : `free`)),
     distinctUntilChanged(),
+    takeUntil(context.destroy$),
     shareReplay(1),
   )
 
@@ -170,7 +172,7 @@ export const createNavigator = ({
     /** Holds the navigation for a pan, and returns its release. */
     lock: () => navigationLock.lock(),
     /** Whether a `lock()` is held. */
-    isLocked$: navigationLock.isLocked$,
+    isLocked$: navigationLock.isLocked$.pipe(takeUntil(context.destroy$)),
     navigationResolver: navigationResolver,
     /** Every navigation as it happens, restorations included. */
     navigation$: internalNavigator.navigation$,

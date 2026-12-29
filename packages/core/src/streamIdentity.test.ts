@@ -1,5 +1,6 @@
-import { isObservable } from "rxjs"
+import { firstValueFrom, isObservable } from "rxjs"
 import { describe, expect, it } from "vitest"
+import { SpinePosition } from "./spine/types.ts"
 import {
   createFullTestReader,
   installReaderTestEnvironment,
@@ -102,4 +103,70 @@ describe("Given a reader with every core enhancer and its spine items", () => {
     )
     expect(recreatedStreamPaths).toEqual([])
   })
+
+  it.each(["free", "busy"])(
+    "completes the public streams on destroy while the viewport is %s",
+    async (viewportState) => {
+      const reader = createFullTestReader()
+      mountTestReader(reader)
+      await settledOn(reader)
+
+      const waitingForCompletion = new Set<string>()
+      const watchCompletion = (path: string, stream: unknown) => {
+        if (!isObservable(stream)) return
+        waitingForCompletion.add(path)
+        stream.subscribe({
+          complete: () => waitingForCompletion.delete(path),
+        })
+      }
+
+      // Watch the public namespaces, including those that are streams
+      // themselves. Walking their internals would subscribe to private subjects.
+      for (const [path, owner] of Object.entries({
+        reader,
+        "reader.$": reader.$,
+        "reader.context": reader.context,
+        "reader.navigation": reader.navigation,
+        "reader.pagination": reader.pagination,
+        "reader.selection": reader.selection,
+        "reader.settings": { values$: reader.settings.values$ },
+        "reader.spine": reader.spine,
+        "reader.spine.pages": reader.spine.pages,
+        "reader.spineItemsObserver": reader.spineItemsObserver,
+        "reader.viewport": reader.viewport,
+        "reader.zoom": reader.zoom,
+      })) {
+        watchCompletion(path, owner)
+        for (const name of getPropertyNamesWithPrototypes(owner)) {
+          if (!name.endsWith("$") || name.startsWith("_")) continue
+          watchCompletion(`${path}.${name}`, Reflect.get(owner, name))
+        }
+      }
+
+      if (viewportState === "busy") {
+        reader.navigation.lock()
+        reader.navigation.navigate({
+          target: {
+            type: "position",
+            value: new SpinePosition({ x: 100, y: 0 }),
+          },
+          animation: false,
+        })
+      }
+      expect(await firstValueFrom(reader.viewportState$)).toBe(viewportState)
+      expect([...waitingForCompletion]).toEqual(
+        expect.arrayContaining([
+          "reader.spine.pages",
+          "reader.pagination.state$",
+          "reader.navigation.navigation$",
+          "reader.navigation.position$",
+          "reader.navigation.readingPosition$",
+          "reader.viewportState$",
+          "reader.viewportFree$",
+        ]),
+      )
+      reader.destroy()
+      expect([...waitingForCompletion]).toEqual([])
+    },
+  )
 })

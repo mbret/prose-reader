@@ -11,6 +11,7 @@ import {
   distinctUntilChanged,
   map,
   switchMap,
+  takeUntil,
   tap,
 } from "rxjs"
 import { isSamePaginationResult } from "../../pagination/edges.ts"
@@ -106,6 +107,7 @@ export const paginationEnhancer =
         ),
       ),
       distinctUntilChanged(isSamePaginationResult),
+      takeUntil(reader.$.destroy$),
       tap((paginationInfo) => Report.log(`Pagination`, paginationInfo)),
     )
 
@@ -118,14 +120,10 @@ export const paginationEnhancer =
     const enhancedPagination = new BehaviorSubject<EnhancerPaginationInfo>(
       unenrichedPagination,
     )
-    const paginationSub = enhancedPagination$.subscribe(enhancedPagination)
+    enhancedPagination$.subscribe(enhancedPagination)
 
     return extendReader(reader, {
       locateResource: resourcesLocator.locateResource.bind(resourcesLocator),
-      destroy: () => {
-        paginationSub.unsubscribe()
-        reader.destroy()
-      },
       pagination: {
         ...reader.pagination,
         get state() {

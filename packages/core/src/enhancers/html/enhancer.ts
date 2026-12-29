@@ -35,9 +35,9 @@ export const htmlEnhancer =
       },
     })
 
-    const links$ = handleLinks(reader)
+    const links$ = handleLinks(reader).pipe(takeUntil(reader.$.destroy$))
 
-    links$.pipe(takeUntil(reader.$.destroy$)).subscribe()
+    links$.subscribe()
 
     return extendReader(reader, {
       links$,

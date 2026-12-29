@@ -1,11 +1,11 @@
 import {
   filter,
-  first,
   type MonoTypeOperatorFunction,
   map,
   type Observable,
   skip,
   switchMap,
+  take,
   takeUntil,
 } from "rxjs"
 import type { Navigation } from "./types.ts"
@@ -26,7 +26,8 @@ export const waitForNavigationSettled =
       switchMap((value) =>
         navigationState$.pipe(
           filter((state) => state === "free"),
-          first(),
+          // Destroying the reader while a lock is held ends the wait without a free state.
+          take(1),
           map(() => value),
         ),
       ),
