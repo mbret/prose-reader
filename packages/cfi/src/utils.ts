@@ -22,6 +22,15 @@ export const isCfiSideBias = (
   value: string | undefined,
 ): value is CfiSideBias => value === "a" || value === "b"
 
+/** Both coordinates are percentages of the image or video (EPUB CFI 3.1.6). */
+export function assertSpatialOffset(x: number, y: number) {
+  if (!(x >= 0 && x <= 100 && y >= 0 && y <= 100)) {
+    throw new RangeError(
+      "Expected both spatial coordinates to be from 0 to 100",
+    )
+  }
+}
+
 /**
  * Whether a name and its values make a parameter that the grammar allows,
  * once their escapes are read (EPUB CFI 2.2, `parameter`): a name that is

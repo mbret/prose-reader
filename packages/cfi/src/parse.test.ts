@@ -523,6 +523,16 @@ describe("EPUB CFI Parser", () => {
         "epubcfi(/4/2@5)",
         "two coordinates",
       ],
+      [
+        "a horizontal offset beyond the right edge",
+        "epubcfi(/6/4!/4/2@150:50)",
+        "from 0 to 100",
+      ],
+      [
+        "a vertical offset beyond the bottom edge",
+        "epubcfi(/4/2~2@50:100.1)",
+        "from 0 to 100",
+      ],
       ["two assertions after a step", "epubcfi(/4/2[a][b])", "one assertion"],
       [
         "an assertion after nothing",

@@ -142,7 +142,12 @@ function getTextAssertion(
   return before ? [before] : undefined
 }
 
-const clampToPercent = (value: number) => Math.max(0, Math.min(100, value))
+const clampToPercent = (coordinate: number) => {
+  if (!Number.isFinite(coordinate)) {
+    throw new RangeError("Expected a finite spatial coordinate")
+  }
+  return Math.max(0, Math.min(100, coordinate))
+}
 
 /**
  * The temporal offset, the spatial offset or both of an element (EPUB CFI

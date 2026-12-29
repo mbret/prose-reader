@@ -1,11 +1,37 @@
 import { describe, expect, it } from "vitest"
+import { generate } from "./generate.ts"
 import { parse } from "./parse.ts"
 import {
+  epubCfiItemrefStepIndexToSpineIndex,
   getEpubCfiSpineItemref,
+  spineIndexToEpubCfiItemrefStepIndex,
   updateEpubCfiSpineItemref,
 } from "./spineItemref.ts"
 
 describe("spine itemref helpers", () => {
+  it.each([0, 1, 5])("does not treat step %i as an itemref", (stepIndex) => {
+    const cfi = `epubcfi(/6/${stepIndex}!/4)`
+    expect(getEpubCfiSpineItemref(cfi)).toBeUndefined()
+    expect(updateEpubCfiSpineItemref(cfi, { spineIndex: 0 })).toBeUndefined()
+    expect(() => epubCfiItemrefStepIndexToSpineIndex(stepIndex)).toThrow()
+  })
+
+  it.each([-1, 1.5, Number.NaN, Infinity, Number.MAX_SAFE_INTEGER])(
+    "rejects an invalid spine index of %s",
+    (spineIndex) => {
+      expect(() => spineIndexToEpubCfiItemrefStepIndex(spineIndex)).toThrow()
+      expect(() => generate({ spineIndex })).toThrow()
+      expect(
+        updateEpubCfiSpineItemref("epubcfi(/6/2!/4)", { spineIndex }),
+      ).toBeUndefined()
+    },
+  )
+
+  it("keeps step 2 as the first spine item", () => {
+    expect(generate({ spineIndex: 0 })).toBe("epubcfi(/6/2!)")
+    expect(getEpubCfiSpineItemref("epubcfi(/6/2!)")?.spineIndex).toBe(0)
+  })
+
   it("reads the spine itemref step from a CFI", () => {
     expect(
       getEpubCfiSpineItemref(

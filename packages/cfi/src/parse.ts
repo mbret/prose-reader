@@ -3,7 +3,12 @@
  * Based on the EPUB CFI 1.1 specification: https://idpf.org/epub/linking/cfi/epub-cfi.html
  */
 
-import { isCFI, isCfiSideBias, isParameterTheGrammarAllows } from "./utils.ts"
+import {
+  assertSpatialOffset,
+  isCFI,
+  isCfiSideBias,
+  isParameterTheGrammarAllows,
+} from "./utils.ts"
 
 /**
  * The side bias of a point (`;s=`, EPUB CFI 3.1.9): before (`b`) or after
@@ -496,6 +501,7 @@ class CfiPathReader {
       )
     }
 
+    assertSpatialOffset(x, y)
     return [x, y]
   }
 }

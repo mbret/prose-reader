@@ -28,6 +28,34 @@ describe("EPUB CFI Serializer", () => {
       expect(serialize(parsed)).toBe(cfi)
     })
 
+    it.each([Number.MIN_VALUE, 1e-7, 1.23e21, Number.MAX_VALUE])(
+      "round-trips the temporal offset %s without an exponent",
+      (temporal) => {
+        const point = { steps: [[{ index: 4 }]], offset: { temporal } }
+        const cfi = serialize(point)
+        expect(cfi).toMatch(/^epubcfi\(\/4~\d+(\.\d*[1-9])?\)$/)
+        expect(parse(cfi)).toEqual(point)
+      },
+    )
+
+    it("rejects numbers outside the range of a spatial coordinate", () => {
+      const steps = [[{ index: 4 }]]
+      for (const coordinate of [-1, 100.1, Number.NaN, Infinity]) {
+        expect(() =>
+          serialize({ steps, offset: { spatial: [coordinate, 50] } }),
+        ).toThrow()
+      }
+    })
+
+    it("requires non-negative integers for steps and character offsets", () => {
+      for (const index of [-1, 1.5, Number.NaN, Infinity]) {
+        expect(() => serialize({ steps: [[{ index }]] })).toThrow()
+        expect(() =>
+          serialize({ steps: [[{ index: 1 }]], offset: { character: index } }),
+        ).toThrow()
+      }
+    })
+
     it("should serialize a CFI with spatial offset", () => {
       const cfi = "epubcfi(/4[body01]/16[svgimg]@12.5:34.7)"
       const parsed = parse(cfi)
